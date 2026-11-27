@@ -48,8 +48,8 @@ of the model (`panic_refines`). Non-termination has no successful output, while 
 has probability `1`, and the fault has probability `1` (`divergence_gap`); it also satisfies the
 premise of `refines_event`, so the fault term of that statement is necessary
 (`divergence_requires_fault_term`). The graph relation of `refines_draw` accepts the model's map
-and rejects another one on a point mass (`draw_checks_graph`); on a fair coin, `Refines` fails
-against a model with another law (`coin_not_const`), and the conclusion of `refines_draw` holds
+and rejects another one on a point mass (`draw_checks_graph`); a fair coin does not refine the
+point mass at `true` along equality (`coin_not_const`), and the conclusion of `refines_draw` holds
 for the map that repeats the coin (`coin_refines_pair`). The two premises of `refines_bind` hold
 together, and a wrong continuation of the model fails (`bind_checks_continuation`). None of the
 fixtures uses a theorem whose proof is deferred.
@@ -466,8 +466,8 @@ theorem draw_checks_graph :
     simp [graph] at h'
 
 /-- A fair coin, lifted into the code, does not refine the model that always returns `true` along
-equality: the code returns `false` with probability `1/2`, and the model never does. So on a draw
-with two values, `Refines` fails when the two laws differ. -/
+equality: the code returns `false` with probability `1/2`, and the model never does. So
+`Refines` along equality fails for this pair; the fixture shows nothing about other pairs. -/
 theorem coin_not_const :
     ¬ Refines (liftM bit : RustOracleComp unifSpec Bool) (fun a b => b = a)
       (pure true : ProbComp Bool) := by

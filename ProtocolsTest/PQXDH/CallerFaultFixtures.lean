@@ -602,9 +602,13 @@ theorem draw_fault_breaks_validity :
   cases congrArg Prod.fst hz
 
 /-- On `drawFaultParams`, the premise and the conclusion of `code_same_delta` both fail with
-`δ = 0`: the Kyber experiment of the code never terminates after key generation, and the model's
-Kyber experiment at `codeOps drawFaultParams` returns `false`. The statement, an implication, holds
-at this record; the fixture shows that neither of its two bounds is met by every record. -/
+`δ = 0`. In the Kyber experiment of the code, the Kyber key draw `pqKeygen` returns the fixed key
+pair `fixturePQ`, and then, before the encapsulation, Alice's EC key generation, Core's extracted
+`curve.KeyPair.generate`, does not terminate on the generator of the record, so the experiment
+returns `true` with probability `0`. In the model's Kyber experiment at `codeOps drawFaultParams`,
+Alice's draw returns the fallback error, because the same key generation does not terminate, and
+the experiment never returns `true`. The statement, an implication, holds at this record; the
+fixture shows that neither of its two bounds is met by every record. -/
 theorem draw_fault_breaks_both_delta_bounds :
     ¬ KyberDeltaCorrectAfterGenerate drawFaultParams 0 ∧
       ¬ Protocols.Models.PQXDHGen.KemLaw (codeOps drawFaultParams) 0 := by
@@ -724,9 +728,12 @@ end Protocols.PQXDH
 
 /-! ## Dependencies of the fixtures
 
-No fixture depends on a stub or on a theorem whose proof is deferred. The other constants are
-leaves of the extraction without a body that the definitions of the callers' steps, of the honest
-run, of the set-up and of the code's instance mention. The fixtures assume nothing about them. -/
+No fixture depends on a stub or on a theorem whose proof is deferred. Every dependency list below
+holds the standard axioms `propext`, `Classical.choice` and `Quot.sound`, except that of
+`constantMac`, which holds only `propext`; some lists, such as that of
+`initialState_domain_inhabited`, hold nothing else. The other constants are leaves of the
+extraction without a body that the definitions of the callers' steps, of the honest run, of the
+set-up and of the code's instance mention. The fixtures assume nothing about these leaves. -/
 
 /--
 info: 'Protocols.PQXDH.aliceSteps_ne_some' depends on axioms:

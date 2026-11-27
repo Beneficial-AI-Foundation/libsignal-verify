@@ -34,10 +34,10 @@ that the events of the correctness statements fail for broken entry points, and 
 on the generator can hold. On a trust answer that is an error, they show that the step statements
 hold with a returned value and reject a model with another error. They also show that the
 conclusion of the derivation statement of the code's instance fails for at least one of two
-constant MAC interfaces, that a draw law and the Kyber bounds of that instance fail for a generator
-that does not terminate, and that the set-up experiment can return `true` only if both start
-steps returned a session on some bundle, Kyber key pair and view of Alice. No fixture shows that
-the contract premises hold, or that an extracted step returns a view.
+constant MAC interfaces, that a draw law and the Kyber bounds with `δ = 0` of that instance fail
+for a generator that does not terminate, and that the set-up experiment can return `true` only if
+both start steps returned a session on some bundle, Kyber key pair and view of Alice. No fixture
+shows that the contract premises hold, or that an extracted step returns a view.
 -/
 
 open Protocols.PQXDH Protocols.Realization

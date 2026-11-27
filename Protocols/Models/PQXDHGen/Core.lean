@@ -214,7 +214,8 @@ structure Ops (t : Types) where
   badSignature : t.Err
   /-- The error for a base key that is not canonical. -/
   badBase : t.Err
-  /-- The error that Bob's step raises when `preKyber` is `true` on the message version. -/
+  /-- The error that Bob's step raises when it reaches the test `preKyber` and the test is `true`
+  on the message version. -/
   oldVersion : t.Err
   /-- The error for a message without the ID of a Kyber prekey. -/
   missingKyberId : t.Err
