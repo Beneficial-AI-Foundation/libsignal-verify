@@ -44,12 +44,15 @@ closure, and `lake build` fails when one changes. The checks are in:
   `session_core.rs`, among them `start_initiator_session_eq` and `start_responder_session_eq`;
 - `ProtocolsTest/PQXDH/FaultFixtures.lean`: the three fault fixtures `alwaysPanic_fails`,
   `alwaysError_fails` and `alwaysDiverge_fails`. The file has no summary, and its checks are at its end;
-- `ProtocolsTest/PQXDH/CallerFaultFixtures.lean`: the fault fixtures of the callers' steps, the
-  fixtures on the exact errors of the two steps, `setup_neverAgrees_zero` and `rngTotal_witness`.
-  The file has no summary, and its checks are at its end;
-- `ProtocolsTest/Models/PQXDHGen/Fixtures.lean`: the fixtures of the model with fallible primitives
-  and of the lift of `Protocols/Realization/FaultRefinement.lean`. The file has no summary, and its
-  checks are at its end;
+- `ProtocolsTest/PQXDH/CallerFaultFixtures.lean`: every theorem of the file that is not private,
+  among them the fault fixtures of the callers' steps and of the set-up, the fixtures on the exact
+  errors of the two steps, `rngTotal_witness`, and the fixtures of the step statements, of the
+  code's instance and of the set-up; and the four definitions `unitCore`, `constantMac`,
+  `fixturePQ` and `drawFaultParams`. The file has no summary, and its checks are at its end;
+- `ProtocolsTest/Models/PQXDHGen/Fixtures.lean`: every theorem of the file that is not private, the
+  fixtures of the model with fallible primitives and of the lift of
+  `Protocols/Realization/FaultRefinement.lean`. The file has no summary, and its checks are at its
+  end;
 - `ProtocolsTest/ToVCVio/CryptoFoundations/AEADAxioms.lean`: the twelve lemmas listed under "AEAD lemmas"
   below.
 

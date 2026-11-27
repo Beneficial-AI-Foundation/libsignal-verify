@@ -819,9 +819,17 @@ proofs of the caller statements".
 - The two `key_length` axioms enter the closures only as the field of the `KeyKind` instances
   (`rust/Libsignal/Translated/Protocol/Funs.lean`). On the PQXDH paths the instance is passed to
   `KeyMaterial`'s `deref`, which ignores it and returns the key bytes. No PQXDH path calls `key_length`.
-- The two `NonZero` axioms are opaque types from Rust's `core`. They enter because variants of
-  `SignalProtocolError` carry a `ProtocolAddress`, whose `DeviceId` holds a `NonZero<u8>`. An axiom of
-  type `Type` claims only that a type exists.
+- The two `NonZero` axioms are types from Rust's `core` that have no Lean body:
+  `rust/Libsignal/Translated/Core/TypesExternal.lean` declares them as axioms, `NonZeroU8Inner` of
+  type `Type` and `NonZero` as a type with two type arguments. That file also declares a third such
+  type, `core.num.niche_types.NonZeroU64Inner`, which no Lean file under `Protocols/` or
+  `ProtocolsTest/` names. The `DeviceId` of a `ProtocolAddress` holds a value of
+  `core.num.nonzero.NonZero Std.U8 core.num.niche_types.NonZeroU8Inner`, and the function that
+  builds such a value, `core.num.nonzero.NonZero.new`, is an outside function without a body too
+  (`rust/Libsignal/Translated/Core/FunsExternal.lean`). So Lean has no concrete device id or
+  address. Variants of `SignalProtocolError` carry an address, and the statements of the callers'
+  steps take addresses as inputs and quantify over them. An axiom that declares a type claims only
+  that the type exists.
 
 ## 10. `ClampIntegerContract`
 

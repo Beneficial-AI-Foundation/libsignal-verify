@@ -43,16 +43,18 @@ branch on which an extracted step returns a view. `callerRun_refines_content` sh
 conclusion of `callerRun_refines` forces on a pair of views that the code's run returns; it takes
 that conclusion as a premise.
 
-`code_derive_distinguishes_macs` shows that the conclusion of `code_derive_spec` does not hold for
-two MAC interfaces at once, so that its HKDF premise does work. `drawFaultParams` is a parameter
-record whose generator never terminates when Alice's key generation reads it. On it a draw law of
-`code_laws` fails, and both Kyber bounds with `δ = 0` of `code_same_delta` fail
-(`draw_fault_breaks_validity`, `draw_fault_breaks_both_delta_bounds`).
+`code_derive_distinguishes_macs` shows that the conclusion of `code_derive_spec` fails for at least
+one of the two constant MAC interfaces `constantMac 0` and `constantMac 1`, so that its HKDF
+premise does work. `drawFaultParams` is a parameter record whose generator never terminates when
+Alice's key generation reads it. On it a draw law of `code_laws` fails, and both Kyber bounds with
+`δ = 0` of `code_same_delta` fail (`draw_fault_breaks_validity`,
+`draw_fault_breaks_both_delta_bounds`).
 
-`sessionSetupExp_sound` shows that the set-up event of `sessionSetup_completion` holds only when
-both start steps returned a session on the values of one run, and `initialState_domain_inhabited`
-gives a parameter record that meets the premises that `InitialStateContract` puts on its input.
-No fixture shows that a contract on a function without a body holds.
+`sessionSetupExp_sound` shows that the experiment of `sessionSetup_completion` can return `true`
+only if both start steps returned a session on some bundle, Kyber key pair and view of Alice, and
+`initialState_domain_inhabited` gives a parameter record that meets the premises that
+`InitialStateContract` puts on its input. No fixture shows that a contract on a function without a
+body holds.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -655,7 +657,7 @@ theorem initialState_domain_inhabited :
     exact h64
 
 /-- If the honest run of the callers followed by `finish` can return `some v`, then `finish` can
-return it on some bundle, Kyber key pair and views of the run. -/
+return it on some bundle, Kyber key pair and pair of views. -/
 private theorem callerRunWith_some (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand)
     (c : CallerInputs) {α : Type}
     (finish : state.bundle.PreKeyBundle → PQKeyPair → AliceView Rand → BobView →
@@ -684,11 +686,10 @@ private theorem callerRunWith_some (P : Params Rand Msg C IdC IdK) (E : EntryPoi
   | none => simp at h
   | some b => exact ⟨_, _, a, b, h⟩
 
-/-- If the set-up experiment can return `true`, then on one bundle, Kyber key pair and view of
-Alice, the start of the initiator returned a session and the start of the responder, on the
-message of that run, returned a session. So the event of `sessionSetup_completion` needs both
-start steps, and an experiment that left them out would not have it. This does not show that the
-experiment can return `true`. -/
+/-- If the set-up experiment can return `true`, then there are a bundle, a Kyber key pair and a
+view of Alice on which the start of the initiator returned a session and the start of the
+responder, on the honest message built from these values, returned a session. This does not show
+that the experiment can return `true`. -/
 theorem sessionSetupExp_sound (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand)
     (c : CallerInputs) (h : true ∈ support (sessionSetupExp P E c)) :
     ∃ (B : state.bundle.PreKeyBundle) (pq : PQKeyPair) (a : AliceView Rand) (sa : _) (s : Rand)

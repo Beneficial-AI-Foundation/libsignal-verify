@@ -204,7 +204,9 @@ structure Ops (t : Types) where
   reuse : Wire t → t.Record → Ans t Bool × t.Record
   /-- The fresh session record. -/
   fresh : t.Record
-  /-- Whether a message version is older than the Kyber version. -/
+  /-- A test on a message version. Bob's step stops with the error `oldVersion` when it reaches
+  this test and the test is `true`. The code's instance tests equality with one constant, the
+  message version of the protocol before Kyber. -/
   preKyber : t.Ver → Bool
   /-- The error for an untrusted identity at an address. -/
   untrusted : t.Addr → t.Err
@@ -212,7 +214,7 @@ structure Ops (t : Types) where
   badSignature : t.Err
   /-- The error for a base key that is not canonical. -/
   badBase : t.Err
-  /-- The error for a message version older than the Kyber version. -/
+  /-- The error that Bob's step raises when `preKyber` is `true` on the message version. -/
   oldVersion : t.Err
   /-- The error for a message without the ID of a Kyber prekey. -/
   missingKyberId : t.Err
