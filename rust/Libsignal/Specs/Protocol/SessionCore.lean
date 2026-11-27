@@ -6,12 +6,17 @@ Authors: Alessandro D'Angelo
 import Libsignal.Proofs.Protocol.SessionCore.RejectPreKyberVersion
 import Libsignal.Proofs.Protocol.SessionCore.RequiredKyberPreKeyId
 import Libsignal.Proofs.Protocol.SessionCore.SetUnacknowledgedPrekeyIds
+import Libsignal.Proofs.Protocol.SessionCore.StartInitiatorSession
+import Libsignal.Proofs.Protocol.SessionCore.StartResponderSession
 
 /-!
 # Spec summary: `rust/protocol/src/session_core.rs`
 
 This file freezes the specifications of the items of `rust/protocol/src/session_core.rs`. Each
 theorem is restated with `recall` and has a `#guard_msgs` check on the axioms it depends on.
+
+The proofs of `start_initiator_session_eq` and `start_responder_session_eq` are deferred, so the
+closure of each carries the stub marker.
 -/
 
 /-! ## `set_unacknowledged_prekey_ids` -/
@@ -158,3 +163,139 @@ info: 'libsignal_protocol.session_core.required_kyber_pre_key_id_none' depends o
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.session_core.required_kyber_pre_key_id_none
+
+/-! ## `start_initiator_session` -/
+
+open Aeneas Aeneas.Std Result libsignal_protocol libsignal_protocol.session_core in
+recall libsignal_protocol.session_core.start_initiator_session_eq {R : Type _}
+    (rng : rand_1.rng.Rng R) (crng : rand_core_1.CryptoRng R)
+    (local_address remote_address : libsignal_core.address.ProtocolAddress)
+    (their_identity_key : identity_key.IdentityKey)
+    (our_identity_key_pair : identity_key.IdentityKeyPair)
+    (our_base_key_pair : libsignal_core.curve.KeyPair)
+    (their_signed_prekey : libsignal_core.curve.PublicKey)
+    (their_kyber_prekey : kem.Key kem.Public) (bundle : state.bundle.PreKeyBundle) (csprng : R) :
+    start_initiator_session rng crng local_address remote_address their_identity_key
+        our_identity_key_pair our_base_key_pair their_signed_prekey their_kyber_prekey bundle
+        csprng =
+      (do
+        let b ← identity_key.IdentityKey.is_same_account our_identity_key_pair.identity_key
+          local_address their_identity_key remote_address
+        let parameters : pqxdh.InitiatorParameters :=
+          { our_identity_key_pair := our_identity_key_pair
+            our_ephemeral_key_pair := our_base_key_pair
+            their_identity_key := their_identity_key
+            their_signed_pre_key := their_signed_prekey
+            their_one_time_pre_key := bundle.pre_key_public
+            their_ratchet_key := their_signed_prekey
+            their_kyber_pre_key := their_kyber_prekey
+            self_session := b }
+        let (res, csprng1) ← pqxdh.pqxdh_initiate rng crng parameters csprng
+        match res with
+        | .Ok agreement =>
+          ratchet.initialize_initiator_session rng crng parameters agreement.keys.root_key
+            agreement.keys.chain_key agreement.keys.pqr_key agreement.kyber_ciphertext csprng1
+        | .Err e => .ok (.Err e, csprng1))
+
+/--
+info: 'libsignal_protocol.session_core.start_initiator_session_eq' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ spqr.initial_state,
+ alloc.fmt.format,
+ core.hint.must_use,
+ curve.PrivateKey.calculate_agreement,
+ curve25519_dalek.scalar.clamp_integer,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ alloc.vec.Vec.remove,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ spqr.Error.Insts.CoreFmtDisplay.fmt,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from,
+ core.num.error.TryFromIntError.Insts.CoreFmtDebug.fmt]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.session_core.start_initiator_session_eq
+
+/-! ## `start_responder_session` -/
+
+open Aeneas Aeneas.Std Result libsignal_protocol libsignal_protocol.session_core in
+recall libsignal_protocol.session_core.start_responder_session_eq
+    (message : protocol.PreKeySignalMessage)
+    (remote_address local_address : libsignal_core.address.ProtocolAddress)
+    (our_identity_key_pair : identity_key.IdentityKeyPair)
+    (our_signed_pre_key_pair : libsignal_core.curve.KeyPair)
+    (our_one_time_pre_key_pair : Option libsignal_core.curve.KeyPair)
+    (our_kyber_pre_key_pair : kem.KeyPair) (kyber_ciphertext : Slice Std.U8) :
+    start_responder_session message remote_address local_address our_identity_key_pair
+        our_signed_pre_key_pair our_one_time_pre_key_pair our_kyber_pre_key_pair kyber_ciphertext =
+      (do
+        let b ← identity_key.IdentityKey.is_same_account our_identity_key_pair.identity_key
+          local_address message.identity_key remote_address
+        let parameters : pqxdh.RecipientParameters :=
+          { our_identity_key_pair := our_identity_key_pair
+            our_signed_pre_key_pair := our_signed_pre_key_pair
+            our_one_time_pre_key_pair := our_one_time_pre_key_pair
+            our_kyber_pre_key_pair := our_kyber_pre_key_pair
+            their_identity_key := message.identity_key
+            their_ephemeral_key := message.base_key
+            their_kyber_ciphertext := kyber_ciphertext
+            self_session := b }
+        let res ← pqxdh.pqxdh_accept parameters
+        match res with
+        | .Ok keys =>
+          ratchet.initialize_recipient_session parameters our_signed_pre_key_pair keys.root_key
+            keys.chain_key keys.pqr_key
+        | .Err e => .ok (.Err e))
+
+/--
+info: 'libsignal_protocol.session_core.start_responder_session_eq' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ spqr.initial_state,
+ alloc.fmt.format,
+ core.hint.must_use,
+ curve.PrivateKey.calculate_agreement,
+ curve.PublicKey.is_torsion_free,
+ uuid.error.Error,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
+ spqr.Error.Insts.CoreFmtDisplay.fmt,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ core.num.error.TryFromIntError.Insts.CoreFmtDebug.fmt]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.session_core.start_responder_session_eq

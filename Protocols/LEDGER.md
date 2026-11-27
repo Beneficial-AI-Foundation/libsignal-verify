@@ -7,13 +7,13 @@ the admission counts of the State table. The command is at the end.
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-11-26 |
+| Date | 2026-11-27 |
 | Lean | v4.35.0 |
 | Mathlib | 56a00585 (v4.35.0) |
 | VCVio | 88efe971 |
 | Aeneas | nightly-2026.11.03-ab34bd2 |
 | curve25519-dalek fork | 19c37220 |
-| `sorry` or `sorryAx` under `Protocols/` | 7 |
+| `sorry` or `sorryAx` under `Protocols/` | 28 |
 | `sorry` or `sorryAx` under `ProtocolsTest/` | 0 |
 | `axiom`, `native_decide`, `set_option` under `Protocols/` and `ProtocolsTest/` | 0 |
 
@@ -24,26 +24,41 @@ closure, and `lake build` fails when one changes. The checks are in:
 
 - `Protocols/Specs/Models/PQXDH.lean`: the six endpoint theorems of the abstract model and its
   security hops;
+- `Protocols/Specs/Models/PQXDHGen.lean`: the two correctness theorems of the model with fallible
+  primitives, `honest_completion` and `honest_joint`;
 - `Protocols/Specs/PQXDH.lean`: the equality in law of `KeyPair::generate` on `P.coins` with
   `readClampDerive`, the contracts on curve25519-dalek and x25519-dalek and the proof of
   `GenerateTotal` from them, the key-derivation mirror, the branch equations of the two entry points, the
   lemmas of one honest run, the two wrapper agreement lemmas, the statements of the Full
-  realization and the four facts about X25519 and clamping of `Protocols/PQXDH/X25519.lean`;
+  realization and the four facts about X25519 and clamping of `Protocols/PQXDH/X25519.lean`, the
+  statements of the callers' steps and of the session set-up with their four lift theorems
+  (`Protocols.Realization.refines_step`, `refines_draw`, `refines_bind` and `refines_event`), and
+  `InitialStateContract`;
 - `rust/Libsignal/Specs/Core/Curve.lean`: the serialization of a curve25519 public key, the equation
   on `PrivateKey::public_key`, and the equation on `KeyPair::generate` with its right-hand side
   `readClampDerive`;
 - `rust/Libsignal/Specs/Protocol/Kem.lean`: the serialization of a Kyber key and the serialization
   and deserialization of a Kyber ciphertext;
 - `rust/Libsignal/Specs/Protocol/Pqxdh.lean`: the extracted `pqxdh_initiate` and `pqxdh_accept`;
+- `rust/Libsignal/Specs/Protocol/SessionCore.lean`: the specifications of the items of
+  `session_core.rs`, among them `start_initiator_session_eq` and `start_responder_session_eq`;
 - `ProtocolsTest/PQXDH/FaultFixtures.lean`: the three fault fixtures `alwaysPanic_fails`,
   `alwaysError_fails` and `alwaysDiverge_fails`. The file has no summary, and its checks are at its end;
+- `ProtocolsTest/PQXDH/CallerFaultFixtures.lean`: the fault fixtures of the callers' steps, the
+  fixtures on the exact errors of the two steps, `setup_neverAgrees_zero` and `rngTotal_witness`.
+  The file has no summary, and its checks are at its end;
+- `ProtocolsTest/Models/PQXDHGen/Fixtures.lean`: the fixtures of the model with fallible primitives
+  and of the lift of `Protocols/Realization/FaultRefinement.lean`. The file has no summary, and its
+  checks are at its end;
 - `ProtocolsTest/ToVCVio/CryptoFoundations/AEADAxioms.lean`: the twelve lemmas listed under "AEAD lemmas"
   below.
 
 The `sorryAx` in the closures of the two security theorems of the abstract model comes from the four
 admitted hops below, which are the only admitted declarations these theorems depend on. The four AEAD
 lemmas that their imports reach are proved; see "AEAD lemmas" below. The `sorryAx` in the closures of the
-Full realization statements comes from the stubs under "Security placeholders".
+Full realization statements comes from the stubs under "Security placeholders". The `sorryAx` in the
+closures of the statements under "Deferred proofs of the caller statements" comes from the deferred
+proof of each statement. No fixture has `sorryAx` in its closure.
 
 ## AEAD lemmas
 
@@ -105,6 +120,29 @@ Until the restatement, these statements differ from production in three ways.
   relates the two.
 - `PartialContracts` has no fault-or-value form of `generate`.
 
+## Deferred proofs of the caller statements
+
+These statements are the model with fallible primitives and its honest correctness, the lift of a
+computation of extracted code that may fault to a model, the instance of the model on the extracted
+code, the refinement of the model by the steps of the two callers, and the session set-up that
+follows the handshake. The statement of each is final, and its proof is deferred: the file has one
+`sorry` for it, and its closure contains `sorryAx`. The 21 statements under `Protocols/` are counted
+in the State table. The two equations under `rust/Libsignal/Proofs/` are deferred too. The script does
+not count them, because it reads only `Protocols/` and `ProtocolsTest/`.
+
+| Statements | File | Content |
+| --- | --- | --- |
+| `honest_completion`, `honest_joint` | `Protocols/Models/PQXDHGen/Honest.lean` | the honest run of the model returns both views with probability `1`, and the two views hold the same keys with probability at least `1 - δ` |
+| `refines_step`, `refines_draw`, `refines_bind`, `refines_event` | `Protocols/Realization/FaultRefinement.lean` | refinement of a model by code that may fault: a deterministic step, a shared draw, bind, and the transfer of the probability of an event, with the fault term in the second inequality |
+| `callerSteps_joint_ok` | `Protocols/PQXDH/CallerSteps.lean` | one honest run of the callers' steps returns both views, and the joint key records are equal when decapsulation returns the encapsulated secret |
+| `code_laws`, `code_derive_spec`, `code_same_delta` | `Protocols/PQXDH/CallerModel.lean` | the extracted code meets the laws of the model, its key derivation is `kdfSpec`, and it meets the Kyber law of the model with the same `δ` |
+| `aliceStep_refines`, `aliceStep_refines_law`, `bobStep_refines`, `callerRun_refines`, `callerRun_noFault`, `callerCompletion_extracted`, `callerJointKeyAgreement_extracted` | `Protocols/PQXDH/CallerRefinement.lean` | the two steps refine the model's steps on every input, the honest run refines the model's honest run and does not fault, and the two statements over the honest draws |
+| `callerSteps_setup_eq`, `callerSteps_setup_eq_all`, `createChain_returns`, `sessionSetup_completion` | `Protocols/PQXDH/SessionSetup.lean` | the two start steps are the Double Ratchet set-up on the keys of the entry points, `RootKey::create_chain` returns, and the set-up completes with probability `1` under `InitialStateContract` |
+| `start_initiator_session_eq`, `start_responder_session_eq` | `rust/Libsignal/Proofs/Protocol/SessionCore/StartInitiatorSession.lean`, `StartResponderSession.lean` | the extracted `start_initiator_session` and `start_responder_session` as the account check, the entry point on the parameter record and the Double Ratchet set-up on its result; not counted by the script |
+
+The statements of the callers' steps take their hypotheses on the extracted code from the contracts
+below. `sessionSetup_completion` also takes `InitialStateContract`.
+
 ## Temporary stubs
 
 None remain. The two wrapper agreement statements, `Protocols.PQXDH.wrapperAgreement_uakeInitiator`
@@ -130,6 +168,7 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 | `GenerateTotal` | contract | Core's `KeyPair::generate`, the call that draws Alice's ephemeral key in `initiate`: on a state in the domain of a total generator it returns a valid pair and a state in the domain. Only the total form exists; `PartialContracts` has no fault-or-value form. `generate` is extracted with its body; the outside items that it calls have no body. Proved from `ClampIntegerContract` and `X25519SecretContract` (`generateTotal_of_contracts`), using its premise `RngTotal` of the `CryptoRng` view; the statements that take it still take it as a hypothesis | `ClampIntegerContract` and `X25519SecretContract` |
 | `ClampIntegerContract` | contract | curve25519-dalek's `clamp_integer`, which `KeyPair::generate` and `PrivateKey::public_key` call: it returns on every 32-byte array, and returns its own output unchanged | curve25519-dalek-fork (`clamp_integer_spec`), with clamp idempotence on numbers and the link from our constant to the fork's function |
 | `X25519SecretContract` | contract | x25519-dalek's `StaticSecret` returns the bytes it was built from, and `PublicKey::from(&StaticSecret)` and `PublicKey::as_bytes` return | an extraction or a verification of x25519-dalek, which the curve25519-dalek fork does not translate to Lean |
+| `InitialStateContract` | proposed assumption | `spqr::initial_state`, which has no body in the extraction and which both set-up calls reach: for every parameter record of version `V1` whose authentication key has at most `Usize.max − 32` bytes, the call returns, and its result is an `Ok`. An outer return with an inner `Err` does not satisfy it. It is a hypothesis of `sessionSetup_completion`, defined in `Protocols/PQXDH/SessionSetup.lean`, and no axiom states it | SPQR-verify's theorem `initial_state_spec_v1` (#102), with the source, types and toolchain of the extraction matched to it |
 | `KyberBridge` | contract | extracted Kyber calls fault or return the outputs of an abstract KEM `K` | a model of libcrux |
 | `KyberDeltaCorrect` | contract | correctness error of the extracted Kyber operations at most `δ`, with encapsulation on a state from `P.coins` (core statement) | published Kyber analysis with a model of libcrux |
 | `KyberDeltaCorrectAfterGenerate` | contract | the same bound with encapsulation on the state that Alice's `generate` returns, as in the wrapper; faults of `generate` count as failures; assumes no law of that state beyond the law of `P.coins` (wrapper statements) | published Kyber analysis with a model of libcrux |
@@ -155,6 +194,7 @@ an admission.
 | Original-key partnering, `originalKeyPartnering` | modelling choice | the experiment of both security theorems is `PartneredExp`: Alice's challenge session and a session of Bob are partners when both accepted with the same associated data and the same key material `km`, the input of `P.kdf`, which each session context stores; an authentication partner must have accepted no later than Alice; the key identifiers, the signatures and the bytes of an unsigned one-time pre-key are not authenticated | the same relation as the Full realization's `fullPartnering`, which takes `km` from the entry-point call |
 | `hkemCorrect` in the PQ hops 5 and 6 | idealization | perfect correctness of the abstract KEM, false for production Kyber, which decapsulates wrongly with a small probability; no theorem instantiates these hops at production Kyber | assumed |
 | Full EC key generation and abstract-generator relation | open bridge obligation | the abstract model draws identity, signed and one-time keys with `dhKeygen`, a uniform exponent; the Full realization draws with `P.ecKeygen`, whose law, public/private relation (`ECKeyPairValid`), clamping and generator assumption are separate. No correctness statement uses the law of a curve25519 key: they use only `ECKeyPairValid` on the support of `P.ecKeygen` and, in the `wrapperAgreement_*` statements, where Core's `generate` draws Alice's ephemeral key, the contract `GenerateTotal`. So for the correctness statements (#72) the difference is a modelling choice. The restated security statements of the Full realization (#84) will state their premises on the law of the key pair that Core's `generate` gives on 32 uniform bytes, so that the experiment and the premises draw keys with the same law. These premises are then assumptions on X25519 with its own key generation. The relation between these premises and the uniform exponent of the abstract model is a separate proof, which the bridge of #84 must give | open: the bridge of #84; no statement transfers results on the uniform exponent to production |
+| Retry of Alice's draw in the model with fallible primitives | modelling choice | `uakeInitiator` of `Protocols/Models/PQXDHGen/UAKE.lean` draws Alice's base key pair and her Kyber encapsulation with `Ops.aliceDraw` on each attempt that passes the three checks of Bob's bundle, so a retry draws again. The hand-written Full party reuses its initial generator state after a rejection (see "Security placeholders"). `AliceDrawSplits` says that the draw is the product of a law of the base key pair and a law of the encapsulation. It is defined, and the fixtures `correlated_ne_product` and `product_splits` exercise it. No hypothesis of the caller statements takes it. The body of `ChainParams::default` is extracted, so it adds no contract. The hypotheses that the account check returns and the contracts on the primitives keep the standing recorded above | stated; the reuse of the Full party is recorded under "Security placeholders" |
 
 ## How to check
 

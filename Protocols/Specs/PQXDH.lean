@@ -3,10 +3,12 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
+import Protocols.PQXDH.CallerRefinement
 import Protocols.PQXDH.Correctness
 import Protocols.PQXDH.Kdf
 import Protocols.PQXDH.KeyGen
 import Protocols.PQXDH.Security
+import Protocols.PQXDH.SessionSetup
 import Protocols.PQXDH.X25519
 import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.DistAdvantage
 
@@ -21,12 +23,14 @@ together with the definitions they mention, without reading the proofs.
 
 The dependencies of a statement are the opaque leaves of the extracted code that its definitions
 mention (for example `curve.PrivateKey.calculate_agreement`), and the stub marker when the proof, or
-a proof it uses, is a stub. In this file only the security statements and `fullExp_noLostMass` carry
+a proof it uses, is a stub. In this file the security statements and `fullExp_noLostMass` carry
 the marker, and their corollaries inherit it. `Protocols/LEDGER.md` lists these security
-placeholders apart from the admitted hops of the abstract model.
+placeholders apart from the admitted hops of the abstract model. The statements of the section on
+the callers' steps and the session set-up carry the marker too, because their proofs are deferred.
 
 The fault fixtures, which show that the correctness statements are not vacuous, are in
-`ProtocolsTest/PQXDH/FaultFixtures.lean` and carry their own dependency checks.
+`ProtocolsTest/PQXDH/FaultFixtures.lean` and `ProtocolsTest/PQXDH/CallerFaultFixtures.lean`, and
+carry their own dependency checks.
 -/
 
 open Protocols.PQXDH Protocols.Realization
@@ -2270,6 +2274,1176 @@ info: 'Protocols.PQXDH.clamp_clamp' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.clamp_clamp
+
+/-! ## The callers' steps and the session set-up
+
+The one-run statement on the steps of the two callers (`callerSteps_joint_ok`), the extracted code
+as an instance of the model with fallible primitives (`code_laws`, `code_derive_spec`,
+`code_same_delta`), the lift that relates a computation of extracted code that may fault to a
+model (`refines_step`, `refines_draw`, `refines_bind`, `refines_event`), the refinement of the
+model's steps and honest run by the code's (`aliceStep_refines` to
+`callerJointKeyAgreement_extracted`), and the session set-up that follows the handshake
+(`callerSteps_setup_eq` to `sessionSetup_completion`). `InitialStateContract` is the assumption on
+`spqr::initial_state` that `sessionSetup_completion` takes as a hypothesis. The proofs of these
+theorems are deferred, so each closure carries the stub marker. -/
+
+section CallerSteps
+
+open OracleSpec OracleComp
+open Aeneas Aeneas.Std
+open libsignal_protocol
+open scoped ENNReal
+
+recall Protocols.PQXDH.callerSteps_joint_ok
+    {Rand : Type} (hC : CoreContracts) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand) (Dom : Rand → Prop)
+    (hRng : RngTotal crng.RngCoreInst Dom) (hSigRng : RngTotal rng.rand_core_1RngCoreInst Dom)
+    (c : CallerInputs) (pqpkB : PQKeyPair) (σ₁ σ₂ : Slice U8) (R : Rand)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hpq : PQKeyPairShape pqpkB)
+    (hσ₁ : ∃ (s : Slice U8) (r r' : Rand),
+      libsignal_core.curve.PublicKey.serialize c.spkB.public_key = .ok s ∧
+        curve.PrivateKey.calculate_signature crng rng c.ikB.private_key s r = .ok (.Ok σ₁, r'))
+    (hσ₂ : ∃ (s : Slice U8) (r r' : Rand),
+      kem.Key.serialize kem.Public.Insts.Libsignal_protocolKemKeyKind pqpkB.public_key = .ok s ∧
+        curve.PrivateKey.calculate_signature crng rng c.ikB.private_key s r = .ok (.Ok σ₂, r'))
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION) (hR : Dom R)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b) :
+    ∃ (a : AliceView Rand) (fresh : state.session.SessionRecord) (b : BobView)
+      (ss ss' : Slice U8),
+      aliceSteps EntryPoints.extracted rng crng c.addrA c.addrB (.Ok true)
+          (.Ok (identityKeyPairOf c.ikA)) (.Ok none) (honestBundle c pqpkB σ₁ σ₂) R =
+        .ok (some a) ∧
+      curve.KeyPair.generate rng crng R = .ok (a.ekA, a.r₁) ∧
+      kem.KeyPublic.encapsulate crng pqpkB.public_key a.r₁ =
+        .ok (.Ok (ss, a.agreement.kyber_ciphertext), a.r') ∧
+      kem.KeySecret.decapsulate pqpkB.secret_key a.agreement.kyber_ciphertext = .ok (.Ok ss') ∧
+      state.session.SessionRecord.new_fresh = .ok fresh ∧
+      bobSteps (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB (.Ok true)
+          (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB)
+          (honestMessage c (honestBundle c pqpkB σ₁ σ₂) a.ekA a.agreement.kyber_ciphertext)
+          fresh = .ok (some b) ∧
+      b.keys.chain_key.index = 0#u32 ∧
+      (ss' = ss →
+        JointKeys.ofHandshakeKeys a.agreement.keys = JointKeys.ofHandshakeKeys b.keys)
+
+/--
+info: 'Protocols.PQXDH.callerSteps_joint_ok' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_agreement,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.slice.Slice.split_first,
+ core.slice.Slice.split_first_chunk,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.callerSteps_joint_ok
+
+recall Protocols.PQXDH.code_laws
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r) :
+    let o := codeOps P
+    Protocols.Models.PQXDHGen.PqKeysShape o (fun k => PQKeyPairShape ⟨k.1, k.2⟩) ∧
+    Protocols.Models.PQXDHGen.AliceDrawValid o (fun k => ECKeyPairValid ⟨k.1, k.2⟩)
+      (fun k => PQKeyPairShape ⟨k.1, k.2⟩) (fun s => s.length = 32)
+      (fun ct => ∃ raw : Slice U8, raw.length = 1568 ∧ ct.val = 8#u8 :: raw.val) ∧
+    Protocols.Models.PQXDHGen.SignValid o (fun k => ECKeyPairValid ⟨k.1, k.2⟩) ∧
+    Protocols.Models.PQXDHGen.AgreeLaw o (fun k => ECKeyPairValid ⟨k.1, k.2⟩)
+      (fun s => s.length = 32) ∧
+    Protocols.Models.PQXDHGen.CanonicalLaw o (fun k => ECKeyPairValid ⟨k.1, k.2⟩) ∧
+    Protocols.Models.PQXDHGen.DecapsLaw o (fun k => PQKeyPairShape ⟨k.1, k.2⟩)
+      (fun ct => ∃ raw : Slice U8, raw.length = 1568 ∧ ct.val = 8#u8 :: raw.val)
+      (fun s => s.length = 32) ∧
+    Protocols.Models.PQXDHGen.DeriveReturns o (fun s => s.length = 32) ∧
+    Protocols.Models.PQXDHGen.FreshLaw o
+
+/--
+info: 'Protocols.PQXDH.code_laws' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_agreement,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.slice.Slice.split_first,
+ core.slice.Slice.split_first_chunk,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.code_laws
+
+recall Protocols.PQXDH.code_derive_spec
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (H : crypto.HmacSha256)
+    (hH : crypto.HkdfSha256Contract H) :
+    Protocols.Models.PQXDHGen.DeriveSpec (codeOps P) (κ := Key)
+      (fun k => Aeneas.Std.Array.to_slice k) (kdfSpec H)
+
+/--
+info: 'Protocols.PQXDH.code_derive_spec' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_agreement,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.slice.Slice.split_first,
+ core.slice.Slice.split_first_chunk,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.code_derive_spec
+
+recall Protocols.PQXDH.code_same_delta
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (δ : ℝ≥0∞)
+    (hδ : KyberDeltaCorrectAfterGenerate P δ) :
+    Protocols.Models.PQXDHGen.KemLaw (codeOps P) δ
+
+/--
+info: 'Protocols.PQXDH.code_same_delta' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_agreement,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.slice.Slice.split_first,
+ core.slice.Slice.split_first_chunk,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.code_same_delta
+
+recall Protocols.Realization.refines_step {α β : Type} (x : Result α) (R : α → β → Prop) (b : β)
+    (h : FaultsOr x R b) : Refines (liftResult x) R (pure b)
+
+/--
+info: 'Protocols.Realization.refines_step' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Realization.refines_step
+
+recall Protocols.Realization.refines_draw {α β : Type} (x : ProbComp α) (f : α → β) :
+    Refines (liftM x) (fun a b => b = f a) (f <$> x)
+
+/--
+info: 'Protocols.Realization.refines_draw' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Realization.refines_draw
+
+recall Protocols.Realization.refines_bind {α β γ η : Type} (x : RustOracleComp unifSpec α)
+    (R : α → β → Prop) (y : ProbComp β) (k : α → RustOracleComp unifSpec γ) (S : γ → η → Prop)
+    (l : β → ProbComp η) (hx : Refines x R y)
+    (hk : ∀ a b, R a b → Refines (k a) S (l b)) :
+    Refines (x >>= k) S (y >>= l)
+
+/--
+info: 'Protocols.Realization.refines_bind' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Realization.refines_bind
+
+recall Protocols.Realization.refines_event {α β : Type} (x : RustOracleComp unifSpec α)
+    (R : α → β → Prop) (y : ProbComp β) (h : Refines x R y) (p : α → Prop) (q : β → Prop)
+    (hpq : ∀ a b, R a b → (p a ↔ q b)) :
+    letI : MeasurableSpace α := ⊤
+    (Pr{let a ← x}[p a] ≤ Pr{let b ← y}[q b]) ∧
+    (Pr{let b ← y}[q b] ≤ Pr{let a ← x}[p a] + rustRuntime.prFail x)
+
+/--
+info: 'Protocols.Realization.refines_event' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Realization.refines_event
+
+recall Protocols.PQXDH.aliceStep_refines
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK)
+    (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+    (ikpA : Answer IdKeyPair) (stored : Answer (Option state.session.SessionRecord))
+    (B : state.bundle.PreKeyBundle) (R : Rand) :
+    let x := aliceStep EntryPoints.extracted P.rngInst P.cryptoRngInst
+      addrA addrB trusted ikpA stored B R
+    let pk := B.kyber_pre_key.public_key
+    let z := codeAliceDraw P pk R
+    FaultsOr x (ExitRel aliceRep (stateAt P pk R))
+      (Protocols.Models.PQXDHGen.aliceStep (codeOps P) addrA addrB (answerExcept trusted)
+        ((answerExcept ikpA).map idRep) (answerExcept stored) (bundleRep B) z.1 z.2) ∧
+    ∀ a s, x = .ok (.ok a, s) →
+      a.ekA = a.params.our_ephemeral_key_pair ∧
+      a.r₁ = stateAt P pk R .generated ∧ a.r' = s
+
+/--
+info: 'Protocols.PQXDH.aliceStep_refines' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_agreement,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.slice.Slice.split_first,
+ core.slice.Slice.split_first_chunk,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.aliceStep_refines
+
+recall Protocols.PQXDH.aliceStep_refines_law
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK)
+    (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+    (ikpA : Answer IdKeyPair) (stored : Answer (Option state.session.SessionRecord))
+    (B : state.bundle.PreKeyBundle) :
+    Refines
+      (do
+        let r ← (liftM P.coins : RustOracleComp unifSpec Rand)
+        liftResult (aliceStep EntryPoints.extracted P.rngInst P.cryptoRngInst
+          addrA addrB trusted ikpA stored B r))
+      (fun v w => v.1.map aliceRep = w)
+      (Protocols.Models.PQXDHGen.aliceStepDraw (codeOps P) addrA addrB (answerExcept trusted)
+        ((answerExcept ikpA).map idRep) (answerExcept stored) (bundleRep B))
+
+/--
+info: 'Protocols.PQXDH.aliceStep_refines_law' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_agreement,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.slice.Slice.split_first,
+ core.slice.Slice.split_first_chunk,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.aliceStep_refines_law
+
+recall Protocols.PQXDH.bobStep_refines
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK)
+    (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+    (S : BobStores) (m : protocol.PreKeySignalMessage)
+    (record : state.session.SessionRecord) :
+    FaultsOr (bobStep (EntryPoints.extracted : EntryPoints Rand)
+        addrA addrB trusted S m record)
+      (fun v w => (v.1.map (Option.map bobRep), v.2) = w)
+      (Protocols.Models.PQXDHGen.bobStep (codeOps P) addrA addrB (answerExcept trusted)
+        (storesRep S) (wireRep m) record)
+
+/--
+info: 'Protocols.PQXDH.bobStep_refines' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_agreement,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.slice.Slice.split_first,
+ core.slice.Slice.split_first_chunk,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.bobStep_refines
+
+recall Protocols.PQXDH.callerRun_refines
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs) :
+    Refines (callerRun P EntryPoints.extracted c)
+      (fun v w => v.map (fun ab => (aliceRep ab.1, bobRep ab.2)) = w)
+      (Protocols.Models.PQXDHGen.honestRun (codeOps P) (inputsRep c))
+
+/--
+info: 'Protocols.PQXDH.callerRun_refines' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_agreement,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.slice.Slice.split_first,
+ core.slice.Slice.split_first_chunk,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.callerRun_refines
+
+recall Protocols.PQXDH.callerRun_noFault
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b) :
+    letI : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
+    rustRuntime.prFail (callerRun P EntryPoints.extracted c) = 0
+
+/--
+info: 'Protocols.PQXDH.callerRun_noFault' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_agreement,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.slice.Slice.split_first,
+ core.slice.Slice.split_first_chunk,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.callerRun_noFault
+
+recall Protocols.PQXDH.callerCompletion_extracted
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b) :
+    rustRuntime.evalDist (callerCompletionExp P EntryPoints.extracted c) {true} = 1
+
+/--
+info: 'Protocols.PQXDH.callerCompletion_extracted' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_agreement,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.slice.Slice.split_first,
+ core.slice.Slice.split_first_chunk,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.callerCompletion_extracted
+
+recall Protocols.PQXDH.callerJointKeyAgreement_extracted
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b)
+    (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
+    1 - δ ≤ rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c) {true}
+
+/--
+info: 'Protocols.PQXDH.callerJointKeyAgreement_extracted' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_agreement,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.slice.Slice.split_first,
+ core.slice.Slice.split_first_chunk,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.callerJointKeyAgreement_extracted
+
+recall Protocols.PQXDH.callerSteps_setup_eq
+    {Rand : Type} (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand)
+    (c : CallerInputs) (pqpkB : PQKeyPair) (σ₁ σ₂ : Slice U8) (R : Rand)
+    (a : AliceView Rand) (fresh : state.session.SessionRecord) (b : BobView)
+    (ha : aliceSteps EntryPoints.extracted rng crng c.addrA c.addrB (.Ok true)
+      (.Ok (identityKeyPairOf c.ikA)) (.Ok none) (honestBundle c pqpkB σ₁ σ₂) R = .ok (some a))
+    (hf : state.session.SessionRecord.new_fresh = .ok fresh)
+    (hb : bobSteps (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB (.Ok true)
+      (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB)
+      (honestMessage c (honestBundle c pqpkB σ₁ σ₂) a.ekA a.agreement.kyber_ciphertext)
+      fresh = .ok (some b)) :
+    session_core.start_initiator_session rng crng c.addrA c.addrB (identityKeyOf c.ikB)
+        (identityKeyPairOf c.ikA) a.ekA c.spkB.public_key pqpkB.public_key
+        (honestBundle c pqpkB σ₁ σ₂) a.r₁ =
+      ratchet.initialize_initiator_session rng crng a.params a.agreement.keys.root_key
+        a.agreement.keys.chain_key a.agreement.keys.pqr_key a.agreement.kyber_ciphertext a.r' ∧
+    session_core.start_responder_session
+        (honestMessage c (honestBundle c pqpkB σ₁ σ₂) a.ekA a.agreement.kyber_ciphertext)
+        c.addrA c.addrB (identityKeyPairOf c.ikB) c.spkB c.opkB pqpkB a.agreement.kyber_ciphertext =
+      ratchet.initialize_recipient_session b.params c.spkB b.keys.root_key b.keys.chain_key
+        b.keys.pqr_key
+
+/--
+info: 'Protocols.PQXDH.callerSteps_setup_eq' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ spqr.initial_state,
+ alloc.fmt.format,
+ core.hint.must_use,
+ curve.PrivateKey.calculate_agreement,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.slice.Slice.split_first,
+ core.slice.Slice.split_first_chunk,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ spqr.Error.Insts.CoreFmtDisplay.fmt,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from,
+ core.num.error.TryFromIntError.Insts.CoreFmtDebug.fmt]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.callerSteps_setup_eq
+
+recall Protocols.PQXDH.callerSteps_setup_eq_all
+    {Rand : Type} :
+    (∀ (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand)
+      (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+      (ikpA : Answer IdKeyPair) (stored : Answer (Option state.session.SessionRecord))
+      (B : state.bundle.PreKeyBundle) (R : Rand) (a : AliceView Rand) (s : Rand),
+      aliceStep EntryPoints.extracted rng crng addrA addrB trusted ikpA stored B R =
+        .ok (.ok a, s) →
+      ∃ ik, ikpA = .Ok ik ∧
+        session_core.start_initiator_session rng crng addrA addrB B.identity_key ik a.ekA
+            B.ec_signed_pre_key.public_key B.kyber_pre_key.public_key B a.r₁ =
+          ratchet.initialize_initiator_session rng crng a.params a.agreement.keys.root_key
+            a.agreement.keys.chain_key a.agreement.keys.pqr_key
+            a.agreement.kyber_ciphertext a.r') ∧
+    (∀ (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+      (S : BobStores) (m : protocol.PreKeySignalMessage)
+      (record : state.session.SessionRecord) (b : BobView) (rec' : state.session.SessionRecord),
+      bobStep (EntryPoints.extracted : EntryPoints Rand) addrA addrB trusted S m record =
+        .ok (.ok (some b), rec') →
+      ∃ ik sp op kp payload,
+        S.identityKeyPair = .Ok ik ∧ S.signedPreKey m.signed_pre_key_id = .Ok sp ∧
+        m.kyber_payload = some payload ∧ S.kyberPreKey payload.pre_key_id = .Ok kp ∧
+        m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) = .ok op ∧
+        session_core.start_responder_session m addrA addrB ik sp op kp payload.ciphertext =
+          ratchet.initialize_recipient_session b.params sp b.keys.root_key b.keys.chain_key
+            b.keys.pqr_key)
+
+/--
+info: 'Protocols.PQXDH.callerSteps_setup_eq_all' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ spqr.initial_state,
+ alloc.fmt.format,
+ core.hint.must_use,
+ curve.PrivateKey.calculate_agreement,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.slice.Slice.split_first,
+ core.slice.Slice.split_first_chunk,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ spqr.Error.Insts.CoreFmtDisplay.fmt,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from,
+ core.num.error.TryFromIntError.Insts.CoreFmtDebug.fmt]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.callerSteps_setup_eq_all
+
+recall Protocols.PQXDH.InitialStateContract : Prop :=
+  ∀ p : spqr.Params, p.version = .V1 → p.auth_key.length + 32 ≤ Usize.max →
+    ∃ v : alloc.vec.Vec U8, spqr.initial_state p = .ok (.Ok v)
+
+/--
+info: 'Protocols.PQXDH.InitialStateContract' depends on axioms:
+ [propext,
+ Quot.sound,
+ spqr.initial_state]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.InitialStateContract
+
+recall Protocols.PQXDH.createChain_returns (hA : AgreementDerived) (H : crypto.HmacSha256)
+    (hH : crypto.HkdfSha256RfcContract H)
+    (root : ratchet.keys.RootKey) (x y : ECKeyPair)
+    (hx : ECKeyPairValid x) (hy : ECKeyPairValid y) :
+    ∃ rk ck, ratchet.keys.RootKey.create_chain root y.public_key x.private_key =
+      .ok (.Ok (rk, ck))
+
+/--
+info: 'Protocols.PQXDH.createChain_returns' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_agreement,
+ curve25519_dalek.scalar.clamp_integer,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.createChain_returns
+
+recall Protocols.PQXDH.sessionSetup_completion
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256RfcContract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b)
+    (hInit : InitialStateContract) :
+    rustRuntime.evalDist (sessionSetupExp P EntryPoints.extracted c) {true} = 1
+
+/--
+info: 'Protocols.PQXDH.sessionSetup_completion' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ spqr.initial_state,
+ alloc.fmt.format,
+ core.hint.must_use,
+ curve.PrivateKey.calculate_agreement,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.slice.Slice.split_first,
+ core.slice.Slice.split_first_chunk,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ spqr.Error.Insts.CoreFmtDisplay.fmt,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from,
+ core.num.error.TryFromIntError.Insts.CoreFmtDebug.fmt]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.sessionSetup_completion
+
+end CallerSteps
 
 /-! ## Score convention
 

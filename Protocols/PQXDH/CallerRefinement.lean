@@ -1,0 +1,191 @@
+/-
+Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
+Released under the terms of the LICENSE file in the project root.
+Authors: Alessandro D'Angelo
+-/
+import Protocols.PQXDH.CallerModel
+import Protocols.Realization.FaultRefinement
+
+/-!
+# The callers' steps refine the PQXDH model with fallible primitives
+
+`Protocols/PQXDH/CallerSteps.lean` runs the synchronous steps of the two callers on the extracted
+code, with the answers of the stores as data. `Protocols/PQXDH/CallerModel.lean` reads the extracted
+code as an instance `codeOps P` of the model of `Protocols/Models/PQXDHGen/`. This file states that
+the steps of the code refine the steps of the model, and draws the consequences for the honest run.
+
+`aliceStep_refines` and `bobStep_refines` are statements for every input: no premise says that a
+key pair, a message or an answer of a store is honest. In `aliceStep_refines`, the model's step
+takes the results of Alice's two draws, which are the code's own draws `codeAliceDraw P pk R` on
+her generator state `R`. Whenever the code's step returns a value, the model's step returns the
+related value: the error or view mapped by `aliceRep`, and the code's generator state is
+`stateAt P pk R` applied to the model's exit tag. A returned view also has Alice's base key pair
+twice, in `ekA` and in the
+parameter record, and the generator states `r₁` and `r'` of the view are the states that Alice's
+draws returned. `aliceStep_refines_law` is the statement on the law: with the generator state drawn
+from `P.coins`, the code's step refines the model's step that draws with `Ops.aliceDraw`.
+`bobStep_refines` relates the outcome of Bob's step, with its record, to the model's step on the
+representation of his stores and his message.
+
+`callerRun_refines` says that the honest run of the code refines the honest run of the model on the
+representation of its inputs. `callerRun_noFault` says that under the contracts of the extracted
+code and honest inputs, the run neither panics nor fails to terminate. The two statements over the
+honest draws, `callerCompletion_extracted` and `callerJointKeyAgreement_extracted`, say that both
+callers' runs return keys with probability `1`, and that the two joint key records agree with
+probability at least `1 - δ`, where `δ` bounds the correctness error of the extracted Kyber
+operations (`KyberDeltaCorrectAfterGenerate`). A rejection, a protocol error, a panic or
+non-termination in any step before the observed calls counts as a failure. The proofs of all seven
+statements are deferred.
+-/
+
+open OracleSpec OracleComp ENNReal
+open Aeneas Aeneas.Std
+open libsignal_protocol
+open Protocols.Realization
+
+namespace Protocols.PQXDH
+
+variable {Rand Msg C IdC IdK : Type}
+
+/-- **Alice's step refines the model's step, on every input.** On the answers of her stores and the
+generator state `R`, whenever the code's step returns a value, it is the model's step on the
+representations of the answers, the bundle and the results of the code's own draws on `R`, and the
+code's generator state is `stateAt P pk R` applied to the model's exit tag. A returned view holds
+Alice's base key pair in
+`ekA` and in the parameter record, the state that key generation returned in `r₁`, and the state
+that the step returned in `r'`. Proof deferred. -/
+theorem aliceStep_refines (P : Params Rand Msg C IdC IdK)
+    (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+    (ikpA : Answer IdKeyPair) (stored : Answer (Option state.session.SessionRecord))
+    (B : state.bundle.PreKeyBundle) (R : Rand) :
+    let x := aliceStep EntryPoints.extracted P.rngInst P.cryptoRngInst
+      addrA addrB trusted ikpA stored B R
+    let pk := B.kyber_pre_key.public_key
+    let z := codeAliceDraw P pk R
+    FaultsOr x (ExitRel aliceRep (stateAt P pk R))
+      (Protocols.Models.PQXDHGen.aliceStep (codeOps P) addrA addrB (answerExcept trusted)
+        ((answerExcept ikpA).map idRep) (answerExcept stored) (bundleRep B) z.1 z.2) ∧
+    ∀ a s, x = .ok (.ok a, s) →
+      a.ekA = a.params.our_ephemeral_key_pair ∧
+      a.r₁ = stateAt P pk R .generated ∧ a.r' = s := by
+  sorry
+
+/-- **Alice's step refines the model's step on the law of her draws.** With the generator state
+drawn from `P.coins`, the code's step on the answers of her stores refines the model's
+`aliceStepDraw`, which draws with `Ops.aliceDraw` on the Kyber key of the bundle. The relation maps
+the code's returned view or error by `aliceRep`. Proof deferred. -/
+theorem aliceStep_refines_law (P : Params Rand Msg C IdC IdK)
+    (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+    (ikpA : Answer IdKeyPair) (stored : Answer (Option state.session.SessionRecord))
+    (B : state.bundle.PreKeyBundle) :
+    Refines
+      (do
+        let r ← (liftM P.coins : RustOracleComp unifSpec Rand)
+        liftResult (aliceStep EntryPoints.extracted P.rngInst P.cryptoRngInst
+          addrA addrB trusted ikpA stored B r))
+      (fun v w => v.1.map aliceRep = w)
+      (Protocols.Models.PQXDHGen.aliceStepDraw (codeOps P) addrA addrB (answerExcept trusted)
+        ((answerExcept ikpA).map idRep) (answerExcept stored) (bundleRep B)) := by
+  sorry
+
+/-- **Bob's step refines the model's step, on every input.** On the answers of his stores, Alice's
+message and his session record, whenever the code's step returns a value, the model's step on the
+representations returns the related value: the error or the view, mapped by `bobRep`, with the same
+session record. Proof deferred. -/
+theorem bobStep_refines (P : Params Rand Msg C IdC IdK)
+    (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+    (S : BobStores) (m : protocol.PreKeySignalMessage)
+    (record : state.session.SessionRecord) :
+    FaultsOr (bobStep (EntryPoints.extracted : EntryPoints Rand)
+        addrA addrB trusted S m record)
+      (fun v w => (v.1.map (Option.map bobRep), v.2) = w)
+      (Protocols.Models.PQXDHGen.bobStep (codeOps P) addrA addrB (answerExcept trusted)
+        (storesRep S) (wireRep m) record) := by
+  sorry
+
+/-- **The honest run of the callers refines the honest run of the model.** On the extracted entry
+points and the representation of the inputs `c`, the run `callerRun` refines the model's
+`honestRun`, with its returned pair of views mapped by `aliceRep` and `bobRep`. Proof deferred. -/
+theorem callerRun_refines (P : Params Rand Msg C IdC IdK) (c : CallerInputs) :
+    Refines (callerRun P EntryPoints.extracted c)
+      (fun v w => v.map (fun ab => (aliceRep ab.1, bobRep ab.2)) = w)
+      (Protocols.Models.PQXDHGen.honestRun (codeOps P) (inputsRep c)) := by
+  sorry
+
+/-- **The honest run of the callers does not fault.** Under the contracts of the extracted code,
+valid curve25519 key pairs in `c`, Kyber1024-shaped pairs from `P.pqKeygen`, a message version other
+than the pre-Kyber one, and an account check that returns on the two calls of the run, the run
+`callerRun` on the extracted entry points neither panics nor fails to terminate. Proof
+deferred. -/
+theorem callerRun_noFault (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b) :
+    letI : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
+    rustRuntime.prFail (callerRun P EntryPoints.extracted c) = 0 := by
+  sorry
+
+/-- **Completion at the level of the callers.** In the honest run `callerRun` on the extracted
+entry points, both callers' runs return keys with probability `1`. The hypotheses are the core
+contracts, the HKDF contract for some MAC interface `H`, the signing and signature-completeness
+contracts, the contract `GenerateTotal` on Core's key generation, valid curve25519 key pairs in
+`c`, Kyber1024-shaped pairs from `P.pqKeygen`, a message version other than the pre-Kyber one,
+both views of the generator total on a domain that contains every state drawn from `P.coins`, and
+that the account check returns on the two calls of the run. Proof deferred. -/
+theorem callerCompletion_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    -- honest data
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    -- the account check returns
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b) :
+    rustRuntime.evalDist (callerCompletionExp P EntryPoints.extracted c) {true} = 1 := by
+  sorry
+
+/-- **Joint key-record agreement at the level of the callers.** In the honest run `callerRun` on
+the extracted entry points, both callers' runs return keys, the two joint key records agree on the
+root key, the chain key with its index and the post-quantum ratchet key, and the chain index is
+`0`, with probability at least `1 - δ`. Here `δ` is the bound of
+`KyberDeltaCorrectAfterGenerate P δ` on the correctness error of the extracted Kyber operations,
+with encapsulation on the state that Alice's key generation returns. The other hypotheses are those
+of `callerCompletion_extracted`. Proof deferred. -/
+theorem callerJointKeyAgreement_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    -- honest data
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    -- the account check returns
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b)
+    (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
+    1 - δ ≤ rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c) {true} := by
+  sorry
+
+end Protocols.PQXDH
