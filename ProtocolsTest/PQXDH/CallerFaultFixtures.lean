@@ -37,10 +37,11 @@ On the branch where the trust answer is an error, the conclusions of `aliceStep_
 points and the model's steps at `codeOps P` (`aliceStep_refines_trustError`,
 `bobStep_refines_trustError`, `aliceStep_law_trustError`). On that branch the code returns a value,
 so the statements do not hold only because the code faults, and their relations reject a model
-with another error or, for Alice, another generator state (`aliceStep_law_wrongError`). No fixture
-reaches a branch on which an extracted step returns a view. `callerRun_refines_content` shows what
-the conclusion of `callerRun_refines` forces on a pair of views that the code's run returns; it
-takes that conclusion as a premise.
+with another error (`aliceStep_law_wrongError`, and the last conjuncts of the two step fixtures)
+or, for Alice, another generator state (`aliceStep_refines_trustError`). No fixture reaches a
+branch on which an extracted step returns a view. `callerRun_refines_content` shows what the
+conclusion of `callerRun_refines` forces on a pair of views that the code's run returns; it takes
+that conclusion as a premise.
 
 `code_derive_distinguishes_macs` shows that the conclusion of `code_derive_spec` does not hold for
 two MAC interfaces at once, so that its HKDF premise does work. `drawFaultParams` is a parameter
@@ -724,7 +725,7 @@ end Protocols.PQXDH
 
 No fixture depends on a stub or on a theorem whose proof is deferred. The other constants are
 leaves of the extraction without a body that the definitions of the callers' steps, of the honest
-run and of the set-up mention. The fixtures assume nothing about them. -/
+run, of the set-up and of the code's instance mention. The fixtures assume nothing about them. -/
 
 /--
 info: 'Protocols.PQXDH.aliceSteps_ne_some' depends on axioms:
