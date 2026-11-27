@@ -28,9 +28,15 @@ the marker, and their corollaries inherit it. `Protocols/LEDGER.md` lists these 
 placeholders apart from the admitted hops of the abstract model. The statements of the section on
 the callers' steps and the session set-up carry the marker too, because their proofs are deferred.
 
-The fault fixtures, which show that the correctness statements are not vacuous, are in
-`ProtocolsTest/PQXDH/FaultFixtures.lean` and `ProtocolsTest/PQXDH/CallerFaultFixtures.lean`, and
-carry their own dependency checks.
+The fault fixtures are in `ProtocolsTest/PQXDH/FaultFixtures.lean` and
+`ProtocolsTest/PQXDH/CallerFaultFixtures.lean`, and carry their own dependency checks. They show
+that the events of the correctness statements fail for broken entry points, and that the premises
+on the generator can hold. On a trust answer that is an error, they show that the step statements
+hold with a returned value and reject a model with another error. They also show that the
+derivation statement of the code's instance cannot hold for two MAC interfaces at once, that a draw
+law and the Kyber bounds of that instance fail for a generator that does not terminate, and that
+the set-up event needs both start steps. No fixture shows that the contract premises hold, or that
+an extracted step returns a view.
 -/
 
 open Protocols.PQXDH Protocols.Realization

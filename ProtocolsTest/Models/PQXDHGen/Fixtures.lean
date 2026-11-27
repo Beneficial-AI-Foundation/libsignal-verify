@@ -42,11 +42,17 @@ So the laws do not imply `AliceDrawSplits`, and it has to be assumed where it is
 `productOps` meets it (`product_splits`). `toy_uake_steps` runs the two parties of `uakeInitiator`
 on the toy operations, Alice on Bob's bundle and Bob on the message that she sent.
 
-The last three fixtures are about `Refines` for the code that may fault. A returned value that
+The last fixtures are about `Refines` for the code that may fault. A returned value that
 differs from the model's is not a refinement (`wrong_return`). A panic is related to every value
 of the model (`panic_refines`). Non-termination has no successful output, while the model's event
-has probability `1`, and the fault has probability `1` (`divergence_gap`). So the fault term of
-`refines_event` is necessary. None of the fixtures uses a theorem whose proof is deferred.
+has probability `1`, and the fault has probability `1` (`divergence_gap`); it also satisfies the
+premise of `refines_event`, so the fault term of that statement is necessary
+(`divergence_requires_fault_term`). The graph relation of `refines_draw` accepts the model's map
+and rejects another one on a point mass (`draw_checks_graph`); on a fair coin, `Refines` fails
+against a model with another law (`coin_not_const`), and the conclusion of `refines_draw` holds
+for the map that repeats the coin (`coin_refines_pair`). The two premises of `refines_bind` hold
+together, and a wrong continuation of the model fails (`bind_checks_continuation`). None of the
+fixtures uses a theorem whose proof is deferred.
 -/
 
 open OracleSpec OracleComp AKE AKE.UAKE ENNReal
@@ -425,6 +431,114 @@ theorem divergence_gap :
   · rw [probFailure_rustRuntime]
     simp [x, RustOracleComp.div, Except.toBool]
 
+/-- A value that the code can return is related, by the relation of the refinement, to a value
+that the model can return. -/
+private theorem refines_support {α β : Type} {x : RustOracleComp unifSpec α} {R : α → β → Prop}
+    {y : ProbComp β} (h : Refines x R y) {a : α} (ha : Except.ok a ∈ support x.run) :
+    ∃ b ∈ support y, R a b := by
+  have hle := prEvent_le_of_relTriple h (p := fun v => v = .ok a) (q := fun b => R a b)
+    (by rintro v b hvb rfl; exact hvb)
+  have hpos : 0 < Pr{let v ← x.run}[v = .ok a] := (prEvent_pos_iff _ _).2 ⟨_, ha, rfl⟩
+  exact (prEvent_pos_iff _ _).1 (lt_of_lt_of_le hpos hle)
+
+/-- The relation of `refines_draw`, the graph of a map, accepts the map that the model applies and
+rejects another map, on the same draw. The draw here returns one value, `false`, with probability
+`1`: the model that negates it is related to it, and the model that returns it unchanged is not.
+This does not test a draw with more than one value. -/
+theorem draw_checks_graph :
+    let x : ProbComp Bool := pure false
+    let graph := fun (a b : Bool) => b = !a
+    Refines (liftM x) graph (Bool.not <$> x) ∧
+      ¬ Refines (liftM x) graph (id <$> x) := by
+  intro x graph
+  have hrun : (liftM x : RustOracleComp unifSpec Bool).run = pure (.ok false) := by
+    simp [x]
+  refine ⟨?_, ?_⟩
+  · unfold Refines
+    rw [hrun]
+    simp only [x, map_pure]
+    exact relTriple_pure_pure rfl
+  · intro h
+    unfold Refines at h
+    rw [hrun] at h
+    simp only [x, map_pure, id] at h
+    have h' := (couplingPost_pure_pure_iff _ _ _).1 (relTriple_iff_relWP.1 h)
+    simp [graph] at h'
+
+/-- A fair coin, lifted into the code, does not refine the model that always returns `true` along
+equality: the code returns `false` with probability `1/2`, and the model never does. So on a draw
+with two values, `Refines` fails when the two laws differ. -/
+theorem coin_not_const :
+    ¬ Refines (liftM bit : RustOracleComp unifSpec Bool) (fun a b => b = a)
+      (pure true : ProbComp Bool) := by
+  intro h
+  have hf : Except.ok false ∈ support (liftM bit : RustOracleComp unifSpec Bool).run := by
+    simp [bit]
+  obtain ⟨b, hb, hfb⟩ := refines_support h hf
+  obtain rfl : b = true := by simpa using hb
+  simp at hfb
+
+/-- The conclusion of `refines_draw` for a fair coin and the map that repeats it, proved directly
+from the coupling of the coin with itself. This is one instance of that statement, not the
+statement for every draw and every map. -/
+theorem coin_refines_pair :
+    Refines (liftM bit : RustOracleComp unifSpec Bool) (fun a b => b = (a, a))
+      ((fun b => (b, b)) <$> bit) := by
+  unfold Refines
+  simp only [ExceptT.run_liftM]
+  exact relTriple_map (relTriple_refl_of_mem_support bit fun _ _ => rfl)
+
+/-- The two premises of `refines_bind` hold together on one computation and one continuation of
+the code, both along equality: the computation returns `false`, and the continuation negates its
+input. The bind of the code then refines the bind of the model, and it does not refine a model
+whose continuation returns its input unchanged. The computations here return one value each and
+do not fault. -/
+theorem bind_checks_continuation :
+    let x : RustOracleComp unifSpec Bool := pure false
+    let y : ProbComp Bool := pure false
+    let k := fun b : Bool => (pure (!b) : RustOracleComp unifSpec Bool)
+    let l := fun b : Bool => (pure (!b) : ProbComp Bool)
+    Refines x Eq y ∧
+      (∀ a b : Bool, a = b → Refines (k a) Eq (l b)) ∧
+      Refines (x >>= k) Eq (y >>= l) ∧
+      ¬ Refines (x >>= k) Eq (y >>= fun b => pure b) := by
+  intro x y k l
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · unfold Refines
+    rw [ExceptT.run_pure]
+    exact relTriple_pure_pure rfl
+  · rintro a b rfl
+    unfold Refines
+    rw [ExceptT.run_pure]
+    exact relTriple_pure_pure rfl
+  · unfold Refines
+    simp only [x, y, k, l, pure_bind, ExceptT.run_pure]
+    exact relTriple_pure_pure rfl
+  · intro h
+    unfold Refines at h
+    simp only [x, y, k, pure_bind, ExceptT.run_pure] at h
+    have h' := (couplingPost_pure_pure_iff _ _ _).1 (relTriple_iff_relWP.1 h)
+    simp at h'
+
+/-- The premise of `refines_event` holds for a computation that does not terminate and the model
+that returns `true`: the fault is related to every value. The lower bound of the model does not
+transfer to the code without the fault term: the model's event has probability `1` and the code's
+has probability `0`. So the fault term of the second inequality of `refines_event` is needed, on a
+computation that satisfies its premise. -/
+theorem divergence_requires_fault_term :
+    let x : RustOracleComp unifSpec Bool := RustOracleComp.div
+    letI : MeasurableSpace Bool := ⊤
+    Refines x Eq (pure true : ProbComp Bool) ∧
+      ¬ (Pr{let b ← (pure true : ProbComp Bool)}[b = true] ≤ Pr{let b ← x}[b = true]) := by
+  intro x
+  refine ⟨?_, ?_⟩
+  · unfold Refines
+    simp only [x, RustOracleComp.div, ExceptT.run_throw]
+    exact relTriple_pure_pure trivial
+  · intro h
+    rw [← rustRuntime_evalDist_true, divergence_gap.1] at h
+    simp at h
+
 end
 
 end Protocols.Models.PQXDHGen.Fixtures
@@ -610,3 +724,48 @@ info: 'Protocols.Models.PQXDHGen.Fixtures.divergence_gap' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.Models.PQXDHGen.Fixtures.divergence_gap
+
+/--
+info: 'Protocols.Models.PQXDHGen.Fixtures.draw_checks_graph' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Models.PQXDHGen.Fixtures.draw_checks_graph
+
+/--
+info: 'Protocols.Models.PQXDHGen.Fixtures.coin_not_const' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Models.PQXDHGen.Fixtures.coin_not_const
+
+/--
+info: 'Protocols.Models.PQXDHGen.Fixtures.coin_refines_pair' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Models.PQXDHGen.Fixtures.coin_refines_pair
+
+/--
+info: 'Protocols.Models.PQXDHGen.Fixtures.bind_checks_continuation' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Models.PQXDHGen.Fixtures.bind_checks_continuation
+
+/--
+info: 'Protocols.Models.PQXDHGen.Fixtures.divergence_requires_fault_term' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Models.PQXDHGen.Fixtures.divergence_requires_fault_term
