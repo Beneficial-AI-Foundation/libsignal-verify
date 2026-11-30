@@ -2358,13 +2358,13 @@ model's steps and honest run by the code's (`aliceStep_refines` to
 `callerJointKeyAgreement_extracted`), and the session set-up that follows the handshake
 (`callerSteps_setup_eq` to `sessionSetup_completion`). `InitialStateContract` is the assumption on
 `spqr::initial_state` that `sessionSetup_completion` takes as a hypothesis. The proofs of
-`callerSteps_joint_ok`, `callerRun_noFault`, `aliceStep_refines`, `bobStep_refines`,
-`callerCompletion_extracted`, `callerJointKeyAgreement_extracted`, `code_requirements`,
-`code_derive_spec`, `code_same_delta`, `refines_step`, `refines_draw`, `refines_bind` and
-`refines_event` are complete. The proofs of the other theorems listed above are deferred. The proofs
-of `callerCompletion_extracted` and `callerJointKeyAgreement_extracted` use `callerRun_refines`, so
-their closures, and the closure of the headline theorem `pqxdh_correct_extracted`, which combines
-them, also carry the stub marker. -/
+`callerSteps_joint_ok`, `callerRun_noFault`, `aliceStep_refines`, `aliceStep_refines_dist`,
+`bobStep_refines`, `callerCompletion_extracted`, `callerJointKeyAgreement_extracted`,
+`code_requirements`, `code_derive_spec`, `code_same_delta`, `refines_step`, `refines_draw`,
+`refines_bind` and `refines_event` are complete. The proofs of the other theorems listed above are
+deferred. The proofs of `callerCompletion_extracted` and `callerJointKeyAgreement_extracted` use
+`callerRun_refines`, so their closures, and the closure of the headline theorem
+`pqxdh_correct_extracted`, which combines them, also carry the stub marker. -/
 
 section CallerSteps
 
@@ -3026,7 +3026,6 @@ recall Protocols.PQXDH.aliceStep_refines_dist
 /--
 info: 'Protocols.PQXDH.aliceStep_refines_dist' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,

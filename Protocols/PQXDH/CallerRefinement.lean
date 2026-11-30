@@ -35,10 +35,10 @@ callers' runs return keys with probability `1`, and that the two joint key recor
 probability at least `1 - δ`, where `δ` bounds the correctness error of the extracted Kyber
 operations (`KyberDeltaCorrectAfterGenerate`). A rejection, a protocol error, a panic or
 non-termination in any step before the observed calls counts as a failure. The proofs of
-`aliceStep_refines`, `bobStep_refines`, `callerRun_noFault`, `callerCompletion_extracted` and
-`callerJointKeyAgreement_extracted` are complete. The proofs of the other two statements are
-deferred. `pqxdh_correct_extracted` combines `callerCompletion_extracted` and
-`callerJointKeyAgreement_extracted`.
+`aliceStep_refines`, `aliceStep_refines_dist`, `bobStep_refines`, `callerRun_noFault`,
+`callerCompletion_extracted` and `callerJointKeyAgreement_extracted` are complete. The proof of the
+other statement, `callerRun_refines`, is deferred. `pqxdh_correct_extracted` combines
+`callerCompletion_extracted` and `callerJointKeyAgreement_extracted`.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -1349,6 +1349,47 @@ private theorem aliceStep_refines' (P : Params Rand Msg C IdC IdK)
       exact ⟨⟨rfl, hst⟩, fun a ha => by simp at ha⟩
     · cases hW1
 
+/-- A bind on a lifted `Result` refines a model when each returned value does. -/
+private theorem refines_liftResult_bind {α γ η : Type} (x : Result α)
+    (k : α → RustOracleComp unifSpec γ) (S : γ → η → Prop) (y : ProbComp η)
+    (h : ∀ a, x = .ok a → Refines (k a) S y) : Refines (liftResult x >>= k) S y := by
+  have := refines_bind (liftResult x) (fun a (_ : Unit) => x = .ok a) (pure ()) k S (fun _ => y)
+    (refines_step x _ () (fun a ha => ha)) (fun a _ ha => h a ha)
+  simpa using this
+
+/-- Two related values refine each other. -/
+private theorem refines_pure {γ η : Type} (a : γ) (b : η) (S : γ → η → Prop) (h : S a b) :
+    Refines (pure a : RustOracleComp unifSpec γ) S (pure b) := by
+  have := refines_step (.ok a) S b (fun a' ha' => by
+    simp only [Result.ok.injEq] at ha'
+    subst ha'
+    exact h)
+  simpa using this
+
+/-- Alice's step on a drawn generator state refines the model's step with Alice's draws. -/
+private theorem aliceStep_refines_dist' (P : Params Rand Msg C IdC IdK)
+    (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+    (ikpA : Answer IdKeyPair) (stored : Answer (Option state.session.SessionRecord))
+    (B : state.bundle.PreKeyBundle) :
+    Refines
+      (do
+        let r ← (liftM P.coins : RustOracleComp unifSpec Rand)
+        liftResult (aliceStep EntryPoints.extracted P.rngInst P.cryptoRngInst
+          addrA addrB trusted ikpA stored B r))
+      (fun v w => v.1.map aliceRep = w)
+      (Protocols.Models.PQXDHGen.aliceStepDraw (codeOps P) addrA addrB (answerExcept trusted)
+        ((answerExcept ikpA).map idRep) (answerExcept stored) (bundleRep B)) := by
+  unfold Protocols.Models.PQXDHGen.aliceStepDraw
+  refine refines_bind _ _ _ _ _ _
+    (refines_draw P.coins (codeAliceDraw P B.kyber_pre_key.public_key)) ?_
+  intro r z hz
+  subst hz
+  rcases hzr : codeAliceDraw P B.kyber_pre_key.public_key r with ⟨k, e⟩
+  refine refines_step _ _ _ (fun v hv => ?_)
+  have := (aliceStep_refines' P addrA addrB trusted ikpA stored B r v hv).1.1
+  rw [hzr] at this
+  exact this
+
 /-- **Alice's step refines the model's step, on every input.** On the answers of her stores and the
 generator state `R`, whenever the code's step returns a value, it is the model's step on the
 representations of the answers, the bundle and the results of the code's own draws on `R`, and the
@@ -1376,7 +1417,7 @@ theorem aliceStep_refines (P : Params Rand Msg C IdC IdK)
 /-- **Alice's step refines the model's step on the distribution of her draws.** With the generator
 state drawn from `P.coins`, the code's step on the answers of her stores refines the model's
 `aliceStepDraw`, which draws with `Ops.aliceDraw` on the Kyber key of the bundle. The relation maps
-the code's returned view or error by `aliceRep`. Proof deferred. -/
+the code's returned view or error by `aliceRep`. -/
 theorem aliceStep_refines_dist (P : Params Rand Msg C IdC IdK)
     (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
     (ikpA : Answer IdKeyPair) (stored : Answer (Option state.session.SessionRecord))
@@ -1389,7 +1430,7 @@ theorem aliceStep_refines_dist (P : Params Rand Msg C IdC IdK)
       (fun v w => v.1.map aliceRep = w)
       (Protocols.Models.PQXDHGen.aliceStepDraw (codeOps P) addrA addrB (answerExcept trusted)
         ((answerExcept ikpA).map idRep) (answerExcept stored) (bundleRep B)) := by
-  sorry
+  exact aliceStep_refines_dist' P addrA addrB trusted ikpA stored B
 
 /-- **Bob's step refines the model's step, on every input.** On the answers of his stores, Alice's
 message and his session record, whenever the code's step returns a value, the model's step on the
