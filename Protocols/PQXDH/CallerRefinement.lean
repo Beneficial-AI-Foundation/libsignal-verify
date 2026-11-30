@@ -35,8 +35,8 @@ callers' runs return keys with probability `1`, and that the two joint key recor
 probability at least `1 - δ`, where `δ` bounds the correctness error of the extracted Kyber
 operations (`KyberDeltaCorrectAfterGenerate`). A rejection, a protocol error, a panic or
 non-termination in any step before the observed calls counts as a failure. The proofs of
-`bobStep_refines`, `callerRun_noFault`, `callerCompletion_extracted` and
-`callerJointKeyAgreement_extracted` are complete. The proofs of the other three statements are
+`aliceStep_refines`, `bobStep_refines`, `callerRun_noFault`, `callerCompletion_extracted` and
+`callerJointKeyAgreement_extracted` are complete. The proofs of the other two statements are
 deferred. `pqxdh_correct_extracted` combines `callerCompletion_extracted` and
 `callerJointKeyAgreement_extracted`.
 -/
@@ -942,13 +942,420 @@ private theorem bobStep_refines' (P : Params Rand Msg C IdC IdK)
       rfl
     · simp [answerExcept, Except.map] at hcore
 
+/-- What `verify_bundle_signatures` returns when it returns. -/
+private theorem verify_inv (B : state.bundle.PreKeyBundle)
+    (r : core.result.Result Unit error.SignalProtocolError)
+    (h : session_core.verify_bundle_signatures B.identity_key B = .ok r) :
+    (∃ s, libsignal_core.curve.PublicKey.serialize B.ec_signed_pre_key.public_key = .ok s ∧
+      libsignal_core.curve.PublicKey.verify_signature B.identity_key.public_key s
+        (alloc.vec.Vec.deref B.ec_signed_pre_key.signature) = .ok false ∧
+      r = .Err .SignatureValidationFailed) ∨
+    (∃ s s₁, libsignal_core.curve.PublicKey.serialize B.ec_signed_pre_key.public_key = .ok s ∧
+      libsignal_core.curve.PublicKey.verify_signature B.identity_key.public_key s
+        (alloc.vec.Vec.deref B.ec_signed_pre_key.signature) = .ok true ∧
+      kem.Key.serialize kem.Public.Insts.Libsignal_protocolKemKeyKind
+        B.kyber_pre_key.public_key = .ok s₁ ∧
+      libsignal_core.curve.PublicKey.verify_signature B.identity_key.public_key s₁
+        (alloc.vec.Vec.deref B.kyber_pre_key.signature) = .ok false ∧
+      r = .Err .SignatureValidationFailed) ∨
+    (∃ s s₁, libsignal_core.curve.PublicKey.serialize B.ec_signed_pre_key.public_key = .ok s ∧
+      libsignal_core.curve.PublicKey.verify_signature B.identity_key.public_key s
+        (alloc.vec.Vec.deref B.ec_signed_pre_key.signature) = .ok true ∧
+      kem.Key.serialize kem.Public.Insts.Libsignal_protocolKemKeyKind
+        B.kyber_pre_key.public_key = .ok s₁ ∧
+      libsignal_core.curve.PublicKey.verify_signature B.identity_key.public_key s₁
+        (alloc.vec.Vec.deref B.kyber_pre_key.signature) = .ok true ∧
+      r = .Ok ()) := by
+  simp only [session_core.verify_bundle_signatures, identity_key.IdentityKey.impl.public_key,
+    state.bundle.PreKeyBundle.signed_pre_key_public, state.bundle.PreKeyBundle.kyber_pre_key_public,
+    state.bundle.PreKeyBundle.signed_pre_key_signature,
+    state.bundle.PreKeyBundle.kyber_pre_key_signature,
+    alloc.vec.Vec.Insts.CoreConvertAsRefSlice.as_ref,
+    core.result.Result.Insts.CoreOpsTry.branch, bind_eq_ok_iff, Aeneas.Std.bind_ok] at h
+  obtain ⟨s, hs, b, hb, h⟩ := h
+  cases b
+  · simp only [Bool.false_eq_true, ↓reduceIte, Result.ok.injEq] at h
+    exact Or.inl ⟨s, hs, hb, h.symm⟩
+  · simp only [↓reduceIte, bind_eq_ok_iff] at h
+    obtain ⟨s₁, hs₁, b₁, hb₁, h⟩ := h
+    cases b₁
+    · simp only [Bool.false_eq_true, ↓reduceIte, Result.ok.injEq] at h
+      exact Or.inr (Or.inl ⟨s, s₁, hs, hb, hs₁, hb₁, h.symm⟩)
+    · simp only [↓reduceIte, Result.ok.injEq] at h
+      exact Or.inr (Or.inr ⟨s, s₁, hs, hb, hs₁, hb₁, h.symm⟩)
+
+/-- What `choose_initiator_keys` returns when it returns. -/
+private theorem choose_inv (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand)
+    (B : state.bundle.PreKeyBundle) (R s₁ : Rand)
+    (res : Answer (ECKeyPair × ECPub × PQPub × Option state.prekey.PreKeyId))
+    (h : session_core.choose_initiator_keys rng crng B R = .ok (res, s₁)) :
+    ∃ kp, curve.KeyPair.generate rng crng R = .ok (kp, s₁) ∧
+      res = .Ok (kp, B.ec_signed_pre_key.public_key, B.kyber_pre_key.public_key, B.pre_key_id) := by
+  rw [session_core.choose_initiator_keys_eq] at h
+  simp only [bind_eq_ok_iff] at h
+  obtain ⟨⟨kp, s'⟩, hg, h⟩ := h
+  have h' : (core.result.Result.Ok (kp, B.ec_signed_pre_key.public_key, B.kyber_pre_key.public_key,
+      B.pre_key_id), s') = (res, s₁) := by simpa using h
+  simp only [Prod.mk.injEq] at h'
+  obtain ⟨rfl, rfl⟩ := h'
+  exact ⟨kp, hg, rfl⟩
+
+/-- `codeGenerate` reads a key generation that returns. -/
+private theorem codeGenerate_eq (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand)
+    (R s₁ : Rand) (kp : ECKeyPair) (h : curve.KeyPair.generate rng crng R = .ok (kp, s₁)) :
+    codeGenerate rng crng R = (.ok (ecRep kp), s₁) :=
+  returnedOr_eq_of_ok (by simp only [h, Aeneas.Std.bind_ok]; rfl)
+
+/-- The model's parameters for Alice's parameter record. -/
+private abbrev aparams (ip : pqxdh.InitiatorParameters) :
+    Protocols.Models.PQXDHGen.AParams codeTypes :=
+  ⟨idRep ip.our_identity_key_pair, ecRep ip.our_ephemeral_key_pair,
+   ip.their_identity_key.public_key, ip.their_signed_pre_key, ip.their_one_time_pre_key,
+   ip.their_ratchet_key, ip.their_kyber_pre_key, ip.self_session⟩
+
+/-- `codeEncaps` reads an encapsulation that returns. -/
+private theorem codeEncaps_eq (crng : rand_core_1.CryptoRng Rand) (pk : PQPub) (r r' : Rand)
+    (res : core.result.Result (Slice U8 × Slice U8) error.SignalProtocolError)
+    (h : kem.KeyPublic.encapsulate crng pk r = .ok (res, r')) :
+    codeEncaps crng pk r = (answerExcept res, r') :=
+  returnedOr_eq_of_ok (by simp only [h, Aeneas.Std.bind_ok]; rfl)
+
+/-- Alice's entry point and the model's core return related answers and states. -/
+private theorem aliceCore_of_initiate (P : Params Rand Msg C IdC IdK)
+    (ip : pqxdh.InitiatorParameters) (r₁ r' : Rand)
+    (res : core.result.Result InitiatorAgreement error.SignalProtocolError)
+    (h : pqxdh.pqxdh_initiate P.rngInst P.cryptoRngInst ip r₁ = .ok (res, r')) :
+    ∀ w, w = Protocols.Models.PQXDHGen.aliceCore (codeOps P) (aparams ip)
+      (codeEncaps P.cryptoRngInst ip.their_kyber_pre_key r₁).1 →
+    (answerExcept res).map (fun ag => (keyRep ag.keys, ag.kyber_ciphertext)) =
+        w.1.map (fun x => (x.1, x.2.1)) ∧
+      ((w.2 = .generated ∧ r' = r₁) ∨
+        (w.2 = .encapsulated ∧ r' = (codeEncaps P.cryptoRngInst ip.their_kyber_pre_key r₁).2)) := by
+  intro w hw0
+  rcases initiate_cases P.cryptoRngInst P.rngInst ip r₁ r' res h with
+    ⟨e, v, h1, hv, rfl, rfl⟩ | ⟨d1, e, v, h1, -, h2, hv, rfl, rfl⟩ |
+    ⟨d1, d2, e, v, h1, h2, -, h3, hv, rfl, rfl⟩ |
+    ⟨opk, d1, d2, d3, e, v, hopk, h1, h2, h3, -, h4, hv, rfl, rfl⟩ |
+    ⟨d1, d2, d3, d4, e, ⟨h1, h2, h3, h4⟩, -, henc, rfl⟩ |
+    ⟨d1, d2, d3, d4, ss, ct, km, hk, ⟨h1, h2, h3, h4⟩, henc, hkdf, hder, rfl⟩
+  · have hw : w = (.error v, .generated) := hw0.trans <|
+      Protocols.Models.PQXDHGen.aliceCore_dh1 (codeOps P) (aparams ip) _ v
+          (codeOps_agree_err P _ _ e v h1 hv)
+    rw [hw]
+    exact ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩
+  · have hw : w = (.error v, .generated) := hw0.trans <|
+      Protocols.Models.PQXDHGen.aliceCore_dh2 (codeOps P) (aparams ip) _ v d1
+          (codeOps_agree_ok P _ _ d1 h1)
+        (codeOps_agree_err P _ _ e v h2 hv)
+    rw [hw]
+    exact ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩
+  · have hw : w = (.error v, .generated) := hw0.trans <|
+      Protocols.Models.PQXDHGen.aliceCore_dh3 (codeOps P) (aparams ip) _ v d1 d2
+          (codeOps_agree_ok P _ _ d1 h1)
+        (codeOps_agree_ok P _ _ d2 h2) (codeOps_agree_err P _ _ e v h3 hv)
+    rw [hw]
+    exact ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩
+  · have h4' : (aparams ip).one.mapM (fun k => (codeOps P).agree (aparams ip).base.2 k) =
+        .error v := by
+      simp only [hopk]
+      erw [Option.mapM_some, codeOps_agree_err P _ _ e v h4 hv]
+      rfl
+    have hw : w = (.error v, .generated) := hw0.trans <|
+      Protocols.Models.PQXDHGen.aliceCore_dh4 (codeOps P) (aparams ip) _ v d1 d2 d3
+          (codeOps_agree_ok P _ _ d1 h1)
+        (codeOps_agree_ok P _ _ d2 h2) (codeOps_agree_ok P _ _ d3 h3) h4'
+    rw [hw]
+    exact ⟨rfl, Or.inl ⟨rfl, rfl⟩⟩
+  · have h4' : (aparams ip).one.mapM (fun k => (codeOps P).agree (aparams ip).base.2 k) =
+        .ok d4 := by
+      rcases hopk : ip.their_one_time_pre_key with _ | opk
+      · simp only [hopk] at h4
+        subst h4
+        simp only [hopk]
+        rfl
+      · simp only [hopk] at h4
+        obtain ⟨d, h4, rfl⟩ := h4
+        simp only [hopk]
+        erw [Option.mapM_some, codeOps_agree_ok P _ _ d h4]
+        rfl
+    have hce := codeEncaps_eq P.cryptoRngInst ip.their_kyber_pre_key r₁ r' _ henc
+    have hw : w = (.error e, .encapsulated) := by
+      rw [hw0, hce]
+      exact Protocols.Models.PQXDHGen.aliceCore_enc (codeOps P) (aparams ip) e d1 d2 d3 d4
+        (codeOps_agree_ok P _ _ d1 h1) (codeOps_agree_ok P _ _ d2 h2)
+        (codeOps_agree_ok P _ _ d3 h3) h4'
+    rw [hw, hce]
+    refine ⟨?_, Or.inr ⟨rfl, rfl⟩⟩
+    rfl
+  · have h4' : (aparams ip).one.mapM (fun k => (codeOps P).agree (aparams ip).base.2 k) =
+        .ok d4 := by
+      rcases hopk : ip.their_one_time_pre_key with _ | opk
+      · simp only [hopk] at h4
+        subst h4
+        simp only [hopk]
+        rfl
+      · simp only [hopk] at h4
+        obtain ⟨d, h4, rfl⟩ := h4
+        simp only [hopk]
+        erw [Option.mapM_some, codeOps_agree_ok P _ _ d h4]
+        rfl
+    have hce := codeEncaps_eq P.cryptoRngInst ip.their_kyber_pre_key r₁ r' _ henc
+    have hw : w = (.ok (keyRep hk, ct, (d1, d2, d3, d4, ss)), .encapsulated) := by
+      rw [hw0, hce]
+      exact Protocols.Models.PQXDHGen.aliceCore_ok (codeOps P) (aparams ip) ss ct (keyRep hk)
+        d1 d2 d3 d4
+        (codeOps_agree_ok P _ _ d1 h1) (codeOps_agree_ok P _ _ d2 h2)
+        (codeOps_agree_ok P _ _ d3 h3) h4' (codeOps_derive P d1 d2 d3 d4 ss km hk hkdf hder)
+    rw [hw, hce]
+    refine ⟨?_, Or.inr ⟨rfl, rfl⟩⟩
+    rfl
+
+/-- The instance's signature check reads a check that returns. -/
+private theorem codeOps_verify (P : Params Rand Msg C IdC IdK) (pk : ECPub) (msg σ : Slice U8)
+    (b : Bool) (h : libsignal_core.curve.PublicKey.verify_signature pk msg σ = .ok b) :
+    (codeOps P).verify pk msg σ = b :=
+  returnedOr_eq_of_ok h
+
+/-- The instance's curve25519 encoding reads a serialization that returns. -/
+private theorem codeOps_encodeEC (P : Params Rand Msg C IdC IdK) (pk : ECPub) (s : Slice U8)
+    (h : libsignal_core.curve.PublicKey.serialize pk = .ok s) : (codeOps P).encodeEC pk = s :=
+  returnedOr_eq_of_ok h
+
+/-- The instance's Kyber encoding reads a serialization that returns. -/
+private theorem codeOps_encodePQ (P : Params Rand Msg C IdC IdK) (pk : PQPub) (s : Slice U8)
+    (h : kem.Key.serialize kem.Public.Insts.Libsignal_protocolKemKeyKind pk = .ok s) :
+    (codeOps P).encodePQ pk = s :=
+  returnedOr_eq_of_ok h
+
+/-- Alice's step and the model's step return related values, with the facts of a returned view. -/
+private theorem aliceStep_refines' (P : Params Rand Msg C IdC IdK)
+    (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+    (ikpA : Answer IdKeyPair) (stored : Answer (Option state.session.SessionRecord))
+    (B : state.bundle.PreKeyBundle) (R : Rand)
+    (v : Except error.SignalProtocolError (AliceView Rand) × Rand)
+    (hv : aliceStep EntryPoints.extracted P.rngInst P.cryptoRngInst
+      addrA addrB trusted ikpA stored B R = .ok v) :
+    ExitRel aliceRep (stateAt P B.kyber_pre_key.public_key R) v
+      (Protocols.Models.PQXDHGen.aliceStep (codeOps P) addrA addrB (answerExcept trusted)
+        ((answerExcept ikpA).map idRep) (answerExcept stored) (bundleRep B)
+        (codeAliceDraw P B.kyber_pre_key.public_key R).1
+        (codeAliceDraw P B.kyber_pre_key.public_key R).2) ∧
+    ∀ a, v.1 = .ok a →
+      a.ekA = a.params.our_ephemeral_key_pair ∧
+      a.r₁ = stateAt P B.kyber_pre_key.public_key R .generated ∧ a.r' = v.2 := by
+  unfold aliceStep at hv
+  have h0 : state.bundle.PreKeyBundle.impl.identity_key B = .ok (.Ok B.identity_key) := rfl
+  rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ h0 _)] at hv
+  have h1 := callerM_bind_answer_ok _ _ _ _ hv
+  clear hv
+  rcases trusted with tr | e
+  swap
+  · have h2 := callerM_bind_answer_err e _ _ _ h1
+    subst h2
+    exact ⟨⟨rfl, rfl⟩, fun a ha => by simp at ha⟩
+  have h2 := callerM_bind_answer_ok tr _ _ _ h1
+  clear h1
+  cases tr
+  · obtain ⟨rt, hrt, h3⟩ := callerM_bind_liftM_inv _ _ _ _ h2
+    clear h2
+    simp only [session_core.require_trusted_identity, Bool.false_eq_true, ↓reduceIte,
+      bind_eq_ok_iff, Result.ok.injEq] at hrt
+    obtain ⟨pa, hpa, rfl⟩ := hrt
+    have h4 := callerM_bind_answer_err _ _ _ _ h3
+    subst h4
+    refine ⟨⟨?_, rfl⟩, fun a ha => by simp at ha⟩
+    change _ = (Except.error ((codeOps P).untrusted addrB))
+    rw [codeOps_untrusted P addrB pa hpa]
+    rfl
+  change ExitRel _ _ _ (Protocols.Models.PQXDHGen.aliceStep (codeOps P) addrA addrB (.ok true)
+    _ _ _ _ _) ∧ _
+  have h3 : session_core.require_trusted_identity true addrB = .ok (.Ok ()) := by
+    simp [session_core.require_trusted_identity]
+  rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ h3 _)] at h2
+  have h4 := callerM_bind_answer_ok () _ _ _ h2
+  clear h2
+  -- the bundle's signatures
+  obtain ⟨rv, hrv, h5⟩ := callerM_bind_liftM_inv _ _ _ _ h4
+  clear h4
+  rcases verify_inv B rv hrv with ⟨s, hs, hb, rfl⟩ | ⟨s, s₁, hs, hb, hs₁, hb₁, rfl⟩ |
+    ⟨s, s₁, hs, hb, hs₁, hb₁, rfl⟩
+  · have h6 := callerM_bind_answer_err _ _ _ _ h5
+    subst h6
+    have hv1 : (codeOps P).verify (bundleRep B).identity ((codeOps P).encodeEC (bundleRep B).signed)
+        (bundleRep B).signedSig = false := by
+      rw [show (bundleRep B).signed = B.ec_signed_pre_key.public_key from rfl,
+        codeOps_encodeEC P _ s hs]
+      exact codeOps_verify P _ _ _ false hb
+    rw [Protocols.Models.PQXDHGen.aliceStep_badSig1 (codeOps P) addrA addrB
+      ((answerExcept ikpA).map idRep) (answerExcept stored) (bundleRep B)
+          (codeAliceDraw P B.kyber_pre_key.public_key R).1
+      (codeAliceDraw P B.kyber_pre_key.public_key R).2 hv1]
+    exact ⟨⟨rfl, rfl⟩, fun a ha => by simp at ha⟩
+  · have h6 := callerM_bind_answer_err _ _ _ _ h5
+    subst h6
+    have hv1 : (codeOps P).verify (bundleRep B).identity ((codeOps P).encodeEC (bundleRep B).signed)
+        (bundleRep B).signedSig = true := by
+      rw [show (bundleRep B).signed = B.ec_signed_pre_key.public_key from rfl,
+        codeOps_encodeEC P _ s hs]
+      exact codeOps_verify P _ _ _ true hb
+    have hv2 : (codeOps P).verify (bundleRep B).identity ((codeOps P).encodePQ (bundleRep B).kyber)
+        (bundleRep B).kyberSig = false := by
+      rw [show (bundleRep B).kyber = B.kyber_pre_key.public_key from rfl,
+        codeOps_encodePQ P _ s₁ hs₁]
+      exact codeOps_verify P _ _ _ false hb₁
+    rw [Protocols.Models.PQXDHGen.aliceStep_badSig2 (codeOps P) addrA addrB
+      ((answerExcept ikpA).map idRep) (answerExcept stored) (bundleRep B)
+          (codeAliceDraw P B.kyber_pre_key.public_key R).1
+      (codeAliceDraw P B.kyber_pre_key.public_key R).2 hv1 hv2]
+    exact ⟨⟨rfl, rfl⟩, fun a ha => by simp at ha⟩
+  have h6 := callerM_bind_answer_ok () _ _ _ h5
+  clear h5
+  have hv1 : (codeOps P).verify (bundleRep B).identity ((codeOps P).encodeEC (bundleRep B).signed)
+      (bundleRep B).signedSig = true := by
+    rw [show (bundleRep B).signed = B.ec_signed_pre_key.public_key from rfl,
+      codeOps_encodeEC P _ s hs]
+    exact codeOps_verify P _ _ _ true hb
+  have hv2 : (codeOps P).verify (bundleRep B).identity ((codeOps P).encodePQ (bundleRep B).kyber)
+      (bundleRep B).kyberSig = true := by
+    rw [show (bundleRep B).kyber = B.kyber_pre_key.public_key from rfl,
+      codeOps_encodePQ P _ s₁ hs₁]
+    exact codeOps_verify P _ _ _ true hb₁
+  -- the stored session
+  rcases stored with prev | e
+  swap
+  · have h7 := callerM_bind_answer_err _ _ _ _ h6
+    subst h7
+    change ExitRel _ _ _ (Protocols.Models.PQXDHGen.aliceStep (codeOps P) addrA addrB (.ok true)
+      _ (.error e) _ _ _) ∧ _
+    rw [Protocols.Models.PQXDHGen.aliceStep_storedErr (codeOps P) addrA addrB
+      ((answerExcept ikpA).map idRep) e (bundleRep B)
+          (codeAliceDraw P B.kyber_pre_key.public_key R).1
+      (codeAliceDraw P B.kyber_pre_key.public_key R).2 hv1 hv2]
+    exact ⟨⟨rfl, rfl⟩, fun a ha => by simp at ha⟩
+  have h7 := callerM_bind_answer_ok prev _ _ _ h6
+  clear h6
+  change ExitRel _ _ _ (Protocols.Models.PQXDHGen.aliceStep (codeOps P) addrA addrB (.ok true)
+    _ (.ok prev) _ _ _) ∧ _
+  obtain ⟨-, -, h7⟩ := callerM_bind_liftM_inv _ _ _ _ h7
+  -- key generation
+  obtain ⟨res, s₁, hch, h8⟩ := callerM_bind_update_inv _ _ _ _ h7
+  clear h7
+  obtain ⟨kp, hgen, rfl⟩ := choose_inv _ _ B R s₁ res hch
+  dsimp only at h8
+  rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_get _)] at h8
+  have hcg := codeGenerate_eq P.rngInst P.cryptoRngInst R s₁ kp hgen
+  have hz : codeAliceDraw P B.kyber_pre_key.public_key R =
+      (.ok (ecRep kp), (codeEncaps P.cryptoRngInst B.kyber_pre_key.public_key s₁).1) := by
+    simp only [codeAliceDraw, hcg]
+  have hsG : stateAt P B.kyber_pre_key.public_key R .generated = s₁ := by
+    simp only [stateAt, hcg]
+  have hsE : stateAt P B.kyber_pre_key.public_key R .encapsulated =
+      (codeEncaps P.cryptoRngInst B.kyber_pre_key.public_key s₁).2 := by
+    simp only [stateAt, hcg]
+  rw [hz]
+  -- the identity key pair
+  rcases ikpA with ikp | e
+  swap
+  · have h9 := callerM_bind_answer_err _ _ _ _ h8
+    subst h9
+    change ExitRel _ _ _ (Protocols.Models.PQXDHGen.aliceStep (codeOps P) addrA addrB (.ok true)
+      (.error e) (.ok prev) _ _ _) ∧ _
+    rw [Protocols.Models.PQXDHGen.aliceStep_identityErr (codeOps P) addrA addrB e prev (bundleRep B)
+      (ecRep kp) (codeEncaps P.cryptoRngInst B.kyber_pre_key.public_key s₁).1 hv1 hv2]
+    exact ⟨⟨rfl, hsG.symm⟩, fun a ha => by simp at ha⟩
+  have h9 := callerM_bind_answer_ok ikp _ _ _ h8
+  clear h8
+  change ExitRel _ _ _ (Protocols.Models.PQXDHGen.aliceStep (codeOps P) addrA addrB (.ok true)
+    (.ok (idRep ikp)) (.ok prev) _ _ _) ∧ _
+  have hcl := kem.Key.clone_eq kem.Public.Insts.Libsignal_protocolKemKeyKind
+    B.kyber_pre_key.public_key
+  have hik : identity_key.IdentityKeyPair.impl.identity_key ikp = .ok ikp.identity_key := rfl
+  rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hcl _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hik _)] at h9
+  obtain ⟨b, hb, h10⟩ := callerM_bind_liftM_inv _ _ _ _ h9
+  clear h9
+  have hpar : pqxdh.InitiatorParameters.new ikp kp B.identity_key B.ec_signed_pre_key.public_key
+      B.ec_signed_pre_key.public_key B.kyber_pre_key.public_key b =
+      .ok { our_identity_key_pair := ikp, our_ephemeral_key_pair := kp
+            their_identity_key := B.identity_key
+            their_signed_pre_key := B.ec_signed_pre_key.public_key
+            their_one_time_pre_key := none
+            their_ratchet_key := B.ec_signed_pre_key.public_key
+            their_kyber_pre_key := B.kyber_pre_key.public_key, self_session := b } := rfl
+  have hpk : state.bundle.PreKeyBundle.impl.pre_key_public B = .ok (.Ok B.pre_key_public) := rfl
+  rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hpar _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hpk _)] at h10
+  have h11 := callerM_bind_answer_ok _ _ _ _ h10
+  clear h10
+  obtain ⟨params, hparams, h12⟩ := callerM_bind_liftM_inv _ _ _ _ h11
+  clear h11
+  have hpe : params =
+      { our_identity_key_pair := ikp, our_ephemeral_key_pair := kp
+        their_identity_key := B.identity_key
+        their_signed_pre_key := B.ec_signed_pre_key.public_key
+        their_one_time_pre_key := B.pre_key_public
+        their_ratchet_key := B.ec_signed_pre_key.public_key
+        their_kyber_pre_key := B.kyber_pre_key.public_key, self_session := b } := by
+    rcases hB : B.pre_key_public with _ | key
+    · simp only [hB] at hparams
+      have : (Result.ok _ : Result pqxdh.InitiatorParameters) = .ok params := hparams
+      simp only [Result.ok.injEq] at this
+      exact this.symm
+    · simp only [hB] at hparams
+      have : (Result.ok _ : Result pqxdh.InitiatorParameters) = .ok params := hparams
+      simp only [Result.ok.injEq] at this
+      exact this.symm
+  subst hpe
+  obtain ⟨res, r', hinit, h13⟩ := callerM_bind_update_inv _ _ _ _ h12
+  clear h12
+  have ha : (codeOps P).account (idRep ikp).1 addrA (bundleRep B).identity addrB = .ok b :=
+    returnedOr_map_eq_of_ok Except.ok hb
+  rw [Protocols.Models.PQXDHGen.aliceStep_core (codeOps P) addrA addrB (idRep ikp) prev
+    (bundleRep B) (ecRep kp) (codeEncaps P.cryptoRngInst B.kyber_pre_key.public_key s₁).1
+    hv1 hv2 b ha]
+  dsimp only
+  generalize hWdef : Protocols.Models.PQXDHGen.aliceCore (codeOps P)
+    { identity := idRep ikp, base := ecRep kp, remote := (bundleRep B).identity,
+      signed := (bundleRep B).signed, one := (bundleRep B).one, ratchet := (bundleRep B).signed,
+      kyber := (bundleRep B).kyber, sameAccount := b }
+    (codeEncaps P.cryptoRngInst B.kyber_pre_key.public_key s₁).1 = W
+  have hcore := aliceCore_of_initiate P _ s₁ r' res hinit W hWdef.symm
+  obtain ⟨hW1, hW2⟩ := hcore
+  have hst : r' = stateAt P B.kyber_pre_key.public_key R W.2 := by
+    rcases hW2 with ⟨h, rfl⟩ | ⟨h, rfl⟩
+    · rw [h, hsG]
+    · rw [h, hsE]
+  rcases res with ag | e
+  · dsimp only at h13
+    rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_get _)] at h13
+    rw [callerM_run_pure_inv _ _ _ h13]
+    rcases W with ⟨we | ⟨keys, ct, km⟩, wx⟩
+    · cases hW1
+    · simp only [answerExcept, Except.map] at hW1
+      injection hW1 with hW1
+      injection hW1 with hk hc
+      subst hk
+      subst hc
+      exact ⟨⟨rfl, hst⟩, fun a ha => by
+        simp only [Except.ok.injEq] at ha
+        subst ha
+        exact ⟨rfl, hsG.symm, rfl⟩⟩
+  · dsimp only at h13
+    subst h13
+    rcases W with ⟨we | ⟨keys, ct, km⟩, wx⟩
+    · simp only [answerExcept, Except.map] at hW1
+      injection hW1 with hW1
+      subst hW1
+      exact ⟨⟨rfl, hst⟩, fun a ha => by simp at ha⟩
+    · cases hW1
+
 /-- **Alice's step refines the model's step, on every input.** On the answers of her stores and the
 generator state `R`, whenever the code's step returns a value, it is the model's step on the
 representations of the answers, the bundle and the results of the code's own draws on `R`, and the
 code's generator state is `stateAt P pk R` applied to the model's exit tag. A returned view holds
 Alice's base key pair in
 `ekA` and in the parameter record, the state that key generation returned in `r₁`, and the state
-that the step returned in `r'`. Proof deferred. -/
+that the step returned in `r'`. -/
 theorem aliceStep_refines (P : Params Rand Msg C IdC IdK)
     (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
     (ikpA : Answer IdKeyPair) (stored : Answer (Option state.session.SessionRecord))
@@ -963,7 +1370,8 @@ theorem aliceStep_refines (P : Params Rand Msg C IdC IdK)
     ∀ a s, x = .ok (.ok a, s) →
       a.ekA = a.params.our_ephemeral_key_pair ∧
       a.r₁ = stateAt P pk R .generated ∧ a.r' = s := by
-  sorry
+  exact ⟨fun v hv => (aliceStep_refines' P addrA addrB trusted ikpA stored B R v hv).1,
+    fun a _ h => (aliceStep_refines' P addrA addrB trusted ikpA stored B R _ h).2 a rfl⟩
 
 /-- **Alice's step refines the model's step on the distribution of her draws.** With the generator
 state drawn from `P.coins`, the code's step on the answers of her stores refines the model's
