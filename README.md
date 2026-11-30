@@ -1,8 +1,36 @@
-# Overview
+# libsignal-verify
 
-This project aims to verify the functional correctness of libsignal. 
+The blueprint book is published at
+[beneficial-ai-foundation.github.io/libsignal-verify-docs](https://beneficial-ai-foundation.github.io/libsignal-verify-docs/).
+The book states what this Lean development proves about PQXDH, the key agreement protocol of Signal,
+and what the development does not prove. The book is work in progress. We currently concentrate our
+verification work on PQXDH, so the book covers PQXDH. We plan to extend the book in the future.
 
-More info to be added...
+This repository is a fork of Signal's `libsignal` and is early work in progress. The repository will
+hold the verification of the full `libsignal` protocol and combine the results and work of
+[SPQR-verify](https://github.com/Beneficial-AI-Foundation/SparsePostQuantumRatchet-verify) and
+[Secure Messaging](https://github.com/Beneficial-AI-Foundation/secure-messaging). At present, the
+repository focuses on PQXDH, as part of the work that Galois started in
+[libsignal-docs-and-models](https://github.com/GaloisInc/libsignal-docs-and-models).
+
+The Lean development states and proves specifications for selected Rust code translated by Aeneas.
+The development also defines models of PQXDH and proves correctness and well-formedness theorems for
+the abstract model. The security theorems depend on admitted lemmas or stubs. The correctness and
+security of the production handshake remain open. The blueprint book and
+[`Protocols/LEDGER.md`](Protocols/LEDGER.md) record what the development assumes and what remains
+open.
+
+## Repository layout
+
+The main folders are:
+
+- `rust/Libsignal/`: Aeneas translations of Rust code, hand-written specifications and proofs, and
+  specification summaries.
+- `Protocols/`: protocol models, statements, and proofs. [`Protocols/LEDGER.md`](Protocols/LEDGER.md)
+  records the admitted lemmas, stubs, contracts, and pins.
+- `ProtocolsTest/`: fixtures and tests for `Protocols`.
+- `vb-docs/`: Verso Blueprint sources of the blueprint book. [`vb-docs/README.md`](vb-docs/README.md)
+  explains how to build the book.
 
 ## License
 
