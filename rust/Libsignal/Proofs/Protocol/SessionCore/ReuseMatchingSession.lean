@@ -14,8 +14,11 @@ then calls `SessionRecord::promote_matching_session` on the session record, whic
 session with that version and base key, first in the current session and then among the previous
 sessions. A match among the previous sessions becomes the current session. If the record has such a
 session, the step also checks that its remote identity key is the identity key of the message. It
-returns `Ok true` if the check passes and an `InvalidMessage` error if it fails. If the record has
-no such session, it returns `Ok false`. It returns the session record with each answer.
+returns `Ok true` if the check passes. If the check returns `false`, the step builds the text of
+the error with `str::to_owned` and, if that call returns, returns an `InvalidMessage` error holding
+the string that the call returned. If the search or the reading of the remote identity key returns
+an error `e`, the step returns the error `InvalidSessionStructure e`. If the record has no such
+session, it returns `Ok false`. It returns the session record with each answer.
 
 `reuse_matching_session_new_fresh` states the case of a fresh session record, the value of
 `SessionRecord::new_fresh`. It has no current session and no previous session, so the search finds

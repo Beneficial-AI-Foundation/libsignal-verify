@@ -195,14 +195,19 @@ def AliceDrawSplits (o : Ops t) (keyDist : ProbComp (EC t))
       let sc ← encDist k.1
       pure (Except.ok ek, Except.ok sc))
 
-/-- A lower bound on the event of every possible continuation bounds the event after the draw. -/
+/-- If, for every possible result `a` of `mx`, `r` is at most the probability that `f a` returns
+`True`, then `r` is at most the probability that `mx >>= f` returns `True`. -/
 private theorem le_prEvent_bind_of_support {α : Type} (mx : ProbComp α) (f : α → ProbComp Prop)
     {r : ℝ≥0∞} (h : ∀ a ∈ support mx, r ≤ prEvent (f a)) : r ≤ prEvent (mx >>= f) :=
   le_evalDist_bind_apply_of_support mx f (measurableSet_singleton True) h
 
-/-- On honest data, Alice's step returns her view and Bob's step on her message returns his view,
-with chain index `0`. If Bob's decapsulation returns Alice's secret, the two views hold the same
-keys. -/
+/-- Under the requirements on agreement, canonical keys, derivation and the fresh record, on honest
+inputs `c`, with signatures `σ₁` and `σ₂` that verify under Bob's identity key on the encodings of
+the public key of his signed prekey and of the Kyber public key of `pq`, a valid base key pair
+`ek`, a good secret `ss`, a ciphertext `ct`, and Bob's decapsulation of `ct` returning a good
+secret `ss'`: Alice's step on the draws `ek` and `(ss, ct)` returns a view with the ciphertext `ct`
+and the base key pair `ek`, and Bob's step on the message built from `ct` and the public key of
+`ek` returns a view with chain index `0`. If `ss'` is `ss`, the two views hold the same keys. -/
 private theorem honest_steps (o : Ops t) (c : Inputs t) (valid : EC t → Prop)
     (good : t.Bytes → Prop) (hAgree : AgreeSymm o valid good)
     (hCanonical : PubCanonical o valid) (hDerive : DeriveReturns o good)
@@ -262,7 +267,9 @@ private theorem honest_steps (o : Ops t) (c : Inputs t) (valid : EC t → Prop)
     rw [hk] at hk'
     exact Except.ok.inj hk'
 
-/-- The event of the Kyber experiment is at most the joint event of the honest run. -/
+/-- Under the requirements on the Kyber key pairs, Alice's draws, signing, agreement, canonical
+keys, derivation and the fresh record, on honest inputs `c`, the probability that the Kyber
+experiment returns `true` is at most the probability of the joint event of the honest run. -/
 private theorem kemOK_le_joint (o : Ops t) (c : Inputs t) (valid : EC t → Prop)
     (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
     (hPQ : PqKeysShape o shape) (hDraw : AliceDrawValid o valid shape good cipher)

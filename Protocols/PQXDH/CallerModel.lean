@@ -279,8 +279,11 @@ private theorem code_pqKeysShape (P : Params Rand Msg C IdC IdK)
   obtain ⟨kp, hkp, rfl⟩ := hk
   exact hPQ kp hkp
 
-/-- On a Kyber1024-shaped public key, every draw of Alice's base key pair and encapsulation
-returns a valid key pair, a 32-byte secret and a ciphertext made of the byte `8` and 1568 bytes. -/
+/-- Under `CoreContracts`, among them the contract on the Kyber encapsulation backend, and
+`GenerateTotal`, when both views of the generator are total on `Dom` and the states that `P.coins`
+can draw are in `Dom`: on a Kyber1024-shaped key pair, every draw of Alice's base key pair and
+encapsulation to its public key returns a valid key pair, a 32-byte secret and a ciphertext made of
+the byte `8` and 1568 bytes. -/
 private theorem code_aliceDrawValid (P : Params Rand Msg C IdC IdK)
     (hC : CoreContracts) (hG : GenerateTotal)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)

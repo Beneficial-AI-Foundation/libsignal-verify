@@ -8,9 +8,9 @@ import Libsignal.Translated.Protocol.Funs
 /-! # Spec theorem for `session_core::required_kyber_ciphertext`
 
 The Kyber ciphertext that the message must carry. A `PreKeySignalMessage` holds an optional Kyber
-payload with an ID and a ciphertext. If the payload is present, the step returns its ciphertext.
-If it is absent, the step returns an `InvalidMessage` error for a prekey message with the text
-"missing pq ciphertext".
+payload with an ID and a ciphertext. If the call `to_owned` on the text "missing pq ciphertext"
+returns, the step returns the ciphertext when the payload is present, and an `InvalidMessage` error
+for a prekey message, holding the string that `to_owned` returned, when it is absent.
 
 The extraction reads the optional ciphertext, then builds the text of the error with
 `str::to_owned`, and only then tests whether the ciphertext is present. So the call runs `to_owned`
@@ -42,9 +42,10 @@ natural language specs:
   returns `Ok p.ciphertext`.
 -/
 
-/-- **Spec theorem for `session_core.required_kyber_ciphertext`**, present branch: a message with
-the Kyber payload `p` gives the ciphertext of `p`. `s` is the value of the call `to_owned`, which is
-outside libsignal. -/
+/-- **Spec theorem for `session_core.required_kyber_ciphertext`**, present branch: if the message
+has the Kyber payload `p` and the call `to_owned` on the error text returns `s`, the step returns
+`Ok` of the ciphertext of `p`. `to_owned` is outside libsignal, and the step calls it before it
+tests whether the payload is present. -/
 theorem required_kyber_ciphertext_some (m : protocol.PreKeySignalMessage)
     (p : protocol.KyberPayload) (h : m.kyber_payload = some p) (s : String)
     (hs : Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq ciphertext") = .ok s) :

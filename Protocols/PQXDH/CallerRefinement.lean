@@ -114,9 +114,9 @@ theorem callerRun_refines (P : Params Rand Msg C IdC IdK) (c : CallerInputs) :
       (Protocols.Models.PQXDHGen.honestRun (codeOps P) (inputsRep c)) := by
   sorry
 
-/-- `signBytes` never stops with a fault when both views of the generator are total on `Dom` and
-the states that `P.coins` can draw are in `Dom`: the signing call returns, and its result is
-returned. -/
+/-- `signBytes` never stops with a fault under the signing contract `SignTotal`, when both views of
+the generator are total on `Dom` and the states that `P.coins` can draw are in `Dom`: on such a
+state the signing call returns, and its result is returned. -/
 private theorem signBytes_noError (P : Params Rand Msg C IdC IdK) (hST : SignTotal)
     (Dom : Rand → Prop)
     (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)

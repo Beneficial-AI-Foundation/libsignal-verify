@@ -10,8 +10,9 @@ import Libsignal.Translated.Protocol.Funs
 The initiator's check of the two signatures of Bob's bundle. `verify_bundle_signatures` serializes
 the public key of the signed prekey and verifies the signature of the bundle on those bytes under
 the public key of Bob's identity key. It then does the same for the public key of the Kyber prekey,
-serialized with `Key::serialize`, and the signature of the bundle on it. If both signatures verify,
-it returns `Ok ()`. If one does not, it returns the error `SignatureValidationFailed`.
+serialized with `Key::serialize`, and the signature of the bundle on it. If both verifications
+return `true`, it returns `Ok ()`. If one of them returns `false`, it returns the error
+`SignatureValidationFailed`. A verification that panics or does not terminate gives neither answer.
 
 `verify_bundle_signatures_ok` states the case in which both serializations return and both
 verifications return `true`. The hypotheses `h₁` and `h₂` name the bytes that the two
@@ -37,8 +38,8 @@ natural language description:
 • Reads the public key of Bob's identity key. Serializes the public key of the signed prekey of
   the bundle, and verifies the signature of the bundle on the bytes. Then serializes the public key
   of the Kyber prekey of the bundle, and verifies the second signature of the bundle on those
-  bytes. Returns `Ok ()` if both verifications return `true`, and `SignatureValidationFailed`
-  otherwise.
+  bytes. Returns `Ok ()` if both verifications return `true`, and `SignatureValidationFailed` if
+  one returns `false`.
 
 natural language specs:
 
