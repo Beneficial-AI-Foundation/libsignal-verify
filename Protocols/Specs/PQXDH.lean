@@ -2450,6 +2450,73 @@ info: 'Protocols.PQXDH.aliceStep_ok' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.aliceStep_ok
 
+recall Protocols.PQXDH.bobStep_ok {Rand : Type} (E : EntryPoints Rand)
+    (addrA addrB : libsignal_core.address.ProtocolAddress)
+    (S : BobStores) (m : protocol.PreKeySignalMessage) (record : state.session.SessionRecord)
+    (ikp : IdKeyPair) (spk : ECKeyPair) (kp : PQKeyPair) (opk : Option ECKeyPair)
+    (payload : protocol.KyberPayload) (b : Bool) (hk : HandshakeKeys)
+    (hreuse : session_core.reuse_matching_session m record = .ok (.Ok false, record))
+    (hv : m.message_version ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hspk : S.signedPreKey m.signed_pre_key_id = .Ok spk)
+    (hpay : m.kyber_payload = some payload)
+    (hkp : S.kyberPreKey payload.pre_key_id = .Ok kp)
+    (hs : ∃ s, Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq ciphertext") = .ok s)
+    (hopk : m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) = .ok opk)
+    (hik : S.identityKeyPair = .Ok ikp)
+    (hacct : identity_key.IdentityKey.is_same_account ikp.identity_key addrB m.identity_key
+      addrA = .ok b)
+    (hacc : E.accept
+      { our_identity_key_pair := ikp, our_signed_pre_key_pair := spk
+        our_one_time_pre_key_pair := opk, our_kyber_pre_key_pair := kp
+        their_identity_key := m.identity_key, their_ephemeral_key := m.base_key
+        their_kyber_ciphertext := payload.ciphertext, self_session := b } = .ok (.Ok hk)) :
+    bobStep E addrA addrB (.Ok true) S m record =
+      .ok (.ok (some ⟨
+        { our_identity_key_pair := ikp, our_signed_pre_key_pair := spk
+          our_one_time_pre_key_pair := opk, our_kyber_pre_key_pair := kp
+          their_identity_key := m.identity_key, their_ephemeral_key := m.base_key
+          their_kyber_ciphertext := payload.ciphertext, self_session := b }, hk⟩), record)
+
+/--
+info: 'Protocols.PQXDH.bobStep_ok' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.slice.Slice.split_first,
+ core.slice.Slice.split_first_chunk,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.bobStep_ok
+
 recall Protocols.PQXDH.callerSteps_joint_ok
     {Rand : Type} (hC : CoreContracts) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)

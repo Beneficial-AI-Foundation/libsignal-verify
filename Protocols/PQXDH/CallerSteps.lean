@@ -5,6 +5,9 @@ Authors: Alessandro D'Angelo
 -/
 import Libsignal.Proofs.Protocol.Kem.Key
 import Libsignal.Proofs.Protocol.SessionCore.ChooseInitiatorKeys
+import Libsignal.Proofs.Protocol.SessionCore.RejectPreKyberVersion
+import Libsignal.Proofs.Protocol.SessionCore.RequiredKyberCiphertext
+import Libsignal.Proofs.Protocol.SessionCore.RequiredKyberPreKeyId
 import Libsignal.Proofs.Protocol.SessionCore.StartInitiatorSession
 import Libsignal.Proofs.Protocol.SessionCore.StartResponderSession
 import Protocols.PQXDH.Correctness
@@ -522,6 +525,106 @@ theorem aliceStep_ok (E : EntryPoints Rand) (rng : rand.rng.Rng Rand)
     rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hset _),
       CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_updateFromCall _ _ _ _ hinit),
       CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_get _), CallerM.run_pure]
+
+/-- Bob's step on honest answers. Suppose `reuse_matching_session` returns `false` and the same
+record, the message version is not the pre-Kyber one, his stores return the key pairs `spk` and
+`kp` under the IDs of the message, the message has a Kyber payload, `to_owned` returns a value on
+the text of the error for a missing ciphertext, the lookup of the one-time prekey returns `opk`, his
+identity store returns `ikp`, the account check returns `b`, and the entry point on the parameter
+record that the step builds returns the keys `hk`. Then, on the trust answer `true`, the step
+returns the view with that parameter record and `hk`, and the same record. -/
+theorem bobStep_ok (E : EntryPoints Rand) (addrA addrB : libsignal_core.address.ProtocolAddress)
+    (S : BobStores) (m : protocol.PreKeySignalMessage) (record : state.session.SessionRecord)
+    (ikp : IdKeyPair) (spk : ECKeyPair) (kp : PQKeyPair) (opk : Option ECKeyPair)
+    (payload : protocol.KyberPayload) (b : Bool) (hk : HandshakeKeys)
+    (hreuse : session_core.reuse_matching_session m record = .ok (.Ok false, record))
+    (hv : m.message_version ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hspk : S.signedPreKey m.signed_pre_key_id = .Ok spk)
+    (hpay : m.kyber_payload = some payload)
+    (hkp : S.kyberPreKey payload.pre_key_id = .Ok kp)
+    (hs : ∃ s, Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq ciphertext") = .ok s)
+    (hopk : m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) = .ok opk)
+    (hik : S.identityKeyPair = .Ok ikp)
+    (hacct : identity_key.IdentityKey.is_same_account ikp.identity_key addrB m.identity_key
+      addrA = .ok b)
+    (hacc : E.accept
+      { our_identity_key_pair := ikp, our_signed_pre_key_pair := spk
+        our_one_time_pre_key_pair := opk, our_kyber_pre_key_pair := kp
+        their_identity_key := m.identity_key, their_ephemeral_key := m.base_key
+        their_kyber_ciphertext := payload.ciphertext, self_session := b } = .ok (.Ok hk)) :
+    bobStep E addrA addrB (.Ok true) S m record =
+      .ok (.ok (some ⟨
+        { our_identity_key_pair := ikp, our_signed_pre_key_pair := spk
+          our_one_time_pre_key_pair := opk, our_kyber_pre_key_pair := kp
+          their_identity_key := m.identity_key, their_ephemeral_key := m.base_key
+          their_kyber_ciphertext := payload.ciphertext, self_session := b }, hk⟩), record) := by
+  obtain ⟨s, hs'⟩ := hs
+  have h1 : session_core.require_trusted_identity true addrA = .ok (.Ok ()) := by
+    simp [session_core.require_trusted_identity]
+  have hrej := session_core.reject_pre_kyber_version_ok m hv
+  have hkid := session_core.required_kyber_pre_key_id_some m payload hpay
+  have hct := session_core.required_kyber_ciphertext_some m payload hpay s hs'
+  have hmap : ∀ r : state.session.SessionRecord,
+      ExceptT.run (show CallerM state.session.SessionRecord (Option ECKeyPair) from
+        m.pre_key_id.mapM fun i => liftExcept (answerExcept (S.preKey i))) r =
+        .ok (.ok opk, r) := by
+    intro r
+    cases hm : m.pre_key_id with
+    | none =>
+      rw [hm] at hopk
+      have hopk' : opk = none := by simpa [Option.mapM] using hopk.symm
+      subst hopk'
+      rfl
+    | some i =>
+      rw [hm] at hopk
+      cases hi : S.preKey i with
+      | Err e => simp [Option.mapM, hi, answerExcept] at hopk
+      | Ok k =>
+        have hopk' : opk = some k := by simpa [Option.mapM, hi, answerExcept] using hopk.symm
+        subst hopk'
+        change ExceptT.run (liftExcept (answerExcept (S.preKey i)) >>= fun a => pure (some a) :
+          CallerM state.session.SessionRecord (Option ECKeyPair)) r = _
+        rw [hi]
+        simp only [answerExcept]
+        rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _), CallerM.run_pure]
+  have hident : protocol.PreKeySignalMessage.impl.identity_key m = .ok m.identity_key := rfl
+  have hbase : protocol.PreKeySignalMessage.impl.base_key m = .ok m.base_key := rfl
+  have hclone := BoxSlice.Insts.CoreCloneClone.clone_u8 payload.ciphertext
+  have hikp : identity_key.IdentityKeyPair.impl.identity_key ikp = .ok ikp.identity_key := rfl
+  have hpar : pqxdh.RecipientParameters.new ikp spk opk kp m.identity_key m.base_key
+      payload.ciphertext b =
+      .ok { our_identity_key_pair := ikp, our_signed_pre_key_pair := spk
+            our_one_time_pre_key_pair := opk, our_kyber_pre_key_pair := kp
+            their_identity_key := m.identity_key, their_ephemeral_key := m.base_key
+            their_kyber_ciphertext := payload.ciphertext, self_session := b } := rfl
+  unfold bobStep
+  dsimp only
+  simp only [answerExcept] at hmap ⊢
+  rw [hspk, hik]
+  rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ h1 _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_updateFromCall _ _ _ _ hreuse)]
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hrej _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hkid _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _)]
+  simp only [hkp]
+  rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hct _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
+    CallerM.run_bind_ok _ _ _ _ _ (hmap _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hident _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hbase _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hclone _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hikp _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hacct _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hpar _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hacc _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _), CallerM.run_pure]
 
 /-- `aliceStep` without the error and the state: the view, or `none` if a step, a store or the entry
 point returned an error. A panic or non-termination of any step is one of the run. -/
