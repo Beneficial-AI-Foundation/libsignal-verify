@@ -34,7 +34,7 @@ code and the event `q` of the model must agree on related values. The probabilit
 is at most the probability of `q` in the model. The probability of `q` in the model is at most the
 probability of `p` in the code plus the probability of a fault, because on the mass of a fault the
 code's value is missing. The second inequality is what transfers a lower bound of the model to the
-code. The proofs of the four theorems are deferred.
+code.
 -/
 
 open OracleSpec OracleComp Aeneas Aeneas.Std
@@ -71,36 +71,91 @@ def ExitRel (rep : α → β) (st : τ → σ)
   v.1.map rep = w.1 ∧ v.2 = st w.2
 
 /-- A deterministic computation `x` whose returned values are related to `b` refines the model
-`pure b`. Proof deferred. -/
+`pure b`. -/
 theorem refines_step (x : Result α) (R : α → β → Prop) (b : β) (h : FaultsOr x R b) :
     Refines (liftResult x) R (pure b) := by
-  sorry
+  unfold Refines
+  cases x using Result.cases with
+  | ret a =>
+    rw [liftResult_ok, ExceptT.run_pure]
+    exact relTriple_pure_pure (h a rfl)
+  | vis i k =>
+    cases i with
+    | fail e =>
+      have hk : Result.vis (.fail e) k = (Result.fail e : Result α) := by
+        rw [Result.fail_eq_vis]
+        congr
+        funext x
+        exact x.elim
+      rw [hk, liftResult_fail, ExceptT.run_throw]
+      exact relTriple_pure_pure trivial
+  | div =>
+    rw [liftResult_div, RustOracleComp.div, ExceptT.run_throw]
+    exact relTriple_pure_pure trivial
 
-/-- A draw `x` refines the model that maps `f` over it, along the graph of `f`. Proof deferred. -/
+/-- A draw `x` refines the model that maps `f` over it, along the graph of `f`. -/
 theorem refines_draw (x : ProbComp α) (f : α → β) :
     Refines (liftM x) (fun a b => b = f a) (f <$> x) := by
-  sorry
+  unfold Refines
+  rw [ExceptT.run_liftM]
+  exact relTriple_map (relTriple_refl_of_mem_support x fun _ _ => rfl)
 
 /-- Refinement is preserved by bind. If `x` refines `y` along `R`, and each continuation `k a`
-refines `l b` along `S` for related `a` and `b`, then `x >>= k` refines `y >>= l` along `S`.
-Proof deferred. -/
+refines `l b` along `S` for related `a` and `b`, then `x >>= k` refines `y >>= l` along `S`. -/
 theorem refines_bind (x : RustOracleComp unifSpec α) (R : α → β → Prop)
     (y : ProbComp β) (k : α → RustOracleComp unifSpec γ) (S : γ → η → Prop)
     (l : β → ProbComp η) (hx : Refines x R y)
     (hk : ∀ a b, R a b → Refines (k a) S (l b)) :
     Refines (x >>= k) S (y >>= l) := by
-  sorry
+  unfold Refines at hx ⊢
+  rw [ExceptT.run_bind]
+  refine relTriple_bind hx fun v b hvb => ?_
+  cases v with
+  | error e =>
+    refine relTriple_post_mono
+      (relTriple_prod (P := fun w => w = Except.error e) (Q := fun _ => True)
+        (fun w hw => by simpa using hw) fun _ _ => trivial) ?_
+    rintro w _ ⟨rfl, -⟩
+    trivial
+  | ok a =>
+    exact hk a b hvb
 
 /-- A refinement transfers the probability of an event. If the event `p` of the code and the event
 `q` of the model agree on related values, then the probability of `p` in the code is at most the
 probability of `q` in the model, and the probability of `q` in the model is at most the probability
-of `p` in the code plus the probability of a fault. Proof deferred. -/
+of `p` in the code plus the probability of a fault. -/
 theorem refines_event (x : RustOracleComp unifSpec α) (R : α → β → Prop)
     (y : ProbComp β) (h : Refines x R y) (p : α → Prop) (q : β → Prop)
     (hpq : ∀ a b, R a b → (p a ↔ q b)) :
     letI : MeasurableSpace α := ⊤
     (Pr{let a ← x}[p a] ≤ Pr{let b ← y}[q b]) ∧
     (Pr{let b ← y}[q b] ≤ Pr{let a ← x}[p a] + rustRuntime.prFail x) := by
-  sorry
+  let : MeasurableSpace α := ⊤
+  have : DiscreteMeasurableSpace α := ⟨fun _ => MeasurableSpace.measurableSet_top⟩
+  have hx : Pr{let a ← x}[p a] = Pr{let v ← x.run}[∃ a, v = Except.ok a ∧ p a] := by
+    rw [prEvent_eq_evalDist_of_discrete, prEvent_eq_evalDist_of_discrete,
+      ExceptT.evalDist_apply]
+    congr 1
+    ext v
+    simp only [Set.mem_image, Set.mem_ofPred_eq]
+    exact ⟨fun ⟨a, hpa, hva⟩ => ⟨a, hva.symm, hpa⟩,
+      fun ⟨a, hva, hpa⟩ => ⟨a, hpa, hva.symm⟩⟩
+  have hf : rustRuntime.prFail x = Pr{let v ← x.run}[v.toBool = false] :=
+    probFailure_rustRuntime x
+  refine ⟨?_, ?_⟩
+  · rw [hx]
+    refine prEvent_le_of_relTriple h ?_
+    rintro v b hvb ⟨a, rfl, hpa⟩
+    exact (hpq a b hvb).1 hpa
+  · calc Pr{let b ← y}[q b]
+        ≤ Pr{let v ← x.run}[(∃ a, v = Except.ok a ∧ p a) ∨ v.toBool = false] := by
+          refine prEvent_le_of_relTriple (relTriple_symm h) ?_
+          intro b v hvb hq
+          cases v with
+          | error e => exact Or.inr rfl
+          | ok a => exact Or.inl ⟨a, rfl, (hpq a b hvb).2 hq⟩
+      _ ≤ Pr{let v ← x.run}[∃ a, v = Except.ok a ∧ p a] +
+            Pr{let v ← x.run}[v.toBool = false] := prEvent_or_le _ _ _
+      _ = Pr{let a ← x}[p a] + rustRuntime.prFail x := by rw [hx, hf]
 
 end Protocols.Realization

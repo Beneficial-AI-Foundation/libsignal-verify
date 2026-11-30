@@ -2358,10 +2358,10 @@ model's steps and honest run by the code's (`aliceStep_refines` to
 `callerJointKeyAgreement_extracted`), and the session set-up that follows the handshake
 (`callerSteps_setup_eq` to `sessionSetup_completion`). `InitialStateContract` is the assumption on
 `spqr::initial_state` that `sessionSetup_completion` takes as a hypothesis. The proofs of
-`callerSteps_joint_ok` and `callerRun_noFault` are complete. The proofs of the other theorems
-listed above are deferred. The headline theorem `pqxdh_correct_extracted` combines
-`callerCompletion_extracted` and `callerJointKeyAgreement_extracted`, so its closure also carries
-the stub marker. -/
+`callerSteps_joint_ok`, `callerRun_noFault`, `refines_step`, `refines_draw`, `refines_bind` and
+`refines_event` are complete. The proofs of the other theorems listed above are deferred. The
+headline theorem `pqxdh_correct_extracted` combines `callerCompletion_extracted` and
+`callerJointKeyAgreement_extracted`, so its closure also carries the stub marker. -/
 
 section CallerSteps
 
@@ -2888,7 +2888,6 @@ recall Protocols.Realization.refines_step {α β : Type} (x : Result α) (R : α
 /--
 info: 'Protocols.Realization.refines_step' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound]
 -/
@@ -2901,7 +2900,6 @@ recall Protocols.Realization.refines_draw {α β : Type} (x : ProbComp α) (f : 
 /--
 info: 'Protocols.Realization.refines_draw' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound]
 -/
@@ -2917,7 +2915,6 @@ recall Protocols.Realization.refines_bind {α β γ η : Type} (x : RustOracleCo
 /--
 info: 'Protocols.Realization.refines_bind' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound]
 -/
@@ -2934,7 +2931,6 @@ recall Protocols.Realization.refines_event {α β : Type} (x : RustOracleComp un
 /--
 info: 'Protocols.Realization.refines_event' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound]
 -/
