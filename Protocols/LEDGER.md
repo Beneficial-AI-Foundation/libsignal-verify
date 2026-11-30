@@ -13,7 +13,7 @@ the admission counts of the State table. The command is at the end.
 | VCVio | 88efe971 |
 | Aeneas | nightly-2026.11.03-ab34bd2 |
 | curve25519-dalek fork | 19c37220 |
-| `sorry` or `sorryAx` under `Protocols/` | 20 |
+| `sorry` or `sorryAx` under `Protocols/` | 17 |
 | `sorry` or `sorryAx` under `ProtocolsTest/` | 0 |
 | `axiom`, `native_decide`, `set_option` under `Protocols/` and `ProtocolsTest/` | 0 |
 
@@ -125,16 +125,15 @@ Until the restatement, these statements differ from production in three ways.
 
 ## Deferred proofs of the caller statements
 
-These statements are the instance of the model on the extracted code, the refinement of the model by
-the steps of the two callers, and the session set-up that follows the handshake. Each statement in
-the table has been reviewed, and its proof is deferred. Its file has one `sorry` for it, and its
-closure contains `sorryAx`. The 13 statements under `Protocols/` are counted in the State table. The
-two equations under `rust/Libsignal/Proofs/` are deferred too. The script does not count them,
-because it reads only `Protocols/` and `ProtocolsTest/`.
+These statements are the refinement of the model by the steps of the two callers, and the session
+set-up that follows the handshake. Each statement in the table has been reviewed, and its proof is
+deferred. Its file has one `sorry` for it, and its closure contains `sorryAx`. The 10 statements
+under `Protocols/` are counted in the State table. The two equations under `rust/Libsignal/Proofs/`
+are deferred too. The script does not count them, because it reads only `Protocols/` and
+`ProtocolsTest/`.
 
 | Statements | File | Content |
 | --- | --- | --- |
-| `code_requirements`, `code_derive_spec`, `code_same_delta` | `Protocols/PQXDH/CallerModel.lean` | the extracted code meets the requirements of the model, its key derivation is `kdfSpec`, and it meets the Kyber `δ`-correctness requirement of the model with the same `δ` |
 | `aliceStep_refines`, `aliceStep_refines_dist`, `bobStep_refines`, `callerRun_refines`, `callerCompletion_extracted`, `callerJointKeyAgreement_extracted` | `Protocols/PQXDH/CallerRefinement.lean` | the two steps refine the model's steps on every input, the honest run refines the model's honest run, and the two statements over the honest draws |
 | `callerSteps_setup_eq`, `callerSteps_setup_eq_all`, `createChain_returns`, `sessionSetup_completion` | `Protocols/PQXDH/SessionSetup.lean` | the two start steps are the Double Ratchet set-up on the keys of the entry points, `RootKey::create_chain` returns, and the set-up completes with probability `1` under `InitialStateContract` |
 | `start_initiator_session_eq`, `start_responder_session_eq` | `rust/Libsignal/Proofs/Protocol/SessionCore/StartInitiatorSession.lean`, `StartResponderSession.lean` | the extracted `start_initiator_session` and `start_responder_session` as the account check, the entry point on the parameter record and the Double Ratchet set-up on its result; not counted by the script |
