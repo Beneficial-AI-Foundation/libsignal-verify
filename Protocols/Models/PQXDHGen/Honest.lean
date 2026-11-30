@@ -37,7 +37,7 @@ Two more predicates are not premises of these statements. `DeriveSpec o enc spec
 derivation is the function `spec` on the values that `enc` encodes. `AliceDrawSplits o keyDist
 encDist` says that on every Kyber key pair that `o` draws, `aliceDraw` is the product of a
 distribution of the base key pair and a distribution of the encapsulation. `pqxdh_correct` combines
-`honest_completion` and `honest_joint`. The proofs of these two component statements are deferred.
+`honest_completion` and `honest_joint`.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -195,9 +195,112 @@ def AliceDrawSplits (o : Ops t) (keyDist : ProbComp (EC t))
       let sc ← encDist k.1
       pure (Except.ok ek, Except.ok sc))
 
+/-- A lower bound on the event of every possible continuation bounds the event after the draw. -/
+private theorem le_prEvent_bind_of_support {α : Type} (mx : ProbComp α) (f : α → ProbComp Prop)
+    {r : ℝ≥0∞} (h : ∀ a ∈ support mx, r ≤ prEvent (f a)) : r ≤ prEvent (mx >>= f) :=
+  le_evalDist_bind_apply_of_support mx f (measurableSet_singleton True) h
+
+/-- On honest data, Alice's step returns her view and Bob's step on her message returns his view,
+with chain index `0`. If Bob's decapsulation returns Alice's secret, the two views hold the same
+keys. -/
+private theorem honest_steps (o : Ops t) (c : Inputs t) (valid : EC t → Prop)
+    (good : t.Bytes → Prop) (hAgree : AgreeSymm o valid good)
+    (hCanonical : PubCanonical o valid) (hDerive : DeriveReturns o good)
+    (hFresh : FreshNoReuse o) (hc : Honest o valid c) (pq : PQ t) (σ₁ σ₂ : t.Sig)
+    (hσ₁ : o.verify c.ikB.1 (o.encodeEC c.spk.1) σ₁ = true)
+    (hσ₂ : o.verify c.ikB.1 (o.encodePQ pq.1) σ₂ = true)
+    (ek : EC t) (hek : valid ek) (ss : t.Bytes) (hss : good ss) (ct : t.CT)
+    (ss' : t.Bytes) (hss' : good ss') (hdec : o.decaps pq.2 ct = .ok ss') :
+    ∃ (av : AView t) (bv : BView t),
+      (aliceStep o c.a c.b (.ok true) (.ok c.ikA) (.ok none)
+        ⟨c.ikB.1, c.spk.1, c.signedId, σ₁, pq.1, c.kyberId, σ₂, c.opk.map Prod.fst,
+          c.opk.map fun _ => c.oneId⟩
+        (.ok ek) (.ok (ss, ct))).1 = .ok av ∧ av.ct = ct ∧ av.params.base = ek ∧
+      (bobStep o c.a c.b (.ok true) (honestStores o c pq)
+        ⟨c.version, c.opk.map fun _ => c.oneId, c.signedId, some (c.kyberId, ct), ek.1, c.ikA.1,
+          c.tail⟩
+        o.fresh).1 = .ok (some bv) ∧
+      bv.keys.index = 0 ∧ (ss' = ss → av.keys = bv.keys) := by
+  obtain ⟨hA, hB, hS, hO, hv, ⟨s, hs⟩, ⟨s', hs'⟩⟩ := hc
+  obtain ⟨d₁, g₁, h₁, h₁'⟩ := hAgree c.ikA c.spk hA hS
+  obtain ⟨d₂, g₂, h₂, h₂'⟩ := hAgree ek c.ikB hek hB
+  obtain ⟨d₃, g₃, h₃, h₃'⟩ := hAgree ek c.spk hek hS
+  have hcan := hCanonical ek hek
+  cases hopk : c.opk with
+  | none =>
+    obtain ⟨keys, hk, -⟩ := hDerive d₁ d₂ d₃ none ss g₁ g₂ g₃ (by simp) hss
+    obtain ⟨keys', hk', hi'⟩ := hDerive d₁ d₂ d₃ none ss' g₁ g₂ g₃ (by simp) hss'
+    simp only [ExceptT.stM_eq, aliceStep, liftExcept, hσ₁, ↓reduceIte, hσ₂, aliceCore,
+      Option.map_none, Option.mapM_none, bind_pure_comp, pure_bind, ExceptT.map_mk, hs, h₁, h₂, h₃,
+      hk, map_pure, ExceptT.run_map, ExceptT.bind_throw, bobStep, hv, Bool.false_eq_true,
+      honestStores, orError, hopk, ite_self, Option.map_some, bobCore, hcan, Except.pure_apply, hs',
+      h₂', Except.bind_ok, hdec, h₁', h₃', hk', exists_and_left]
+    refine ⟨_, rfl, rfl, rfl, ⟨⟨c.ikB, c.spk, none, pq, c.ikA.1, ek.1, ct, s'⟩, keys'⟩, ?_, hi',
+      fun h => ?_⟩
+    · simp only [ExceptT.run_bind, ExceptT.run_mk]
+      simp [bind, StateT.bind, hFresh _]
+      rfl
+    subst h
+    rw [hk] at hk'
+    exact Except.ok.inj hk'
+  | some k =>
+    obtain ⟨d₄, g₄, h₄, h₄'⟩ := hAgree ek k hek (hO k (by simp [hopk]))
+    obtain ⟨keys, hk, -⟩ := hDerive d₁ d₂ d₃ (some d₄) ss g₁ g₂ g₃ (by simpa using g₄) hss
+    obtain ⟨keys', hk', hi'⟩ :=
+      hDerive d₁ d₂ d₃ (some d₄) ss' g₁ g₂ g₃ (by simpa using g₄) hss'
+    simp only [ExceptT.stM_eq, aliceStep, liftExcept, hσ₁, ↓reduceIte, hσ₂, aliceCore,
+      Option.map_some, Option.mapM_some, bind_pure_comp, pure_bind, bind_map_left, ExceptT.map_mk,
+      hs, h₁, h₂, h₃, h₄, hk, map_pure, ExceptT.run_map, ExceptT.bind_throw, bobStep, hv,
+      Bool.false_eq_true, honestStores, orError, hopk, bobCore, hcan, Except.pure_apply, hs', h₂',
+      Except.bind_ok, h₄', Except.map_ok, hdec, h₁', h₃', hk', exists_and_left]
+    refine ⟨_, rfl, rfl, rfl, ⟨⟨c.ikB, c.spk, some k, pq, c.ikA.1, ek.1, ct, s'⟩, keys'⟩, ?_, hi',
+      fun h => ?_⟩
+    · simp only [ExceptT.run_bind, ExceptT.run_mk]
+      simp [bind, StateT.bind, hFresh _]
+      rfl
+    subst h
+    rw [hk] at hk'
+    exact Except.ok.inj hk'
+
+/-- The event of the Kyber experiment is at most the joint event of the honest run. -/
+private theorem kemOK_le_joint (o : Ops t) (c : Inputs t) (valid : EC t → Prop)
+    (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
+    (hPQ : PqKeysShape o shape) (hDraw : AliceDrawValid o valid shape good cipher)
+    (hSign : SignValid o valid) (hAgree : AgreeSymm o valid good)
+    (hCanonical : PubCanonical o valid) (hDerive : DeriveReturns o good)
+    (hFresh : FreshNoReuse o) (hc : Honest o valid c) :
+    Pr{let b ← kemOK o}[b = true] ≤ Pr{let x ← honestRun o c}[joint x] := by
+  unfold honestRun aliceStepDraw
+  simp only [map_bind, bind_assoc]
+  refine le_prEvent_bind_of_support _ _ fun r₁ hr₁ => ?_
+  obtain ⟨σ₁, rfl, hσ₁⟩ := hSign c.ikB hc.2.1 _ r₁ hr₁
+  dsimp only
+  unfold kemOK
+  simp only [map_bind, pure_bind]
+  refine prEvent_bind_mono_of_support _ _ _ fun pq hpq => ?_
+  refine le_prEvent_bind_of_support _ _ fun r₂ hr₂ => ?_
+  obtain ⟨σ₂, rfl, hσ₂⟩ := hSign c.ikB hc.2.1 _ r₂ hr₂
+  dsimp only
+  simp only [map_bind]
+  refine prEvent_bind_mono_of_support _ _ _ fun z hz => ?_
+  obtain ⟨ek, ss, ct, rfl, hek, hss, -⟩ := hDraw pq (hPQ pq hpq) z hz
+  dsimp only
+  rcases hdec : o.decaps pq.2 ct with e | ss'
+  · simp
+  · by_cases hs : ss' = ss
+    · subst hs
+      obtain ⟨av, bv, hA, hct', hbase, hB, hi, hk⟩ := honest_steps o c valid good hAgree
+        hCanonical hDerive hFresh hc pq σ₁ σ₂ hσ₁ hσ₂ ek hek ss' hss ct ss' hss hdec
+      dsimp only at hA hB ⊢
+      rw [hA]
+      dsimp only
+      rw [hct', hbase, hB]
+      simp [joint, hk rfl, hi]
+    · simp [hs]
+
 /-- **Completion of the honest run.** Suppose that the primitives return on valid inputs as the
 predicates say, that the Kyber decapsulation returns a good secret, and that the inputs are honest.
-Then the honest run returns both views with probability `1`. Proof deferred. -/
+Then the honest run returns both views with probability `1`. -/
 theorem honest_completion (o : Ops t) (c : Inputs t) (valid : EC t → Prop) (shape : PQ t → Prop)
     (good : t.Bytes → Prop) (cipher : t.CT → Prop)
     (hPQ : PqKeysShape o shape) (hDraw : AliceDrawValid o valid shape good cipher)
@@ -205,27 +308,48 @@ theorem honest_completion (o : Ops t) (c : Inputs t) (valid : EC t → Prop) (sh
     (hCanonical : PubCanonical o valid) (hDerive : DeriveReturns o good)
     (hFresh : FreshNoReuse o) (hc : Honest o valid c) (hDec : DecapsReturns o shape cipher good) :
     Pr{let x ← honestRun o c}[x.isSome = true] = 1 := by
-  sorry
+  refine le_antisymm (prEvent_le_one _) ?_
+  unfold honestRun aliceStepDraw
+  simp only [map_bind, bind_assoc]
+  refine le_prEvent_bind_of_support _ _ fun r₁ hr₁ => ?_
+  obtain ⟨σ₁, rfl, hσ₁⟩ := hSign c.ikB hc.2.1 _ r₁ hr₁
+  dsimp only
+  simp only [map_bind, pure_bind]
+  refine le_prEvent_bind_of_support _ _ fun pq hpq => ?_
+  refine le_prEvent_bind_of_support _ _ fun r₂ hr₂ => ?_
+  obtain ⟨σ₂, rfl, hσ₂⟩ := hSign c.ikB hc.2.1 _ r₂ hr₂
+  dsimp only
+  simp only [map_bind]
+  refine le_prEvent_bind_of_support _ _ fun z hz => ?_
+  obtain ⟨ek, ss, ct, rfl, hek, hss, hct⟩ := hDraw pq (hPQ pq hpq) z hz
+  obtain ⟨ss', hdec, hss'⟩ := hDec pq ct (hPQ pq hpq) hct
+  obtain ⟨av, bv, hA, hct', hbase, hB, -, -⟩ := honest_steps o c valid good hAgree hCanonical
+    hDerive hFresh hc pq σ₁ σ₂ hσ₁ hσ₂ ek hek ss hss ct ss' hss' hdec
+  dsimp only at hA hB ⊢
+  rw [hA]
+  dsimp only
+  rw [hct', hbase, hB]
+  simp
 
 /-- **Joint keys of the honest run.** With the premises of `honest_completion` except the
 decapsulation requirement, and with `δ`-correctness `KemDeltaCorrect o δ`, the honest run returns
-both views with the same keys, and with chain index `0`, with probability at least `1 - δ`. Proof
-deferred. -/
+both views with the same keys, and with chain index `0`, with probability at least `1 - δ`. -/
 theorem honest_joint (o : Ops t) (c : Inputs t) (valid : EC t → Prop) (shape : PQ t → Prop)
     (good : t.Bytes → Prop) (cipher : t.CT → Prop)
     (hPQ : PqKeysShape o shape) (hDraw : AliceDrawValid o valid shape good cipher)
     (hSign : SignValid o valid) (hAgree : AgreeSymm o valid good)
     (hCanonical : PubCanonical o valid) (hDerive : DeriveReturns o good)
     (hFresh : FreshNoReuse o) (hc : Honest o valid c) (δ : ℝ≥0∞) (hδ : KemDeltaCorrect o δ) :
-    1 - δ ≤ Pr{let x ← honestRun o c}[joint x] := by
-  sorry
+    1 - δ ≤ Pr{let x ← honestRun o c}[joint x] :=
+  hδ.trans (kemOK_le_joint o c valid shape good cipher hPQ hDraw hSign hAgree hCanonical hDerive
+    hFresh hc)
 
 /-- **Correctness of the PQXDH model with fallible primitives.** Assume the hypotheses of
 `honest_completion` on the primitives and the honest inputs, and suppose `KemDeltaCorrect o δ`
 holds. Under these hypotheses, the honest run `honestRun o c` returns both views with probability
 `1`. With probability at least `1 - δ`, where `δ` is the bound of `KemDeltaCorrect o δ`, it returns
 both views with the same keys and chain index `0`.
-This combines `honest_completion` and `honest_joint`, whose proofs are deferred.
+This combines `honest_completion` and `honest_joint`.
 The corresponding result for the extracted callers is meant to follow from this result through
 `Protocols.PQXDH.callerRun_refines`, `Protocols.PQXDH.callerRun_noFault`,
 `Protocols.PQXDH.code_requirements`, `Protocols.PQXDH.code_derive_spec` and

@@ -13,8 +13,7 @@ This file freezes `pqxdh_correct` and its two component statements in
 agreement of its two views. Each theorem is restated with `recall` and has a `#guard_msgs` check on
 the axioms it depends on.
 
-The proofs of `honest_completion` and `honest_joint` are deferred. Their closures and the closure of
-`pqxdh_correct` carry the stub marker. The theorems take the model's requirements as hypotheses.
+The theorems take the model's requirements as hypotheses.
 -/
 
 /-! ## Correctness of the honest run -/
@@ -32,7 +31,6 @@ recall Protocols.Models.PQXDHGen.honest_completion
 /--
 info: 'Protocols.Models.PQXDHGen.honest_completion' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound]
 -/
@@ -53,7 +51,6 @@ recall Protocols.Models.PQXDHGen.honest_joint
 /--
 info: 'Protocols.Models.PQXDHGen.honest_joint' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound]
 -/
@@ -76,7 +73,6 @@ recall Protocols.Models.PQXDHGen.pqxdh_correct
 /--
 info: 'Protocols.Models.PQXDHGen.pqxdh_correct' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound]
 -/
