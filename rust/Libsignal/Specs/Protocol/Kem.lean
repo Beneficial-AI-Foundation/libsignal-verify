@@ -15,8 +15,8 @@ restated with `recall` and has a `#guard_msgs` check on the axioms it depends on
 The two theorems about `Ciphertext` cover the serialization and the deserialization of a Kyber1024
 ciphertext. The closure of `deserialize_spec` has two axioms of the extraction besides the logical
 axioms of Lean, `core.num.niche_types.NonZeroU8Inner` and `core.num.nonzero.NonZero`. Both are also
-in the closures of the two entry points. The theorem about `Key` covers the serialization of a
-Kyber1024 public key.
+in the closures of the two entry points. The theorems about `Key` cover serialization and show
+that cloning a key returns the same key.
 -/
 
 /-! ## `Ciphertext::serialize` and `Ciphertext::deserialize` -/
@@ -67,3 +67,18 @@ info: 'libsignal_protocol.kem.Key.serialize_spec' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.kem.Key.serialize_spec
+
+/-! ## `Key::clone` -/
+
+open Aeneas Aeneas.Std Result libsignal_protocol in
+recall libsignal_protocol.kem.Key.clone_eq {T : Type} (inst : kem.KeyKind T) (k : kem.Key T) :
+    kem.Key.Insts.CoreCloneClone.clone inst k = ok k
+
+/--
+info: 'libsignal_protocol.kem.Key.clone_eq' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.kem.Key.clone_eq

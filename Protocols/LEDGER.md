@@ -37,8 +37,8 @@ closure, and `lake build` fails when one changes. The checks are in:
 - `rust/Libsignal/Specs/Core/Curve.lean`: the serialization of a curve25519 public key, the equation
   on `PrivateKey::public_key`, and the equation on `KeyPair::generate` with its right-hand side
   `readClampDerive`;
-- `rust/Libsignal/Specs/Protocol/Kem.lean`: the serialization of a Kyber key and the serialization
-  and deserialization of a Kyber ciphertext;
+- `rust/Libsignal/Specs/Protocol/Kem.lean`: the serialization and the clone of a Kyber key and the
+  serialization and deserialization of a Kyber ciphertext;
 - `rust/Libsignal/Specs/Protocol/Pqxdh.lean`: the extracted `pqxdh_initiate` and `pqxdh_accept`;
 - `rust/Libsignal/Specs/Protocol/SessionCore.lean`: the specifications of the items of
   `session_core.rs`, among them `start_initiator_session_eq` and `start_responder_session_eq`;
