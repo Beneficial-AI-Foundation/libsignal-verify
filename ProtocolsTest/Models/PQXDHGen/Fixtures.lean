@@ -10,23 +10,23 @@ import Protocols.Realization.FaultRefinement
 /-!
 # Fixtures for the PQXDH model with fallible primitives
 
-The laws and the theorems of `Protocols/Models/PQXDHGen/` have premises. A set of premises that no
+The primitive requirements in `Protocols/Models/PQXDHGen/` are predicates with parameters. The
+correctness theorems take these requirements as hypotheses. A set of premises that no
 implementation meets would make a theorem vacuous, and a conclusion that every implementation meets
 would make it trivial. These fixtures run the model on small implementations, with `Bool` and
-`Unit` as carrier types. They show that all the premises of the two correctness theorems hold
-together on one implementation, that the agreement law and the Kyber law can fail, and that both
-conclusions can fail.
+`Unit` as carrier types. They show that all the premises of `honest_completion` and `honest_joint`
+hold together on one implementation, that the agreement requirement and the Kyber `δ`-correctness
+requirement can fail, and that both conclusions can fail.
 
 `toyOps` is an implementation in which every operation returns its only value. On it the honest
-run returns both views with the same keys (`toy_progress`). Two changes of one operation break
-one law each. `badAgreement` makes
-every Diffie-Hellman agreement an error. Then the honest run returns nothing, so neither
-completion nor the joint event holds, and the agreement law fails (`badAgreement_completion`,
-`badAgreement_joint`, `badAgreement_law`). `badKem` makes Bob's decapsulation return another
-secret than Alice's. Then the Kyber law with `δ = 0` fails, the honest run still completes, and the
-two views do not hold the same keys (`badKem_delta`, `badKem_completes`, `badKem_joint`). These
-three fixtures separate agreement of the Kyber secrets, completion of the protocol and the joint
-event.
+run returns both views with the same keys (`toy_progress`). Two changes of one operation break one
+requirement each. `badAgreement` makes every Diffie-Hellman agreement an error. Then the honest run
+returns nothing, so neither completion nor the joint event holds, and the agreement requirement
+fails (`badAgreement_completion`, `badAgreement_joint`, `badAgreement_symm`). `badKem` makes Bob's
+decapsulation return another secret than Alice's. Then Kyber `δ`-correctness with `δ = 0` fails,
+the honest run still completes, and the two views do not hold the same keys (`badKem_delta`,
+`badKem_completes`, `badKem_joint`). These three fixtures separate agreement of the Kyber secrets,
+completion of the protocol and the joint event.
 
 `toy_exit_tags` and `toy_returned_state` evaluate Alice's step on the toy operations at the four
 points where it can stop, and check the tag `AliceExit` that the step returns. `toy_returned_state`
@@ -34,11 +34,12 @@ shows that the relation `ExitRel` of `Protocols/Realization/FaultRefinement.lean
 of the draw that the step reached and rejects the state of the draw before it.
 
 `correlatedOps` draws Alice's base key pair and her encapsulation from one bit, so they are equal.
-`productOps` draws them independently from the laws `keyLaw` and `encLaw`. The eight laws of
-`code_laws`, the Kyber law and the derivation specification hold for `correlatedOps`
-(`correlated_laws`), and `toyInputs` are honest for it (`correlated_honest`), but its draw is not
-the product of any two laws (`correlated_ne_product`).
-So the laws do not imply `AliceDrawSplits`, and it has to be assumed where it is needed.
+`productOps` draws them independently from the distributions `keyDist` and `encDist`. The eight
+requirements of `code_requirements`, Kyber `δ`-correctness and the derivation specification hold
+for `correlatedOps` (`correlated_requirements`), and `toyInputs` are honest for it
+(`correlated_honest`), but its draw is not the product of any two distributions
+(`correlated_ne_product`).
+So the requirements do not imply `AliceDrawSplits`, and it must be assumed where it is needed.
 `productOps` meets it (`product_splits`). `toy_uake_steps` runs the two parties of `uakeInitiator`
 on the toy operations, Alice on Bob's bundle and Bob on the message that she sent.
 
@@ -193,22 +194,22 @@ theorem badAgreement_joint :
   subst hx
   exact fun h => h
 
-/-- An agreement that returns an error does not satisfy the agreement law, even when every key
-pair is valid and every value is good. -/
-theorem badAgreement_law : ¬ AgreeLaw badAgreement (fun _ => True) (fun _ => True) := by
+/-- An agreement that returns an error does not satisfy the agreement requirement, even when every
+key pair is valid and every value is good. -/
+theorem badAgreement_symm : ¬ AgreeSymm badAgreement (fun _ => True) (fun _ => True) := by
   intro h
   obtain ⟨d, -, h1, -⟩ := h (false, false) (false, false) trivial trivial
   simp [badAgreement] at h1
 
-/-- With a decapsulation that returns the wrong secret, the Kyber law with `δ = 0` fails. -/
-theorem badKem_delta : ¬ KemLaw badKem 0 := by
+/-- With a decapsulation that returns the wrong secret, Kyber `δ`-correctness with `δ = 0` fails. -/
+theorem badKem_delta : ¬ KemDeltaCorrect badKem 0 := by
   intro h
   have h0 : Pr{let b ← kemOK badKem}[b = true] = 0 := by
     rw [prEvent_eq_zero_iff]
     intro b hb
     have hb' : b = false := by simpa [kemOK, badKem, toyOps] using hb
     simp [hb']
-  rw [KemLaw, h0] at h
+  rw [KemDeltaCorrect, h0] at h
   simp at h
 
 /-- With a decapsulation that returns the wrong secret, the honest run still returns both views:
@@ -272,11 +273,11 @@ theorem toy_returned_state :
 /-- A fair coin. -/
 def bit : ProbComp Bool := $ᵗ Bool
 
-/-- The law of a curve25519 key pair that repeats a fair bit. -/
-def keyLaw : ProbComp (EC toyTypes) := (fun b => (b, b)) <$> bit
+/-- The distribution of a curve25519 key pair that repeats a fair bit. -/
+def keyDist : ProbComp (EC toyTypes) := (fun b => (b, b)) <$> bit
 
-/-- The law of an encapsulation that repeats a fair bit. -/
-def encLaw : Unit → ProbComp (Bool × Bool) := fun _ => (fun b => (b, b)) <$> bit
+/-- The distribution of an encapsulation that repeats a fair bit. -/
+def encDist : Unit → ProbComp (Bool × Bool) := fun _ => (fun b => (b, b)) <$> bit
 
 /-- The toy operations with a draw that returns one bit as the base key pair and as both parts of
 the encapsulation. -/
@@ -286,26 +287,26 @@ def correlatedOps : Ops toyTypes :=
       pure (.ok (b, b), .ok (b, b)) }
 
 /-- The toy operations with a draw of the base key pair and the encapsulation from independent
-laws. -/
+distributions. -/
 def productOps : Ops toyTypes :=
   { toyOps with aliceDraw := fun pk => do
-      let k ← keyLaw
-      let sc ← encLaw pk
+      let k ← keyDist
+      let sc ← encDist pk
       pure (.ok k, .ok sc) }
 
-/-- The operations `correlatedOps` meet the eight laws of `code_laws` with every predicate
-constantly true, the Kyber law with `δ = 0` and the derivation specification. -/
-theorem correlated_laws :
+/-- The operations `correlatedOps` meet the eight requirements of `code_requirements` with every
+predicate constantly true, Kyber `δ`-correctness with `δ = 0` and the derivation specification. -/
+theorem correlated_requirements :
     PqKeysShape correlatedOps (fun _ => True) ∧
     AliceDrawValid correlatedOps (fun _ => True) (fun _ => True) (fun _ => True)
       (fun _ => True) ∧
     SignValid correlatedOps (fun _ => True) ∧
-    AgreeLaw correlatedOps (fun _ => True) (fun _ => True) ∧
-    CanonicalLaw correlatedOps (fun _ => True) ∧
-    DecapsLaw correlatedOps (fun _ => True) (fun _ => True) (fun _ => True) ∧
+    AgreeSymm correlatedOps (fun _ => True) (fun _ => True) ∧
+    PubCanonical correlatedOps (fun _ => True) ∧
+    DecapsReturns correlatedOps (fun _ => True) (fun _ => True) (fun _ => True) ∧
     DeriveReturns correlatedOps (fun _ => True) ∧
-    FreshLaw correlatedOps ∧
-    KemLaw correlatedOps 0 ∧
+    FreshNoReuse correlatedOps ∧
+    KemDeltaCorrect correlatedOps 0 ∧
     DeriveSpec correlatedOps (κ := Bool) id (fun _ _ _ _ s => (s, s, s)) := by
   refine ⟨fun _ _ => trivial, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro k _ z hz
@@ -331,7 +332,7 @@ theorem correlated_laws :
       rw [prEvent_eq_one_iff]
       intro b hb
       simpa [kemOK, correlatedOps, toyOps, bit] using hb
-    rw [KemLaw, h]
+    rw [KemDeltaCorrect, h]
     simp
   · intro d₁ d₂ d₃ d₄ ss
     rfl
@@ -341,8 +342,8 @@ theorem correlated_honest : Honest correlatedOps (fun _ => True) toyInputs :=
   ⟨trivial, trivial, trivial, fun _ h => absurd h (by simp [toyInputs]), rfl,
     ⟨false, rfl⟩, ⟨false, rfl⟩⟩
 
-/-- No pair of laws, one for the base key pair and one for the encapsulation, has the draw of
-`correlatedOps` as its product. -/
+/-- No pair of distributions, one for the base key pair and one for the encapsulation, has the draw
+of `correlatedOps` as its product. -/
 theorem correlated_ne_product :
     ∀ (kl : ProbComp (EC toyTypes)) (el : Unit → ProbComp (Bool × Bool)),
       ¬ AliceDrawSplits correlatedOps kl el := by
@@ -373,8 +374,8 @@ theorem correlated_ne_product :
     exact ⟨(true, true), hek₁, (false, false), hsc₂, rfl, rfl⟩
   simp [correlatedOps, bit] at hM
 
-/-- The product draw of `productOps` is the product of `keyLaw` and `encLaw`. -/
-theorem product_splits : AliceDrawSplits productOps keyLaw encLaw := by
+/-- The product draw of `productOps` is the product of `keyDist` and `encDist`. -/
+theorem product_splits : AliceDrawSplits productOps keyDist encDist := by
   intro k _
   exact EvalDistEq.refl _
 
@@ -612,10 +613,10 @@ info: 'Protocols.Models.PQXDHGen.Fixtures.badAgreement_joint' depends on axioms:
 #print axioms Protocols.Models.PQXDHGen.Fixtures.badAgreement_joint
 
 /--
-info: 'Protocols.Models.PQXDHGen.Fixtures.badAgreement_law' depends on axioms: [propext]
+info: 'Protocols.Models.PQXDHGen.Fixtures.badAgreement_symm' depends on axioms: [propext]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Protocols.Models.PQXDHGen.Fixtures.badAgreement_law
+#print axioms Protocols.Models.PQXDHGen.Fixtures.badAgreement_symm
 
 /--
 info: 'Protocols.Models.PQXDHGen.Fixtures.badKem_delta' depends on axioms:
@@ -657,13 +658,13 @@ info: 'Protocols.Models.PQXDHGen.Fixtures.toy_returned_state' does not depend on
 #print axioms Protocols.Models.PQXDHGen.Fixtures.toy_returned_state
 
 /--
-info: 'Protocols.Models.PQXDHGen.Fixtures.correlated_laws' depends on axioms:
+info: 'Protocols.Models.PQXDHGen.Fixtures.correlated_requirements' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Protocols.Models.PQXDHGen.Fixtures.correlated_laws
+#print axioms Protocols.Models.PQXDHGen.Fixtures.correlated_requirements
 
 /--
 info: 'Protocols.Models.PQXDHGen.Fixtures.correlated_honest' depends on axioms:

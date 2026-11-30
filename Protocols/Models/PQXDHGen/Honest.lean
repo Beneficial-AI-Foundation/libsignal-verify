@@ -18,22 +18,24 @@ Bob's step returned an error, or if Bob's step returned no keys.
 
 The statements about the run take their premises as data, so a premise is a proposition of the
 model, and the file declares no constant for it. The predicates `PqKeysShape`, `AliceDrawValid`,
-`SignValid`, `AgreeLaw`, `CanonicalLaw`, `DecapsLaw`, `DeriveReturns` and `FreshLaw` say what the
-primitives return on valid inputs. Each of them is independent of the others. `Honest` says that
-the inputs are valid, that the message version is not the pre-Kyber version, and that the two
-account checks return. `KemLaw o δ` says that the Kyber encapsulation to a fresh key pair and the
-decapsulation of its ciphertext return the same secret, except with probability at most `δ`.
+`SignValid`, `AgreeSymm`, `PubCanonical`, `DecapsReturns`, `DeriveReturns` and `FreshNoReuse` say
+what the primitives return on valid inputs. Each of them is independent of the others. `Honest`
+says that the inputs are valid, that the message version is not the pre-Kyber version, and that
+the two account checks return. `KemDeltaCorrect o δ` says that the Kyber encapsulation to a fresh
+key pair and the decapsulation of its ciphertext return the same secret, except with probability at
+most `δ`.
 
 `honest_completion` says that, under these premises, the run returns both views with probability
 `1`. It needs a good decapsulation result on every ciphertext of the right shape, because Bob's
 secret may differ from Alice's. `honest_joint` says that the two views hold the same keys, and that
 the chain index is `0`, with probability at least `1 - δ`. It needs no premise on decapsulation,
-because on the event that `KemLaw` counts, Bob's decapsulation returns Alice's secret.
+because on the event that `KemDeltaCorrect` counts, Bob's decapsulation returns Alice's secret.
 
 Two more predicates are not premises of these statements. `DeriveSpec o enc spec` says that the key
-derivation is the function `spec` on the values that `enc` encodes. `AliceDrawSplits o keyLaw
-encLaw` says that on every Kyber key pair that `o` draws, `aliceDraw` is the product of a law of
-the base key pair and a law of the encapsulation. The proofs of the two statements are deferred.
+derivation is the function `spec` on the values that `enc` encodes. `AliceDrawSplits o keyDist
+encDist` says that on every Kyber key pair that `o` draws, `aliceDraw` is the product of a
+distribution of the base key pair and a distribution of the encapsulation. `pqxdh_correct` combines
+`honest_completion` and `honest_joint`. The proofs of these two component statements are deferred.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -116,9 +118,9 @@ def kemOK (o : Ops t) : ProbComp Bool := do
   let .ok ss' := o.decaps pq.2 ct | return false
   return decide (ss' = ss)
 
-/-- The Kyber agreement law with error `δ`: the experiment `kemOK` returns `true` with probability
+/-- `δ`-correctness of the Kyber operations: the experiment `kemOK` returns `true` with probability
 at least `1 - δ`. -/
-def KemLaw (o : Ops t) (δ : ℝ≥0∞) : Prop :=
+def KemDeltaCorrect (o : Ops t) (δ : ℝ≥0∞) : Prop :=
   1 - δ ≤ Pr{let b ← kemOK o}[b = true]
 
 /-- The inputs `c` are honest for the primitives `o` and the validity predicate `valid` of
@@ -147,17 +149,17 @@ def SignValid (o : Ops t) (valid : EC t → Prop) : Prop :=
     ∃ σ, z = .ok σ ∧ o.verify k.1 m σ = true
 
 /-- On two valid key pairs, the two agreements return the same good value. -/
-def AgreeLaw (o : Ops t) (valid : EC t → Prop) (good : t.Bytes → Prop) : Prop :=
+def AgreeSymm (o : Ops t) (valid : EC t → Prop) (good : t.Bytes → Prop) : Prop :=
   ∀ x y, valid x → valid y → ∃ d, good d ∧
     o.agree x.2 y.1 = .ok d ∧ o.agree y.2 x.1 = .ok d
 
 /-- The public key of a valid key pair is canonical. -/
-def CanonicalLaw (o : Ops t) (valid : EC t → Prop) : Prop :=
+def PubCanonical (o : Ops t) (valid : EC t → Prop) : Prop :=
   ∀ k, valid k → o.canonical k.1 = true
 
 /-- On a Kyber key pair of the right shape and a ciphertext of the right shape, the decapsulation
 returns a good secret. -/
-def DecapsLaw (o : Ops t) (shape : PQ t → Prop)
+def DecapsReturns (o : Ops t) (shape : PQ t → Prop)
     (cipher : t.CT → Prop) (good : t.Bytes → Prop) : Prop :=
   ∀ k ct, shape k → cipher ct → ∃ ss, o.decaps k.2 ct = .ok ss ∧ good ss
 
@@ -169,7 +171,7 @@ def DeriveReturns (o : Ops t) (good : t.Bytes → Prop) : Prop :=
 
 /-- The check of an existing session against the fresh record returns `false` and the fresh
 record. -/
-def FreshLaw (o : Ops t) : Prop :=
+def FreshNoReuse (o : Ops t) : Prop :=
   ∀ m, o.reuse m o.fresh = (.ok false, o.fresh)
 
 /-- The key derivation is the function `spec` on the values that `enc` encodes, with the chain
@@ -181,14 +183,14 @@ def DeriveSpec (o : Ops t) {κ : Type} (enc : κ → t.Bytes)
       .ok ⟨(spec d₁ d₂ d₃ d₄ ss).1, (spec d₁ d₂ d₃ d₄ ss).2.1,
             0, (spec d₁ d₂ d₃ d₄ ss).2.2⟩
 
-/-- On every Kyber key pair that `o` draws, the draw of `aliceDraw` is the product of the law
-`keyLaw` of the base key pair and the law `encLaw` of the encapsulation to the public key. -/
-def AliceDrawSplits (o : Ops t) (keyLaw : ProbComp (EC t))
-    (encLaw : t.PK → ProbComp (t.Bytes × t.CT)) : Prop :=
+/-- On every Kyber key pair that `o` draws, `aliceDraw` is the product of the distribution `keyDist`
+of the base key pair and the distribution `encDist` of the encapsulation to the public key. -/
+def AliceDrawSplits (o : Ops t) (keyDist : ProbComp (EC t))
+    (encDist : t.PK → ProbComp (t.Bytes × t.CT)) : Prop :=
   ∀ k ∈ support o.pqKeys, o.aliceDraw k.1 =ᵈ
     (do
-      let ek ← keyLaw
-      let sc ← encLaw k.1
+      let ek ← keyDist
+      let sc ← encDist k.1
       pure (Except.ok ek, Except.ok sc))
 
 /-- **Completion of the honest run.** Suppose that the primitives return on valid inputs as the
@@ -197,24 +199,48 @@ Then the honest run returns both views with probability `1`. Proof deferred. -/
 theorem honest_completion (o : Ops t) (c : Inputs t) (valid : EC t → Prop) (shape : PQ t → Prop)
     (good : t.Bytes → Prop) (cipher : t.CT → Prop)
     (hPQ : PqKeysShape o shape) (hDraw : AliceDrawValid o valid shape good cipher)
-    (hSign : SignValid o valid) (hAgree : AgreeLaw o valid good)
-    (hCanonical : CanonicalLaw o valid) (hDerive : DeriveReturns o good)
-    (hFresh : FreshLaw o) (hc : Honest o valid c) (hDec : DecapsLaw o shape cipher good) :
+    (hSign : SignValid o valid) (hAgree : AgreeSymm o valid good)
+    (hCanonical : PubCanonical o valid) (hDerive : DeriveReturns o good)
+    (hFresh : FreshNoReuse o) (hc : Honest o valid c) (hDec : DecapsReturns o shape cipher good) :
     Pr{let x ← honestRun o c}[x.isSome = true] = 1 := by
   sorry
 
 /-- **Joint keys of the honest run.** With the premises of `honest_completion` except the
-decapsulation law, and with the Kyber agreement law `KemLaw o δ`, the honest run returns both views
-with the same keys, and with chain index `0`, with probability at least `1 - δ`. Proof
+decapsulation requirement, and with `δ`-correctness `KemDeltaCorrect o δ`, the honest run returns
+both views with the same keys, and with chain index `0`, with probability at least `1 - δ`. Proof
 deferred. -/
 theorem honest_joint (o : Ops t) (c : Inputs t) (valid : EC t → Prop) (shape : PQ t → Prop)
     (good : t.Bytes → Prop) (cipher : t.CT → Prop)
     (hPQ : PqKeysShape o shape) (hDraw : AliceDrawValid o valid shape good cipher)
-    (hSign : SignValid o valid) (hAgree : AgreeLaw o valid good)
-    (hCanonical : CanonicalLaw o valid) (hDerive : DeriveReturns o good)
-    (hFresh : FreshLaw o) (hc : Honest o valid c) (δ : ℝ≥0∞) (hδ : KemLaw o δ) :
+    (hSign : SignValid o valid) (hAgree : AgreeSymm o valid good)
+    (hCanonical : PubCanonical o valid) (hDerive : DeriveReturns o good)
+    (hFresh : FreshNoReuse o) (hc : Honest o valid c) (δ : ℝ≥0∞) (hδ : KemDeltaCorrect o δ) :
     1 - δ ≤ Pr{let x ← honestRun o c}[joint x] := by
   sorry
+
+/-- **Correctness of the PQXDH model with fallible primitives.** Assume the hypotheses of
+`honest_completion` on the primitives and the honest inputs, and suppose `KemDeltaCorrect o δ`
+holds. Under these hypotheses, the honest run `honestRun o c` returns both views with probability
+`1`. With probability at least `1 - δ`, where `δ` is the bound of `KemDeltaCorrect o δ`, it returns
+both views with the same keys and chain index `0`.
+This combines `honest_completion` and `honest_joint`, whose proofs are deferred.
+The corresponding result for the extracted callers is meant to follow from this result through
+`Protocols.PQXDH.callerRun_refines`, `Protocols.PQXDH.callerRun_noFault`,
+`Protocols.PQXDH.code_requirements`, `Protocols.PQXDH.code_derive_spec` and
+`Protocols.PQXDH.code_same_delta`. -/
+theorem pqxdh_correct (o : Ops t) (c : Inputs t) (valid : EC t → Prop) (shape : PQ t → Prop)
+    (good : t.Bytes → Prop) (cipher : t.CT → Prop)
+    (hPQ : PqKeysShape o shape) (hDraw : AliceDrawValid o valid shape good cipher)
+    (hSign : SignValid o valid) (hAgree : AgreeSymm o valid good)
+    (hCanonical : PubCanonical o valid) (hDerive : DeriveReturns o good)
+    (hFresh : FreshNoReuse o) (hc : Honest o valid c) (hDec : DecapsReturns o shape cipher good)
+    (δ : ℝ≥0∞) (hδ : KemDeltaCorrect o δ) :
+    Pr{let x ← honestRun o c}[x.isSome = true] = 1 ∧
+      1 - δ ≤ Pr{let x ← honestRun o c}[joint x] :=
+  ⟨honest_completion o c valid shape good cipher hPQ hDraw hSign hAgree hCanonical hDerive hFresh
+      hc hDec,
+    honest_joint o c valid shape good cipher hPQ hDraw hSign hAgree hCanonical hDerive hFresh hc
+      δ hδ⟩
 
 end
 

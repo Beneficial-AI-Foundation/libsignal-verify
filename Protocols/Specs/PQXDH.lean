@@ -25,8 +25,9 @@ The dependencies of a statement are the opaque leaves of the extracted code that
 mention (for example `curve.PrivateKey.calculate_agreement`), and the stub marker when the proof, or
 a proof it uses, is a stub. In this file the security statements and `fullExp_noLostMass` carry
 the marker, and their corollaries inherit it. `Protocols/LEDGER.md` lists these security
-placeholders apart from the admitted hops of the abstract model. The statements of the section on
-the callers' steps and the session set-up carry the marker too, because their proofs are deferred.
+placeholders apart from the admitted hops of the abstract model. The deferred theorems on the
+callers' steps and the session set-up carry the marker too. `pqxdh_correct_extracted` inherits it
+from its two component theorems.
 
 The fault fixtures are in `ProtocolsTest/PQXDH/FaultFixtures.lean` and
 `ProtocolsTest/PQXDH/CallerFaultFixtures.lean`, and carry their own dependency checks. They show
@@ -34,10 +35,10 @@ that the events of the correctness statements fail for broken entry points, and 
 on the generator can hold. On a trust answer that is an error, they show that the step statements
 hold with a returned value and reject a model with another error. They also show that the
 conclusion of the derivation statement of the code's instance fails for at least one of two
-constant MAC interfaces, that a draw law and the Kyber bounds with `δ = 0` of that instance fail
-for a generator that does not terminate, and that the set-up experiment can return `true` only if
-both start steps returned a session on some bundle, Kyber key pair and view of Alice. No fixture
-shows that the contract premises hold, or that an extracted step returns a view.
+constant MAC interfaces, that the draw requirement and the Kyber bounds with `δ = 0` of that
+instance fail for a generator that does not terminate, and that the set-up experiment can return
+`true` only if both start steps returned a session on some bundle, Kyber key pair and view of
+Alice. No fixture shows that the contract premises hold, or that an extracted step returns a view.
 -/
 
 open Protocols.PQXDH Protocols.Realization
@@ -2285,14 +2286,16 @@ info: 'Protocols.PQXDH.clamp_clamp' depends on axioms:
 /-! ## The callers' steps and the session set-up
 
 The one-run statement on the steps of the two callers (`callerSteps_joint_ok`), the extracted code
-as an instance of the model with fallible primitives (`code_laws`, `code_derive_spec`,
+as an instance of the model with fallible primitives (`code_requirements`, `code_derive_spec`,
 `code_same_delta`), the lift that relates a computation of extracted code that may fault to a
 model (`refines_step`, `refines_draw`, `refines_bind`, `refines_event`), the refinement of the
 model's steps and honest run by the code's (`aliceStep_refines` to
 `callerJointKeyAgreement_extracted`), and the session set-up that follows the handshake
 (`callerSteps_setup_eq` to `sessionSetup_completion`). `InitialStateContract` is the assumption on
-`spqr::initial_state` that `sessionSetup_completion` takes as a hypothesis. The proofs of these
-theorems are deferred, so each closure carries the stub marker. -/
+`spqr::initial_state` that `sessionSetup_completion` takes as a hypothesis. The proofs of the listed
+theorems are deferred. The headline theorem `pqxdh_correct_extracted` combines
+`callerCompletion_extracted` and `callerJointKeyAgreement_extracted`, so its closure also carries
+the stub marker. -/
 
 section CallerSteps
 
@@ -2396,7 +2399,7 @@ info: 'Protocols.PQXDH.callerSteps_joint_ok' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.callerSteps_joint_ok
 
-recall Protocols.PQXDH.code_laws
+recall Protocols.PQXDH.code_requirements
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
@@ -2410,17 +2413,17 @@ recall Protocols.PQXDH.code_laws
       (fun k => PQKeyPairShape ⟨k.1, k.2⟩) (fun s => s.length = 32)
       (fun ct => ∃ raw : Slice U8, raw.length = 1568 ∧ ct.val = 8#u8 :: raw.val) ∧
     Protocols.Models.PQXDHGen.SignValid o (fun k => ECKeyPairValid ⟨k.1, k.2⟩) ∧
-    Protocols.Models.PQXDHGen.AgreeLaw o (fun k => ECKeyPairValid ⟨k.1, k.2⟩)
+    Protocols.Models.PQXDHGen.AgreeSymm o (fun k => ECKeyPairValid ⟨k.1, k.2⟩)
       (fun s => s.length = 32) ∧
-    Protocols.Models.PQXDHGen.CanonicalLaw o (fun k => ECKeyPairValid ⟨k.1, k.2⟩) ∧
-    Protocols.Models.PQXDHGen.DecapsLaw o (fun k => PQKeyPairShape ⟨k.1, k.2⟩)
+    Protocols.Models.PQXDHGen.PubCanonical o (fun k => ECKeyPairValid ⟨k.1, k.2⟩) ∧
+    Protocols.Models.PQXDHGen.DecapsReturns o (fun k => PQKeyPairShape ⟨k.1, k.2⟩)
       (fun ct => ∃ raw : Slice U8, raw.length = 1568 ∧ ct.val = 8#u8 :: raw.val)
       (fun s => s.length = 32) ∧
     Protocols.Models.PQXDHGen.DeriveReturns o (fun s => s.length = 32) ∧
-    Protocols.Models.PQXDHGen.FreshLaw o
+    Protocols.Models.PQXDHGen.FreshNoReuse o
 
 /--
-info: 'Protocols.PQXDH.code_laws' depends on axioms:
+info: 'Protocols.PQXDH.code_requirements' depends on axioms:
  [propext,
  sorryAx,
  Classical.choice,
@@ -2474,7 +2477,7 @@ info: 'Protocols.PQXDH.code_laws' depends on axioms:
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.code_laws
+#print axioms Protocols.PQXDH.code_requirements
 
 recall Protocols.PQXDH.code_derive_spec
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (H : crypto.HmacSha256)
@@ -2542,7 +2545,7 @@ info: 'Protocols.PQXDH.code_derive_spec' depends on axioms:
 recall Protocols.PQXDH.code_same_delta
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (δ : ℝ≥0∞)
     (hδ : KyberDeltaCorrectAfterGenerate P δ) :
-    Protocols.Models.PQXDHGen.KemLaw (codeOps P) δ
+    Protocols.Models.PQXDHGen.KemDeltaCorrect (codeOps P) δ
 
 /--
 info: 'Protocols.PQXDH.code_same_delta' depends on axioms:
@@ -2733,7 +2736,7 @@ info: 'Protocols.PQXDH.aliceStep_refines' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.aliceStep_refines
 
-recall Protocols.PQXDH.aliceStep_refines_law
+recall Protocols.PQXDH.aliceStep_refines_dist
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK)
     (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
     (ikpA : Answer IdKeyPair) (stored : Answer (Option state.session.SessionRecord))
@@ -2748,7 +2751,7 @@ recall Protocols.PQXDH.aliceStep_refines_law
         ((answerExcept ikpA).map idRep) (answerExcept stored) (bundleRep B))
 
 /--
-info: 'Protocols.PQXDH.aliceStep_refines_law' depends on axioms:
+info: 'Protocols.PQXDH.aliceStep_refines_dist' depends on axioms:
  [propext,
  sorryAx,
  Classical.choice,
@@ -2802,7 +2805,7 @@ info: 'Protocols.PQXDH.aliceStep_refines_law' depends on axioms:
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.aliceStep_refines_law
+#print axioms Protocols.PQXDH.aliceStep_refines_dist
 
 recall Protocols.PQXDH.bobStep_refines
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK)
@@ -3158,6 +3161,84 @@ info: 'Protocols.PQXDH.callerJointKeyAgreement_extracted' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.callerJointKeyAgreement_extracted
+
+/-! ### Correctness of PQXDH on the extracted callers' steps -/
+
+recall Protocols.PQXDH.pqxdh_correct_extracted
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b)
+    (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
+    rustRuntime.evalDist (callerCompletionExp P EntryPoints.extracted c) {true} = 1 ∧
+      1 - δ ≤ rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c) {true}
+
+/--
+info: 'Protocols.PQXDH.pqxdh_correct_extracted' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_agreement,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Str.Insts.AllocBorrowToOwnedString.to_owned,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.slice.Slice.split_first,
+ core.slice.Slice.split_first_chunk,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.pqxdh_correct_extracted
 
 recall Protocols.PQXDH.callerSteps_setup_eq
     {Rand : Type} (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand)

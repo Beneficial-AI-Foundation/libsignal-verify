@@ -82,8 +82,8 @@ numbers in that patched copy. This file cites the committed tree unless it says 
    no such proof is done. The contract does not need the draws to be production's (#75), nor
    termination on every key (section 4): only the failure mass on the ideal draws counts.
    `KyberDeltaCorrectAfterGenerate` bounds the same mass with encapsulation on the state that Core's
-   `generate` returns. No premise describes the law of that state, and this contract cannot be derived
-   in Lean from `KyberDeltaCorrect`. See section 6.
+   `generate` returns. No premise describes the distribution of that state, and this contract cannot
+   be derived in Lean from `KyberDeltaCorrect`. See section 6.
 4. **The HKDF contracts describe a patched helper.** `crypto::hkdf_sha256` exists only in the patched
    copy. Its link to production is the translation patches that add it and route its callers through
    it, which we checked. See section 1.
@@ -94,9 +94,9 @@ numbers in that patched copy. This file cites the committed tree unless it says 
    the outside items that its body calls (section 9). These statements take neither `GenerateTotal`
    nor a fault-or-value form of it, because `PartialContracts` has none. They count the faults of
    `generate` in `Pr[⊥]`, but no premise says what a returning call gives: a pair with a derived
-   public half, or a key whose law relates to `P.ecKeygen`. `Protocols/LEDGER.md` records this under
-   "Security placeholders". `ToOwnedTotal` has no fault-or-value form either, but its string goes only
-   into an error value (section 2). See section 8.
+   public half, or a key whose distribution relates to `P.ecKeygen`. `Protocols/LEDGER.md` records
+   this under "Security placeholders". `ToOwnedTotal` has no fault-or-value form either, but its
+   string goes only into an error value (section 2). See section 8.
 
 ## Summary
 
@@ -521,13 +521,14 @@ assumption only if these bytes are uniform when the state comes from `P.coins`. 
 security experiment (#84) is where this question belongs. Two more
 differences separate the Lean premise from the usual computational assumption. The premise `hkem` of
 `uakeInitiator_secure_pq` bounds the advantage of every `K.IND_CCA_Adversary`, with no resource bound
-(#41; see the limits in the module docstring of `Protocols/PQXDH/Security.lean`). And `K`'s key
-generation is the law of `P.pqKeygen`, so the premise is about Kyber's own key generation only if
-`P.pqKeygen` draws keys as Kyber does. #75 lists `P.pqKeygen` among the ideal draws that nothing
-relates yet, but none of its proposed steps relates it to Kyber's key generation. Last, the bridge's
-clause on the extracted encapsulation holds on every state, but `K`'s encapsulation draws its state
-from `P.coins`. In the wrapper, Alice encapsulates on the state that Core's `generate` returns from a
-state drawn from `P.coins`, and no premise relates the law of that state to `P.coins` (section 8).
+(#41; see the limits in the module docstring of `Protocols/PQXDH/Security.lean`). And the key
+generation of `K` has the distribution of `P.pqKeygen`, so the premise is about Kyber's own key
+generation only if `P.pqKeygen` draws keys as Kyber does. #75 lists `P.pqKeygen` among the ideal
+draws that nothing relates yet, but none of its proposed steps relates it to Kyber's key generation.
+Last, the bridge's clause on the extracted encapsulation holds on every state, but `K`'s
+encapsulation draws its state from `P.coins`. In the wrapper, Alice encapsulates on the state that
+Core's `generate` returns from a state drawn from `P.coins`, and no premise relates the distribution
+of that state to `P.coins` (section 8).
 
 **If false.** `uakeInitiator_secure_pq` and `uakeInitiator_secure_pq_total` take `KyberBridge P K` as a
 hypothesis, next to the IND-CCA premise on `K`. If the bridge fails for a `K`, the statements say
@@ -566,8 +567,8 @@ generator has drawn her ephemeral key.
   (`Protocols/PQXDH/Scheme.lean`) runs the initiator's entry point on the state that `generate`
   returns, which is the state that `kyberKemAfterGenerate` uses.
 - Neither contract can be derived in Lean from the other. Both bound an average over the
-  encapsulation state, and the two states can have different laws. `GenerateTotal` says only that the
-  returned state is in `Dom` (section 8). No Lean lemma relates the two contracts.
+  encapsulation state, and the two states can have different distributions. `GenerateTotal` says
+  only that the returned state is in `Dom` (section 8). No Lean lemma relates the two contracts.
 
 **Why believed.** In this paragraph, three facts about libcrux's `kyber1024` are checked here: its
 round-3 label (`src/lib.rs:104-114`), rank 4, and compression 11 and 5. The failure analysis is cited
@@ -601,8 +602,8 @@ question for libcrux (#72 puts it out of scope).
   necessary for it.
 - A published δ reaches `KyberDeltaCorrectAfterGenerate` only with a proof that the failure mass is at
   most δ when encapsulation runs on the state that `generate` returns from a state drawn from
-  `P.coins`. `KyberDeltaCorrect P δ` does not give this, and no premise describes the law of that
-  state (section 8).
+  `P.coins`. `KyberDeltaCorrect P δ` does not give this, and no premise describes the distribution
+  of that state (section 8).
 
 **If false.** `jointKeyAgreement_extracted` takes `KyberDeltaCorrect P δ` as a hypothesis, and both
 `wrapperAgreement_*` take `KyberDeltaCorrectAfterGenerate P δ`. They conclude that the two parties
@@ -680,7 +681,7 @@ that satisfy `RngTotal`, so this part is a separate claim. It holds for the Rust
 `Dom`, Core's `curve.KeyPair.generate` terminates without a panic. It returns a key pair that satisfies
 `ECKeyPairValid` and a state in `Dom`. `ECKeyPairValid` (`Protocols/PQXDH/Defs.lean`) says that
 `PrivateKey::public_key` on the private half returns `Ok` of the public half. The contract says
-nothing about the law of the pair or of the returned state.
+nothing about the distribution of the pair or of the returned state.
 
 **Stands for.** `KeyPair::generate` of libsignal-core (`rust/core/src/curve.rs:327-341`). This is a
 function of libsignal-core itself, not of an outside library. The Core extraction gives it and the
@@ -726,10 +727,10 @@ part of `RngTotal` that keeps the length of the buffer.
 - No fault-or-value form. `PartialContracts` does not include `GenerateTotal`.
   `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` run `curve.KeyPair.generate`, and these
   statements take no premise on it (finding 6).
-- `ECKeyPairValid` is the only property of the pair. No premise describes the law of Alice's ephemeral
-  key, which comes from `generate` and not from `P.ecKeygen`, or the law of the state that `generate`
-  returns from a state drawn from `P.coins`. `Protocols/LEDGER.md` records this under "Security
-  placeholders". Sections 5 and 6 meet the same gap for the state.
+- `ECKeyPairValid` is the only property of the pair. No premise describes the distribution of
+  Alice's ephemeral key, which comes from `generate` and not from `P.ecKeygen`, or the distribution
+  of the state that `generate` returns from a state drawn from `P.coins`. `Protocols/LEDGER.md`
+  records this under "Security placeholders". Sections 5 and 6 meet the same gap for the state.
 - The statements that use the contract still take it as the hypothesis `hG`. They do not take the two
   contracts in its place.
 
@@ -857,8 +858,8 @@ and `PrivateKey::public_key` reach it.
 translation of `clamp_integer`: the call returns, and the value of the result, read as a
 little-endian number, is the RFC 7748 clamp of the value of the input. We did not check that proof.
 
-**Gaps.** The contract does not give the value of the result. A statement about the law of the
-generated key needs that value (#84). Nothing in Lean links our constant
+**Gaps.** The contract does not give the value of the result. A statement about the distribution of
+the generated key needs that value (#84). Nothing in Lean links our constant
 `curve25519_dalek.scalar.clamp_integer` to the fork's definition.
 
 **If false.** `generateTotal_of_contracts` gives nothing, and nothing then supports the hypothesis
@@ -904,7 +905,7 @@ panics, as in section 7.
 **Gaps.**
 
 - The second clause says only that the derivation returns. A statement about agreement or about
-  the law of the public key needs the point it computes.
+  the distribution of the public key needs the point it computes.
 - In Lean `StaticSecret` is opaque, so the second clause is stated for every value of that type. In
   Rust a `StaticSecret` is 32 bytes.
 

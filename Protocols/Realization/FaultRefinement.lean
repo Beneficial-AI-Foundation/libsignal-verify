@@ -14,11 +14,12 @@ computation `x : RustOracleComp unifSpec α`, which returns a value, draws rando
 with a fault (a panic or non-termination). A representation relation `R : α → β → Prop` links a
 value of the code to a value of the model.
 
-`Refines x R y` couples the whole law of `x.run`, which includes its faults, with the law of `y`.
-When `x` returns a value `a`, the model's value `b` satisfies `R a b`. When `x` faults, the relation
-puts no condition on the model's value. A Rust function reports a protocol error as an ordinary
-value of `α`, so a returned error is related to the model like any other value, and only a panic or
-non-termination is a fault. The coupling divides by no probability of success.
+`Refines x R y` couples the whole distribution of `x.run`, including its faults, with the
+distribution of `y`. When `x` returns a value `a`, the model's value `b` satisfies `R a b`. When `x`
+faults, the relation puts no condition on the model's value. A Rust function reports a protocol
+error as an ordinary value of `α`, so a returned error is related to the model like any other
+value, and only a panic or non-termination is a fault. The coupling divides by no probability of
+success.
 
 `FaultsOr x R y` is the statement for a deterministic computation `x : Result α` and one value `y`:
 every value that `x` returns is related to `y`. A panic and non-termination satisfy it. `ExitRel`
@@ -43,14 +44,19 @@ namespace Protocols.Realization
 
 variable {α β γ η ε σ τ : Type}
 
-/-- Every value that the deterministic computation `x` returns is related to `y`. A panic and
-non-termination return no value, so they satisfy the relation. -/
+/-- `FaultsOr x R y` expresses deterministic partial correctness: every returned value must satisfy
+`R` with `y`, and a panic or non-termination satisfies the relation. Absence of faults is stated
+separately: for PQXDH, `callerSteps_joint_ok` and `callerRun_noFault` state it under their
+hypotheses. A protocol error that the code returns, and a Kyber decapsulation that returns another
+secret, are returned values and not faults. -/
 def FaultsOr (x : Result α) (R : α → β → Prop) (y : β) : Prop :=
   ∀ a, x = .ok a → R a y
 
-/-- The computation `x`, which may fault, refines the model `y` along the relation `R`: the law of
-`x.run` and the law of `y` have a coupling in which a returned value `a` of `x` is related to the
-value `b` of `y` by `R a b`. A fault of `x` is related to every value of `y`. -/
+/-- `Refines x R y` is a partial-correctness coupling of the distributions of `x.run` and `y`:
+returned values must satisfy `R`, and a panic or non-termination satisfies the relation with every
+model value. For PQXDH, `callerSteps_joint_ok` and `callerRun_noFault` address the absence of
+faults under their hypotheses, while protocol errors and mismatched Kyber secrets are returned
+values. -/
 def Refines (x : RustOracleComp unifSpec α) (R : α → β → Prop) (y : ProbComp β) : Prop :=
   RelTriple x.run y fun v b =>
     match v with

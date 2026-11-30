@@ -33,11 +33,11 @@ relate this value to a value with another error.
 generator that the statements take.
 
 On the branch where the trust answer is an error, the conclusions of `aliceStep_refines`,
-`bobStep_refines` and `aliceStep_refines_law` hold, with their own relations, the extracted entry
+`bobStep_refines` and `aliceStep_refines_dist` hold, with their own relations, the extracted entry
 points and the model's steps at `codeOps P` (`aliceStep_refines_trustError`,
-`bobStep_refines_trustError`, `aliceStep_law_trustError`). On that branch the code returns a value,
+`bobStep_refines_trustError`, `aliceStep_dist_trustError`). On that branch the code returns a value,
 so the statements do not hold only because the code faults, and their relations reject a model
-with another error (`aliceStep_law_wrongError`, and the last conjuncts of the two step fixtures)
+with another error (`aliceStep_dist_wrongError`, and the last conjuncts of the two step fixtures)
 or, for Alice, another generator state (`aliceStep_refines_trustError`). No fixture reaches a
 branch on which an extracted step returns a view. `callerRun_refines_content` shows what the
 conclusion of `callerRun_refines` forces on a pair of views that the code's run returns; it takes
@@ -46,8 +46,8 @@ that conclusion as a premise.
 `code_derive_distinguishes_macs` shows that the conclusion of `code_derive_spec` fails for at least
 one of the two constant MAC interfaces `constantMac 0` and `constantMac 1`, so that its HKDF
 premise does work. `drawFaultParams` is a parameter record whose generator never terminates when
-Alice's key generation reads it. On it a draw law of `code_laws` fails, and both Kyber bounds with
-`δ = 0` of `code_same_delta` fail (`draw_fault_breaks_validity`,
+Alice's key generation reads it. On it the draw requirement of `code_requirements` fails, and both
+Kyber bounds with `δ = 0` of `code_same_delta` fail (`draw_fault_breaks_validity`,
 `draw_fault_breaks_both_delta_bounds`).
 
 `sessionSetupExp_sound` shows that the experiment of `sessionSetup_completion` can return `true`
@@ -329,8 +329,8 @@ def unitCore : rand_core_1.RngCore Unit where
   fill_bytes r buf := .ok (r, buf)
 
 /-- The generator `unitCore`, as the two instances that the statements take, with the domain of all
-states and a law of coins on it, satisfies the totality premise on each instance and the premise
-on the coins. -/
+states and a distribution of coins on it, satisfies the totality premise on each instance and the
+premise on the coins. -/
 theorem rngTotal_witness :
     let crng : rand_core_1.CryptoRng Unit := ⟨unitCore⟩
     let rng : rand.rng.Rng Unit := ⟨unitCore⟩
@@ -440,11 +440,11 @@ theorem bobStep_refines_trustError (P : Params Rand Msg C IdC IdK)
   · intro w' h
     exact (h _ hx).symm
 
-/-- On a trust answer that is the error `e`, the conclusion of `aliceStep_refines_law` holds, at the
-extracted entry points, with its relation and the model's `aliceStepDraw` at `codeOps P`. The code
-returns the error `e` on every generator state from `P.coins`, so the statement does not hold
+/-- On a trust answer that is the error `e`, the conclusion of `aliceStep_refines_dist` holds, at
+the extracted entry points, with its relation and the model's `aliceStepDraw` at `codeOps P`. The
+code returns the error `e` on every generator state from `P.coins`, so the statement does not hold
 because the code faults. This says nothing about a step that reaches an outside function. -/
-theorem aliceStep_law_trustError (P : Params Rand Msg C IdC IdK)
+theorem aliceStep_dist_trustError (P : Params Rand Msg C IdC IdK)
     (addrA addrB : libsignal_core.address.ProtocolAddress) (ikpA : Answer IdKeyPair)
     (stored : Answer (Option state.session.SessionRecord)) (B : state.bundle.PreKeyBundle)
     (e : error.SignalProtocolError) :
@@ -466,9 +466,9 @@ theorem aliceStep_law_trustError (P : Params Rand Msg C IdC IdK)
   exact relTriple_pure_pure rfl
 
 /-- The code's probabilistic step on the trust error `InvalidPreKeyId` does not refine, along the
-relation of `aliceStep_refines_law`, the model's `aliceStepDraw` at `codeOps P` on the trust error
-`InvalidSignedPreKeyId`. So the law statement rejects a model step with the wrong error. -/
-theorem aliceStep_law_wrongError (P : Params Rand Msg C IdC IdK)
+relation of `aliceStep_refines_dist`, the model's `aliceStepDraw` at `codeOps P` on the trust error
+`InvalidSignedPreKeyId`. So the distribution statement rejects a model step with the wrong error. -/
+theorem aliceStep_dist_wrongError (P : Params Rand Msg C IdC IdK)
     (addrA addrB : libsignal_core.address.ProtocolAddress) (ikpA : Answer IdKeyPair)
     (stored : Answer (Option state.session.SessionRecord)) (B : state.bundle.PreKeyBundle) :
     ¬ Refines
@@ -577,10 +577,10 @@ private theorem fixture_codeAliceDraw (pk : PQPub) :
       (.error .InvalidKeyAgreement, .error .InvalidKeyAgreement) := by
   simp [codeAliceDraw, codeGenerate, fixture_generate_div, returnedOr]
 
-/-- The draw law of `code_laws` fails for `drawFaultParams`: on the Kyber1024-shaped key pair
-`fixturePQ`, Alice's draw returns errors and not a key pair with an encapsulation. So the second
-conjunct of the conclusion of `code_laws` is not met by every parameter record; its generator
-premises exclude this one. This does not test the other seven conjuncts. -/
+/-- The draw requirement of `code_requirements` fails for `drawFaultParams`: on the Kyber1024-shaped
+key pair `fixturePQ`, Alice's draw returns errors and not a key pair with an encapsulation. So the
+second conjunct of the conclusion of `code_requirements` is not met by every parameter record; its
+generator premises exclude this one. This does not test the other seven conjuncts. -/
 theorem draw_fault_breaks_validity :
     PQKeyPairShape fixturePQ ∧
       ¬ Protocols.Models.PQXDHGen.AliceDrawValid (codeOps drawFaultParams)
@@ -611,7 +611,7 @@ the experiment never returns `true`. The statement, an implication, holds at thi
 fixture shows that neither of its two bounds is met by every record. -/
 theorem draw_fault_breaks_both_delta_bounds :
     ¬ KyberDeltaCorrectAfterGenerate drawFaultParams 0 ∧
-      ¬ Protocols.Models.PQXDHGen.KemLaw (codeOps drawFaultParams) 0 := by
+      ¬ Protocols.Models.PQXDHGen.KemDeltaCorrect (codeOps drawFaultParams) 0 := by
   refine ⟨?_, ?_⟩
   · intro h
     have hk : drawFaultParams.pqKeygen = pure fixturePQ := rfl
@@ -639,7 +639,7 @@ theorem draw_fault_breaks_both_delta_bounds :
       rw [fixture_codeAliceDraw] at hb
       rw [eq_of_mem_support_pure _ hb]
       simp
-    rw [Protocols.Models.PQXDHGen.KemLaw, h0] at h
+    rw [Protocols.Models.PQXDHGen.KemDeltaCorrect, h0] at h
     simp at h
 
 /-! ## The set-up -/
@@ -1489,7 +1489,7 @@ info: 'Protocols.PQXDH.bobStep_refines_trustError' depends on axioms: [propext,
 #print axioms Protocols.PQXDH.bobStep_refines_trustError
 
 /--
-info: 'Protocols.PQXDH.aliceStep_law_trustError' depends on axioms: [propext,
+info: 'Protocols.PQXDH.aliceStep_dist_trustError' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
@@ -1541,10 +1541,10 @@ info: 'Protocols.PQXDH.aliceStep_law_trustError' depends on axioms: [propext,
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.aliceStep_law_trustError
+#print axioms Protocols.PQXDH.aliceStep_dist_trustError
 
 /--
-info: 'Protocols.PQXDH.aliceStep_law_wrongError' depends on axioms: [propext,
+info: 'Protocols.PQXDH.aliceStep_dist_wrongError' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
@@ -1596,7 +1596,7 @@ info: 'Protocols.PQXDH.aliceStep_law_wrongError' depends on axioms: [propext,
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.aliceStep_law_wrongError
+#print axioms Protocols.PQXDH.aliceStep_dist_wrongError
 
 /--
 info: 'Protocols.PQXDH.callerRun_refines_content' depends on axioms: [propext,

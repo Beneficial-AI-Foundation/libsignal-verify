@@ -22,10 +22,10 @@ related value: the error or view mapped by `aliceRep`, and the code's generator 
 `stateAt P pk R` applied to the model's exit tag. A returned view also has Alice's base key pair
 twice, in `ekA` and in the
 parameter record, and the generator states `r₁` and `r'` of the view are the states that Alice's
-draws returned. `aliceStep_refines_law` is the statement on the law: with the generator state drawn
-from `P.coins`, the code's step refines the model's step that draws with `Ops.aliceDraw`.
-`bobStep_refines` relates the outcome of Bob's step, with its record, to the model's step on the
-representation of his stores and his message.
+draws returned. `aliceStep_refines_dist` is the statement on the distribution: with the generator
+state drawn from `P.coins`, the code's step refines the model's step that draws with
+`Ops.aliceDraw`. `bobStep_refines` relates the outcome of Bob's step, with its record, to the
+model's step on the representation of his stores and his message.
 
 `callerRun_refines` says that the honest run of the code refines the honest run of the model on the
 representation of its inputs. `callerRun_noFault` says that under the contracts of the extracted
@@ -34,8 +34,9 @@ honest draws, `callerCompletion_extracted` and `callerJointKeyAgreement_extracte
 callers' runs return keys with probability `1`, and that the two joint key records agree with
 probability at least `1 - δ`, where `δ` bounds the correctness error of the extracted Kyber
 operations (`KyberDeltaCorrectAfterGenerate`). A rejection, a protocol error, a panic or
-non-termination in any step before the observed calls counts as a failure. The proofs of all seven
-statements are deferred.
+non-termination in any step before the observed calls counts as a failure. The proofs of these seven
+statements are deferred. `pqxdh_correct_extracted` combines `callerCompletion_extracted` and
+`callerJointKeyAgreement_extracted`.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -70,11 +71,11 @@ theorem aliceStep_refines (P : Params Rand Msg C IdC IdK)
       a.r₁ = stateAt P pk R .generated ∧ a.r' = s := by
   sorry
 
-/-- **Alice's step refines the model's step on the law of her draws.** With the generator state
-drawn from `P.coins`, the code's step on the answers of her stores refines the model's
+/-- **Alice's step refines the model's step on the distribution of her draws.** With the generator
+state drawn from `P.coins`, the code's step on the answers of her stores refines the model's
 `aliceStepDraw`, which draws with `Ops.aliceDraw` on the Kyber key of the bundle. The relation maps
 the code's returned view or error by `aliceRep`. Proof deferred. -/
-theorem aliceStep_refines_law (P : Params Rand Msg C IdC IdK)
+theorem aliceStep_refines_dist (P : Params Rand Msg C IdC IdK)
     (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
     (ikpA : Answer IdKeyPair) (stored : Answer (Option state.session.SessionRecord))
     (B : state.bundle.PreKeyBundle) :
@@ -187,5 +188,45 @@ theorem callerJointKeyAgreement_extracted (P : Params Rand Msg C IdC IdK) (c : C
     (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
     1 - δ ≤ rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c) {true} := by
   sorry
+
+/-- **Correctness of PQXDH on the extracted callers' steps.** Assume the core contracts, the HKDF
+contract for a MAC interface `H`, the signing and signature-completeness contracts, and
+`GenerateTotal` for Core's key generation. Suppose the curve25519 key pairs in `c` are valid,
+`P.pqKeygen` draws Kyber1024-shaped pairs, and the message version differs from the pre-Kyber one.
+Assume both views of the generator are total on a domain containing every state drawn from
+`P.coins`. Suppose the account check returns on Alice's call and on Bob's call, and that
+`KyberDeltaCorrectAfterGenerate P δ` holds. Under these hypotheses, both callers return keys with
+probability `1` in one honest run of the synchronous steps on the extracted entry points. With
+probability at least `1 - δ`, where `δ` is the bound of `KyberDeltaCorrectAfterGenerate P δ`, their
+joint key records agree and the chain index is `0`.
+The run gives the steps the honest store answers as data and builds Bob's message from the bundle
+and Alice's view. The experiment ends at the returned views and covers neither delivery nor
+persistence. This combines `callerCompletion_extracted` and `callerJointKeyAgreement_extracted`,
+whose proofs are deferred. The code result is meant to follow from
+`Protocols.Models.PQXDHGen.pqxdh_correct` through `callerRun_refines`, `callerRun_noFault`,
+`code_requirements`, `code_derive_spec` and `code_same_delta`. -/
+theorem pqxdh_correct_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    -- honest data
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    -- the account check returns
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b)
+    (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
+    rustRuntime.evalDist (callerCompletionExp P EntryPoints.extracted c) {true} = 1 ∧
+      1 - δ ≤ rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c) {true} :=
+  ⟨callerCompletion_extracted P c hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins hikA hikB hspkB
+      hopkB hv hAcctA hAcctB,
+    callerJointKeyAgreement_extracted P c hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins hikA hikB
+      hspkB hopkB hv hAcctA hAcctB δ hδ⟩
 
 end Protocols.PQXDH

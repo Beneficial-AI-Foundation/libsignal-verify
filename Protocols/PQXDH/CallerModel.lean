@@ -22,10 +22,10 @@ the instance, and no statement reads it as an error that the code emitted. The c
 The operational content of two operations is in the instance and not in the model. The account
 check `Ops.account` is `IdentityKey::is_same_account`, and the check of an existing session
 `Ops.reuse` is `session_core::reuse_matching_session` on the message rebuilt by `wireFrom`. The
-model states what it needs of them: `code_laws` states the fresh-record law, which says that the
-check of an existing session on the fresh record returns `false` and the same record. The key
-derivation has its own specification theorem, `code_derive_spec`, which relates `Ops.derive` to
-`kdfSpec`.
+model states what it needs of them: `code_requirements` states the fresh-record requirement, which
+says that the check of an existing session on the fresh record returns `false` and the same record.
+The key derivation has its own specification theorem, `code_derive_spec`, which relates
+`Ops.derive` to `kdfSpec`.
 
 Alice's draw is one call. `codeGenerate` runs Core's `KeyPair::generate` on a generator state and
 `codeEncaps` runs the Kyber encapsulation on the state that generation returned. `codeAliceDraw`
@@ -34,9 +34,9 @@ keeps, and the fallback value applies only to a panic or non-termination. `state
 generator state that the code has when Alice's step reaches a given point, so that the refinement
 statements can relate the code's returned state to the model's tag `AliceExit`.
 
-The theorems `code_laws`, `code_derive_spec` and `code_same_delta` state that the instance meets
-the laws of the model under the contracts of the extracted code. The proofs of the three theorems
-are deferred.
+The theorems `code_requirements`, `code_derive_spec` and `code_same_delta` state that the instance
+meets the requirements of the model under the contracts of the extracted code. The proofs of the
+three theorems are deferred.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -257,13 +257,14 @@ def codeOps (P : Params Rand Msg C IdC IdK) : Protocols.Models.PQXDHGen.Ops code
   sign sk m := codeSignDraw P sk m <$> P.coins
   aliceDraw pk := codeAliceDraw P pk <$> P.coins
 
-/-- **The instance meets the laws of the model.** Under the contracts of the extracted code, and
-with valid curve25519 key pairs, Kyber1024-shaped key pairs and 32-byte secrets as the predicates
-of the laws, `codeOps P` has the shape of the Kyber key pairs that `P.pqKeygen` draws, valid
-draws of `aliceDraw`, signatures that verify, symmetric agreement, canonical public keys, a good
-decapsulation result, key derivation that returns keys with chain index `0`, and the fresh-record
-law of the check of an existing session. Proof deferred. -/
-theorem code_laws (P : Params Rand Msg C IdC IdK)
+/-- **The instance meets the requirements of the model.** Under the contracts of the extracted
+code, and with valid curve25519 key pairs, Kyber1024-shaped key pairs and 32-byte secrets as the
+predicates of the requirements, `codeOps P` has the shape of the Kyber key pairs that
+`P.pqKeygen` draws, valid draws of `aliceDraw`, signatures that verify, symmetric agreement,
+canonical public keys, a good decapsulation result, key derivation that returns keys with chain
+index `0`, and the fresh-record requirement on the check of an existing session. Proof
+deferred. -/
+theorem code_requirements (P : Params Rand Msg C IdC IdK)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
@@ -276,14 +277,14 @@ theorem code_laws (P : Params Rand Msg C IdC IdK)
       (fun k => PQKeyPairShape ⟨k.1, k.2⟩) (fun s => s.length = 32)
       (fun ct => ∃ raw : Slice U8, raw.length = 1568 ∧ ct.val = 8#u8 :: raw.val) ∧
     Protocols.Models.PQXDHGen.SignValid o (fun k => ECKeyPairValid ⟨k.1, k.2⟩) ∧
-    Protocols.Models.PQXDHGen.AgreeLaw o (fun k => ECKeyPairValid ⟨k.1, k.2⟩)
+    Protocols.Models.PQXDHGen.AgreeSymm o (fun k => ECKeyPairValid ⟨k.1, k.2⟩)
       (fun s => s.length = 32) ∧
-    Protocols.Models.PQXDHGen.CanonicalLaw o (fun k => ECKeyPairValid ⟨k.1, k.2⟩) ∧
-    Protocols.Models.PQXDHGen.DecapsLaw o (fun k => PQKeyPairShape ⟨k.1, k.2⟩)
+    Protocols.Models.PQXDHGen.PubCanonical o (fun k => ECKeyPairValid ⟨k.1, k.2⟩) ∧
+    Protocols.Models.PQXDHGen.DecapsReturns o (fun k => PQKeyPairShape ⟨k.1, k.2⟩)
       (fun ct => ∃ raw : Slice U8, raw.length = 1568 ∧ ct.val = 8#u8 :: raw.val)
       (fun s => s.length = 32) ∧
     Protocols.Models.PQXDHGen.DeriveReturns o (fun s => s.length = 32) ∧
-    Protocols.Models.PQXDHGen.FreshLaw o := by
+    Protocols.Models.PQXDHGen.FreshNoReuse o := by
   sorry
 
 /-- **The key derivation of the instance.** Under the HKDF contract for the MAC interface `H`, the
@@ -295,15 +296,15 @@ theorem code_derive_spec (P : Params Rand Msg C IdC IdK) (H : crypto.HmacSha256)
       (fun k => Aeneas.Std.Array.to_slice k) (kdfSpec H) := by
   sorry
 
-/-- **The Kyber law of the instance.** If the extracted Kyber operations have correctness error at
-most `δ`, with encapsulation on the state that Alice's key generation returns, then `codeOps P`
-meets the Kyber agreement law of the model with the same `δ`. The KEM behind the premise returns
-the ciphertext before the secret, and the extracted encapsulation and `codeAliceDraw` return the
-secret before the ciphertext. A fault in generation, encapsulation or decapsulation cannot give a
-successful Boolean result. Proof deferred. -/
+/-- **Kyber `δ`-correctness of the instance.** If the extracted Kyber operations have correctness
+error at most `δ`, with encapsulation on the state that Alice's key generation returns, then
+`codeOps P` meets the Kyber `δ`-correctness requirement of the model with the same `δ`. The KEM
+behind the premise returns the ciphertext before the secret, and the extracted encapsulation and
+`codeAliceDraw` return the secret before the ciphertext. A fault in generation, encapsulation or
+decapsulation cannot give a successful Boolean result. Proof deferred. -/
 theorem code_same_delta (P : Params Rand Msg C IdC IdK) (δ : ℝ≥0∞)
     (hδ : KyberDeltaCorrectAfterGenerate P δ) :
-    Protocols.Models.PQXDHGen.KemLaw (codeOps P) δ := by
+    Protocols.Models.PQXDHGen.KemDeltaCorrect (codeOps P) δ := by
   sorry
 
 end
