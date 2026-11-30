@@ -3,6 +3,8 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the Apache License 2.0 as described in the file LICENSES/Apache-2.0.txt.
 Authors: Alessandro D'Angelo
 -/
+import Libsignal.Proofs.Protocol.Kem.Key
+import Libsignal.Proofs.Protocol.SessionCore.ChooseInitiatorKeys
 import Libsignal.Proofs.Protocol.SessionCore.StartInitiatorSession
 import Libsignal.Proofs.Protocol.SessionCore.StartResponderSession
 import Protocols.PQXDH.Correctness
@@ -267,6 +269,55 @@ def updateFromCall {σ α : Type} (f : σ → Result (Answer α × σ)) : Caller
     let (v, s') ← f s
     pure (answerExcept v, s')
 
+/-- The run of a bind whose first computation returns `a` in the state `s₁` is the run of the
+continuation on `a` from `s₁`. -/
+theorem CallerM.run_bind_ok {σ α β : Type} (x : CallerM σ α) (f : α → CallerM σ β)
+    (s s₁ : σ) (a : α) (hx : (ExceptT.run x) s = .ok (.ok a, s₁)) :
+    (ExceptT.run (x >>= f)) s = (ExceptT.run (f a)) s₁ := by
+  rw [ExceptT.run_bind]
+  change StateT.run (ExceptT.run x >>= _) s = _
+  rw [StateT.run_bind]
+  have hx' : StateT.run (ExceptT.run x) s = .ok (.ok a, s₁) := hx
+  rw [hx']
+  simp [bind_tc_eq]
+  rfl
+
+/-- A lifted `Result` that is `.ok a` returns `a` and leaves the state. -/
+theorem CallerM.run_liftM {σ α : Type} (x : Result α) (a : α) (hx : x = .ok a) (s : σ) :
+    (ExceptT.run (liftM x : CallerM σ α)) s = .ok (.ok a, s) := by
+  subst hx
+  simp only [liftM, monadLift, MonadLift.monadLift, ExceptT.lift, ExceptT.mk]
+  change (StateT.map Except.ok (StateT.lift (Result.ok a))) s = _
+  simp [StateT.map, StateT.lift, bind_tc_eq, pure_tc_eq]
+
+/-- A lifted `Except.ok a` returns `a` and leaves the state. -/
+theorem CallerM.run_liftExcept_ok {σ α : Type} (a : α) (s : σ) :
+    (ExceptT.run
+        (liftExcept (Except.ok a : Except error.SignalProtocolError α) : CallerM σ α)) s =
+      .ok (.ok a, s) := by
+  rfl
+
+/-- `updateFromCall f` returns `a` and installs the state `s'` when `f s` returns the answer `Ok a`
+with the state `s'`. -/
+theorem CallerM.run_updateFromCall {σ α : Type} (f : σ → Result (Answer α × σ)) (s s' : σ)
+    (a : α) (h : f s = .ok (.Ok a, s')) :
+    (ExceptT.run (updateFromCall f)) s = .ok (.ok a, s') := by
+  simp [updateFromCall, h, answerExcept, pure_tc_eq]
+
+/-- `get` returns the state and leaves it. -/
+theorem CallerM.run_get {σ : Type} (s : σ) :
+    (ExceptT.run (get : CallerM σ σ)) s = .ok (.ok s, s) := by
+  simp only [get, getThe, MonadStateOf.get, liftM, monadLift, MonadLift.monadLift,
+    ExceptT.lift, ExceptT.mk]
+  change (StateT.map (Except.ok (ε := error.SignalProtocolError))
+    (StateT.get : StateT σ Result σ)) s = _
+  simp [StateT.map, StateT.get, bind_tc_eq, pure_tc_eq]
+
+/-- `pure a` returns `a` and leaves the state. -/
+theorem CallerM.run_pure {σ α : Type} (a : α) (s : σ) :
+    (ExceptT.run (pure a : CallerM σ α)) s = .ok (.ok a, s) := by
+  rfl
+
 /-- Alice's steps in `process_prekey_bundle`, up to and including the initiator's entry point
 `E.initiate`, on the answers `trusted`, `ikpA` and `stored` of her stores. The inputs are the two
 addresses, the trust answer of her identity store, the answer of that store for her identity key
@@ -358,6 +409,119 @@ def bobStep (E : EntryPoints Rand) (addrA addrB : libsignal_core.address.Protoco
     let v ← liftM (E.accept params)
     let hk ← liftExcept (answerExcept v)
     pure (some ⟨params, hk⟩)).run record
+
+/-- Alice's step on honest answers. Suppose the check of the bundle's two signatures returns
+`Ok ()`, `generate` on `R` returns the base key pair `ekA` and the state `r₁`, the account check
+returns `b`, and the entry point, on the parameter record that the step builds and on `r₁`, returns
+the agreement `ag` and the state `r'`. Then, on the trust answer `true`, the identity key pair `ikp`
+and an empty session store, the step returns the view with `ekA`, `r₁`, that parameter record, `ag`
+and `r'`, and the generator state `r'`. -/
+theorem aliceStep_ok (E : EntryPoints Rand) (rng : rand.rng.Rng Rand)
+    (crng : rand_core_1.CryptoRng Rand) (addrA addrB : libsignal_core.address.ProtocolAddress)
+    (ikp : IdKeyPair) (B : state.bundle.PreKeyBundle) (R r₁ r' : Rand) (ekA : ECKeyPair)
+    (b : Bool) (ag : InitiatorAgreement)
+    (hver : session_core.verify_bundle_signatures B.identity_key B = .ok (.Ok ()))
+    (hgen : curve.KeyPair.generate rng crng R = .ok (ekA, r₁))
+    (hacct : identity_key.IdentityKey.is_same_account ikp.identity_key addrA B.identity_key
+      addrB = .ok b)
+    (hinit : E.initiate rng crng
+      { our_identity_key_pair := ikp, our_ephemeral_key_pair := ekA
+        their_identity_key := B.identity_key
+        their_signed_pre_key := B.ec_signed_pre_key.public_key
+        their_one_time_pre_key := B.pre_key_public
+        their_ratchet_key := B.ec_signed_pre_key.public_key
+        their_kyber_pre_key := B.kyber_pre_key.public_key, self_session := b } r₁ =
+      .ok (.Ok ag, r')) :
+    aliceStep E rng crng addrA addrB (.Ok true) (.Ok ikp) (.Ok none) B R =
+      .ok (.ok ⟨ekA, r₁,
+        { our_identity_key_pair := ikp, our_ephemeral_key_pair := ekA
+          their_identity_key := B.identity_key
+          their_signed_pre_key := B.ec_signed_pre_key.public_key
+          their_one_time_pre_key := B.pre_key_public
+          their_ratchet_key := B.ec_signed_pre_key.public_key
+          their_kyber_pre_key := B.kyber_pre_key.public_key, self_session := b },
+        ag, r'⟩, r') := by
+  have h0 : state.bundle.PreKeyBundle.impl.identity_key B = .ok (.Ok B.identity_key) := rfl
+  have h1 : session_core.require_trusted_identity true addrB = .ok (.Ok ()) := by
+    simp [session_core.require_trusted_identity]
+  obtain ⟨fr, hfr⟩ : ∃ fr, state.session.SessionRecord.new_fresh = .ok fr := ⟨_, rfl⟩
+  have hch : session_core.choose_initiator_keys rng crng B R =
+      .ok (.Ok (ekA, B.ec_signed_pre_key.public_key, B.kyber_pre_key.public_key,
+        B.pre_key_id), r₁) := by
+    have hgen' : libsignal_core.curve.KeyPair.generate rng crng R = .ok (ekA, r₁) := hgen
+    rw [session_core.choose_initiator_keys_eq, hgen']
+    simp
+  have hcl := kem.Key.clone_eq kem.Public.Insts.Libsignal_protocolKemKeyKind
+    B.kyber_pre_key.public_key
+  have hik : identity_key.IdentityKeyPair.impl.identity_key ikp = .ok ikp.identity_key := rfl
+  have hpk : state.bundle.PreKeyBundle.impl.pre_key_public B = .ok (.Ok B.pre_key_public) := rfl
+  have hpar : pqxdh.InitiatorParameters.new ikp ekA B.identity_key B.ec_signed_pre_key.public_key
+      B.ec_signed_pre_key.public_key B.kyber_pre_key.public_key b =
+      .ok { our_identity_key_pair := ikp, our_ephemeral_key_pair := ekA
+            their_identity_key := B.identity_key
+            their_signed_pre_key := B.ec_signed_pre_key.public_key
+            their_one_time_pre_key := none
+            their_ratchet_key := B.ec_signed_pre_key.public_key
+            their_kyber_pre_key := B.kyber_pre_key.public_key, self_session := b } := rfl
+  unfold aliceStep
+  dsimp only
+  simp only [answerExcept]
+  rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ h0 _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ h1 _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hver _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hfr _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_updateFromCall _ _ _ _ hch),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_get _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hcl _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hik _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hacct _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hpar _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hpk _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _)]
+  rcases hB : B.pre_key_public with _ | key
+  · rw [hB] at hinit
+    have hset : (pure
+        { our_identity_key_pair := ikp, our_ephemeral_key_pair := ekA
+          their_identity_key := B.identity_key
+          their_signed_pre_key := B.ec_signed_pre_key.public_key
+          their_one_time_pre_key := none
+          their_ratchet_key := B.ec_signed_pre_key.public_key
+          their_kyber_pre_key := B.kyber_pre_key.public_key, self_session := b } :
+          Result pqxdh.InitiatorParameters) =
+        .ok { our_identity_key_pair := ikp, our_ephemeral_key_pair := ekA
+              their_identity_key := B.identity_key
+              their_signed_pre_key := B.ec_signed_pre_key.public_key
+              their_one_time_pre_key := none
+              their_ratchet_key := B.ec_signed_pre_key.public_key
+              their_kyber_pre_key := B.kyber_pre_key.public_key, self_session := b } := rfl
+    dsimp only
+    rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hset _),
+      CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_updateFromCall _ _ _ _ hinit),
+      CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_get _), CallerM.run_pure]
+  · rw [hB] at hinit
+    have hset : pqxdh.InitiatorParameters.set_their_one_time_pre_key
+        { our_identity_key_pair := ikp, our_ephemeral_key_pair := ekA
+          their_identity_key := B.identity_key
+          their_signed_pre_key := B.ec_signed_pre_key.public_key
+          their_one_time_pre_key := none
+          their_ratchet_key := B.ec_signed_pre_key.public_key
+          their_kyber_pre_key := B.kyber_pre_key.public_key, self_session := b } key =
+        .ok { our_identity_key_pair := ikp, our_ephemeral_key_pair := ekA
+              their_identity_key := B.identity_key
+              their_signed_pre_key := B.ec_signed_pre_key.public_key
+              their_one_time_pre_key := some key
+              their_ratchet_key := B.ec_signed_pre_key.public_key
+              their_kyber_pre_key := B.kyber_pre_key.public_key, self_session := b } := rfl
+    dsimp only
+    rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hset _),
+      CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_updateFromCall _ _ _ _ hinit),
+      CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_get _), CallerM.run_pure]
 
 /-- `aliceStep` without the error and the state: the view, or `none` if a step, a store or the entry
 point returned an error. A panic or non-termination of any step is one of the run. -/

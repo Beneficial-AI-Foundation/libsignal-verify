@@ -2304,6 +2304,152 @@ open Aeneas Aeneas.Std
 open libsignal_protocol
 open scoped ENNReal
 
+recall Protocols.PQXDH.CallerM.run_bind_ok {σ α β : Type} (x : CallerM σ α) (f : α → CallerM σ β)
+    (s s₁ : σ) (a : α) (hx : (ExceptT.run x) s = .ok (.ok a, s₁)) :
+    (ExceptT.run (x >>= f)) s = (ExceptT.run (f a)) s₁
+
+/--
+info: 'Protocols.PQXDH.CallerM.run_bind_ok' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.CallerM.run_bind_ok
+
+recall Protocols.PQXDH.CallerM.run_liftM {σ α : Type} (x : Result α) (a : α) (hx : x = .ok a)
+    (s : σ) :
+    (ExceptT.run (liftM x : CallerM σ α)) s = .ok (.ok a, s)
+
+/--
+info: 'Protocols.PQXDH.CallerM.run_liftM' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.CallerM.run_liftM
+
+recall Protocols.PQXDH.CallerM.run_liftExcept_ok {σ α : Type} (a : α) (s : σ) :
+    (ExceptT.run
+        (liftExcept (Except.ok a : Except error.SignalProtocolError α) : CallerM σ α)) s =
+      .ok (.ok a, s)
+
+/--
+info: 'Protocols.PQXDH.CallerM.run_liftExcept_ok' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.CallerM.run_liftExcept_ok
+
+recall Protocols.PQXDH.CallerM.run_updateFromCall {σ α : Type}
+    (f : σ → Result (Answer α × σ)) (s s' : σ) (a : α) (h : f s = .ok (.Ok a, s')) :
+    (ExceptT.run (updateFromCall f)) s = .ok (.ok a, s')
+
+/--
+info: 'Protocols.PQXDH.CallerM.run_updateFromCall' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.CallerM.run_updateFromCall
+
+recall Protocols.PQXDH.CallerM.run_get {σ : Type} (s : σ) :
+    (ExceptT.run (get : CallerM σ σ)) s = .ok (.ok s, s)
+
+/--
+info: 'Protocols.PQXDH.CallerM.run_get' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.CallerM.run_get
+
+recall Protocols.PQXDH.CallerM.run_pure {σ α : Type} (a : α) (s : σ) :
+    (ExceptT.run (pure a : CallerM σ α)) s = .ok (.ok a, s)
+
+/--
+info: 'Protocols.PQXDH.CallerM.run_pure' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.CallerM.run_pure
+
+recall Protocols.PQXDH.aliceStep_ok {Rand : Type} (E : EntryPoints Rand)
+    (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand)
+    (addrA addrB : libsignal_core.address.ProtocolAddress)
+    (ikp : IdKeyPair) (B : state.bundle.PreKeyBundle) (R r₁ r' : Rand) (ekA : ECKeyPair)
+    (b : Bool) (ag : InitiatorAgreement)
+    (hver : session_core.verify_bundle_signatures B.identity_key B = .ok (.Ok ()))
+    (hgen : curve.KeyPair.generate rng crng R = .ok (ekA, r₁))
+    (hacct : identity_key.IdentityKey.is_same_account ikp.identity_key addrA B.identity_key
+      addrB = .ok b)
+    (hinit : E.initiate rng crng
+      { our_identity_key_pair := ikp, our_ephemeral_key_pair := ekA
+        their_identity_key := B.identity_key
+        their_signed_pre_key := B.ec_signed_pre_key.public_key
+        their_one_time_pre_key := B.pre_key_public
+        their_ratchet_key := B.ec_signed_pre_key.public_key
+        their_kyber_pre_key := B.kyber_pre_key.public_key, self_session := b } r₁ =
+      .ok (.Ok ag, r')) :
+    aliceStep E rng crng addrA addrB (.Ok true) (.Ok ikp) (.Ok none) B R =
+      .ok (.ok ⟨ekA, r₁,
+        { our_identity_key_pair := ikp, our_ephemeral_key_pair := ekA
+          their_identity_key := B.identity_key
+          their_signed_pre_key := B.ec_signed_pre_key.public_key
+          their_one_time_pre_key := B.pre_key_public
+          their_ratchet_key := B.ec_signed_pre_key.public_key
+          their_kyber_pre_key := B.kyber_pre_key.public_key, self_session := b },
+        ag, r'⟩, r')
+
+/--
+info: 'Protocols.PQXDH.aliceStep_ok' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ I32.Insts.SubtleConstantTimeEq.ct_eq,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ core.result.Result.ok,
+ core.str.Str.as_bytes,
+ core.str.Str.len,
+ core.str.Str.split_at,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
+ alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+ core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+ core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.aliceStep_ok
+
 recall Protocols.PQXDH.callerSteps_joint_ok
     {Rand : Type} (hC : CoreContracts) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
