@@ -26,8 +26,8 @@ mention (for example `curve.PrivateKey.calculate_agreement`), and the stub marke
 a proof it uses, is a stub. In this file the security statements and `fullExp_noLostMass` carry
 the marker, and their corollaries inherit it. `Protocols/LEDGER.md` lists these security
 placeholders apart from the admitted hops of the abstract model. The deferred theorems on the
-callers' steps and the session set-up carry the marker too. `pqxdh_correct_extracted` inherits it
-from its two component theorems.
+session set-up carry the marker too. `pqxdh_correct_extracted` and its two component theorems do not
+carry it.
 
 The fault fixtures are in `ProtocolsTest/PQXDH/FaultFixtures.lean` and
 `ProtocolsTest/PQXDH/CallerFaultFixtures.lean`, and carry their own dependency checks. They show
@@ -2358,13 +2358,13 @@ model's steps and honest run by the code's (`aliceStep_refines` to
 `callerJointKeyAgreement_extracted`), and the session set-up that follows the handshake
 (`callerSteps_setup_eq` to `sessionSetup_completion`). `InitialStateContract` is the assumption on
 `spqr::initial_state` that `sessionSetup_completion` takes as a hypothesis. The proofs of
-`callerSteps_joint_ok`, `callerRun_noFault`, `aliceStep_refines`, `aliceStep_refines_dist`,
-`bobStep_refines`, `callerCompletion_extracted`, `callerJointKeyAgreement_extracted`,
-`code_requirements`, `code_derive_spec`, `code_same_delta`, `refines_step`, `refines_draw`,
-`refines_bind` and `refines_event` are complete. The proofs of the other theorems listed above are
-deferred. The proofs of `callerCompletion_extracted` and `callerJointKeyAgreement_extracted` use
-`callerRun_refines`, so their closures, and the closure of the headline theorem
-`pqxdh_correct_extracted`, which combines them, also carry the stub marker. -/
+`callerSteps_joint_ok`, `callerRun_noFault`, `code_requirements`, `code_derive_spec`,
+`code_same_delta`, `refines_step`, `refines_draw`, `refines_bind`, `refines_event`,
+`aliceStep_refines`, `aliceStep_refines_dist`, `bobStep_refines`, `callerRun_refines`,
+`callerCompletion_extracted` and `callerJointKeyAgreement_extracted` are complete. The proofs of the
+other theorems listed above are deferred. The headline theorem `pqxdh_correct_extracted` combines
+`callerCompletion_extracted` and `callerJointKeyAgreement_extracted`, and its closure carries no
+stub marker. -/
 
 section CallerSteps
 
@@ -3155,7 +3155,6 @@ recall Protocols.PQXDH.callerRun_refines
 /--
 info: 'Protocols.PQXDH.callerRun_refines' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
@@ -3303,7 +3302,6 @@ recall Protocols.PQXDH.callerCompletion_extracted
 /--
 info: 'Protocols.PQXDH.callerCompletion_extracted' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
@@ -3378,7 +3376,6 @@ recall Protocols.PQXDH.callerJointKeyAgreement_extracted
 /--
 info: 'Protocols.PQXDH.callerJointKeyAgreement_extracted' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
@@ -3456,7 +3453,6 @@ recall Protocols.PQXDH.pqxdh_correct_extracted
 /--
 info: 'Protocols.PQXDH.pqxdh_correct_extracted' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
