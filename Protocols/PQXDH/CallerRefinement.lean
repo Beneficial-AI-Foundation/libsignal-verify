@@ -35,9 +35,10 @@ callers' runs return keys with probability `1`, and that the two joint key recor
 probability at least `1 - δ`, where `δ` bounds the correctness error of the extracted Kyber
 operations (`KyberDeltaCorrectAfterGenerate`). A rejection, a protocol error, a panic or
 non-termination in any step before the observed calls counts as a failure. The proofs of
-`callerRun_noFault`, `callerCompletion_extracted` and `callerJointKeyAgreement_extracted` are
-complete. The proofs of the other four statements are deferred. `pqxdh_correct_extracted` combines
-`callerCompletion_extracted` and `callerJointKeyAgreement_extracted`.
+`bobStep_refines`, `callerRun_noFault`, `callerCompletion_extracted` and
+`callerJointKeyAgreement_extracted` are complete. The proofs of the other three statements are
+deferred. `pqxdh_correct_extracted` combines `callerCompletion_extracted` and
+`callerJointKeyAgreement_extracted`.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -45,9 +46,901 @@ open Aeneas Aeneas.Std
 open libsignal_protocol
 open Protocols.Realization
 
+namespace Protocols.Models.PQXDHGen
+
+/-- A step of the model's state monad that returns a value runs its continuation on that value and
+state. -/
+private theorem stateM_mk_bind_ok {σ ε α β : Type} (f : σ → Except ε α × σ)
+    (k : α → ExceptT ε (StateM σ) β) (r : σ) (a : α) (r' : σ) (h : f r = (.ok a, r')) :
+    (ExceptT.mk f >>= k).run r = (k a).run r' := by
+  simp only [ExceptT.run_bind, ExceptT.run_mk]
+  change StateT.bind (σ := σ) (m := Id) (α := Except ε α) f _ r = _
+  simp only [StateT.bind, h]
+  rfl
+
+/-- A step of the model's state monad that returns an error stops with that error and its state. -/
+private theorem stateM_mk_bind_error {σ ε α β : Type} (f : σ → Except ε α × σ)
+    (k : α → ExceptT ε (StateM σ) β) (r : σ) (e : ε) (r' : σ) (h : f r = (.error e, r')) :
+    (ExceptT.mk f >>= k).run r = (.error e, r') := by
+  simp only [ExceptT.run_bind, ExceptT.run_mk]
+  change StateT.bind (σ := σ) (m := Id) (α := Except ε α) f _ r = _
+  simp only [StateT.bind, h]
+  rfl
+
+/-- A value lifted into the model's state monad is `pure` of that value. -/
+private theorem liftExcept_ok' {σ ε α : Type} (a : α) :
+    (liftExcept (.ok a : Except ε α) : ExceptT ε (StateM σ) α) = pure a := rfl
+
+/-- A bind on a lifted answer leaves the model's state, whatever the answer. -/
+private theorem run_liftExcept_bind {σ ε α β : Type} (x : Except ε α) (k : α → ExceptT ε
+    (StateM σ) β)
+    (K : α → Except ε β) (r : σ) (hk : ∀ a, (k a).run r = (K a, r)) :
+    (liftExcept x >>= k).run r = (x >>= K, r) := by
+  cases x with
+  | error e => rfl
+  | ok a => rw [liftExcept_ok', pure_bind, hk]; rfl
+
+/-- `Option.mapM` over lifted answers leaves the model's state. -/
+private theorem run_mapM_liftExcept {σ ε α β γ : Type} (f : α → Except ε β) (o : Option α)
+    (k : Option β → ExceptT ε (StateM σ) γ) (K : Option β → Except ε γ) (r : σ)
+    (hk : ∀ a, (k a).run r = (K a, r)) :
+    (o.mapM (fun i => liftExcept (f i)) >>= k).run r = (o.mapM f >>= K, r) := by
+  cases o with
+  | none => simp only [Option.mapM_none, pure_bind, hk]
+  | some i =>
+    cases h : f i with
+    | error e => simp [Option.mapM_some, h]; rfl
+    | ok b => simp [Option.mapM_some, h, liftExcept_ok', hk]
+
+/-- The model's step for Bob, by the trust answer, the check of an existing session and the version
+test. -/
+private theorem bobStep_eq {t : Types} (o : Ops t) (a b : t.Addr) (trust : Ans t Bool)
+    (s : Stores t) (m : Wire t)
+    (r : t.Record) :
+    bobStep o a b trust s m r =
+      match trust with
+      | .error e => (.error e, r)
+      | .ok false => (.error (o.untrusted a), r)
+      | .ok true =>
+        match o.reuse m r with
+        | (.error e, r') => (.error e, r')
+        | (.ok true, r') => (.ok none, r')
+        | (.ok false, r') =>
+          (if o.preKyber m.version then .error o.oldVersion else
+            (do
+              let sp ← s.signed m.signedId
+              let kid ← orError o.missingKyberId (m.payload.map Prod.fst)
+              let kp ← s.kyber kid
+              let ct ← orError o.missingCiphertext (m.payload.map Prod.snd)
+              let op ← m.oneId.mapM s.one
+              let ik ← s.identity
+              let self ← o.account ik.1 b m.identity a
+              let p : BParams t := ⟨ik, sp, op, kp, m.identity, m.base, ct, self⟩
+              let (keys, _) ← bobCore o p
+              pure (some ⟨p, keys⟩) : Except t.Err (Option (BView t))), r') := by
+  rcases trust with e | _ | _
+  · rfl
+  · rfl
+  · rcases h : o.reuse m r with ⟨e | _ | _, r'⟩
+    · unfold bobStep
+      simp only [liftExcept_ok', pure_bind, ite_true]
+      exact stateM_mk_bind_error _ _ _ _ _ h
+    · unfold bobStep
+      simp only [liftExcept_ok', pure_bind, ite_true]
+      rw [stateM_mk_bind_ok _ _ _ _ _ h]
+      simp only [Bool.false_eq_true, ite_false]
+      cases o.preKyber m.version
+      · simp only [Bool.false_eq_true, ite_false]
+        refine run_liftExcept_bind _ _ _ _ (fun sp => ?_)
+        refine run_liftExcept_bind _ _ _ _ (fun kid => ?_)
+        refine run_liftExcept_bind _ _ _ _ (fun kp => ?_)
+        refine run_liftExcept_bind _ _ _ _ (fun ct => ?_)
+        refine run_mapM_liftExcept _ _ _ _ _ (fun op => ?_)
+        refine run_liftExcept_bind _ _ _ _ (fun ik => ?_)
+        refine run_liftExcept_bind _ _ _ _ (fun self => ?_)
+        refine run_liftExcept_bind _ _ _ _ (fun x => ?_)
+        rfl
+      · rfl
+    · unfold bobStep
+      simp only [liftExcept_ok', pure_bind, ite_true]
+      rw [stateM_mk_bind_ok _ _ _ _ _ h]
+      rfl
+
+/-- Bob's core on a base key that is not canonical. -/
+private theorem bobCore_badBase {t : Types} (o : Ops t) (p : BParams t)
+    (hc : o.canonical p.base = false) :
+    bobCore o p = .error o.badBase := by
+  simp [bobCore, hc]; rfl
+
+/-- Bob's core when the first agreement returns an error. -/
+private theorem bobCore_dh1 {t : Types} (o : Ops t) (p : BParams t) (e : t.Err)
+    (hc : o.canonical p.base = true)
+    (h1 : o.agree p.signed.2 p.remote = .error e) : bobCore o p = .error e := by
+  simp [bobCore, hc, h1]
+
+/-- Bob's core when the second agreement returns an error. -/
+private theorem bobCore_dh2 {t : Types} (o : Ops t) (p : BParams t) (d1 : t.Bytes) (e : t.Err)
+    (hc : o.canonical p.base = true) (h1 : o.agree p.signed.2 p.remote = .ok d1)
+    (h2 : o.agree p.identity.2 p.base = .error e) : bobCore o p = .error e := by
+  simp [bobCore, hc, h1, h2]
+
+/-- Bob's core when the third agreement returns an error. -/
+private theorem bobCore_dh3 {t : Types} (o : Ops t) (p : BParams t) (d1 d2 : t.Bytes) (e : t.Err)
+    (hc : o.canonical p.base = true) (h1 : o.agree p.signed.2 p.remote = .ok d1)
+    (h2 : o.agree p.identity.2 p.base = .ok d2)
+    (h3 : o.agree p.signed.2 p.base = .error e) : bobCore o p = .error e := by
+  simp [bobCore, hc, h1, h2, h3]
+
+/-- Bob's core when the agreement with the one-time prekey returns an error. -/
+private theorem bobCore_dh4 {t : Types} (o : Ops t) (p : BParams t) (d1 d2 d3 : t.Bytes) (e : t.Err)
+    (hc : o.canonical p.base = true) (h1 : o.agree p.signed.2 p.remote = .ok d1)
+    (h2 : o.agree p.identity.2 p.base = .ok d2) (h3 : o.agree p.signed.2 p.base = .ok d3)
+    (h4 : p.one.mapM (fun k => o.agree k.2 p.base) = .error e) : bobCore o p = .error e := by
+  simp [bobCore, hc, h1, h2, h3, h4]
+
+/-- Bob's core when the decapsulation returns an error. -/
+private theorem bobCore_decaps {t : Types} (o : Ops t) (p : BParams t) (d1 d2 d3 : t.Bytes)
+    (d4 : Option t.Bytes)
+    (e : t.Err) (hc : o.canonical p.base = true) (h1 : o.agree p.signed.2 p.remote = .ok d1)
+    (h2 : o.agree p.identity.2 p.base = .ok d2) (h3 : o.agree p.signed.2 p.base = .ok d3)
+    (h4 : p.one.mapM (fun k => o.agree k.2 p.base) = .ok d4)
+    (hd : o.decaps p.kyber.2 p.ct = .error e) : bobCore o p = .error e := by
+  simp [bobCore, hc, h1, h2, h3, h4, hd]
+
+/-- Bob's core when every primitive returns a value. -/
+private theorem bobCore_ok {t : Types} (o : Ops t) (p : BParams t) (d1 d2 d3 : t.Bytes)
+    (d4 : Option t.Bytes)
+    (ss : t.Bytes) (keys : Keys t) (hc : o.canonical p.base = true)
+    (h1 : o.agree p.signed.2 p.remote = .ok d1)
+    (h2 : o.agree p.identity.2 p.base = .ok d2) (h3 : o.agree p.signed.2 p.base = .ok d3)
+    (h4 : p.one.mapM (fun k => o.agree k.2 p.base) = .ok d4)
+    (hd : o.decaps p.kyber.2 p.ct = .ok ss) (hk : o.derive d1 d2 d3 d4 ss = .ok keys) :
+    bobCore o p = .ok (keys, (d1, d2, d3, d4, ss)) := by
+  simp [bobCore, hc, h1, h2, h3, h4, hd, hk]
+
+/-- The model's step for Bob after a check of an existing session that returned `false`. -/
+private theorem bobStep_eq' {t : Types} (o : Ops t) (a b : t.Addr) (s : Stores t) (m : Wire t)
+    (r r' : t.Record) (hr : o.reuse m r = (.ok false, r')) (hv : o.preKyber m.version = false) :
+    bobStep o a b (.ok true) s m r =
+            ((do
+              let sp ← s.signed m.signedId
+              let kid ← orError o.missingKyberId (m.payload.map Prod.fst)
+              let kp ← s.kyber kid
+              let ct ← orError o.missingCiphertext (m.payload.map Prod.snd)
+              let op ← m.oneId.mapM s.one
+              let ik ← s.identity
+              let self ← o.account ik.1 b m.identity a
+              let p : BParams t := ⟨ik, sp, op, kp, m.identity, m.base, ct, self⟩
+              let (keys, _) ← bobCore o p
+              pure (some ⟨p, keys⟩) : Except t.Err (Option (BView t))), r') := by
+  rw [bobStep_eq o a b (.ok true) s m r]
+  simp only [hr, hv, Bool.false_eq_true, ite_false]
+
+/-- The model's step for Bob when the signed-prekey store returns an error. -/
+private theorem bobStep_signedErr {t : Types} (o : Ops t) (a b : t.Addr) (s : Stores t) (m : Wire t)
+    (r r' : t.Record) (hr : o.reuse m r = (.ok false, r')) (hv : o.preKyber m.version = false)
+    (e : t.Err) (hs : s.signed m.signedId = .error e) :
+    bobStep o a b (.ok true) s m r = (.error e, r') := by
+  rw [bobStep_eq' o a b s m r r' hr hv, hs]; rfl
+
+/-- The model's step for Bob on a message without a Kyber payload. -/
+private theorem bobStep_kidErr {t : Types} (o : Ops t) (a b : t.Addr) (s : Stores t) (m : Wire t)
+    (r r' : t.Record) (hr : o.reuse m r = (.ok false, r')) (hv : o.preKyber m.version = false)
+    (sp : EC t) (hs : s.signed m.signedId = .ok sp) (hp : m.payload = none) :
+    bobStep o a b (.ok true) s m r = (.error o.missingKyberId, r') := by
+  rw [bobStep_eq' o a b s m r r' hr hv, hs, hp]; rfl
+
+/-- The model's step for Bob when the Kyber-prekey store returns an error. -/
+private theorem bobStep_kyberErr {t : Types} (o : Ops t) (a b : t.Addr) (s : Stores t) (m : Wire t)
+    (r r' : t.Record) (hr : o.reuse m r = (.ok false, r')) (hv : o.preKyber m.version = false)
+    (sp : EC t) (hs : s.signed m.signedId = .ok sp) (kid : t.Id) (ct : t.CT)
+    (hp : m.payload = some (kid, ct)) (e : t.Err) (hk : s.kyber kid = .error e) :
+    bobStep o a b (.ok true) s m r = (.error e, r') := by
+  rw [bobStep_eq' o a b s m r r' hr hv, hs, hp]; simp [orError, hk]
+
+/-- The model's step for Bob when the one-time-prekey store returns an error. -/
+private theorem bobStep_oneErr {t : Types} (o : Ops t) (a b : t.Addr) (s : Stores t) (m : Wire t)
+    (r r' : t.Record) (hr : o.reuse m r = (.ok false, r')) (hv : o.preKyber m.version = false)
+    (sp : EC t) (hs : s.signed m.signedId = .ok sp) (kid : t.Id) (ct : t.CT)
+    (hp : m.payload = some (kid, ct)) (kp : PQ t) (hk : s.kyber kid = .ok kp) (e : t.Err)
+    (ho : m.oneId.mapM s.one = .error e) :
+    bobStep o a b (.ok true) s m r = (.error e, r') := by
+  rw [bobStep_eq' o a b s m r r' hr hv, hs, hp]; simp [orError, hk, ho]
+
+/-- The model's step for Bob when his identity store returns an error. -/
+private theorem bobStep_identityErr {t : Types} (o : Ops t) (a b : t.Addr) (s : Stores t)
+    (m : Wire t)
+    (r r' : t.Record) (hr : o.reuse m r = (.ok false, r')) (hv : o.preKyber m.version = false)
+    (sp : EC t) (hs : s.signed m.signedId = .ok sp) (kid : t.Id) (ct : t.CT)
+    (hp : m.payload = some (kid, ct)) (kp : PQ t) (hk : s.kyber kid = .ok kp)
+    (op : Option (EC t)) (ho : m.oneId.mapM s.one = .ok op) (e : t.Err)
+    (hi : s.identity = .error e) :
+    bobStep o a b (.ok true) s m r = (.error e, r') := by
+  rw [bobStep_eq' o a b s m r r' hr hv, hs, hp]; simp [orError, hk, ho, hi]
+
+/-- The model's step for Bob when every store and the account check return: his core. -/
+private theorem bobStep_core {t : Types} (o : Ops t) (a b : t.Addr) (s : Stores t) (m : Wire t)
+    (r r' : t.Record) (hr : o.reuse m r = (.ok false, r')) (hv : o.preKyber m.version = false)
+    (sp : EC t) (hs : s.signed m.signedId = .ok sp) (kid : t.Id) (ct : t.CT)
+    (hp : m.payload = some (kid, ct)) (kp : PQ t) (hk : s.kyber kid = .ok kp)
+    (op : Option (EC t)) (ho : m.oneId.mapM s.one = .ok op) (ik : EC t)
+    (hi : s.identity = .ok ik) (self : Bool) (ha : o.account ik.1 b m.identity a = .ok self) :
+    bobStep o a b (.ok true) s m r =
+      ((bobCore o ⟨ik, sp, op, kp, m.identity, m.base, ct, self⟩).map
+        (fun x => some ⟨⟨ik, sp, op, kp, m.identity, m.base, ct, self⟩, x.1⟩), r') := by
+  rw [bobStep_eq' o a b s m r r' hr hv, hs, hp]
+  simp [orError, hk, ho, hi, ha]
+  cases bobCore o ⟨ik, sp, op, kp, m.identity, m.base, ct, self⟩ <;> rfl
+
+/-- The model's step for Alice when the signature of the signed prekey does not verify. -/
+private theorem aliceStep_badSig1 {t : Types} (o : Ops t) (a b : t.Addr) (identity : Ans t (EC t))
+    (stored : Ans t (Option t.Record)) (bundle : Bundle t) (key : Ans t (EC t))
+    (enc : Ans t (t.Bytes × t.CT))
+    (h1 : o.verify bundle.identity (o.encodeEC bundle.signed) bundle.signedSig = false) :
+    aliceStep o a b (.ok true) identity stored bundle key enc = (.error o.badSignature,
+        .start) := by
+  simp [aliceStep, liftExcept, h1]; rfl
+
+/-- The model's step for Alice when the signature of the Kyber prekey does not verify. -/
+private theorem aliceStep_badSig2 {t : Types} (o : Ops t) (a b : t.Addr) (identity : Ans t (EC t))
+    (stored : Ans t (Option t.Record)) (bundle : Bundle t) (key : Ans t (EC t))
+    (enc : Ans t (t.Bytes × t.CT))
+    (h1 : o.verify bundle.identity (o.encodeEC bundle.signed) bundle.signedSig = true)
+    (h2 : o.verify bundle.identity (o.encodePQ bundle.kyber) bundle.kyberSig = false) :
+    aliceStep o a b (.ok true) identity stored bundle key enc = (.error o.badSignature,
+        .start) := by
+  simp [aliceStep, liftExcept, h1, h2]; rfl
+
+/-- The model's step for Alice when her session store returns an error. -/
+private theorem aliceStep_storedErr {t : Types} (o : Ops t) (a b : t.Addr) (identity : Ans t (EC t))
+    (e : t.Err) (bundle : Bundle t) (key : Ans t (EC t))
+    (enc : Ans t (t.Bytes × t.CT))
+    (h1 : o.verify bundle.identity (o.encodeEC bundle.signed) bundle.signedSig = true)
+    (h2 : o.verify bundle.identity (o.encodePQ bundle.kyber) bundle.kyberSig = true) :
+    aliceStep o a b (.ok true) identity (.error e) bundle key enc = (.error e, .start) := by
+  simp [aliceStep, liftExcept, h1, h2]; rfl
+
+/-- The model's step for Alice when her identity store returns an error. -/
+private theorem aliceStep_identityErr {t : Types} (o : Ops t) (a b : t.Addr) (e : t.Err)
+    (session : Option t.Record) (bundle : Bundle t) (ek : EC t)
+    (enc : Ans t (t.Bytes × t.CT))
+    (h1 : o.verify bundle.identity (o.encodeEC bundle.signed) bundle.signedSig = true)
+    (h2 : o.verify bundle.identity (o.encodePQ bundle.kyber) bundle.kyberSig = true) :
+    aliceStep o a b (.ok true) (.error e) (.ok session) bundle (.ok ek) enc =
+      (.error e, .generated) := by
+  simp [aliceStep, liftExcept, h1, h2]; rfl
+
+/-- The model's step for Alice when every store and the account check return: her core. -/
+private theorem aliceStep_core {t : Types} (o : Ops t) (a b : t.Addr) (ik : EC t)
+    (session : Option t.Record) (bundle : Bundle t) (ek : EC t)
+    (enc : Ans t (t.Bytes × t.CT))
+    (h1 : o.verify bundle.identity (o.encodeEC bundle.signed) bundle.signedSig = true)
+    (h2 : o.verify bundle.identity (o.encodePQ bundle.kyber) bundle.kyberSig = true)
+    (self : Bool) (ha : o.account ik.1 a bundle.identity b = .ok self) :
+    aliceStep o a b (.ok true) (.ok ik) (.ok session) bundle (.ok ek) enc =
+      let p : AParams t := ⟨ik, ek, bundle.identity, bundle.signed, bundle.one,
+        bundle.signed, bundle.kyber, self⟩
+      ((aliceCore o p enc).1.map (fun x => ⟨p, x.1, x.2.1⟩), (aliceCore o p enc).2) := by
+  simp only [ExceptT.stM_eq, aliceStep, liftExcept, h1, ↓reduceIte, h2, bind_pure_comp,
+    ExceptT.map_mk, pure_bind, ha, ExceptT.bind_throw, ExceptT.run_bind, ExceptT.run_mk]
+  generalize aliceCore o _ enc = q
+  rcases q with ⟨r, x⟩
+  rfl
+
+/-- Alice's core when the first agreement returns an error. -/
+private theorem aliceCore_dh1 {t : Types} (o : Ops t) (p : AParams t) (enc : Ans t
+    (t.Bytes × t.CT)) (e : t.Err)
+    (h1 : o.agree p.identity.2 p.signed = .error e) :
+    aliceCore o p enc = (.error e, .generated) := by
+  simp [aliceCore, liftExcept, h1]; rfl
+
+/-- Alice's core when the second agreement returns an error. -/
+private theorem aliceCore_dh2 {t : Types} (o : Ops t) (p : AParams t) (enc : Ans t
+    (t.Bytes × t.CT)) (e : t.Err)
+    (d1 : t.Bytes) (h1 : o.agree p.identity.2 p.signed = .ok d1)
+    (h2 : o.agree p.base.2 p.remote = .error e) :
+    aliceCore o p enc = (.error e, .generated) := by
+  simp [aliceCore, liftExcept, h1, h2]; rfl
+
+/-- Alice's core when the third agreement returns an error. -/
+private theorem aliceCore_dh3 {t : Types} (o : Ops t) (p : AParams t) (enc : Ans t
+    (t.Bytes × t.CT)) (e : t.Err)
+    (d1 d2 : t.Bytes) (h1 : o.agree p.identity.2 p.signed = .ok d1)
+    (h2 : o.agree p.base.2 p.remote = .ok d2) (h3 : o.agree p.base.2 p.signed = .error e) :
+    aliceCore o p enc = (.error e, .generated) := by
+  simp [aliceCore, liftExcept, h1, h2, h3]; rfl
+
+/-- Alice's core when the agreement with the one-time prekey returns an error. -/
+private theorem aliceCore_dh4 {t : Types} (o : Ops t) (p : AParams t) (enc : Ans t
+    (t.Bytes × t.CT)) (e : t.Err)
+    (d1 d2 d3 : t.Bytes) (h1 : o.agree p.identity.2 p.signed = .ok d1)
+    (h2 : o.agree p.base.2 p.remote = .ok d2) (h3 : o.agree p.base.2 p.signed = .ok d3)
+    (h4 : p.one.mapM (fun k => o.agree p.base.2 k) = .error e) :
+    aliceCore o p enc = (.error e, .generated) := by
+  rcases hone : p.one with _ | k
+  · simp only [ExceptT.stM_eq, hone, Option.mapM_none, Except.pure_apply, reduceCtorEq] at h4
+  · rw [hone] at h4
+    rcases h : o.agree p.base.2 k with e' | d
+    · simp only [ExceptT.stM_eq, Option.mapM_some, h, Except.map_error, Except.error.injEq] at h4
+      subst h4
+      simp [aliceCore, liftExcept, h1, h2, h3, hone, h]; rfl
+    · simp only [ExceptT.stM_eq, Option.mapM_some, h, Except.map_ok, reduceCtorEq] at h4
+
+/-- Alice's core when the encapsulation returned an error. -/
+private theorem aliceCore_enc {t : Types} (o : Ops t) (p : AParams t) (e : t.Err)
+    (d1 d2 d3 : t.Bytes) (d4 : Option t.Bytes) (h1 : o.agree p.identity.2 p.signed = .ok d1)
+    (h2 : o.agree p.base.2 p.remote = .ok d2) (h3 : o.agree p.base.2 p.signed = .ok d3)
+    (h4 : p.one.mapM (fun k => o.agree p.base.2 k) = .ok d4) :
+    aliceCore o p (.error e) = (.error e, .encapsulated) := by
+  rcases hone : p.one with _ | k
+  · simp [aliceCore, liftExcept, h1, h2, h3, hone]; rfl
+  · rw [hone] at h4
+    rcases h : o.agree p.base.2 k with e' | d
+    · simp only [ExceptT.stM_eq, Option.mapM_some, h, Except.map_error, reduceCtorEq] at h4
+    · simp [aliceCore, liftExcept, h1, h2, h3, hone, h]; rfl
+
+/-- Alice's core when every primitive returns a value. -/
+private theorem aliceCore_ok {t : Types} (o : Ops t) (p : AParams t) (ss : t.Bytes) (ct : t.CT)
+    (keys : Keys t)
+    (d1 d2 d3 : t.Bytes) (d4 : Option t.Bytes) (h1 : o.agree p.identity.2 p.signed = .ok d1)
+    (h2 : o.agree p.base.2 p.remote = .ok d2) (h3 : o.agree p.base.2 p.signed = .ok d3)
+    (h4 : p.one.mapM (fun k => o.agree p.base.2 k) = .ok d4)
+    (hk : o.derive d1 d2 d3 d4 ss = .ok keys) :
+    aliceCore o p (.ok (ss, ct)) = (.ok (keys, ct, (d1, d2, d3, d4, ss)), .encapsulated) := by
+  rcases hone : p.one with _ | k
+  · simp only [ExceptT.stM_eq, hone, Option.mapM_none, Except.pure_apply, Except.ok.injEq] at h4
+    subst h4
+    simp [aliceCore, liftExcept, h1, h2, h3, hone, hk]; rfl
+  · rw [hone] at h4
+    rcases h : o.agree p.base.2 k with e' | d
+    · simp only [ExceptT.stM_eq, Option.mapM_some, h, Except.map_error, reduceCtorEq] at h4
+    · simp only [ExceptT.stM_eq, Option.mapM_some, h, Except.map_ok, Except.ok.injEq] at h4
+      subst h4
+      simp [aliceCore, liftExcept, h1, h2, h3, hone, h, hk]; rfl
+
+end Protocols.Models.PQXDHGen
+
 namespace Protocols.PQXDH
 
 variable {Rand Msg C IdC IdK : Type}
+
+/-- A bind of `CallerM` that returns a value: what its first step returned. -/
+private theorem callerM_bind_inv {σ α β : Type} (x : CallerM σ α) (f : α → CallerM σ β) (s : σ)
+    (v : Except error.SignalProtocolError β × σ) (h : (ExceptT.run (x >>= f)) s = .ok v) :
+    ∃ r s₁, (ExceptT.run x) s = .ok (r, s₁) ∧
+      match r with
+      | .ok a => (ExceptT.run (f a)) s₁ = .ok v
+      | .error e => v = (.error e, s₁) := by
+  rw [ExceptT.run_bind] at h
+  change StateT.run (ExceptT.run x >>= _) s = _ at h
+  rw [StateT.run_bind] at h
+  simp only [bind_tc_eq, bind_eq_ok_iff] at h
+  obtain ⟨⟨r, s₁⟩, h1, h2⟩ := h
+  refine ⟨r, s₁, h1, ?_⟩
+  cases r with
+  | error e =>
+    simp [pure_tc_eq] at h2
+    exact h2.symm
+  | ok a => exact h2
+
+/-- A lifted `Result` that returns a value returned that value and left the state. -/
+private theorem callerM_run_liftM_inv {σ α : Type} (x : Result α) (s : σ)
+    (r : Except error.SignalProtocolError α) (s₁ : σ)
+    (h : (ExceptT.run (liftM x : CallerM σ α)) s = .ok (r, s₁)) :
+    ∃ a, x = .ok a ∧ r = .ok a ∧ s₁ = s := by
+  simp only [liftM, monadLift, MonadLift.monadLift, ExceptT.lift, ExceptT.mk] at h
+  change (StateT.map Except.ok (StateT.lift x)) s = _ at h
+  simp only [StateT.map, StateT.lift, bind_tc_eq, pure_tc_eq, bind_eq_ok_iff] at h
+  obtain ⟨⟨a, s'⟩, h1, h2⟩ := h
+  obtain ⟨a', h3, h4⟩ := h1
+  simp only [Result.ok.injEq, Prod.mk.injEq] at h2 h4
+  obtain ⟨rfl, rfl⟩ := h4
+  obtain ⟨rfl, rfl⟩ := h2
+  exact ⟨a', h3, rfl, rfl⟩
+
+/-- A step of `CallerM` that returns an error stops the run with that error and its state. -/
+private theorem callerM_run_bind_error {σ α β : Type} (x : CallerM σ α) (f : α → CallerM σ β)
+    (s s₁ : σ) (e : error.SignalProtocolError) (hx : (ExceptT.run x) s = .ok (.error e, s₁)) :
+    (ExceptT.run (x >>= f)) s = .ok (.error e, s₁) := by
+  rw [ExceptT.run_bind]
+  change StateT.run (ExceptT.run x >>= _) s = _
+  rw [StateT.run_bind]
+  have hx' : StateT.run (ExceptT.run x) s = .ok (.error e, s₁) := hx
+  rw [hx']
+  simp [bind_tc_eq]
+  rfl
+
+/-- A bind on a lifted `Result` that returns a value: the lifted computation returned. -/
+private theorem callerM_bind_liftM_inv {σ α β : Type} (x : Result α) (f : α → CallerM σ β)
+    (s : σ) (v : Except error.SignalProtocolError β × σ)
+    (h : (ExceptT.run ((liftM x : CallerM σ α) >>= f)) s = .ok v) :
+    ∃ a, x = .ok a ∧ (ExceptT.run (f a)) s = .ok v := by
+  obtain ⟨r, s₁, h1, h2⟩ := callerM_bind_inv _ _ _ _ h
+  obtain ⟨a, hx, rfl, rfl⟩ := callerM_run_liftM_inv _ _ _ _ h1
+  exact ⟨a, hx, h2⟩
+
+/-- A bind on `updateFromCall` that returns a value: what the call returned. -/
+private theorem callerM_bind_update_inv {σ α β : Type} (g : σ → Result (Answer α × σ))
+    (f : α → CallerM σ β) (s : σ) (v : Except error.SignalProtocolError β × σ)
+    (h : (ExceptT.run (updateFromCall g >>= f)) s = .ok v) :
+    ∃ res s₁, g s = .ok (res, s₁) ∧
+      match res with
+      | .Ok a => (ExceptT.run (f a)) s₁ = .ok v
+      | .Err e => v = (.error e, s₁) := by
+  obtain ⟨r, s₁, h1, h2⟩ := callerM_bind_inv _ _ _ _ h
+  simp only [updateFromCall, ExceptT.run_mk, bind_eq_ok_iff] at h1
+  obtain ⟨⟨res, s'⟩, hg, h3⟩ := h1
+  have h3' : (answerExcept res, s') = (r, s₁) := by simpa [pure_tc_eq] using h3
+  simp only [Prod.mk.injEq] at h3'
+  obtain ⟨rfl, rfl⟩ := h3'
+  refine ⟨res, s', hg, ?_⟩
+  cases res <;> exact h2
+
+/-- A bind on the answer `Ok a` runs the continuation on `a`. -/
+private theorem callerM_bind_answer_ok {σ α β : Type} (a : α) (f : α → CallerM σ β)
+    (s : σ) (v : Except error.SignalProtocolError β × σ)
+    (h : (ExceptT.run (liftExcept (answerExcept (.Ok a : Answer α)) >>= f)) s = .ok v) :
+    (ExceptT.run (f a)) s = .ok v := by
+  rw [← h]
+  exact (CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _)).symm
+
+/-- A bind on the answer `Err e` returns the error `e` and leaves the state. -/
+private theorem callerM_bind_answer_err {σ α β : Type} (e : error.SignalProtocolError)
+    (f : α → CallerM σ β) (s : σ) (v : Except error.SignalProtocolError β × σ)
+    (h : (ExceptT.run (liftExcept (answerExcept (.Err e : Answer α)) >>= f)) s = .ok v) :
+    v = (.error e, s) := by
+  have h' := callerM_run_bind_error (liftExcept (answerExcept (.Err e : Answer α)) : CallerM σ α)
+    f s s e rfl
+  rw [h'] at h
+  simpa using h.symm
+
+/-- `pure a` returns `a` and leaves the state. -/
+private theorem callerM_run_pure_inv {σ α : Type} (a : α) (s : σ)
+    (v : Except error.SignalProtocolError α × σ)
+    (h : (ExceptT.run (pure a : CallerM σ α)) s = .ok v) : v = (.ok a, s) := by
+  rw [CallerM.run_pure] at h
+  have : ((Except.ok a, s) : Except error.SignalProtocolError α × σ) = v := by simpa using h
+  exact this.symm
+
+/-- What `reject_pre_kyber_version` returns when it returns. -/
+private theorem reject_inv (m : protocol.PreKeySignalMessage)
+    (r : core.result.Result Unit error.SignalProtocolError)
+    (h : session_core.reject_pre_kyber_version m = .ok r) :
+    (m.message_version = protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION ∧
+      ∃ s, Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "X3DH no longer supported") =
+        .ok s ∧ r = .Err (.InvalidMessage protocol.CiphertextMessageType.PreKey s)) ∨
+    (m.message_version ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION ∧ r = .Ok ()) := by
+  by_cases hv : m.message_version = protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION
+  · left
+    refine ⟨hv, ?_⟩
+    simp only [session_core.reject_pre_kyber_version,
+      protocol.PreKeySignalMessage.impl.message_version, hv,
+      bind_eq_ok_iff] at h
+    obtain ⟨a, ha, h⟩ := h
+    simp only [Result.ok.injEq] at ha
+    subst ha
+    simp only [↓reduceIte, bind_eq_ok_iff, Result.ok.injEq] at h
+    obtain ⟨s, hs, rfl⟩ := h
+    exact ⟨s, hs, rfl⟩
+  · right
+    refine ⟨hv, ?_⟩
+    rw [session_core.reject_pre_kyber_version_ok m hv] at h
+    simpa using h.symm
+
+/-- What `required_kyber_pre_key_id` returns when it returns. -/
+private theorem kyberId_inv (m : protocol.PreKeySignalMessage)
+    (r : core.result.Result state.kyber_prekey.KyberPreKeyId error.SignalProtocolError)
+    (h : session_core.required_kyber_pre_key_id m = .ok r) :
+    (m.kyber_payload = none ∧
+      ∃ s, Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq pre-key ID") =
+        .ok s ∧ r = .Err (.InvalidMessage protocol.CiphertextMessageType.PreKey s)) ∨
+    (∃ p, m.kyber_payload = some p ∧ r = .Ok p.pre_key_id) := by
+  rcases hp : m.kyber_payload with _ | p
+  · left
+    refine ⟨rfl, ?_⟩
+    simp only [session_core.required_kyber_pre_key_id,
+      protocol.PreKeySignalMessage.kyber_pre_key_id, hp, core.option.Option.as_ref,
+      core.option.Option.map, bind_eq_ok_iff, Aeneas.Std.bind_ok] at h
+    simp only [Result.ok.injEq] at h
+    obtain ⟨s, hs, rfl⟩ := h
+    exact ⟨s, hs, rfl⟩
+  · right
+    refine ⟨p, rfl, ?_⟩
+    rw [session_core.required_kyber_pre_key_id_some m p hp] at h
+    simpa using h.symm
+
+/-- `wireFrom` inverts `wireRep`. -/
+private theorem wireFrom_wireRep (m : protocol.PreKeySignalMessage) : wireFrom (wireRep m) = m := by
+  rcases m with ⟨v, r, p, s, kp, b, ik, msg, ser⟩
+  rcases kp with _ | ⟨i, c⟩ <;> rfl
+
+/-- `returnedOr` reads a computation that returns. -/
+private theorem returnedOr_eq_of_ok {α : Type} {x : Result α} {a fallback : α}
+    (h : x = .ok a) : returnedOr x fallback = a := by
+  subst h
+  rfl
+
+/-- `returnedOr` reads the image of a computation that returns. -/
+private theorem returnedOr_map_eq_of_ok {α β : Type} (g : α → β) {x : Result α} {a : α}
+    {fallback : β} (h : x = .ok a) : returnedOr (g <$> x) fallback = g a := by
+  subst h
+  rw [← bind_pure_comp, bind_tc_eq, Aeneas.Std.bind_ok, pure_tc_eq]
+  rfl
+
+/-- The instance's agreement on an agreement that returns a value. -/
+private theorem codeOps_agree_ok (P : Params Rand Msg C IdC IdK) (sk : ECPriv) (pk : ECPub)
+    (d : Slice U8) (h : curve.PrivateKey.calculate_agreement sk pk = .ok (.Ok d)) :
+    (codeOps P).agree sk pk = .ok d :=
+  returnedOr_map_eq_of_ok curveAnswer h
+
+/-- The instance's agreement on an agreement that returns an error. -/
+private theorem codeOps_agree_err (P : Params Rand Msg C IdC IdK) (sk : ECPriv) (pk : ECPub)
+    (e : libsignal_core.curve.CurveError) (v : error.SignalProtocolError)
+    (h : curve.PrivateKey.calculate_agreement sk pk = .ok (.Err e))
+    (hv : error.SignalProtocolError.Insts.CoreConvertFromCurveError.from e = .ok v) :
+    (codeOps P).agree sk pk = .error v := by
+  have : (codeOps P).agree sk pk = .error (curveErr e) := returnedOr_map_eq_of_ok curveAnswer h
+  rw [this, curveErr, returnedOr_eq_of_ok hv]
+
+/-- The instance's decapsulation on a decapsulation that returns. -/
+private theorem codeOps_decaps (P : Params Rand Msg C IdC IdK) (sk : PQPriv) (ct : Slice U8)
+    (r : core.result.Result (Slice U8) error.SignalProtocolError)
+    (h : kem.KeySecret.decapsulate sk ct = .ok r) :
+    (codeOps P).decaps sk ct = answerExcept r :=
+  returnedOr_map_eq_of_ok answerExcept h
+
+/-- The instance's derivation when the input and the derivation return. -/
+private theorem codeOps_derive (P : Params Rand Msg C IdC IdK) (d1 d2 d3 : Slice U8)
+    (d4 : Option (Slice U8)) (ss km : Slice U8) (hk : HandshakeKeys)
+    (hkdf : kdfInput d1 d2 d3 d4 ss = .ok km) (hder : pqxdh.HandshakeKeys.derive km = .ok hk) :
+    (codeOps P).derive d1 d2 d3 d4 ss = .ok (keyRep hk) :=
+  returnedOr_eq_of_ok (by simp only [hkdf, Aeneas.Std.bind_ok, hder, pure_tc_eq])
+
+/-- The malformed-message error when `to_owned` returns. -/
+private theorem invalidPreKeyMessage_eq (s : Str) (t : String)
+    (h : Str.Insts.AllocBorrowToOwnedString.to_owned s = .ok t) :
+    invalidPreKeyMessage s = .InvalidMessage protocol.CiphertextMessageType.PreKey t :=
+  returnedOr_eq_of_ok (by simp only [h, Aeneas.Std.bind_ok, pure_tc_eq])
+
+/-- The model's parameters for Bob's parameter record. -/
+private abbrev bparams (rp : pqxdh.RecipientParameters) :
+    Protocols.Models.PQXDHGen.BParams codeTypes :=
+  ⟨idRep rp.our_identity_key_pair, ecRep rp.our_signed_pre_key_pair,
+   rp.our_one_time_pre_key_pair.map ecRep, pqRep rp.our_kyber_pre_key_pair,
+   rp.their_identity_key.public_key, rp.their_ephemeral_key, rp.their_kyber_ciphertext,
+   rp.self_session⟩
+
+/-- Bob's entry point and the model's core return related answers. -/
+private theorem bobCore_of_accept (P : Params Rand Msg C IdC IdK) (rp : pqxdh.RecipientParameters)
+    (res : core.result.Result pqxdh.HandshakeKeys error.SignalProtocolError)
+    (h : pqxdh.pqxdh_accept rp = .ok res) :
+    (answerExcept res).map keyRep =
+      (Protocols.Models.PQXDHGen.bobCore (codeOps P) (bparams rp)).map Prod.fst := by
+  rcases accept_cases rp res h with
+    ⟨hb, s, hs, rfl⟩ | ⟨hb, e, v, h1, hv, rfl⟩ | ⟨hb, d1, e, v, h1, -, h2, hv, rfl⟩ |
+    ⟨hb, d1, d2, e, v, h1, h2, -, h3, hv, rfl⟩ |
+    ⟨hb, opk, d1, d2, d3, e, v, hopk, h1, h2, h3, -, h4, hv, rfl⟩ |
+    ⟨hb, d1, d2, d3, d4, e, ⟨h1, h2, h3, h4⟩, -, hdec, rfl⟩ |
+    ⟨hb, d1, d2, d3, d4, ss, km, hk, ⟨h1, h2, h3, h4⟩, hdec, hkdf, hder, rfl⟩
+  · rw [Protocols.Models.PQXDHGen.bobCore_badBase _ _ (returnedOr_eq_of_ok hb)]
+    change Except.error _ = Except.error (invalidPreKeyMessage _)
+    rw [invalidPreKeyMessage_eq _ _ hs]
+  · rw [Protocols.Models.PQXDHGen.bobCore_dh1 _ _ v (returnedOr_eq_of_ok hb)
+      (codeOps_agree_err P _ _ e v h1 hv)]
+    rfl
+  · rw [Protocols.Models.PQXDHGen.bobCore_dh2 _ _ d1 v (returnedOr_eq_of_ok hb)
+      (codeOps_agree_ok P _ _ d1 h1) (codeOps_agree_err P _ _ e v h2 hv)]
+    rfl
+  · rw [Protocols.Models.PQXDHGen.bobCore_dh3 _ _ d1 d2 v (returnedOr_eq_of_ok hb)
+      (codeOps_agree_ok P _ _ d1 h1) (codeOps_agree_ok P _ _ d2 h2)
+      (codeOps_agree_err P _ _ e v h3 hv)]
+    rfl
+  · have h4' : (bparams rp).one.mapM (fun k => (codeOps P).agree k.2 (bparams rp).base) =
+        .error v := by
+      simp only [hopk]
+      erw [Option.map_some, Option.mapM_some, codeOps_agree_err P _ _ e v h4 hv]
+      rfl
+    rw [Protocols.Models.PQXDHGen.bobCore_dh4 _ _ d1 d2 d3 v (returnedOr_eq_of_ok hb)
+      (codeOps_agree_ok P _ _ d1 h1) (codeOps_agree_ok P _ _ d2 h2)
+      (codeOps_agree_ok P _ _ d3 h3) h4']
+    rfl
+  · have h4' : (bparams rp).one.mapM (fun k => (codeOps P).agree k.2 (bparams rp).base) =
+        .ok d4 := by
+      rcases hopk : rp.our_one_time_pre_key_pair with _ | opk
+      · simp only [hopk] at h4
+        subst h4
+        simp only [hopk]
+        rfl
+      · simp only [hopk] at h4
+        obtain ⟨d, h4, rfl⟩ := h4
+        simp only [hopk]
+        erw [Option.map_some, Option.mapM_some, codeOps_agree_ok P _ _ d h4]
+        rfl
+    rw [Protocols.Models.PQXDHGen.bobCore_decaps _ _ d1 d2 d3 d4 e (returnedOr_eq_of_ok hb)
+      (codeOps_agree_ok P _ _ d1 h1) (codeOps_agree_ok P _ _ d2 h2)
+      (codeOps_agree_ok P _ _ d3 h3) h4' (codeOps_decaps P _ _ _ hdec)]
+    rfl
+  · have h4' : (bparams rp).one.mapM (fun k => (codeOps P).agree k.2 (bparams rp).base) =
+        .ok d4 := by
+      rcases hopk : rp.our_one_time_pre_key_pair with _ | opk
+      · simp only [hopk] at h4
+        subst h4
+        simp only [hopk]
+        rfl
+      · simp only [hopk] at h4
+        obtain ⟨d, h4, rfl⟩ := h4
+        simp only [hopk]
+        erw [Option.map_some, Option.mapM_some, codeOps_agree_ok P _ _ d h4]
+        rfl
+    rw [Protocols.Models.PQXDHGen.bobCore_ok _ _ d1 d2 d3 d4 ss (keyRep hk)
+      (returnedOr_eq_of_ok hb)
+      (codeOps_agree_ok P _ _ d1 h1) (codeOps_agree_ok P _ _ d2 h2)
+      (codeOps_agree_ok P _ _ d3 h3) h4' (codeOps_decaps P _ _ _ hdec)
+      (codeOps_derive P d1 d2 d3 d4 ss km hk hkdf hder)]
+    rfl
+
+/-- `required_kyber_ciphertext` on a message with a Kyber payload returns its ciphertext. -/
+private theorem ct_inv (m : protocol.PreKeySignalMessage) (p : protocol.KyberPayload)
+    (hp : m.kyber_payload = some p)
+    (r : core.result.Result (Slice U8) error.SignalProtocolError)
+    (h : session_core.required_kyber_ciphertext m = .ok r) : r = .Ok p.ciphertext := by
+  have h' := h
+  simp only [session_core.required_kyber_ciphertext, protocol.PreKeySignalMessage.kyber_ciphertext,
+    hp, bind_eq_ok_iff, Aeneas.Std.bind_ok] at h'
+  obtain ⟨s, hs, -⟩ := h'
+  rw [session_core.required_kyber_ciphertext_some m p hp s hs] at h
+  simpa using h.symm
+
+/-- `Option.mapM` over lifted store answers leaves the state of `CallerM`. -/
+private theorem callerM_run_mapM_answer {σ ι α : Type} (o : Option ι) (f : ι → Answer α)
+    (s : σ) :
+    (ExceptT.run (o.mapM fun i => liftExcept (answerExcept (f i)) : CallerM σ (Option α))) s =
+      .ok (o.mapM (fun i => answerExcept (f i)), s) := by
+  cases o with
+  | none => rfl
+  | some i =>
+    change ExceptT.run (liftExcept (answerExcept (f i)) >>= fun a => pure (some a) :
+      CallerM σ (Option α)) s = _
+    cases hf : f i with
+    | Ok a =>
+      simp only [answerExcept]
+      rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _), CallerM.run_pure]
+      simp [Option.mapM_some, hf]
+    | Err e =>
+      rw [callerM_run_bind_error _ _ _ _ e rfl]
+      simp [Option.mapM_some, hf, answerExcept]
+
+/-- The model's lookup of the one-time prekey reads the code's lookup. -/
+private theorem storesRep_mapM_one (S : BobStores) (m : protocol.PreKeySignalMessage) :
+    (wireRep m).oneId.mapM (storesRep S).one =
+      (m.pre_key_id.mapM fun i => answerExcept (S.preKey i)).map (Option.map ecRep) := by
+  change m.pre_key_id.mapM (storesRep S).one = _
+  generalize m.pre_key_id = o
+  rcases o with _ | i
+  · rfl
+  · simp only [storesRep]
+    erw [Option.mapM_some, Option.mapM_some]
+    rcases S.preKey i with k | e <;> rfl
+
+/-- The instance's untrusted-identity error when the clone of the address returns. -/
+private theorem codeOps_untrusted (P : Params Rand Msg C IdC IdK)
+    (a pa : libsignal_core.address.ProtocolAddress)
+    (h : libsignal_core.address.ProtocolAddress.Insts.CoreCloneClone.clone a = .ok pa) :
+    (codeOps P).untrusted a = .UntrustedIdentity pa :=
+  returnedOr_eq_of_ok (by simp only [h, Aeneas.Std.bind_ok]; rfl)
+
+/-- The instance's check of an existing session reads the extracted check on the message. -/
+private theorem codeOps_reuse (P : Params Rand Msg C IdC IdK) (m : protocol.PreKeySignalMessage)
+    (record r' : state.session.SessionRecord) (res : Answer Bool)
+    (h : session_core.reuse_matching_session m record = .ok (res, r')) :
+    (codeOps P).reuse (wireRep m) record = (answerExcept res, r') :=
+  returnedOr_eq_of_ok (by
+    simp only [wireFrom_wireRep, h, Aeneas.Std.bind_ok]; rfl)
+
+/-- Bob's step and the model's step return related values. -/
+private theorem bobStep_refines' (P : Params Rand Msg C IdC IdK)
+    (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+    (S : BobStores) (m : protocol.PreKeySignalMessage)
+    (record : state.session.SessionRecord) :
+    FaultsOr (bobStep (EntryPoints.extracted : EntryPoints Rand)
+        addrA addrB trusted S m record)
+      (fun v w => (v.1.map (Option.map bobRep), v.2) = w)
+      (Protocols.Models.PQXDHGen.bobStep (codeOps P) addrA addrB (answerExcept trusted)
+        (storesRep S) (wireRep m) record) := by
+  intro v hv
+  have hE := Protocols.Models.PQXDHGen.bobStep_eq (codeOps P) addrA addrB (answerExcept trusted)
+    (storesRep S) (wireRep m) record
+  unfold bobStep at hv
+  rcases trusted with tr | e
+  swap
+  · have h0 := callerM_bind_answer_err e _ _ _ hv
+    subst h0
+    rw [hE]
+    rfl
+  have h0 := callerM_bind_answer_ok tr _ _ _ hv
+  clear hv
+  cases tr
+  · obtain ⟨rt, hrt, h1⟩ := callerM_bind_liftM_inv _ _ _ _ h0
+    clear h0
+    simp only [session_core.require_trusted_identity, Bool.false_eq_true, ↓reduceIte,
+      bind_eq_ok_iff, Result.ok.injEq] at hrt
+    obtain ⟨pa, hpa, rfl⟩ := hrt
+    have h2 := callerM_bind_answer_err _ _ _ _ h1
+    subst h2
+    rw [hE]
+    simp only [answerExcept, codeOps_untrusted P addrA pa hpa]
+    rfl
+  clear hE
+  change _ = Protocols.Models.PQXDHGen.bobStep (codeOps P) addrA addrB (.ok true) (storesRep S)
+    (wireRep m) record
+  have h1 : session_core.require_trusted_identity true addrA = .ok (.Ok ()) := by
+    simp [session_core.require_trusted_identity]
+  rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ h1 _)] at h0
+  have h2 := callerM_bind_answer_ok () _ _ _ h0
+  clear h0
+  obtain ⟨res, r', hreuse, h3⟩ := callerM_bind_update_inv _ _ _ _ h2
+  clear h2
+  have hE := Protocols.Models.PQXDHGen.bobStep_eq (codeOps P) addrA addrB (.ok true)
+    (storesRep S) (wireRep m) record
+  rw [codeOps_reuse P m record r' res hreuse] at hE
+  rcases res with reused | e
+  swap
+  · subst h3
+    exact hE.symm
+  dsimp only at h3
+  cases reused
+  swap
+  · simp only [↓reduceIte] at h3
+    rw [callerM_run_pure_inv _ _ _ h3]
+    exact hE.symm
+  simp only [Bool.false_eq_true, ↓reduceIte] at h3
+  obtain ⟨rr, hrr, h4⟩ := callerM_bind_liftM_inv _ _ _ _ h3
+  clear h3
+  rcases reject_inv m rr hrr with ⟨hver, s, hs, rfl⟩ | ⟨hver, rfl⟩
+  · have h5 := callerM_bind_answer_err _ _ _ _ h4
+    subst h5
+    have hpk : (codeOps P).preKyber (wireRep m).version = true := by
+      simp [codeOps, wireRep, hver]
+    have hold : (codeOps P).oldVersion = .InvalidMessage protocol.CiphertextMessageType.PreKey s :=
+      invalidPreKeyMessage_eq _ _ hs
+    rw [hE]
+    simp only [answerExcept, hpk, ↓reduceIte, hold]
+    rfl
+  clear hE
+  have h5 := callerM_bind_answer_ok () _ _ _ h4
+  clear h4
+  have hpk : (codeOps P).preKyber (wireRep m).version = false := by
+    simp [codeOps, wireRep, hver]
+  have hR : (codeOps P).reuse (wireRep m) record = (.ok false, r') :=
+    codeOps_reuse P m record r' (.Ok false) hreuse
+  -- signed prekey
+  rcases hsp : S.signedPreKey m.signed_pre_key_id with spk | e
+  swap
+  · rw [hsp] at h5
+    have h6 := callerM_bind_answer_err _ _ _ _ h5
+    subst h6
+    rw [Protocols.Models.PQXDHGen.bobStep_signedErr (codeOps P) addrA addrB (storesRep S)
+      (wireRep m) record r' hR hpk e (by simp only [storesRep, wireRep, hsp]; rfl)]
+    rfl
+  rw [hsp] at h5
+  have h6 := callerM_bind_answer_ok spk _ _ _ h5
+  clear h5
+  have hms : (storesRep S).signed (wireRep m).signedId = .ok (ecRep spk) := by
+    simp only [storesRep, wireRep, hsp]; rfl
+  -- Kyber prekey ID
+  obtain ⟨rk, hrk, h7⟩ := callerM_bind_liftM_inv _ _ _ _ h6
+  clear h6
+  rcases kyberId_inv m rk hrk with ⟨hp, s, hs, rfl⟩ | ⟨pl, hp, rfl⟩
+  · have h8 := callerM_bind_answer_err _ _ _ _ h7
+    subst h8
+    rw [Protocols.Models.PQXDHGen.bobStep_kidErr (codeOps P) addrA addrB (storesRep S)
+      (wireRep m) record r' hR hpk _ hms (by simp only [wireRep, hp]; rfl)]
+    change _ = (Except.error (invalidPreKeyMessage _), r')
+    rw [invalidPreKeyMessage_eq _ _ hs]
+    rfl
+  have h8 := callerM_bind_answer_ok _ _ _ _ h7
+  clear h7
+  have hpay : (wireRep m).payload = some (pl.pre_key_id, pl.ciphertext) := by
+    simp only [wireRep, hp]; rfl
+  -- Kyber prekey
+  rcases hkp : S.kyberPreKey pl.pre_key_id with kpk | e
+  swap
+  · rw [hkp] at h8
+    have h9 := callerM_bind_answer_err _ _ _ _ h8
+    subst h9
+    rw [Protocols.Models.PQXDHGen.bobStep_kyberErr (codeOps P) addrA addrB (storesRep S)
+      (wireRep m) record r' hR hpk _ hms _ _ hpay e (by simp only [storesRep, hkp]; rfl)]
+    rfl
+  rw [hkp] at h8
+  have h9 := callerM_bind_answer_ok kpk _ _ _ h8
+  clear h8
+  have hmk : (storesRep S).kyber pl.pre_key_id = .ok (pqRep kpk) := by
+    simp only [storesRep, hkp]; rfl
+  -- ciphertext
+  obtain ⟨rc, hrc, h10⟩ := callerM_bind_liftM_inv _ _ _ _ h9
+  clear h9
+  rw [ct_inv m pl hp rc hrc] at h10
+  have h11 := callerM_bind_answer_ok _ _ _ _ h10
+  clear h10
+  -- one-time prekey
+  have hmap := callerM_run_mapM_answer (σ := state.session.SessionRecord) m.pre_key_id S.preKey r'
+  rcases hop : m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) with e | opk
+  · rw [hop] at hmap
+    rw [callerM_run_bind_error _ _ _ _ e hmap] at h11
+    have h12 : v = (.error e, r') := by simpa using h11.symm
+    subst h12
+    rw [Protocols.Models.PQXDHGen.bobStep_oneErr (codeOps P) addrA addrB (storesRep S)
+      (wireRep m) record r' hR hpk _ hms _ _ hpay _ hmk e ?_]
+    · rfl
+    · exact (storesRep_mapM_one S m).trans (by rw [hop]; rfl)
+  rw [hop] at hmap
+  rw [CallerM.run_bind_ok _ _ _ _ _ hmap] at h11
+  have hmo : (wireRep m).oneId.mapM (storesRep S).one = .ok (opk.map ecRep) :=
+    (storesRep_mapM_one S m).trans (by rw [hop]; rfl)
+  -- identity
+  rcases hik : S.identityKeyPair with ikp | e
+  swap
+  · rw [hik] at h11
+    have h12 := callerM_bind_answer_err _ _ _ _ h11
+    subst h12
+    rw [Protocols.Models.PQXDHGen.bobStep_identityErr (codeOps P) addrA addrB (storesRep S)
+      (wireRep m) record r' hR hpk _ hms _ _ hpay _ hmk _ hmo e
+      (by simp only [storesRep, hik]; rfl)]
+    rfl
+  rw [hik] at h11
+  have h12 := callerM_bind_answer_ok ikp _ _ _ h11
+  clear h11
+  have hmi : (storesRep S).identity = .ok (idRep ikp) := by simp only [storesRep, hik]; rfl
+  have hident : protocol.PreKeySignalMessage.impl.identity_key m = .ok m.identity_key := rfl
+  have hbase : protocol.PreKeySignalMessage.impl.base_key m = .ok m.base_key := rfl
+  have hclone := BoxSlice.Insts.CoreCloneClone.clone_u8 pl.ciphertext
+  have hikp : identity_key.IdentityKeyPair.impl.identity_key ikp = .ok ikp.identity_key := rfl
+  rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hident _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hbase _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hclone _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hikp _)] at h12
+  obtain ⟨b, hb, h13⟩ := callerM_bind_liftM_inv _ _ _ _ h12
+  clear h12
+  have hpar : pqxdh.RecipientParameters.new ikp spk opk kpk m.identity_key m.base_key
+      pl.ciphertext b =
+      .ok { our_identity_key_pair := ikp, our_signed_pre_key_pair := spk
+            our_one_time_pre_key_pair := opk, our_kyber_pre_key_pair := kpk
+            their_identity_key := m.identity_key, their_ephemeral_key := m.base_key
+            their_kyber_ciphertext := pl.ciphertext, self_session := b } := rfl
+  rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hpar _)] at h13
+  obtain ⟨res, hacc, h14⟩ := callerM_bind_liftM_inv _ _ _ _ h13
+  clear h13
+  have ha : (codeOps P).account (idRep ikp).1 addrB (wireRep m).identity addrA = .ok b :=
+    returnedOr_map_eq_of_ok Except.ok hb
+  rw [Protocols.Models.PQXDHGen.bobStep_core (codeOps P) addrA addrB (storesRep S)
+    (wireRep m) record r' hR hpk _ hms _ _ hpay _ hmk _ hmo _ hmi b ha]
+  have hcore := bobCore_of_accept P _ res hacc
+  set params : pqxdh.RecipientParameters :=
+    { our_identity_key_pair := ikp, our_signed_pre_key_pair := spk
+      our_one_time_pre_key_pair := opk, our_kyber_pre_key_pair := kpk
+      their_identity_key := m.identity_key, their_ephemeral_key := m.base_key
+      their_kyber_ciphertext := pl.ciphertext, self_session := b } with hparams
+  change _ = ((Protocols.Models.PQXDHGen.bobCore (codeOps P) (bparams params)).map
+    (fun x => some (⟨bparams params, x.1⟩ : Protocols.Models.PQXDHGen.BView codeTypes)), r')
+  rcases hbc : Protocols.Models.PQXDHGen.bobCore (codeOps P) (bparams params) with e' | ⟨keys, km⟩
+  · rw [hbc] at hcore
+    rcases res with hk | e
+    · simp [answerExcept, Except.map] at hcore
+    · have h15 := callerM_bind_answer_err _ _ _ _ h14
+      subst h15
+      simp only [answerExcept, Except.map] at hcore
+      injection hcore with hcore
+      subst hcore
+      rfl
+  · rw [hbc] at hcore
+    rcases res with hk | e
+    · have h15 := callerM_bind_answer_ok hk _ _ _ h14
+      rw [callerM_run_pure_inv _ _ _ h15]
+      simp only [answerExcept, Except.map] at hcore
+      injection hcore with hcore
+      subst hcore
+      rfl
+    · simp [answerExcept, Except.map] at hcore
 
 /-- **Alice's step refines the model's step, on every input.** On the answers of her stores and the
 generator state `R`, whenever the code's step returns a value, it is the model's step on the
@@ -93,7 +986,7 @@ theorem aliceStep_refines_dist (P : Params Rand Msg C IdC IdK)
 /-- **Bob's step refines the model's step, on every input.** On the answers of his stores, Alice's
 message and his session record, whenever the code's step returns a value, the model's step on the
 representations returns the related value: the error or the view, mapped by `bobRep`, with the same
-session record. Proof deferred. -/
+session record. -/
 theorem bobStep_refines (P : Params Rand Msg C IdC IdK)
     (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
     (S : BobStores) (m : protocol.PreKeySignalMessage)
@@ -103,7 +996,7 @@ theorem bobStep_refines (P : Params Rand Msg C IdC IdK)
       (fun v w => (v.1.map (Option.map bobRep), v.2) = w)
       (Protocols.Models.PQXDHGen.bobStep (codeOps P) addrA addrB (answerExcept trusted)
         (storesRep S) (wireRep m) record) := by
-  sorry
+  exact bobStep_refines' P addrA addrB trusted S m record
 
 /-- **The honest run of the callers refines the honest run of the model.** On the extracted entry
 points and the representation of the inputs `c`, the run `callerRun` refines the model's
