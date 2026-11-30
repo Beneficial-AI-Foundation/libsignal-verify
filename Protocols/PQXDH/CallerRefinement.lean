@@ -113,6 +113,44 @@ theorem callerRun_refines (P : Params Rand Msg C IdC IdK) (c : CallerInputs) :
       (Protocols.Models.PQXDHGen.honestRun (codeOps P) (inputsRep c)) := by
   sorry
 
+/-- `signBytes` never stops with a fault when both views of the generator are total on `Dom` and
+the states that `P.coins` can draw are in `Dom`: the signing call returns, and its result is
+returned. -/
+private theorem signBytes_noError (P : Params Rand Msg C IdC IdK) (hST : SignTotal)
+    (Dom : Rand → Prop)
+    (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r) (sk : ECPriv) (m : Slice U8) :
+    ∀ e, Except.error e ∉ support (signBytes P sk m).run := by
+  unfold signBytes
+  refine noError_bind _ _ (noError_liftM _) ?_
+  intro r hr
+  have hrc : r ∈ support P.coins := by simpa [ExceptT.support_liftM] using hr
+  obtain ⟨⟨res, r'⟩, hsig, -⟩ :=
+    exists_ok_of_spec (hST P.cryptoRngInst P.rngInst Dom hRng hSigRng sk m r (hCoins r hrc))
+  refine noError_bind _ _ (noError_liftResult _ _ hsig) ?_
+  intro p hp
+  obtain ⟨res', r''⟩ := p
+  exact noError_pure _
+
+/-- A possible result of `signBytes` is the first component of the pair that the signing call
+returns on a state that `P.coins` can draw. It holds for either constructor of the result. -/
+private theorem signBytes_support (P : Params Rand Msg C IdC IdK) (sk : ECPriv) (m : Slice U8)
+    (res : core.result.Result (Slice U8) libsignal_core.curve.CurveError)
+    (h : res ∈ support (signBytes P sk m)) :
+    ∃ r ∈ support P.coins, ∃ r',
+      curve.PrivateKey.calculate_signature P.cryptoRngInst P.rngInst sk m r = .ok (res, r') := by
+  unfold signBytes at h
+  rw [mem_support_bind_iff] at h
+  obtain ⟨r, hr, h⟩ := h
+  rw [mem_support_bind_iff] at h
+  obtain ⟨⟨res', r'⟩, hp, h⟩ := h
+  have hrc : r ∈ support P.coins := by simpa [ExceptT.support_liftM] using hr
+  have hsig := (mem_support_liftResult _ _).mp hp
+  simp only [MonadAttach.support_pure, Set.mem_singleton_iff] at h
+  subst h
+  exact ⟨r, hrc, r', hsig⟩
+
 /-- **The honest run of the callers does not fault.** Under the contracts of the extracted code,
 valid curve25519 key pairs in `c`, Kyber1024-shaped pairs from `P.pqKeygen`, a message version other
 than the pre-Kyber one, and an account check that returns on the two calls of the run, the run

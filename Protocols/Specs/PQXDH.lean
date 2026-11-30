@@ -1461,6 +1461,71 @@ info: 'Protocols.Realization.probFailure_rustRuntime' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.Realization.probFailure_rustRuntime
 
+recall Protocols.Realization.noError_pure
+    {α : Type} (a : α)
+    : ∀ e, Except.error e ∉ support (pure a : RustOracleComp unifSpec α).run
+
+/--
+info: 'Protocols.Realization.noError_pure' depends on axioms:
+ [propext,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Realization.noError_pure
+
+recall Protocols.Realization.noError_liftResult
+    {α : Type} (x : Aeneas.Std.Result α) (a : α) (h : x = .ok a)
+    : ∀ e, Except.error e ∉ support (liftResult x : RustOracleComp unifSpec α).run
+
+/--
+info: 'Protocols.Realization.noError_liftResult' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Realization.noError_liftResult
+
+recall Protocols.Realization.noError_liftM
+    {α : Type} (p : ProbComp α)
+    : ∀ e, Except.error e ∉ support (liftM p : RustOracleComp unifSpec α).run
+
+/--
+info: 'Protocols.Realization.noError_liftM' depends on axioms:
+ [propext,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Realization.noError_liftM
+
+recall Protocols.Realization.noError_bind
+    {α β : Type} (x : RustOracleComp unifSpec α) (f : α → RustOracleComp unifSpec β)
+    (hx : ∀ e, Except.error e ∉ support x.run)
+    (hf : ∀ a ∈ support x, ∀ e, Except.error e ∉ support (f a).run)
+    : ∀ e, Except.error e ∉ support (x >>= f).run
+
+/--
+info: 'Protocols.Realization.noError_bind' depends on axioms:
+ [propext,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Realization.noError_bind
+
+recall Protocols.Realization.prFail_eq_zero_of_noError
+    {α : Type} [MeasurableSpace α] (mx : RustOracleComp unifSpec α)
+    (h : ∀ e, Except.error e ∉ support mx.run)
+    : rustRuntime.prFail mx = 0
+
+/--
+info: 'Protocols.Realization.prFail_eq_zero_of_noError' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Realization.prFail_eq_zero_of_noError
+
 recall KEMScheme.correctnessError_eq_zero_iff_perfectlyCorrect
     {m : Type → Type} [Monad m] {K PK SK C : Type} [DecidableEq K] (kem : KEMScheme m K PK SK C)
     (runtime : ProbCompRuntime m)
