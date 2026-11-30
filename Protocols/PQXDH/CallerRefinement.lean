@@ -34,8 +34,9 @@ honest draws, `callerCompletion_extracted` and `callerJointKeyAgreement_extracte
 callers' runs return keys with probability `1`, and that the two joint key records agree with
 probability at least `1 - δ`, where `δ` bounds the correctness error of the extracted Kyber
 operations (`KyberDeltaCorrectAfterGenerate`). A rejection, a protocol error, a panic or
-non-termination in any step before the observed calls counts as a failure. The proofs of these seven
-statements are deferred. `pqxdh_correct_extracted` combines `callerCompletion_extracted` and
+non-termination in any step before the observed calls counts as a failure. The proof of
+`callerRun_noFault` is complete. The proofs of the other six statements are deferred.
+`pqxdh_correct_extracted` combines `callerCompletion_extracted` and
 `callerJointKeyAgreement_extracted`.
 -/
 
@@ -154,8 +155,7 @@ private theorem signBytes_support (P : Params Rand Msg C IdC IdK) (sk : ECPriv) 
 /-- **The honest run of the callers does not fault.** Under the contracts of the extracted code,
 valid curve25519 key pairs in `c`, Kyber1024-shaped pairs from `P.pqKeygen`, a message version other
 than the pre-Kyber one, and an account check that returns on the two calls of the run, the run
-`callerRun` on the extracted entry points neither panics nor fails to terminate. Proof
-deferred. -/
+`callerRun` on the extracted entry points neither panics nor fails to terminate. -/
 theorem callerRun_noFault (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
@@ -172,7 +172,56 @@ theorem callerRun_noFault (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
       (identityKeyOf c.ikA) c.addrA = .ok b) :
     letI : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
     rustRuntime.prFail (callerRun P EntryPoints.extracted c) = 0 := by
-  sorry
+  let : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
+  refine prFail_eq_zero_of_noError _ ?_
+  unfold callerRun callerRunWith
+  simp only [signedKyberPrekey, bind_assoc, pure_bind]
+  obtain ⟨s₀, hs₀, -⟩ :=
+    exists_ok_of_spec (libsignal_core.curve.PublicKey.serialize_spec c.spkB.public_key)
+  refine noError_bind _ _ (noError_liftResult _ s₀ hs₀) ?_
+  intro spkBytes hspkBytes
+  have hser₁ : libsignal_core.curve.PublicKey.serialize c.spkB.public_key = .ok spkBytes :=
+    (mem_support_liftResult _ _).mp hspkBytes
+  refine noError_bind _ _ (signBytes_noError P hST Dom hRng hSigRng hCoins _ _) ?_
+  intro sig₁ hsig₁
+  cases sig₁ with
+  | Err e' => exact noError_pure _
+  | Ok σ₁ =>
+    obtain ⟨q₁, -, q₁', hcalc₁⟩ := signBytes_support P _ _ _ hsig₁
+    refine noError_bind _ _ (noError_liftM _) ?_
+    intro kp hkp
+    have hpq := hPQ kp (by simpa [ExceptT.support_liftM] using hkp)
+    have hlen : kp.public_key.key_data.data.length < Usize.max := by
+      obtain ⟨-, -, hl, -⟩ := hpq
+      rw [hl]
+      rcases Usize.bounds_eq with h | h <;> rw [h] <;> simp only [U32.max, U64.max] <;>
+        scalar_tac
+    obtain ⟨kbytes₀, hkb₀, -⟩ := exists_ok_of_spec
+      (kem.Key.serialize_spec kem.Public.Insts.Libsignal_protocolKemKeyKind kp.public_key hlen)
+    refine noError_bind _ _ (noError_liftResult _ kbytes₀ hkb₀) ?_
+    intro kbytes hkbytes
+    have hser₂ : kem.Key.serialize kem.Public.Insts.Libsignal_protocolKemKeyKind kp.public_key =
+        .ok kbytes := (mem_support_liftResult _ _).mp hkbytes
+    refine noError_bind _ _ (signBytes_noError P hST Dom hRng hSigRng hCoins _ _) ?_
+    intro sig₂ hsig₂
+    cases sig₂ with
+    | Err e' => exact noError_pure _
+    | Ok σ₂ =>
+      obtain ⟨q₂, -, q₂', hcalc₂⟩ := signBytes_support P _ _ _ hsig₂
+      refine noError_bind _ _ (noError_liftM _) ?_
+      intro R hR
+      have hRd : Dom R := hCoins R (by simpa [ExceptT.support_liftM] using hR)
+      obtain ⟨a, fresh, b, -, -, hAlice, -, -, -, hfresh, hBob, -, -⟩ :=
+        callerSteps_joint_ok hC hSV hG H hH P.rngInst P.cryptoRngInst Dom hRng hSigRng c kp σ₁ σ₂ R
+          hikA hikB hspkB hopkB hpq ⟨spkBytes, q₁, q₁', hser₁, hcalc₁⟩
+          ⟨kbytes, q₂, q₂', hser₂, hcalc₂⟩ hv hRd hAcctA hAcctB
+      rw [hAlice]
+      simp only [liftResult_ok, pure_bind]
+      rw [hfresh]
+      simp only [liftResult_ok, pure_bind]
+      rw [hBob]
+      simp only [liftResult_ok, pure_bind]
+      exact noError_pure _
 
 /-- **Completion at the level of the callers.** In the honest run `callerRun` on the extracted
 entry points, both callers' runs return keys with probability `1`. The hypotheses are the core
