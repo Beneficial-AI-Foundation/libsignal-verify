@@ -7,13 +7,13 @@ the admission counts of the State table. The command is at the end.
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-11-27 |
+| Date | 2026-11-30 |
 | Lean | v4.35.0 |
 | Mathlib | 56a00585 (v4.35.0) |
 | VCVio | 88efe971 |
 | Aeneas | nightly-2026.11.03-ab34bd2 |
 | curve25519-dalek fork | 19c37220 |
-| `sorry` or `sorryAx` under `Protocols/` | 28 |
+| `sorry` or `sorryAx` under `Protocols/` | 27 |
 | `sorry` or `sorryAx` under `ProtocolsTest/` | 0 |
 | `axiom`, `native_decide`, `set_option` under `Protocols/` and `ProtocolsTest/` | 0 |
 
@@ -129,7 +129,7 @@ These statements are the model with fallible primitives and its honest correctne
 computation of extracted code that may fault to a model, the instance of the model on the extracted
 code, the refinement of the model by the steps of the two callers, and the session set-up that
 follows the handshake. Each statement in the table has been reviewed, and its proof is deferred. Its
-file has one `sorry` for it, and its closure contains `sorryAx`. The 21 statements under
+file has one `sorry` for it, and its closure contains `sorryAx`. The 20 statements under
 `Protocols/` are counted in the State table. The two equations under `rust/Libsignal/Proofs/` are
 deferred too. The script does not count them, because it reads only `Protocols/` and
 `ProtocolsTest/`.
@@ -138,7 +138,6 @@ deferred too. The script does not count them, because it reads only `Protocols/`
 | --- | --- | --- |
 | `honest_completion`, `honest_joint` | `Protocols/Models/PQXDHGen/Honest.lean` | the honest run of the model returns both views with probability `1`, and the two views hold the same keys with probability at least `1 - δ` |
 | `refines_step`, `refines_draw`, `refines_bind`, `refines_event` | `Protocols/Realization/FaultRefinement.lean` | refinement of a model by code that may fault: a deterministic step, a shared draw, bind, and the transfer of the probability of an event, with the fault term in the second inequality |
-| `callerSteps_joint_ok` | `Protocols/PQXDH/CallerSteps.lean` | one honest run of the callers' steps returns both views, and the joint key records are equal when decapsulation returns the encapsulated secret |
 | `code_requirements`, `code_derive_spec`, `code_same_delta` | `Protocols/PQXDH/CallerModel.lean` | the extracted code meets the requirements of the model, its key derivation is `kdfSpec`, and it meets the Kyber `δ`-correctness requirement of the model with the same `δ` |
 | `aliceStep_refines`, `aliceStep_refines_dist`, `bobStep_refines`, `callerRun_refines`, `callerRun_noFault`, `callerCompletion_extracted`, `callerJointKeyAgreement_extracted` | `Protocols/PQXDH/CallerRefinement.lean` | the two steps refine the model's steps on every input, the honest run refines the model's honest run and does not fault, and the two statements over the honest draws |
 | `callerSteps_setup_eq`, `callerSteps_setup_eq_all`, `createChain_returns`, `sessionSetup_completion` | `Protocols/PQXDH/SessionSetup.lean` | the two start steps are the Double Ratchet set-up on the keys of the entry points, `RootKey::create_chain` returns, and the set-up completes with probability `1` under `InitialStateContract` |

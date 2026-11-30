@@ -4,12 +4,16 @@ Released under the Apache License 2.0 as described in the file LICENSES/Apache-2
 Authors: Alessandro D'Angelo
 -/
 import Libsignal.Proofs.Protocol.Kem.Key
+import Libsignal.Proofs.Protocol.Pqxdh.PqxdhAccept
+import Libsignal.Proofs.Protocol.Pqxdh.PqxdhInitiate
 import Libsignal.Proofs.Protocol.SessionCore.ChooseInitiatorKeys
 import Libsignal.Proofs.Protocol.SessionCore.RejectPreKyberVersion
 import Libsignal.Proofs.Protocol.SessionCore.RequiredKyberCiphertext
 import Libsignal.Proofs.Protocol.SessionCore.RequiredKyberPreKeyId
+import Libsignal.Proofs.Protocol.SessionCore.ReuseMatchingSession
 import Libsignal.Proofs.Protocol.SessionCore.StartInitiatorSession
 import Libsignal.Proofs.Protocol.SessionCore.StartResponderSession
+import Libsignal.Proofs.Protocol.SessionCore.VerifyBundleSignatures
 import Protocols.PQXDH.Correctness
 
 /-!
@@ -67,7 +71,7 @@ session record. The curve25519 key pairs, the addresses and the IDs are fixed in
 `callerSteps_joint_ok` is the statement about one run: on honest inputs and a generator state in
 the domain, every step before each entry point returns, both entry points return keys, Bob's chain
 index is `0`, and the two joint key records are equal when decapsulation returns the encapsulated
-secret. Its proof is deferred. The statements over the honest draws, the completion of `callerRun`
+secret. The statements over the honest draws, the completion of `callerRun`
 with probability `1` and the agreement of the joint key records with probability at least
 `1 - δ`, are in `Protocols/PQXDH/CallerRefinement.lean`, and the equations of the two start steps
 on the values of a run are in `Protocols/PQXDH/SessionSetup.lean`. The statements stop at the joint
@@ -714,7 +718,7 @@ agreement `a`. Core's `generate` on `R` returns her base key pair and the state 
 encapsulation to Bob's Kyber key returns a secret `ss` and the ciphertext of the agreement, and
 decapsulation of that ciphertext returns a secret `ss'`. On the fresh session record and the
 message built from Alice's run, Bob's run returns keys `b`, the chain index of his keys is `0`, and
-the two joint key records are equal when `ss' = ss`. Proof deferred. -/
+the two joint key records are equal when `ss' = ss`. -/
 theorem callerSteps_joint_ok (hC : CoreContracts) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand) (Dom : Rand → Prop)
@@ -753,7 +757,89 @@ theorem callerSteps_joint_ok (hC : CoreContracts) (hSV : SignVerify) (hG : Gener
       b.keys.chain_key.index = 0#u32 ∧
       (ss' = ss →
         JointKeys.ofHandshakeKeys a.agreement.keys = JointKeys.ofHandshakeKeys b.keys) := by
-  sorry
+  obtain ⟨s₁, q₁, q₁', hs₁, hsig₁⟩ := hσ₁
+  obtain ⟨s₂, q₂, q₂', hs₂, hsig₂⟩ := hσ₂
+  have hdv₁ : alloc.vec.Vec.deref (honestBundle c pqpkB σ₁ σ₂).ec_signed_pre_key.signature =
+      σ₁ := by
+    simp [honestBundle, alloc.vec.Vec.deref, alloc.vec.Vec.val]
+  have hdv₂ : alloc.vec.Vec.deref (honestBundle c pqpkB σ₁ σ₂).kyber_pre_key.signature =
+      σ₂ := by
+    simp [honestBundle, alloc.vec.Vec.deref, alloc.vec.Vec.val]
+  have hver : session_core.verify_bundle_signatures (honestBundle c pqpkB σ₁ σ₂).identity_key
+      (honestBundle c pqpkB σ₁ σ₂) = .ok (.Ok ()) := by
+    refine session_core.verify_bundle_signatures_ok _ _ s₁ s₂ hs₁ ?_ hs₂ ?_
+    · rw [hdv₁]
+      exact hSV crng rng c.ikB.private_key c.ikB.public_key s₁ σ₁ q₁ q₁' hikB hsig₁
+    · rw [hdv₂]
+      exact hSV crng rng c.ikB.private_key c.ikB.public_key s₂ σ₂ q₂ q₂' hikB hsig₂
+  obtain ⟨⟨ekA, r₁⟩, hgen, hekA, hr₁⟩ :=
+    exists_ok_of_spec (hG rng crng Dom hRng hSigRng R hR)
+  obtain ⟨ss, ct, ss', r', hkA, hkB, henc, hdec, hinit0, hacc0, hidx, hkeq⟩ :=
+    honest_run_ok hC H hH rng crng Dom hRng c.ikA c.ikB c.spkB ekA c.opkB pqpkB r₁
+      hikA hikB hspkB hekA hopkB hpq hr₁
+  obtain ⟨bA, hbA⟩ := hAcctA
+  obtain ⟨bB, hbB⟩ := hAcctB
+  have hinit := (pqxdh.pqxdh_initiate_self_session rng crng
+    { our_identity_key_pair := identityKeyPairOf c.ikA, our_ephemeral_key_pair := ekA
+      their_identity_key := identityKeyOf c.ikB, their_signed_pre_key := c.spkB.public_key
+      their_one_time_pre_key := c.opkB.map (·.public_key)
+      their_ratchet_key := c.spkB.public_key, their_kyber_pre_key := pqpkB.public_key
+      self_session := false } bA r₁).trans hinit0
+  have hA := aliceStep_ok EntryPoints.extracted rng crng c.addrA c.addrB (identityKeyPairOf c.ikA)
+    (honestBundle c pqpkB σ₁ σ₂) R r₁ r' ekA bA ⟨hkA, ct⟩ hver hgen hbA hinit
+  obtain ⟨P, hP⟩ : ∃ P : pqxdh.InitiatorParameters,
+      aliceStep EntryPoints.extracted rng crng c.addrA c.addrB (.Ok true)
+        (.Ok (identityKeyPairOf c.ikA)) (.Ok none) (honestBundle c pqpkB σ₁ σ₂) R =
+        .ok (.ok ⟨ekA, r₁, P, ⟨hkA, ct⟩, r'⟩, r') := ⟨_, hA⟩
+  have hAsteps : aliceSteps EntryPoints.extracted rng crng c.addrA c.addrB (.Ok true)
+      (.Ok (identityKeyPairOf c.ikA)) (.Ok none) (honestBundle c pqpkB σ₁ σ₂) R =
+      .ok (some ⟨ekA, r₁, P, ⟨hkA, ct⟩, r'⟩) := by
+    unfold aliceSteps
+    rw [hP]
+    simp [pure_tc_eq, Except.toOption]
+  obtain ⟨fresh, hfresh⟩ : ∃ fresh, state.session.SessionRecord.new_fresh = .ok fresh :=
+    ⟨_, rfl⟩
+  have hreuse := session_core.reuse_matching_session_new_fresh
+    (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct) fresh hfresh
+  have hs : ∃ s, Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq ciphertext") =
+      .ok s := hC.toOwnedTotal _
+  have hspk : (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB).signedPreKey
+      (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct).signed_pre_key_id = .Ok c.spkB := by
+    simp [honestBobStores, honestMessage]
+  have hkp : (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB).kyberPreKey
+      (honestBundle c pqpkB σ₁ σ₂).kyber_pre_key.id = .Ok pqpkB := by
+    simp [honestBobStores]
+  have hopk : (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct).pre_key_id.mapM
+      (fun i => answerExcept ((honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB).preKey i)) =
+      .ok c.opkB := by
+    rcases hop : c.opkB with _ | k
+    · simp [honestMessage, honestBundle, Option.mapM, hop]
+    · simp [honestMessage, honestBundle, honestBobStores, Option.mapM, answerExcept, hop]
+  have hacc := (pqxdh.pqxdh_accept_self_session
+    { our_identity_key_pair := identityKeyPairOf c.ikB, our_signed_pre_key_pair := c.spkB
+      our_one_time_pre_key_pair := c.opkB, our_kyber_pre_key_pair := pqpkB
+      their_identity_key := identityKeyOf c.ikA, their_ephemeral_key := ekA.public_key
+      their_kyber_ciphertext := ct, self_session := false } bB).trans hacc0
+  have hB := bobStep_ok (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB
+    (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB)
+    (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct) fresh (identityKeyPairOf c.ikB) c.spkB
+    pqpkB c.opkB ⟨(honestBundle c pqpkB σ₁ σ₂).kyber_pre_key.id, ct⟩ bB hkB hreuse hv hspk rfl
+    hkp hs hopk rfl hbB hacc
+  obtain ⟨Q, hQ⟩ : ∃ Q : pqxdh.RecipientParameters,
+      bobStep (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB (.Ok true)
+        (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB)
+        (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct) fresh =
+        .ok (.ok (some ⟨Q, hkB⟩), fresh) := ⟨_, hB⟩
+  have hBsteps : bobSteps (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB (.Ok true)
+      (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB)
+      (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct) fresh = .ok (some ⟨Q, hkB⟩) := by
+    unfold bobSteps
+    rw [hQ]
+    simp [pure_tc_eq, Except.toOption]
+  refine ⟨⟨ekA, r₁, P, ⟨hkA, ct⟩, r'⟩, fresh, ⟨Q, hkB⟩, ss, ss', hAsteps, hgen, henc, hdec,
+    hfresh, hBsteps, hidx, ?_⟩
+  intro h
+  exact congrArg _ (hkeq h)
 
 end
 

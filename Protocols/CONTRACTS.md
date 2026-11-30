@@ -24,10 +24,11 @@ The file covers:
   `rust/Libsignal/Specs/Protocol/Pqxdh.lean`, `rust/Libsignal/Specs/Protocol/Kem.lean` and the
   Full-realization sections of `Protocols/Specs/PQXDH.lean` print. The checks also
   print `propext`, `Classical.choice` and `Quot.sound`, and five checks in `Protocols/Specs/PQXDH.lean`
-  print `sorryAx`. None of these comes from the extraction (section 9). The checks of the section on
-  the callers' steps and the session set-up in `Protocols/Specs/PQXDH.lean` print `sorryAx` too, from
-  the deferred proofs of those statements, and they print more leaves of the extraction, such as the
-  `prost` message functions. This file reviews only `spqr.initial_state` among them (section 12).
+  print `sorryAx`. None of these comes from the extraction (section 9). The checks of the statements
+  with deferred proofs in the section on the callers' steps and the session set-up in
+  `Protocols/Specs/PQXDH.lean` print `sorryAx` too, and the checks of that section print more
+  leaves of the extraction, such as the `prost` message functions. This file reviews only
+  `spqr.initial_state` among them (section 12).
 
 The fault-or-value form of a contract says only what a call returns when it returns: each `*Partial`
 definition in `Protocols/PQXDH/Contracts.lean` assumes that the call equals `.ok r` and constrains `r`,

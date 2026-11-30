@@ -2292,8 +2292,9 @@ model (`refines_step`, `refines_draw`, `refines_bind`, `refines_event`), the ref
 model's steps and honest run by the code's (`aliceStep_refines` to
 `callerJointKeyAgreement_extracted`), and the session set-up that follows the handshake
 (`callerSteps_setup_eq` to `sessionSetup_completion`). `InitialStateContract` is the assumption on
-`spqr::initial_state` that `sessionSetup_completion` takes as a hypothesis. The proofs of the listed
-theorems are deferred. The headline theorem `pqxdh_correct_extracted` combines
+`spqr::initial_state` that `sessionSetup_completion` takes as a hypothesis. The proof of
+`callerSteps_joint_ok` is complete. The proofs of the other theorems listed above are deferred. The
+headline theorem `pqxdh_correct_extracted` combines
 `callerCompletion_extracted` and `callerJointKeyAgreement_extracted`, so its closure also carries
 the stub marker. -/
 
@@ -2558,7 +2559,6 @@ recall Protocols.PQXDH.callerSteps_joint_ok
 /--
 info: 'Protocols.PQXDH.callerSteps_joint_ok' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
