@@ -21,9 +21,11 @@ model, and the file declares no constant for it. The predicates `PqKeysShape`, `
 `SignValid`, `AgreeSymm`, `PubCanonical`, `DecapsReturns`, `DeriveReturns` and `FreshNoReuse` say
 what the primitives return on valid inputs. Each of them is independent of the others. `Honest`
 says that the inputs are valid, that the message version is not the pre-Kyber version, and that
-the two account checks return. `KemDeltaCorrect o δ` says that the Kyber encapsulation to a fresh
-key pair and the decapsulation of its ciphertext return the same secret, except with probability at
-most `δ`.
+the two account checks return. `KemDeltaCorrect o δ` says that the experiment `kemOK` returns
+`true` with probability at least `1 - δ`. The experiment draws a Kyber key pair and runs `aliceDraw`
+on its public key. It returns `true` when both draws of `aliceDraw`, Alice's base key pair and the
+encapsulation, return values, and the decapsulation of the ciphertext with the secret key returns
+the encapsulated secret.
 
 `honest_completion` says that, under these premises, the run returns both views with probability
 `1`. It needs a good decapsulation result on every ciphertext of the right shape, because Bob's

@@ -258,12 +258,13 @@ def codeOps (P : Params Rand Msg C IdC IdK) : Protocols.Models.PQXDHGen.Ops code
   aliceDraw pk := codeAliceDraw P pk <$> P.coins
 
 /-- **The instance meets the requirements of the model.** Under the contracts of the extracted
-code, and with valid curve25519 key pairs, Kyber1024-shaped key pairs and 32-byte secrets as the
-predicates of the requirements, `codeOps P` has the shape of the Kyber key pairs that
-`P.pqKeygen` draws, valid draws of `aliceDraw`, signatures that verify, symmetric agreement,
-canonical public keys, a good decapsulation result, key derivation that returns keys with chain
-index `0`, and the fresh-record requirement on the check of an existing session. Proof
-deferred. -/
+code, and with valid curve25519 key pairs, Kyber1024-shaped key pairs, 32-byte secrets and
+ciphertexts made of the byte `8` followed by 1568 bytes as the predicates of the requirements,
+`codeOps P` has the shape of the Kyber key pairs that `P.pqKeygen` draws, valid draws of
+`aliceDraw`, signatures that verify, symmetric agreement, canonical public keys, a decapsulation
+that returns a 32-byte secret on every Kyber1024-shaped key pair and every ciphertext of that form,
+key derivation that returns keys with chain index `0`, and the fresh-record requirement on the
+check of an existing session. Proof deferred. -/
 theorem code_requirements (P : Params Rand Msg C IdC IdK)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
