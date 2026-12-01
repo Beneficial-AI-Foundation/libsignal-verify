@@ -7,7 +7,7 @@ the admission counts of the State table. The command is at the end.
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-11-30 |
+| Date | 2026-12-01 |
 | Lean | v4.35.0 |
 | Mathlib | 56a00585 (v4.35.0) |
 | VCVio | 88efe971 |
@@ -127,14 +127,11 @@ Until the restatement, these statements differ from production in three ways.
 
 These statements concern the session set-up that follows the handshake. Each statement in the table
 has been reviewed, and its proof is deferred. Its file has one `sorry` for it, and its closure
-contains `sorryAx`. The 4 statements under `Protocols/` are counted in the State table. The two
-equations under `rust/Libsignal/Proofs/` are deferred too. The script does not count them, because
-it reads only `Protocols/` and `ProtocolsTest/`.
+contains `sorryAx`. The 4 statements under `Protocols/` are counted in the State table.
 
 | Statements | File | Content |
 | --- | --- | --- |
 | `callerSteps_setup_eq`, `callerSteps_setup_eq_all`, `createChain_returns`, `sessionSetup_completion` | `Protocols/PQXDH/SessionSetup.lean` | the two start steps are the Double Ratchet set-up on the keys of the entry points, `RootKey::create_chain` returns, and the set-up completes with probability `1` under `InitialStateContract` |
-| `start_initiator_session_eq`, `start_responder_session_eq` | `rust/Libsignal/Proofs/Protocol/SessionCore/StartInitiatorSession.lean`, `StartResponderSession.lean` | the extracted `start_initiator_session` and `start_responder_session` as the account check, the entry point on the parameter record and the Double Ratchet set-up on its result; not counted by the script |
 
 The statements of the callers' steps take their hypotheses on the extracted code from the contracts
 below. `sessionSetup_completion` also takes `InitialStateContract`.

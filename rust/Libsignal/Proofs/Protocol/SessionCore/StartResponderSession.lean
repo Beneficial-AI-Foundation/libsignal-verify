@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alessandro D'Angelo
 -/
 import Libsignal.Translated.Protocol.Funs
+import Libsignal.Proofs.Std.Alloc.Boxed.Clone
 
 /-! # Spec theorem for `session_core::start_responder_session`: the call of the entry point
 
@@ -80,6 +81,16 @@ theorem start_responder_session_eq (message : protocol.PreKeySignalMessage)
           ratchet.initialize_recipient_session parameters our_signed_pre_key_pair keys.root_key
             keys.chain_key keys.pqr_key
         | .Err e => .ok (.Err e)) := by
-  sorry
+  simp only [start_responder_session, protocol.PreKeySignalMessage.impl.identity_key,
+    protocol.PreKeySignalMessage.impl.base_key, BoxSlice.Insts.CoreCloneClone.clone_u8,
+    identity_key.IdentityKeyPair.impl.identity_key, pqxdh.RecipientParameters.new,
+    ratchet.initialize_bob_session, core.result.Result.Insts.CoreOpsTry.branch,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+    core.convert.FromSame.from, bind_tc_ok, bind_ok]
+  congr 1
+  funext b
+  congr 1
+  funext r
+  cases r <;> simp
 
 end libsignal_protocol.session_core

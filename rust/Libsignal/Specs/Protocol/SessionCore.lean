@@ -18,9 +18,6 @@ import Libsignal.Proofs.Protocol.SessionCore.VerifyBundleSignatures
 
 This file freezes the specifications of the items of `rust/protocol/src/session_core.rs`. Each
 theorem is restated with `recall` and has a `#guard_msgs` check on the axioms it depends on.
-
-The proofs of `start_initiator_session_eq` and `start_responder_session_eq` are deferred, so the
-closure of each carries the stub marker.
 -/
 
 /-! ## `set_unacknowledged_prekey_ids` -/
@@ -321,7 +318,6 @@ recall libsignal_protocol.session_core.start_initiator_session_eq {R : Type _}
 /--
 info: 'libsignal_protocol.session_core.start_initiator_session_eq' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
@@ -391,7 +387,6 @@ recall libsignal_protocol.session_core.start_responder_session_eq
 /--
 info: 'libsignal_protocol.session_core.start_responder_session_eq' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,

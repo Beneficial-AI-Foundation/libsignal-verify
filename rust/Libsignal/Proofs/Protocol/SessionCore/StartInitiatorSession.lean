@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alessandro D'Angelo
 -/
 import Libsignal.Translated.Protocol.Funs
+import Libsignal.Proofs.Protocol.Kem.Key
 
 /-! # Spec theorem for `session_core::start_initiator_session`: the call of the entry point
 
@@ -82,6 +83,19 @@ theorem start_initiator_session_eq {R : Type _} (rng : rand_1.rng.Rng R)
           ratchet.initialize_initiator_session rng crng parameters agreement.keys.root_key
             agreement.keys.chain_key agreement.keys.pqr_key agreement.kyber_ciphertext csprng1
         | .Err e => .ok (.Err e, csprng1)) := by
-  sorry
+  rcases hp : bundle.pre_key_public with _ | key
+  all_goals simp only [start_initiator_session, kem.Key.clone_eq,
+    identity_key.IdentityKeyPair.impl.identity_key, pqxdh.InitiatorParameters.new,
+    state.bundle.PreKeyBundle.impl.pre_key_public, hp, core.result.Result.Insts.CoreOpsTry.branch,
+    pqxdh.InitiatorParameters.set_their_one_time_pre_key, ratchet.initialize_alice_session,
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+    core.convert.FromSame.from, bind_tc_ok, bind_ok]
+  all_goals
+    congr 1
+    funext b
+    congr 1
+    funext p
+    obtain ⟨r, cs⟩ := p
+    cases r <;> simp
 
 end libsignal_protocol.session_core
