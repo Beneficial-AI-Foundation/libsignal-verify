@@ -13,7 +13,7 @@ the admission counts of the State table. The command is at the end.
 | VCVio | 88efe971 |
 | Aeneas | nightly-2026.11.03-ab34bd2 |
 | curve25519-dalek fork | 19c37220 |
-| `sorry` or `sorryAx` under `Protocols/` | 9 |
+| `sorry` or `sorryAx` under `Protocols/` | 7 |
 | `sorry` or `sorryAx` under `ProtocolsTest/` | 0 |
 | `axiom`, `native_decide`, `set_option` under `Protocols/` and `ProtocolsTest/` | 0 |
 
@@ -65,9 +65,8 @@ closure, and `lake build` fails when one changes. The checks are in:
 The `sorryAx` in the closures of the two security theorems of the abstract model comes from the four
 admitted hops below, which are the only admitted declarations these theorems depend on. The four AEAD
 lemmas that their imports reach are proved; see "AEAD lemmas" below. The `sorryAx` in the closures of the
-Full realization statements comes from the stubs under "Security placeholders". The `sorryAx` in the
-closures of the statements under "Deferred proofs of the caller statements" comes from the deferred
-proof of each statement. No fixture has `sorryAx` in its closure.
+Full realization statements comes from the stubs under "Security placeholders". No fixture has
+`sorryAx` in its closure.
 
 ## AEAD lemmas
 
@@ -131,13 +130,9 @@ Until the restatement, these statements differ from production in three ways.
 
 ## Deferred proofs of the caller statements
 
-These statements concern the session set-up that follows the handshake. Each statement in the table
-has been reviewed, and its proof is deferred. Its file has one `sorry` for it, and its closure
-contains `sorryAx`. The 2 statements under `Protocols/` are counted in the State table.
-
-| Statements | File | Content |
-| --- | --- | --- |
-| `callerSteps_setup_eq`, `callerSteps_setup_eq_all` | `Protocols/PQXDH/SessionSetup.lean` | the two start steps are the Double Ratchet set-up on the keys of the entry points |
+None remain. The statements of the callers' steps and of the session set-up are proved in
+`Protocols/PQXDH/CallerRefinement.lean` and `Protocols/PQXDH/SessionSetup.lean`, and the two
+equations on the start steps under `rust/Libsignal/Proofs/Protocol/SessionCore/`.
 
 The statements of the callers' steps take their hypotheses on the extracted code from the contracts
 below. `sessionSetup_completion` also takes `InitialStateContract`.

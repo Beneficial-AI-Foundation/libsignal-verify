@@ -24,11 +24,10 @@ The file covers:
   `rust/Libsignal/Specs/Protocol/Pqxdh.lean`, `rust/Libsignal/Specs/Protocol/Kem.lean` and the
   Full-realization sections of `Protocols/Specs/PQXDH.lean` print. The checks also
   print `propext`, `Classical.choice` and `Quot.sound`, and five checks in `Protocols/Specs/PQXDH.lean`
-  print `sorryAx`. None of these comes from the extraction (section 9). The checks of the statements
-  with deferred proofs in the section on the callers' steps and the session set-up in
-  `Protocols/Specs/PQXDH.lean`, and of the statements that reach them, print `sorryAx` too, and the
-  checks of that section print more leaves of the extraction, such as the `prost` message
-  functions. This file reviews only `spqr.initial_state` among them (section 12).
+  print `sorryAx`. None of these comes from the extraction (section 9). The checks of the section on
+  the callers' steps and the session set-up in `Protocols/Specs/PQXDH.lean` print more leaves of the
+  extraction, such as the `prost` message functions. This file reviews only `spqr.initial_state`
+  among them (section 12).
 
 The fault-or-value form of a contract says only what a call returns when it returns: each `*Partial`
 definition in `Protocols/PQXDH/Contracts.lean` assumes that the call equals `.ok r` and constrains `r`,
@@ -760,10 +759,7 @@ axiom of the extraction is reached. Besides these declarations, the closures con
 `Protocols/Specs/PQXDH.lean` also contain `sorryAx`: those of `uakeInitiator_secure_dh`,
 `uakeInitiator_secure_pq`, their two `_total` corollaries and `fullExp_noLostMass`. This `sorryAx`
 comes from the admitted statements that `Protocols/LEDGER.md` lists under "Security placeholders",
-not from the extraction. The statements of the callers' steps and of the session set-up whose
-proofs are deferred have their own `sorryAx`, and `Protocols/LEDGER.md` lists them under "Deferred
-proofs of the caller statements". The closure of a statement that reaches one of them contains
-`sorryAx` too.
+not from the extraction.
 
 | Declaration | Covered by |
 | --- | --- |
