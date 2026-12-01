@@ -29,13 +29,13 @@ This chapter states three proved theorems about one honest PQXDH run. First, `pq
 states completion and key agreement for an abstract model whose primitives can return protocol
 errors. Next, `pqxdh_correct_extracted` states completion and key agreement for the extracted
 synchronous steps of Alice's and Bob's callers, up to the keys that `pqxdh_initiate` and
-`pqxdh_accept` return. Last, `sessionSetup_completion` states completion through the two
-extracted session set-up calls that follow the handshake.
+`pqxdh_accept` return. Last, `sessionSetup_completion` states completion for the two
+extracted session set-up calls on the run's values.
 
-The second theorem follows from the first because the extracted callers instantiate the
-model, refine its honest run, and do not fault under the hypotheses. To audit these results,
-read the three statements, every definition they mention (all shown here), and the section
-"What the theorems rest on".
+`pqxdh_correct_extracted` transfers `honest_completion` and `honest_joint` (the two parts of
+`pqxdh_correct`) through refinement and zero fault probability. Read the three statements,
+the shown definitions and contracts, "What the theorems rest on", and the "Where to audit"
+table.
 
 # The model with fallible primitives
 
@@ -60,7 +60,8 @@ Given carrier types $`t`, a record $`o` of _primitives and constants_ holds four
 draws (`ecKeys`, `pqKeys`, `sign`, and `aliceDraw`, which draws Alice's base key pair and a
 Kyber encapsulation together as answers), nine deterministic operations (`agree`, `canonical`,
 `encodeEC`, `encodePQ`, `verify`, `decaps`, `derive`, `account`, `reuse`), the fresh session
-record `fresh`, the version test `preKyber`, and nine protocol error values.
+record `fresh`, the version test `preKyber`, eight protocol error values, and an
+untrusted-identity error indexed by address.
 :::
 ::::
 
@@ -260,23 +261,35 @@ steps do not read.
 :::
 ::::
 
-::::definition "pqxdh_caller_completion_exp" (lean := "Protocols.PQXDH.callerCompletionExp") (uses := "pqxdh_code_params, pqxdh_caller_inputs, rust_runtime")
-:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.callerCompletionExp -docstrings -comments
-For parameters $`P`, entry points $`E` and inputs $`c`, `callerCompletionExp` runs `callerRun`
-and outputs `out.isSome`. In `callerRun`, Bob signs his encoded signed prekey, draws a Kyber
-key pair from `P.pqKeygen` and signs its encoding (each signature on a draw from `P.coins`);
-Alice draws a state from `P.coins` and runs `aliceSteps` with trust `true`, her identity key
-pair and no stored session; Bob runs `bobSteps` on `honestMessage` with trust `true`,
-`honestBobStores` and `SessionRecord::new_fresh`.
+::::definition "pqxdh_caller_run_with" (lean := "Protocols.PQXDH.callerRunWith") (uses := "pqxdh_code_params, pqxdh_caller_inputs, rust_runtime")
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.callerRunWith -docstrings -comments
+Bob signs `c.spkB.public_key`, draws a Kyber pair from `P.pqKeygen`, and signs its public
+key. Alice runs `aliceSteps` on a state from `P.coins`, and Bob runs `bobSteps` on
+`honestMessage`. Returned errors or `none` steps yield `none`, and faults propagate. If all
+four pass, `callerRunWith` runs `finish`.
 :::
 ::::
 
-::::definition "pqxdh_caller_joint_key_exp" (lean := "Protocols.PQXDH.callerJointKeyExp") (uses := "pqxdh_code_params, pqxdh_caller_inputs, rust_runtime")
+::::definition "pqxdh_caller_completion_exp" (lean := "Protocols.PQXDH.callerCompletionExp") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_caller_run_with, rust_runtime")
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.callerCompletionExp -docstrings -comments
+For parameters $`P`, entry points $`E` and inputs $`c`, `callerCompletionExp` runs `callerRun`
+and outputs `out.isSome`. `callerRun` is `callerRunWith` with the continuation that returns
+`some (a, b)`.
+:::
+::::
+
+::::definition "pqxdh_caller_joint_key_exp" (lean := "Protocols.PQXDH.callerJointKeyExp, Protocols.PQXDH.JointKeys, Protocols.PQXDH.JointKeys.ofHandshakeKeys") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_caller_run_with, rust_runtime")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.callerJointKeyExp -docstrings -comments
 For parameters $`P`, entry points $`E` and inputs $`c`, `callerJointKeyExp` runs `callerRun`
-and outputs `true` if both views are returned, Alice's and Bob's `JointKeys` records (root
-key, chain key, chain index and post-quantum ratchet key) are equal, and Bob's chain index is
-`0#u32`. Otherwise it outputs `false`.
+and outputs `true` if both views are returned, Alice's and Bob's `JointKeys` records are
+equal, and Bob's chain index is `0#u32`. Other returned outcomes give `false`. A fault returns
+no Boolean.
+:::
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.JointKeys.ofHandshakeKeys -docstrings -comments
+`JointKeys.ofHandshakeKeys` reads `hk.root_key.key`, `hk.chain_key.key`, `hk.chain_key.index`
+and `hk.pqr_key` into `JointKeys`.
+:::
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.JointKeys -docstrings -comments
 :::
 ::::
 
@@ -367,11 +380,10 @@ the same length.
 ::::definition "pqxdh_kyber_delta_correct_after_generate" (lean := "Protocols.PQXDH.KyberDeltaCorrectAfterGenerate") (uses := "pqxdh_code_params, kem_delta_correct, rust_runtime")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.KyberDeltaCorrectAfterGenerate -docstrings -comments
 For parameters $`P` and $`\delta \in [0, \infty]`, `KyberDeltaCorrectAfterGenerate P δ` states
-that `kyberKemAfterGenerate P` is $`\delta`-correct under `rustRuntime` (chapter 2): drawing a
-Kyber key pair from `P.pqKeygen` and a state from `P.coins`, running `curve.KeyPair.generate`
-and discarding its key pair, encapsulating on the returned state, and decapsulating with the
-secret key has missing success mass at most $`\delta`. Faults of `generate`, encapsulation or
-decapsulation and protocol errors count as failures.
+that `kyberKemAfterGenerate P` is $`\delta`-correct under `rustRuntime` (chapter 2): averaged
+over `P.pqKeygen` and `P.coins`, one minus the probability that decapsulation recovers the
+secret encapsulated on the state returned by `curve.KeyPair.generate` is at most $`\delta`.
+Faults of `generate`, encapsulation or decapsulation and protocol errors count as failures.
 :::
 ::::
 
@@ -381,10 +393,10 @@ Let $`P` be parameters, $`c` caller inputs, $`H` a MAC interface, `Dom` a predic
 and $`\delta \in [0, \infty]`. Suppose:
 
 * Contracts: `CoreContracts`, `SignTotal`, `SignVerify`, `GenerateTotal`, and
-  `HkdfSha256Contract H` hold.
+  `HkdfSha256Contract H` hold, and both `RngCore` views of `P.cryptoRngInst` and `P.rngInst`
+  satisfy `RngTotal` on `Dom`.
 * Experiment premises: every key pair in the support of `P.pqKeygen` satisfies
-  `PQKeyPairShape`; both `RngCore` views of `P.cryptoRngInst` and `P.rngInst` satisfy
-  `RngTotal` on `Dom`; and every state in the support of `P.coins` lies in `Dom`.
+  `PQKeyPairShape`, and every state in the support of `P.coins` lies in `Dom`.
 * Honest data: `ECKeyPairValid` holds for `c.ikA`, `c.ikB`, `c.spkB`, and the key pair in
   `c.opkB` if present, and `c.messageVersion ≠ 3` (the pre-Kyber version
   `CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION`).
@@ -394,7 +406,7 @@ and $`\delta \in [0, \infty]`. Suppose:
   `IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB (identityKeyOf c.ikA) c.addrA`
   returns `.ok` of some Boolean (where `identityKeyOf` wraps the public key of a curve25519
   pair).
-* Kyber bound: `KyberDeltaCorrectAfterGenerate P δ` holds.
+* Kyber error: `KyberDeltaCorrectAfterGenerate P δ` holds.
 
 Then, with $`E_{\mathrm{ext}} := \mathrm{EntryPoints.extracted}`,
 $$`\mathrm{rustRuntime.evalDist}(\mathrm{callerCompletionExp}(P, E_{\mathrm{ext}}, c))(\{\mathrm{true}\}) = 1`
@@ -407,8 +419,8 @@ The experiment runs the extracted synchronous steps of `session_core` and the ex
 points `pqxdh_initiate` and `pqxdh_accept`. It supplies honest store answers as data, builds
 Bob's message from the bundle and Alice's view, and ends at the returned views. Because the
 `async` callers in `rust/protocol/src/session.rs` are not extracted, the theorem does not
-cover call order inside those callers, message delivery, store persistence, prekey
-consumption, or replay checks.
+cover their call order, message delivery, store persistence, prekey consumption, or the later
+replay check of a last-resort Kyber prekey.
 
 # From the model to the code
 
@@ -423,24 +435,25 @@ $`y` (each with the discrete σ-algebra) under which this postcondition holds al
 :::
 ::::
 
-The code theorem `pqxdh_correct_extracted` follows from the model theorem `pqxdh_correct`
-through four proved statements: `callerRun_refines` relates `callerRun` to `honestRun`,
-`callerRun_noFault` shows that the fault probability of `callerRun` is zero,
-`code_requirements` shows that the extracted instance meets the model's requirements, and
-`code_same_delta` transfers the Kyber bound.
+`pqxdh_correct_extracted` transfers `honest_completion` and `honest_joint` (the two parts of
+`pqxdh_correct`) using `callerRun_refines` and `callerRun_noFault`. `code_requirements` gives
+the eight primitive laws, `inputsRep_honest` gives honest inputs, and `code_same_delta`
+transfers the Kyber bound.
 
 # The session set-up
 
-After the handshake entry points return keys, `start_initiator_session` and
-`start_responder_session` initialise the Double Ratchet and call `spqr::initial_state`.
+`start_initiator_session` and `start_responder_session` each run their handshake entry point,
+then initialise the Double Ratchet and call `spqr::initial_state`.
 
-::::definition "pqxdh_session_setup_exp" (lean := "Protocols.PQXDH.sessionSetupExp") (uses := "pqxdh_code_params, pqxdh_caller_inputs, rust_runtime")
+::::definition "pqxdh_session_setup_exp" (lean := "Protocols.PQXDH.sessionSetupExp") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_caller_run_with, rust_runtime")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.sessionSetupExp -docstrings -comments
-For parameters $`P`, entry points $`E` and inputs $`c`, `sessionSetupExp` runs the honest
-caller handshake (`callerRunWith`), then calls `session_core.start_initiator_session` on
-Alice's base key pair and generator state `a.r₁` and `session_core.start_responder_session`
-on Alice's message and Bob's keys. It outputs `true` if both start calls return `Ok`, and
-`false` if the handshake returns `none` or either start call returns an error.
+For parameters $`P`, entry points $`E` and inputs $`c`, `sessionSetupExp` runs `callerRunWith`.
+On the run's inputs and Alice's saved state `a.r₁`, the continuation discards Bob's handshake
+view and calls `session_core.start_initiator_session` and then
+`session_core.start_responder_session`. Each start call runs its handshake entry point and
+then initialises its session. The experiment outputs `true` if both return `Ok`, and `false`
+if `callerRunWith` returns `none` or either start returns an error. A fault returns no
+Boolean.
 :::
 ::::
 
@@ -469,10 +482,10 @@ Let $`P` be parameters, $`c` caller inputs, $`H` a MAC interface, and `Dom` a pr
 `Rand`. Suppose:
 
 * Contracts: `CoreContracts`, `SignTotal`, `SignVerify`, `GenerateTotal`,
-  `HkdfSha256RfcContract H`, and `InitialStateContract` hold.
+  `HkdfSha256RfcContract H`, and `InitialStateContract` hold, and both `RngCore` views of
+  `P.cryptoRngInst` and `P.rngInst` satisfy `RngTotal` on `Dom`.
 * Experiment premises: every key pair in the support of `P.pqKeygen` satisfies
-  `PQKeyPairShape`; both `RngCore` views of `P.cryptoRngInst` and `P.rngInst` satisfy
-  `RngTotal` on `Dom`; and every state in the support of `P.coins` lies in `Dom`.
+  `PQKeyPairShape`, and every state in the support of `P.coins` lies in `Dom`.
 * Honest data: `ECKeyPairValid` holds for `c.ikA`, `c.ikB`, `c.spkB`, and the key pair in
   `c.opkB` if present, and `c.messageVersion ≠ 3`.
 * Account checks: each of the two calls
@@ -501,20 +514,24 @@ kind.
   * Role
 *
   * Contracts
-  * `CoreContracts`, `SignTotal`, `SignVerify`, `GenerateTotal`, `HkdfSha256Contract` (or `HkdfSha256RfcContract`), `KyberDeltaCorrectAfterGenerate` (`pqxdh_correct_extracted` only)
-  * Opaque primitives and `KeyPair::generate`
+  * `CoreContracts`, `SignTotal`, `SignVerify`, `GenerateTotal`, `HkdfSha256Contract` (replaced by `HkdfSha256RfcContract` in `sessionSetup_completion`), `RngTotal` for both views on `Dom`
+  * Opaque primitives, `KeyPair::generate`, and caller generator
 *
   * Experiment premises
-  * `PQKeyPairShape` on support of `P.pqKeygen`; `RngTotal` for both views on `Dom`; `Dom` on support of `P.coins`
-  * Drawn Kyber pairs and caller generator
+  * `PQKeyPairShape` on support of `P.pqKeygen`; `Dom` on support of `P.coins`
+  * Supports of the two supplied distributions
 *
   * Honest data
-  * `ECKeyPairValid` on `c.ikA`, `c.ikB`, `c.spkB`, `c.opkB`; `c.messageVersion ≠ 3`
+  * `ECKeyPairValid` on `c.ikA`, `c.ikB`, `c.spkB`, and each key in `c.opkB`; `c.messageVersion ≠ 3`
   * Fixed inputs in `c`
 *
   * Account checks
   * `IdentityKey.is_same_account` returns `.ok` of a Boolean in both directions
   * Libsignal account check
+*
+  * Kyber error
+  * `KyberDeltaCorrectAfterGenerate` (`pqxdh_correct_extracted` only)
+  * KEM correctness error bound
 *
   * Session set-up
   * `InitialStateContract` (`sessionSetup_completion` only)
@@ -535,14 +552,16 @@ section 9). The honest run calls seven of them under contracts: `crypto::hkdf_sh
 the other six, which carry no contract: `KeyKind::key_length` for `kem::Public` and
 `kem::Secret`, and `clear`, `encode_raw`, `encoded_len` and `merge_field` of
 `proto::storage::SessionStructure`. The XEdDSA signer and verifier are libsignal's own
-algorithm. `SignTotal` and `SignVerify` assume their correctness, and no proof covers their
-bodies ([issue #108](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/108)).
+algorithm. `SignTotal` and `SignVerify` assume that signing returns and that a returned
+signature is accepted. Their bodies have no Lean proof
+([issue #108](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/108)).
 
-Lean's `#print axioms` inspects every declaration that a theorem mentions in its statement or
-its proof. A `sorry` inside a definition that a statement names would therefore put `sorryAx`
-into the list, and none of the three lists contains `sorryAx`. No tool checks whether each
-definition says what a cryptographer means. That judgement stays with the reader, so this
-chapter shows every definition that the three statements mention.
+Lean's `#print axioms` lists the axioms reached through the elaborated statement and proof,
+including definition bodies. None of the three lists contains `sorryAx`. These lists show
+neither that the definitions express PQXDH nor that the hypotheses hold together. This
+chapter shows the three statements, their model, experiment and contract definitions,
+`callerRunWith`, `JointKeys` and `JointKeys.ofHandshakeKeys`. "Where to audit" lists the
+remaining definitions with their files.
 
 # Where to audit
 
@@ -550,10 +569,60 @@ chapter shows every definition that the three statements mention.
 * Model definitions: `Types`, `Ops`, `Inputs`, `honestRun`, `joint`, `kemOK`, and the ten
   model predicates in section "The model with fallible primitives".
 * Extracted-caller and set-up definitions: `RustOracleComp`, `rustRuntime`, `Params`,
-  `CallerInputs`, `EntryPoints.extracted`, `callerCompletionExp`, `callerJointKeyExp`,
-  `PQKeyPairShape`, `ECKeyPairValid`, `Refines`, and `sessionSetupExp`.
+  `CallerInputs`, `EntryPoints.extracted`, `callerRunWith`, `callerCompletionExp`,
+  `callerJointKeyExp`, `JointKeys`, `JointKeys.ofHandshakeKeys`, `PQKeyPairShape`,
+  `ECKeyPairValid`, `Refines`, and `sessionSetupExp`.
 * Contracts: `CoreContracts`, `SignTotal`, `SignVerify`, `GenerateTotal`, `HmacSha256`,
   `HkdfSha256Contract`, `HkdfSha256RfcContract`, `RngTotal`, `KyberDeltaCorrectAfterGenerate`,
   `InitialStateContract`, and `Protocols/CONTRACTS.md`.
 * Axiom checks: `Protocols/Specs/Models/PQXDHGen.lean` and `Protocols/Specs/PQXDH.lean`.
 * Trust ledger: `Protocols/LEDGER.md`, section "Own code without a Lean body".
+
+The table lists the unboxed definitions used by the boxes.
+
+:::table +header
+*
+  * Declaration
+  * File
+  * Role
+*
+  * `aliceStepDraw`, `aliceStep`, `bobStep`
+  * `Protocols/Models/PQXDHGen/Caller.lean`
+  * Model caller steps checking trust, signatures, reuse, version, stores, and accounts
+*
+  * `aliceCore`, `bobCore`
+  * `Protocols/Models/PQXDHGen/Core.lean`
+  * Model DH agreements, canonicality check, Kyber step, and key derivation
+*
+  * `honestStores`
+  * `Protocols/Models/PQXDHGen/Honest.lean`
+  * Model Bob stores returning supplied keys on matching IDs, else errors
+*
+  * `aliceSteps`, `bobSteps`
+  * `Protocols/PQXDH/CallerSteps.lean`
+  * Extracted caller steps; map errors and reuse to `none`, propagate faults
+*
+  * `honestBundle`, `honestMessage`
+  * `Protocols/PQXDH/CallerSteps.lean`
+  * Bob's signed bundle and Alice's message carrying her key and ciphertext
+*
+  * `honestBobStores`
+  * `Protocols/PQXDH/CallerSteps.lean`
+  * Code Bob stores returning bundle key pairs on matching IDs, else errors
+*
+  * `kyberKemAfterGenerate`
+  * `Protocols/PQXDH/Kem.lean`
+  * Extracted Kyber KEM encapsulating after `KeyPair.generate`; error ciphertexts return `none`
+*
+  * `IdentityKey.is_same_account`
+  * `rust/Libsignal/Translated/Protocol/Funs.lean`
+  * Extracted account check; returns `false` on distinct keys, else parses addresses
+*
+  * `AgreementDerived`, `AgreementTotal`, `TorsionFreeTotal`, `DerivedCanonical`, `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps`, `ToOwnedTotal`
+  * `Protocols/PQXDH/Contracts.lean`
+  * Eight `CoreContracts` clauses: curve25519 agreement and checks, Kyber1024 backend, string allocation
+*
+  * `hkdfSha256Okm96`, `hkdfSha256Okm`
+  * `rust/Libsignal/Proofs/Protocol/Crypto/HkdfSha256.lean`
+  * RFC 5869 Extract-then-Expand over `H` (96 or `L` bytes)
+:::

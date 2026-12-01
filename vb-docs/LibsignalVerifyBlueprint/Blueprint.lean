@@ -19,7 +19,7 @@ second chapter states unilaterally authenticated key exchange (UAKE), as Dodis a
 define it, and the cryptographic notions that the PQXDH theorems assume. The third chapter
 models PQXDH as a UAKE, and states its correctness and security theorems. The fourth chapter
 states the correctness theorems for the PQXDH model with fallible primitives, the extracted
-synchronous steps of the two callers, and the session set-up that follows the handshake.
+synchronous steps of the two callers, and the session set-up.
 
 The model of PQXDH, its formulation as a UAKE, and the statements of the two security
 theorems with their proof plan are the work of Galois Inc. (author Ben Hamlin). They come
