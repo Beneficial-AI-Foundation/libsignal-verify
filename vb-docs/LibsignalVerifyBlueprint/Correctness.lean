@@ -23,12 +23,12 @@ import Libsignal.Translated.Protocol.FunsExternal
 
 open Verso.Genre Verso.Genre.Manual Informal
 
-#doc (Manual) "Correctness: the model with fallible primitives and the extracted code" =>
+#doc (Manual) "Correctness: model with fallible primitives and extracted code" =>
 %%%
 tag := "correctness"
 %%%
 
-# The model theorem: `pqxdh_correct`
+# Correctness of PQXDH model
 
 ::::theorem "pqxdhgen_correct" (lean := "Protocols.Models.PQXDHGen.pqxdh_correct") (uses := "pqxdhgen_types, pqxdhgen_ops, pqxdhgen_inputs, pqxdhgen_records, pqxdhgen_honest_run, pqxdhgen_joint, pqxdhgen_pq_keys_shape, pqxdhgen_alice_draw_valid, pqxdhgen_sign_valid, pqxdhgen_agree_symm, pqxdhgen_pub_canonical, pqxdhgen_derive_returns, pqxdhgen_fresh_no_reuse, pqxdhgen_honest, pqxdhgen_decaps_returns, pqxdhgen_kem_delta_correct")
 :::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.pqxdh_correct (part := "signature") -docstrings -comments
@@ -47,10 +47,10 @@ This theorem applies to one honest run on fixed inputs $`c`. It assumes every pr
 property as a hypothesis and says nothing about the extracted code, repeated sessions, or an
 adversary.
 
-Every repository definition that the statement depends on is shown below, except `KeyMaterial`
-(chapter 3). Lean computed the list and stopped at VCVio and Mathlib.
+Every repository definition behind this statement appears below, except `KeyMaterial`
+(chapter 3). Lean computed the list and stopped at external libraries.
 
-## The run
+## Run
 
 ::::definition "pqxdhgen_honest_run" (lean := "Protocols.Models.PQXDHGen.honestRun") (uses := "pqxdhgen_ops, pqxdhgen_inputs, pqxdhgen_alice_steps, pqxdhgen_bob_steps, pqxdhgen_honest_stores, pqxdhgen_records, pqxdhgen_messages_and_stores, prob_comp")
 :::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.honestRun -docstrings -comments
@@ -93,14 +93,15 @@ calls `bobCore`, with `none` for a reused session.
 ::::definition "pqxdhgen_honest_stores" (lean := "Protocols.Models.PQXDHGen.honestStores, Protocols.Models.PQXDHGen.orError") (uses := "pqxdhgen_ops, pqxdhgen_inputs, pqxdhgen_messages_and_stores")
 :::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.honestStores -docstrings -comments
 `honestStores` returns `c.ikB` and the supplied prekeys on matching IDs in `c`, or the errors
-of `o` on absent keys or other IDs.
+of `o` on absent keys or other IDs. Under `open Classical in`, the ID equality tests are
+classical.
 :::
 :::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.orError -docstrings -comments
 `orError` maps `some a` to `.ok a` and `none` to `.error e`.
 :::
 ::::
 
-## The event
+## Event
 
 ::::definition "pqxdhgen_joint" (lean := "Protocols.Models.PQXDHGen.joint") (uses := "pqxdhgen_types, pqxdhgen_records")
 :::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.joint -docstrings -comments
@@ -110,7 +111,7 @@ keys) and $`b.\mathrm{keys}.\mathrm{index} = 0`. It is false on `none`.
 :::
 ::::
 
-## The hypotheses
+## Hypotheses
 
 ::::definition "pqxdhgen_pq_keys_shape" (lean := "Protocols.Models.PQXDHGen.PqKeysShape") (uses := "pqxdhgen_ops")
 :::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.PqKeysShape -docstrings -comments
@@ -195,7 +196,7 @@ $`\mathrm{ss}` such that `o.decaps k.2 ct = .ok ss` and `good ss`.
 For primitives $`o`, `kemOK` draws a Kyber key pair `pq` from `o.pqKeys` and `(g, e)` from
 `o.aliceDraw pq.1`. It returns `false` if `g`, `e`, or `o.decaps pq.2 ct` is an error.
 Otherwise it returns `true` when decapsulation recovers the encapsulated secret (`ss' = ss`)
-and `false` otherwise.
+and `false` otherwise. Under `open Classical in`, the secret equality test is classical.
 :::
 ::::
 
@@ -210,7 +211,7 @@ Because `kemOK` checks both components of `o.aliceDraw`, `KemDeltaCorrect` count
 draw of Alice's base key pair as a failure alongside Kyber encapsulation errors and
 decapsulation mismatches.
 
-## The data
+## Data
 
 ::::definition "pqxdhgen_types" (lean := "Protocols.Models.PQXDHGen.Types, Protocols.Models.PQXDHGen.EC, Protocols.Models.PQXDHGen.PQ, Protocols.Models.PQXDHGen.Ans, Protocols.Models.PQXDHGen.KM") (uses := "pqxdh_key_material")
 :::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.Types -docstrings -comments
@@ -265,7 +266,7 @@ remaining message fields (`tail`).
 :::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.BParams -docstrings -comments
 :::
 :::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.AliceExit -docstrings -comments
-`AliceExit` records the last random draw that `aliceStep` reached.
+`AliceExit` records the random-call stage reached in the modelled caller.
 :::
 ::::
 
@@ -278,10 +279,10 @@ remaining message fields (`tail`).
 :::
 ::::
 
-The axiom check of `pqxdh_correct` lists only Lean's three standard axioms. The statement,
-these definitions, and `KeyMaterial` (chapter 3) are therefore all that its meaning rests on.
+The axiom check of `pqxdh_correct` lists only Lean's three standard axioms. Event probability
+(VCVio) and extended non-negative reals (Mathlib) come from external libraries.
 
-# The code theorem: `pqxdh_correct_extracted`
+# Correctness of the implemented PQXDH
 
 ::::theorem "pqxdh_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_completion_exp, pqxdh_caller_joint_key_exp, pqxdh_honest_data_builders, pqxdh_core_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_kyber_delta_correct_after_generate, rust_runtime")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_correct_extracted (part := "signature") -docstrings -comments
@@ -318,11 +319,13 @@ Bob's message from the bundle and Alice's view, and ends at the returned views. 
 cover their call order, message delivery, store persistence, prekey consumption, or the later
 replay check of a last-resort Kyber prekey.
 
-Every repository definition that the statement depends on is shown below, except `AEAD.Scheme`,
-`KEMScheme.correctnessError` and `KEMScheme.deltaCorrect` (chapter 2). Lean computed the list
-and stopped at the extracted code, VCVio, Mathlib and Aeneas.
+Every hand-written repository definition behind this statement appears below or in chapter 2
+(`AEAD.Scheme`, `KEMScheme.correctnessError`, `KEMScheme.deltaCorrect`), except private
+`BoxSlice.cloneElems`. Lean computed the list and stopped at Aeneas-generated files, bodyless
+declarations and external libraries. The table names the generated and bodyless leaves and
+`BoxSlice.cloneElems`.
 
-## The experiments and key projection
+## Experiments and key projection
 
 ::::definition "pqxdh_caller_completion_exp" (lean := "Protocols.PQXDH.callerCompletionExp") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_run_with, rust_runtime")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.callerCompletionExp -docstrings -comments
@@ -361,7 +364,7 @@ and `hk.pqr_key` into `JointKeys`.
 :::
 ::::
 
-## The run and the caller steps
+## Run and caller steps
 
 ::::definition "pqxdh_caller_run_with" (lean := "Protocols.PQXDH.callerRun, Protocols.PQXDH.callerRunWith") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_signing_helpers, pqxdh_caller_steps, pqxdh_honest_data_builders, pqxdh_caller_views, rust_runtime")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.callerRun -docstrings -comments
@@ -393,8 +396,8 @@ signs it with `signBytes`.
 
 ::::definition "pqxdh_caller_steps" (lean := "Protocols.PQXDH.aliceSteps, Protocols.PQXDH.aliceStep, Protocols.PQXDH.bobSteps, Protocols.PQXDH.bobStep") (uses := "pqxdh_entry_points_extracted, pqxdh_caller_monad, pqxdh_caller_views, pqxdh_honest_data_builders, pqxdh_type_abbrevs")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.aliceSteps -docstrings -comments
-`aliceSteps` runs `aliceStep`, drops the generator state, maps protocol errors to `none`, and
-propagates Aeneas faults.
+`aliceSteps` runs `aliceStep`, discards the outer generator state, maps protocol errors to
+`none`, and propagates Aeneas faults.
 :::
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.aliceStep -docstrings -comments
 `aliceStep` runs Alice's extracted `session_core` checks, key generation, account check,
@@ -418,8 +421,8 @@ setup, and `E.accept` in `CallerM`, with the returned session record.
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.answerExcept -docstrings -comments
 :::
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.updateFromCall -docstrings -comments
-`updateFromCall` runs a stateful call and installs the new state before converting its answer
-to `Except`.
+`updateFromCall` runs `f` and returns its converted answer and new state, even on a protocol
+error.
 :::
 ::::
 
@@ -451,7 +454,7 @@ IDs when present, or the matching invalid-ID error.
 :::
 ::::
 
-## The hypotheses
+## Hypotheses
 
 ::::definition "pqxdh_core_contracts" (lean := "Protocols.PQXDH.CoreContracts") (uses := "pqxdh_curve_contracts, pqxdh_kyber_and_std_contracts")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.CoreContracts -docstrings -comments
@@ -529,7 +532,7 @@ returns `(kp, r')` with `ECKeyPairValid kp` and `Dom r'`.
 ::::
 
 In `Protocols/PQXDH/KeyGen.lean`, `generateTotal_of_contracts` proves `GenerateTotal` from
-`ClampIntegerContract` and `X25519SecretContract`, although the theorems below still take
+`ClampIntegerContract` and `X25519SecretContract`, although both code theorems still take
 `GenerateTotal` as a hypothesis.
 
 ::::definition "pqxdh_hkdf_contract" (lean := "libsignal_protocol.crypto.HmacSha256, libsignal_protocol.crypto.HkdfSha256Contract, libsignal_protocol.crypto.HkdfSha256Domain, libsignal_protocol.crypto.hkdfSha256Okm96, libsignal_protocol.crypto.hkdfExtract, libsignal_protocol.crypto.hkdfExpand96, libsignal_protocol.crypto.hkdfExpandBlock, libsignal_protocol.crypto.hkdfDefaultSalt, libsignal_protocol.crypto.hashLen")
@@ -568,8 +571,7 @@ first 96 bytes.
 ::::
 
 In `rust/Libsignal/Proofs/Protocol/Crypto/HkdfSha256.lean`, `hkdfSha256Contract_of_rfc` proves
-`HkdfSha256Contract H` from `HkdfSha256RfcContract H`, which appears in the section "The
-session set-up".
+`HkdfSha256Contract H` from `HkdfSha256RfcContract H` ("Session set-up").
 
 ::::definition "pqxdh_rng_total" (lean := "Protocols.PQXDH.RngTotal")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.RngTotal -docstrings -comments
@@ -627,7 +629,7 @@ correctness experiment.
 :::
 ::::
 
-## The runtime
+## Runtime
 
 ::::definition "rust_runtime" (lean := "Protocols.Realization.RustOracleComp, Protocols.Realization.rustRuntime, Protocols.Realization.Fault, Protocols.Realization.instMeasurableSpaceFault, Protocols.Realization.liftResult, Protocols.Realization.RustOracleComp.div") (uses := "prob_comp, prob_comp_runtime, eval_dist")
 :::LibsignalVerifyBlueprint.pair Protocols.Realization.RustOracleComp -docstrings -comments
@@ -706,85 +708,7 @@ steps do not read.
 :::
 ::::
 
-## Extracted leaves
-
-:::table +header
-*
-  * File
-  * Declarations
-  * Group and kind
-*
-  * `rust/Libsignal/Translated/Core/Funs.lean`
-  * `libsignal_core.curve.PublicKey.is_canonical`, `libsignal_core.curve.PublicKey.serialize`, `libsignal_core.curve.PublicKey.verify_signature`
-  * Generated by Aeneas from libsignal's Rust (3)
-*
-  * `rust/Libsignal/Translated/Core/Types.lean`
-  * `libsignal_core.address.DeviceId`, `libsignal_core.address.ProtocolAddress`, `libsignal_core.curve.CurveError`, `libsignal_core.curve.KeyPair`, `libsignal_core.curve.PrivateKey`, `libsignal_core.curve.PublicKey`
-  * Generated by Aeneas from libsignal's Rust (6)
-*
-  * `rust/Libsignal/Translated/Protocol/Funs.lean`
-  * `libsignal_protocol.identity_key.IdentityKey.is_same_account`, `libsignal_protocol.identity_key.IdentityKeyPair.impl.identity_key`, `libsignal_protocol.kem.Key.Insts.CoreCloneClone.clone`, `libsignal_protocol.kem.Key.serialize`, `libsignal_protocol.kem.KeyPublic.encapsulate`, `libsignal_protocol.kem.KeySecret.decapsulate`, `libsignal_protocol.kem.Public.Insts.Libsignal_protocolKemKeyKind`, `libsignal_protocol.pqxdh.InitiatorParameters.new`, `libsignal_protocol.pqxdh.InitiatorParameters.set_their_one_time_pre_key`, `libsignal_protocol.pqxdh.RecipientParameters.new`, `libsignal_protocol.pqxdh.pqxdh_accept`, `libsignal_protocol.pqxdh.pqxdh_initiate`, `libsignal_protocol.protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION`, `libsignal_protocol.protocol.PreKeySignalMessage.impl.base_key`, `libsignal_protocol.protocol.PreKeySignalMessage.impl.identity_key`, `libsignal_protocol.session_core.choose_initiator_keys`, `libsignal_protocol.session_core.reject_pre_kyber_version`, `libsignal_protocol.session_core.require_trusted_identity`, `libsignal_protocol.session_core.required_kyber_ciphertext`, `libsignal_protocol.session_core.required_kyber_pre_key_id`, `libsignal_protocol.session_core.reuse_matching_session`, `libsignal_protocol.session_core.verify_bundle_signatures`, `libsignal_protocol.state.bundle.PreKeyBundle.impl.identity_key`, `libsignal_protocol.state.bundle.PreKeyBundle.impl.pre_key_public`, `libsignal_protocol.state.session.SessionRecord.new_fresh`
-  * Generated by Aeneas from libsignal's Rust (25)
-*
-  * `rust/Libsignal/Translated/Protocol/Types.lean`
-  * `libsignal_protocol.error.SignalProtocolError`, `libsignal_protocol.hkdf.errors.InvalidLength`, `libsignal_protocol.identity_key.IdentityKey`, `libsignal_protocol.identity_key.IdentityKeyPair`, `libsignal_protocol.kem.BadKEMKeyLength`, `libsignal_protocol.kem.DecapsulateError`, `libsignal_protocol.kem.Key`, `libsignal_protocol.kem.KeyMaterial`, `libsignal_protocol.kem.KeyPair`, `libsignal_protocol.kem.KeyType`, `libsignal_protocol.kem.Public`, `libsignal_protocol.kem.Secret`, `libsignal_protocol.pqxdh.HandshakeKeys`, `libsignal_protocol.pqxdh.InitiatorAgreement`, `libsignal_protocol.pqxdh.InitiatorParameters`, `libsignal_protocol.pqxdh.RecipientParameters`, `libsignal_protocol.protocol.KyberPayload`, `libsignal_protocol.protocol.PreKeySignalMessage`, `libsignal_protocol.protocol.SignalMessage`, `libsignal_protocol.ratchet.keys.ChainKey`, `libsignal_protocol.ratchet.keys.RootKey`, `libsignal_protocol.state.bundle.KyberPreKey`, `libsignal_protocol.state.bundle.PreKeyBundle`, `libsignal_protocol.state.bundle.SignedPreKey`, `libsignal_protocol.state.kyber_prekey.KyberPreKeyId`, `libsignal_protocol.state.prekey.PreKeyId`, `libsignal_protocol.state.session.SessionRecord`, `libsignal_protocol.state.signed_prekey.SignedPreKeyId`
-  * Generated by Aeneas from libsignal's Rust (28)
-*
-  * `rust/Libsignal/Translated/Core/CurveProvider.lean`
-  * `curve.KeyPair.generate`
-  * Written by hand as model of outside Rust item: function with a body
-*
-  * `rust/Libsignal/Translated/Core/CurveProvider.lean`
-  * `curve.PrivateKey.public_key`
-  * Written by hand as model of outside Rust item: function with a body
-*
-  * `rust/Libsignal/Translated/Core/FunsExternal.lean`
-  * `curve.PrivateKey.calculate_agreement`
-  * Written by hand as model of outside Rust item: declared without a body
-*
-  * `rust/Libsignal/Translated/Core/FunsExternal.lean`
-  * `curve.PrivateKey.calculate_signature`
-  * Written by hand as model of outside Rust item: declared without a body
-*
-  * `rust/Libsignal/Translated/Core/FunsExternal.lean`
-  * `curve.PublicKey.is_torsion_free`
-  * Written by hand as model of outside Rust item: declared without a body
-*
-  * `rust/Libsignal/Translated/Protocol/FunsExternal.lean`
-  * `BoxSlice.Insts.CoreCloneClone.clone`
-  * Written by hand as model of outside Rust item: function with a body
-*
-  * `rust/Libsignal/Translated/Protocol/FunsExternal.lean`
-  * `Str.Insts.AllocBorrowToOwnedString.to_owned`
-  * Written by hand as model of outside Rust item: declared without a body
-*
-  * `rust/Libsignal/Translated/Protocol/FunsExternal.lean`
-  * `crypto.hkdf_sha256`
-  * Written by hand as model of outside Rust item: declared without a body
-*
-  * `rust/Libsignal/Translated/Protocol/FunsExternal.lean`
-  * `kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate`
-  * Written by hand as model of outside Rust item: declared without a body
-*
-  * `rust/Libsignal/Translated/Protocol/FunsExternal.lean`
-  * `kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate`
-  * Written by hand as model of outside Rust item: declared without a body
-*
-  * `rust/Libsignal/Translated/Shared/Rand.lean`
-  * `rand.rng.Rng`
-  * Written by hand as model of outside Rust item: type
-*
-  * `rust/Libsignal/Translated/Shared/RandCore.lean`
-  * `rand_core_1.CryptoRng`
-  * Written by hand as model of outside Rust item: type
-*
-  * `rust/Libsignal/Translated/Shared/RandCore.lean`
-  * `rand_core_1.RngCore`
-  * Written by hand as model of outside Rust item: type
-:::
-
-`IdentityKey.is_same_account` returns `false` on distinct keys and otherwise compares service
-IDs if both addresses parse.
+## Hand-written models and aliases
 
 ::::definition "pqxdh_handwritten_external_models" (lean := "rand_core_1.RngCore, rand_core_1.CryptoRng, rand.rng.Rng, curve.KeyPair.generate, curve.PrivateKey.public_key, BoxSlice.Insts.CoreCloneClone.clone")
 :::LibsignalVerifyBlueprint.pair rand_core_1.RngCore -docstrings -comments
@@ -794,18 +718,82 @@ IDs if both addresses parse.
 :::LibsignalVerifyBlueprint.pair rand.rng.Rng -docstrings -comments
 :::
 :::LibsignalVerifyBlueprint.pair curve.KeyPair.generate -docstrings -comments
+`curve.KeyPair.generate` is a hand-written alias for the extracted libsignal function
+`libsignal_core.curve.KeyPair.generate`.
 :::
 :::LibsignalVerifyBlueprint.pair curve.PrivateKey.public_key -docstrings -comments
+`curve.PrivateKey.public_key` is a hand-written alias for the extracted libsignal function
+`libsignal_core.curve.PrivateKey.public_key`.
 :::
 :::LibsignalVerifyBlueprint.pair BoxSlice.Insts.CoreCloneClone.clone -docstrings -comments
 :::
 ::::
 
-This statement also stands on the extracted code and hand-written models in the table, and its
-contracts are hypotheses assumed without proof. Its axiom list holds 47 Rust items without a
-body ("What the theorems rest on").
+## Leaves
 
-# From the model to the code
+:::table +header
+*
+  * File
+  * Declarations
+  * Group and kind
+*
+  * `rust/Libsignal/Translated/Core/Funs.lean`
+  * `libsignal_core.curve.KeyPair.generate`, `libsignal_core.curve.PrivateKey.public_key`, `libsignal_core.curve.PublicKey.is_canonical`, `libsignal_core.curve.PublicKey.serialize`, `libsignal_core.curve.PublicKey.verify_signature`
+  * Generated by Aeneas (5)
+*
+  * `rust/Libsignal/Translated/Core/Types.lean`
+  * `libsignal_core.address.DeviceId`, `libsignal_core.address.ProtocolAddress`, `libsignal_core.curve.CurveError`, `libsignal_core.curve.KeyPair`, `libsignal_core.curve.PrivateKey`, `libsignal_core.curve.PublicKey`, `libsignal_core.rand.rng.Rng`, `libsignal_core.rand_core_1.CryptoRng`
+  * Generated by Aeneas (8)
+*
+  * `rust/Libsignal/Translated/Protocol/Funs.lean`
+  * `libsignal_protocol.identity_key.IdentityKey.is_same_account`, `libsignal_protocol.identity_key.IdentityKeyPair.impl.identity_key`, `libsignal_protocol.kem.Key.Insts.CoreCloneClone.clone`, `libsignal_protocol.kem.Key.serialize`, `libsignal_protocol.kem.KeyPublic.encapsulate`, `libsignal_protocol.kem.KeySecret.decapsulate`, `libsignal_protocol.kem.Public.Insts.Libsignal_protocolKemKeyKind`, `libsignal_protocol.pqxdh.InitiatorParameters.new`, `libsignal_protocol.pqxdh.InitiatorParameters.set_their_one_time_pre_key`, `libsignal_protocol.pqxdh.RecipientParameters.new`, `libsignal_protocol.pqxdh.pqxdh_accept`, `libsignal_protocol.pqxdh.pqxdh_initiate`, `libsignal_protocol.protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION`, `libsignal_protocol.protocol.PreKeySignalMessage.impl.base_key`, `libsignal_protocol.protocol.PreKeySignalMessage.impl.identity_key`, `libsignal_protocol.session_core.choose_initiator_keys`, `libsignal_protocol.session_core.reject_pre_kyber_version`, `libsignal_protocol.session_core.require_trusted_identity`, `libsignal_protocol.session_core.required_kyber_ciphertext`, `libsignal_protocol.session_core.required_kyber_pre_key_id`, `libsignal_protocol.session_core.reuse_matching_session`, `libsignal_protocol.session_core.verify_bundle_signatures`, `libsignal_protocol.state.bundle.PreKeyBundle.impl.identity_key`, `libsignal_protocol.state.bundle.PreKeyBundle.impl.pre_key_public`, `libsignal_protocol.state.session.SessionRecord.new_fresh`
+  * Generated by Aeneas (25)
+*
+  * `rust/Libsignal/Translated/Protocol/Types.lean`
+  * `libsignal_protocol.error.SignalProtocolError`, `libsignal_protocol.hkdf.errors.InvalidLength`, `libsignal_protocol.identity_key.IdentityKey`, `libsignal_protocol.identity_key.IdentityKeyPair`, `libsignal_protocol.kem.BadKEMKeyLength`, `libsignal_protocol.kem.DecapsulateError`, `libsignal_protocol.kem.Key`, `libsignal_protocol.kem.KeyMaterial`, `libsignal_protocol.kem.KeyPair`, `libsignal_protocol.kem.KeyType`, `libsignal_protocol.kem.Public`, `libsignal_protocol.kem.Secret`, `libsignal_protocol.pqxdh.HandshakeKeys`, `libsignal_protocol.pqxdh.InitiatorAgreement`, `libsignal_protocol.pqxdh.InitiatorParameters`, `libsignal_protocol.pqxdh.RecipientParameters`, `libsignal_protocol.protocol.KyberPayload`, `libsignal_protocol.protocol.PreKeySignalMessage`, `libsignal_protocol.protocol.SignalMessage`, `libsignal_protocol.ratchet.keys.ChainKey`, `libsignal_protocol.ratchet.keys.RootKey`, `libsignal_protocol.state.bundle.KyberPreKey`, `libsignal_protocol.state.bundle.PreKeyBundle`, `libsignal_protocol.state.bundle.SignedPreKey`, `libsignal_protocol.state.kyber_prekey.KyberPreKeyId`, `libsignal_protocol.state.prekey.PreKeyId`, `libsignal_protocol.state.session.SessionRecord`, `libsignal_protocol.state.signed_prekey.SignedPreKeyId`
+  * Generated by Aeneas (28)
+*
+  * `rust/Libsignal/Translated/Core/FunsExternal.lean`
+  * `curve.PrivateKey.calculate_agreement`
+  * Libsignal's own Rust (libsignal-core): declared without a body
+*
+  * `rust/Libsignal/Translated/Core/FunsExternal.lean`
+  * `curve.PrivateKey.calculate_signature`
+  * Libsignal's own Rust (libsignal-core): declared without a body
+*
+  * `rust/Libsignal/Translated/Core/FunsExternal.lean`
+  * `curve.PublicKey.is_torsion_free`
+  * Libsignal's own Rust (libsignal-core): declared without a body
+*
+  * `rust/Libsignal/Translated/Protocol/FunsExternal.lean`
+  * `Str.Insts.AllocBorrowToOwnedString.to_owned`
+  * Rust standard library (alloc): declared without a body
+*
+  * `rust/Libsignal/Translated/Protocol/FunsExternal.lean`
+  * `crypto.hkdf_sha256`
+  * Libsignal's own Rust (libsignal-protocol): declared without a body
+*
+  * `rust/Libsignal/Translated/Protocol/FunsExternal.lean`
+  * `kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate`
+  * Libsignal's own Rust (libsignal-protocol): declared without a body
+*
+  * `rust/Libsignal/Translated/Protocol/FunsExternal.lean`
+  * `kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate`
+  * Libsignal's own Rust (libsignal-protocol): declared without a body
+*
+  * `rust/Libsignal/Translated/Protocol/FunsExternal.lean` (lines 400 to 406)
+  * `BoxSlice.cloneElems`
+  * Private hand-written helper (not a leaf, not shown as a card)
+:::
+
+`IdentityKey.is_same_account` returns `false` on distinct keys and otherwise compares service
+IDs if both addresses parse.
+
+This statement also stands on the generated code and hand-written declarations above, and its
+contracts are assumed without proof. Its axiom list has 47 Rust items without a body ("What
+theorems rest on").
+
+# From model to code
 
 ::::definition "fault_refines" (lean := "Protocols.Realization.Refines") (uses := "rust_runtime, prob_comp")
 :::LibsignalVerifyBlueprint.pair Protocols.Realization.Refines -docstrings -comments
@@ -823,7 +811,7 @@ $`y` (each with the discrete σ-algebra) under which this postcondition holds al
 the eight primitive laws, `inputsRep_honest` gives honest inputs, and `code_same_delta`
 transfers the Kyber bound.
 
-# The session set-up
+# Session set-up
 
 Without faults or errors, `start_initiator_session` and `start_responder_session` run their
 handshakes and call `spqr::initial_state` during Double Ratchet initialisation.
@@ -884,7 +872,7 @@ $$`\mathrm{rustRuntime.evalDist}(\mathrm{sessionSetupExp}(P, \mathrm{EntryPoints
 This theorem states completion only. It puts no condition on the returned session states, and
 the experiment stops before the `async` stores and Alice's later prekey-ID setters.
 
-# What the theorems rest on
+# What theorems rest on
 
 The table groups the hypotheses of `pqxdh_correct_extracted` and `sessionSetup_completion` by
 kind.
@@ -941,6 +929,7 @@ matching signatures verify. The Rust bodies lack Lean proofs
 Lean's `#print axioms` lists the axioms reached through the elaborated statement and proof,
 including definition bodies. None of the three lists contains `sorryAx`. These lists show
 neither that the definitions express PQXDH nor that the hypotheses hold together. The first
-two pages show every repository definition behind `pqxdh_correct` and `pqxdh_correct_extracted`
-(outside chapters 2 and 3) and the extracted leaves. `hkdfSha256Okm` is in
+two pages cover the hand-written repository definitions behind `pqxdh_correct` and
+`pqxdh_correct_extracted` (four in chapters 2 and 3) and list `BoxSlice.cloneElems` alongside
+the generated and bodyless leaves. `hkdfSha256Okm` is in
 `rust/Libsignal/Proofs/Protocol/Crypto/HkdfSha256.lean`.
