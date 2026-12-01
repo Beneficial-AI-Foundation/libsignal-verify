@@ -106,10 +106,10 @@ numbers in that patched copy. This file cites the committed tree unless it says 
 | `HkdfSha256Contract` | the same helper with no salt and 96 bytes of output, on the same input lengths | proved from `HkdfSha256RfcContract` (`hkdfSha256Contract_of_rfc`) |
 | `ToOwnedTotal` | `<str as ToOwned>::to_owned` | a model of `String` construction in the Aeneas standard library |
 | `RngTotal` | the caller's generator; production passes `UnwrapErr<OsRng>` | the caller's choice of generator; #84 for how the drawn states relate to it; an OS entropy failure stays outside any proof |
-| `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | `kyber1024::Parameters`, libcrux `kyber1024` | a model of libcrux; for termination, a bound in libcrux, an assumption on SHAKE128, or the permutation argument of section 4 once all its steps are checked |
-| `KyberBridge` | libcrux Kyber-1024 as the abstract KEM of the PQ statement | a model of libcrux, with #84 for the coins |
-| `KyberDeltaCorrect`, `KyberDeltaCorrectAfterGenerate` | the decryption-failure probability of Kyber-1024, with encapsulation on a state from `P.coins` or on the state that `generate` returns | a proof that the failure mass on the ideal draws is at most δ, from the published analysis and a model of libcrux; for the second, also a description of the state that `generate` returns |
-| `AgreementDerived`, `AgreementTotal`, `TorsionFreeTotal`, `DerivedCanonical`, `SignTotal`, `SignVerify`, `VerifyTotal` | X25519 and XEdDSA in `rust/core/src/curve.rs` | #76, from the curve25519-dalek specifications |
+| `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | `kyber1024::Parameters`, libcrux `kyber1024` | Lean bodies for libsignal's `encapsulate` and `decapsulate` first, then a model of libcrux; for termination, a bound in libcrux, an assumption on SHAKE128, or the permutation argument of section 4 once all its steps are checked |
+| `KyberBridge` | libcrux Kyber-1024 as the abstract KEM of the PQ statement | Lean bodies for libsignal's `encapsulate` and `decapsulate` first, then a model of libcrux, with #84 for the coins |
+| `KyberDeltaCorrect`, `KyberDeltaCorrectAfterGenerate` | the decryption-failure probability of Kyber-1024, with encapsulation on a state from `P.coins` or on the state that `generate` returns | Lean bodies for libsignal's `encapsulate` and `decapsulate` first, then a proof that the failure mass on the ideal draws is at most δ, from the published analysis and a model of libcrux; for the second, also a description of the state that `generate` returns |
+| `AgreementDerived`, `AgreementTotal`, `TorsionFreeTotal`, `DerivedCanonical`, `SignTotal`, `SignVerify`, `VerifyTotal` | X25519 and XEdDSA in `rust/core/src/curve.rs` | Lean bodies for libsignal's `calculate_agreement`, `is_torsion_free`, `calculate_signature` and `verify_signature_for_multipart_message` first, then #76 from the curve25519-dalek specifications |
 | `GenerateTotal` | `KeyPair::generate` of libsignal-core (`rust/core/src/curve.rs`), extracted with its body, which calls items of curve25519-dalek and x25519-dalek that have no body | proved from `ClampIntegerContract` and `X25519SecretContract` (`generateTotal_of_contracts`); `RngTotal` is a premise inside `GenerateTotal` |
 | `ClampIntegerContract` | `clamp_integer` of `curve25519-dalek` 5.0.0 | the fork's `clamp_integer_spec`, with clamp idempotence on numbers and the link from our constant to the fork's function |
 | `X25519SecretContract` | `StaticSecret`, `PublicKey::from(&StaticSecret)` and `PublicKey::as_bytes` of `x25519-dalek` 3.0.0 | an extraction or a verification of `x25519-dalek` |
@@ -473,9 +473,10 @@ The argument gives no useful time bound, because `p` can be as large as 2^1600.
 and agreement statements and `fullExp_noLostMass` depend on these contracts. The security statements
 use the fault-or-value form `KyberPartial`, which claims no termination.
 
-**Discharge.** A model of libcrux's Kyber-1024. Termination needs a bound on the sampling loop in
-libcrux, an explicit assumption on SHAKE128, or the route above once all its steps are checked for
-every backend.
+**Discharge.** Lean bodies for libsignal's `encapsulate` and `decapsulate` of
+`kem::kyber1024::Parameters` first, together with a model of libcrux's Kyber-1024. Termination
+needs a bound on the sampling loop in libcrux, an explicit assumption on SHAKE128, or the route
+above once all its steps are checked for every backend.
 
 **Fault-or-value form.** `KyberPartial`. Its decapsulation part and its bad-length part follow from
 `KyberDecaps` and `KyberEncapsBadLength`. Its 1568-byte encapsulation part says, for every generator,
@@ -534,7 +535,9 @@ of that state to `P.coins` (section 8).
 hypothesis, next to the IND-CCA premise on `K`. If the bridge fails for a `K`, the statements say
 nothing for that `K`, so its IND-CCA premise gives no bound on the extracted Kyber.
 
-**Discharge.** A model of libcrux's Kyber-1024, with #84 for the coins.
+**Discharge.** Lean bodies for libsignal's `encapsulate` and `decapsulate` of
+`kem::kyber1024::Parameters` first, together with a model of libcrux's Kyber-1024, with #84 for
+the coins.
 
 ## 6. `KyberDeltaCorrect` and `KyberDeltaCorrectAfterGenerate`
 
@@ -610,15 +613,19 @@ question for libcrux (#72 puts it out of scope).
 agree with probability at least `1 − δ`. If the correctness error of the KEM in the hypothesis is
 above the chosen `δ`, the hypothesis fails, and the statement gives no agreement bound for that `δ`.
 
-**Discharge.** For `KyberDeltaCorrect`, a proof that the failure mass on the ideal draws is at most δ,
-from the published analysis and a model of libcrux. #75 has no step yet for `P.pqKeygen`. For
-`KyberDeltaCorrectAfterGenerate`, the same proof for encapsulation on the state that `generate`
-returns, which needs more about that state than `GenerateTotal` says.
+**Discharge.** Both bounds need Lean bodies for libsignal's `encapsulate` and `decapsulate` of
+`kem::kyber1024::Parameters` first. For `KyberDeltaCorrect`, a proof that the failure mass on the
+ideal draws is at most δ, from the published analysis and a model of libcrux. #75 has no step yet
+for `P.pqKeygen`. For `KyberDeltaCorrectAfterGenerate`, the same proof for encapsulation on the
+state that `generate` returns, which needs more about that state than `GenerateTotal` says.
 
 ## 7. Curve25519 and XEdDSA contracts
 
 All seven are in `Protocols/PQXDH/Contracts.lean`. #76 plans to discharge them from the
-curve25519-dalek specifications. This review stands until then.
+curve25519-dalek specifications. A discharge needs Lean bodies for four opaque curve functions of
+libsignal first (`PrivateKey::calculate_agreement`, `PublicKey::is_torsion_free`,
+`PrivateKey::calculate_signature` and `PublicKey::verify_signature_for_multipart_message`). This
+review stands until then.
 
 **Stands for.** `PrivateKey::public_key`, `calculate_agreement` and `calculate_signature` and
 `PublicKey::is_torsion_free`, `is_canonical` and `verify_signature_for_multipart_message` in
@@ -777,6 +784,21 @@ not from the extraction.
 | `kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length`, `kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length` | none needed, see below |
 | `core.num.niche_types.NonZeroU8Inner`, `core.num.nonzero.NonZero` | none needed, see below |
 
+Thirteen of the opaque functions in these closures and in the closures of the callers' steps and
+session set-up are libsignal's own code without a Lean body, not functions of outside libraries
+(`extraction-notes.md`, "Own code without a body"). The honest run calls seven of them, and the
+contracts in this file constrain each one: the helper `crypto::hkdf_sha256` that a translation
+patch adds (one call to the `hkdf` crate), `PrivateKey::calculate_agreement`,
+`PublicKey::is_torsion_free`, `PrivateKey::calculate_signature` and
+`PublicKey::verify_signature_for_multipart_message` of libsignal-core, and `encapsulate` and
+`decapsulate` of `kem::kyber1024::Parameters`. In particular, `PrivateKey::calculate_signature` and
+`PublicKey::verify_signature_for_multipart_message` call libsignal's own XEdDSA algorithm in
+`rust/core/src/curve/curve25519.rs`, not a thin wrapper around a library call. Six have no contract
+and no hypothesis speaks of them: the two `KeyKind::key_length` functions of `kem::Public` and
+`kem::Secret`, and four `prost::Message` methods of `proto::storage::SessionStructure` (`clear`,
+`encode_raw`, `encoded_len` and `merge_field`), generated at build time by `prost-build` from
+`rust/protocol/src/proto/storage.proto`.
+
 **Checked here.**
 
 - The contracts constrain the same constants that the entry points and the Full realization call. The
@@ -815,9 +837,30 @@ not from the extraction.
   seven. The closures of `pqxdh_initiate` and `pqxdh_accept` contain none of them.
   `ClampIntegerContract` and `X25519SecretContract` state the facts about them that the proof of
   `GenerateTotal` uses; sections 10 and 11 review them and cite the lines of their source.
-- The two `key_length` axioms enter the closures only as the field of the `KeyKind` instances
-  (`rust/Libsignal/Translated/Protocol/Funs.lean`). On the PQXDH paths the instance is passed to
-  `KeyMaterial`'s `deref`, which ignores it and returns the key bytes. No PQXDH path calls `key_length`.
+- The two `key_length` declarations enter the closures only as the field of the `KeyKind` instances
+  (`rust/Libsignal/Translated/Protocol/Funs.lean`). On the paths of `pqxdh_initiate`,
+  `pqxdh_accept`, the Full realization statements, the callers' steps and the session set-up, the
+  instance goes to `KeyMaterial`'s `deref` and, in the callers' steps and set-up, to `Key`'s
+  `clone`. Both ignore it. Only `kem.Key.deserialize` calls `key_length`. None of these statements
+  calls `kem.Key.deserialize` or `key_length`, because Kyber keys enter them as values and are not
+  parsed from bytes. By contrast, libsignal's parsing of a Kyber key from bytes (`Key::deserialize`
+  in `rust/protocol/src/kem.rs:319-331`) does call `key_length`, as when `process_prekey_impl`
+  loads a stored Kyber prekey (`rust/protocol/src/session.rs:139-143`).
+- The four `SessionStructure` methods (`clear`, `encode_raw`, `encoded_len` and `merge_field` on
+  `proto.storage.SessionStructure.Insts.ProstMessageMessage`) and the generic `prost` message
+  functions beside them (`prost.message.Message.decode.external`, `encode.external` and
+  `encode_to_vec.external`) enter the closures of the callers' steps and session set-up through
+  `reuse_matching_session`. Through `SessionRecord::promote_matching_session`, its helpers pass the
+  `SessionStructure` instance to `decode.default` and `encode_to_vec.default`
+  (`rust/Libsignal/Translated/Protocol/Funs.lean:577-602`, `:7084-7087`, `:7181-7185`,
+  `:7249-7269`). No hypothesis constrains any of them. The default models ignore the
+  `SessionStructure` instance and call the `.external` constants
+  (`rust/Libsignal/Translated/Protocol/FunsExternal.lean:782-828`). On the honest run, the
+  statements pass the fresh session record `SessionRecord::new_fresh`, and
+  `reuse_matching_session_new_fresh`
+  (`rust/Libsignal/Proofs/Protocol/SessionCore/ReuseMatchingSession.lean`) proves that
+  `reuse_matching_session` returns `Ok false` on that record without entering the decoding or
+  archiving branches.
 - The two `NonZero` axioms are types from Rust's `core` that have no Lean body:
   `rust/Libsignal/Translated/Core/TypesExternal.lean` declares them as axioms, `NonZeroU8Inner` of
   type `Type` and `NonZero` as a type with two type arguments. That file also declares a third such

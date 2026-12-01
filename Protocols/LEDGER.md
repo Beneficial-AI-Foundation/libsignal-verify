@@ -185,6 +185,36 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 | No corruption oracle for long-term or prekey secrets | limit | the UAKE game has no oracle that exposes a long-term or prekey secret (`UAKE/Defs.lean`, the `Op` type). So no statement can show the weaker forward secrecy of runs without one-time prekeys (the specification, §4.6 and §4.7). The model of Fiedler and Günther ("Security Analysis of Signal's PQXDH Handshake", PKC 2025, §4.2) has such an oracle, `CorruptSSKey` | a game with a corruption oracle |
 | `syntheticAeadRoles`, `P.aead` | modelling choice | the synthetic UAKE/AEAD wrapper and its key roles; production has no such ciphertexts | a correspondence with production's first message |
 
+## Own code without a Lean body
+
+The honest run calls seven functions of libsignal's own Rust that have no Lean body: the helper
+`crypto::hkdf_sha256` that a translation patch adds (one call to the `hkdf` crate),
+`PrivateKey::calculate_agreement`, `PublicKey::is_torsion_free`, `PrivateKey::calculate_signature`
+and `PublicKey::verify_signature_for_multipart_message` of libsignal-core, and `encapsulate` and
+`decapsulate` of `kem::kyber1024::Parameters`. The contracts above state everything that the
+statements assume about these seven functions, and no proof covers their bodies. A proof of a
+contract on one of them that rests on no other contract needs a Lean body for that function first.
+In particular, the XEdDSA signer and verifier in `rust/core/src/curve/curve25519.rs` (called from
+`rust/core/src/curve.rs`) are libsignal's own algorithm, not thin wrappers around a library call.
+`SignVerify` assumes that if `PrivateKey::public_key` derives `pk` from `sk` and
+`PrivateKey::calculate_signature` returns a signature on a message under `sk`, then
+`PublicKey::verify_signature` (which calls `verify_signature_for_multipart_message`) returns `true`
+for `pk`, that message and that signature.
+
+Six further functions of libsignal's own code appear in the printed closures of the statements on
+the extracted code with no contract: the two `KeyKind::key_length` functions of `kem::Public` and
+`kem::Secret`, and four `prost::Message` methods of `proto::storage::SessionStructure` (`clear`,
+`encode_raw`, `encoded_len` and `merge_field`), generated at build time by `prost-build` from
+`rust/protocol/src/proto/storage.proto`. No hypothesis speaks of them, so the statements assume
+nothing about what they return. They appear because extracted definitions that the statements
+mention pass the `KeyKind` and `prost::Message` instances that hold them as fields. Only
+`kem.Key.deserialize` calls `key_length`, and Kyber keys enter these statements as values, not
+parsed from bytes. The four `SessionStructure` methods enter through Bob's session search. The
+honest run passes `SessionRecord::new_fresh`, and `reuse_matching_session_new_fresh` proves that
+the search returns `Ok false` on that fresh record without reaching the decoding or archiving
+branches. Details are in `Protocols/CONTRACTS.md` and `extraction-notes.md` ("Own code without a
+body").
+
 ## Modelling choices of the abstract model
 
 Choices of the abstract model in `Protocols/Models/PQXDH/` that the theorems above rest on. None of them is
