@@ -71,7 +71,9 @@ private theorem stateM_mk_bind_error {σ ε α β : Type} (f : σ → Except ε 
 private theorem liftExcept_ok' {σ ε α : Type} (a : α) :
     (liftExcept (.ok a : Except ε α) : ExceptT ε (StateM σ) α) = pure a := rfl
 
-/-- A bind on a lifted answer leaves the model's state, whatever the answer. -/
+/-- If each continuation `k a`, run on the state `r`, returns `K a` and leaves `r`, then the bind
+of `k` on the lifted answer `x`, run on `r`, returns `x >>= K` and leaves `r`, whatever the
+answer. -/
 private theorem run_liftExcept_bind {σ ε α β : Type} (x : Except ε α) (k : α → ExceptT ε
     (StateM σ) β)
     (K : α → Except ε β) (r : σ) (hk : ∀ a, (k a).run r = (K a, r)) :
@@ -679,7 +681,8 @@ private theorem bobCore_of_accept (P : Params Rand Msg C IdC IdK) (rp : pqxdh.Re
       (codeOps_derive P d1 d2 d3 d4 ss km hk hkdf hder)]
     rfl
 
-/-- `required_kyber_ciphertext` on a message with a Kyber payload returns its ciphertext. -/
+/-- If `required_kyber_ciphertext` returns on a message with the Kyber payload `p`, its result is
+`Ok` of the ciphertext of `p`. -/
 private theorem ct_inv (m : protocol.PreKeySignalMessage) (p : protocol.KyberPayload)
     (hp : m.kyber_payload = some p)
     (r : core.result.Result (Slice U8) error.SignalProtocolError)
