@@ -82,7 +82,9 @@ private theorem run_liftExcept_bind {σ ε α β : Type} (x : Except ε α) (k :
   | error e => rfl
   | ok a => rw [liftExcept_ok', pure_bind, hk]; rfl
 
-/-- `Option.mapM` over lifted answers leaves the model's state. -/
+/-- If each continuation `k a`, run on the state `r`, returns `K a` and leaves `r`, then the bind
+of `k` on `Option.mapM` of the lifted answers of `f` over `o`, run on `r`, returns
+`o.mapM f >>= K` and leaves `r`. -/
 private theorem run_mapM_liftExcept {σ ε α β γ : Type} (f : α → Except ε β) (o : Option α)
     (k : Option β → ExceptT ε (StateM σ) γ) (K : Option β → Except ε γ) (r : σ)
     (hk : ∀ a, (k a).run r = (K a, r)) :
