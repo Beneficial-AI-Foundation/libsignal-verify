@@ -24,8 +24,8 @@ after the box says how.
    the places where the model differs from the specification.
 4. **Correctness: model with fallible primitives and extracted code.** The chapter's two main
    statements for one honest PQXDH run, `pqxdh_correct` and `pqxdh_correct_extracted`, with
-   their hand-written repository dependencies, the code statement's leaf table, the session
-   set-up theorem and axiom checks.
+   their dependency lists, the code statement's leaf table, the session set-up theorem and
+   axiom checks.
 
 ## Credits
 

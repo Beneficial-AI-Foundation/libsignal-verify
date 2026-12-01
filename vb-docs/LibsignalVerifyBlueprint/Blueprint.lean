@@ -20,8 +20,7 @@ define it, and the cryptographic notions that the PQXDH theorems assume. The thi
 models PQXDH as a UAKE, and states its correctness and security theorems. The fourth chapter
 states its two main correctness theorems, `pqxdh_correct` (the model with fallible
 primitives) and `pqxdh_correct_extracted` (the extracted synchronous caller steps), with
-their hand-written repository dependencies, the code statement's leaf table, and the session
-set-up theorem.
+their dependency lists, the code statement's leaf table, and the session set-up theorem.
 
 The model of PQXDH, its formulation as a UAKE, and the statements of the two security
 theorems with their proof plan are the work of Galois Inc. (author Ben Hamlin). They come
