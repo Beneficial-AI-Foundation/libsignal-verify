@@ -1,6 +1,7 @@
 import LibsignalVerifyBlueprint.VCVio
 import LibsignalVerifyBlueprint.UAKE
 import LibsignalVerifyBlueprint.PQXDH
+import LibsignalVerifyBlueprint.Correctness
 import VersoBlueprint.Commands.Graph
 import VersoBlueprint.Commands.Summary
 open Verso.Genre Verso.Genre.Manual Informal
@@ -16,7 +17,9 @@ Where the Lean differs from the literature, the text after the box says how.
 The first chapter introduces the part of the VCV-io library that the statements use. The
 second chapter states unilaterally authenticated key exchange (UAKE), as Dodis and Fiore
 define it, and the cryptographic notions that the PQXDH theorems assume. The third chapter
-models PQXDH as a UAKE, and states its correctness and security theorems.
+models PQXDH as a UAKE, and states its correctness and security theorems. The fourth chapter
+states the correctness theorems for the PQXDH model with fallible primitives, the extracted
+synchronous steps of the two callers, and the session set-up that follows the handshake.
 
 The model of PQXDH, its formulation as a UAKE, and the statements of the two security
 theorems with their proof plan are the work of Galois Inc. (author Ben Hamlin). They come
@@ -37,6 +40,8 @@ the Lean files mark the parts that an AI assistant wrote.
 {include 0 LibsignalVerifyBlueprint.UAKE}
 
 {include 0 LibsignalVerifyBlueprint.PQXDH}
+
+{include 0 LibsignalVerifyBlueprint.Correctness}
 
 {blueprint_graph (direction := LR)}
 {blueprint_summary}

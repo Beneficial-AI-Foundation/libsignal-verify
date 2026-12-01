@@ -22,6 +22,10 @@ after the box says how.
 3. **PQXDH.** The model of PQXDH, its formulation as a UAKE, its correctness and
    well-formedness theorems, the two security theorems with the six hops of their proof, and
    the places where the model differs from the specification.
+4. **Correctness: the model with fallible primitives and the extracted code.** The three
+   correctness theorems for one honest PQXDH run (the model with fallible primitives, the
+   extracted synchronous steps of the two callers, and the session set-up), together with the
+   definitions, contracts, and axiom checks they rest on.
 
 ## Credits
 

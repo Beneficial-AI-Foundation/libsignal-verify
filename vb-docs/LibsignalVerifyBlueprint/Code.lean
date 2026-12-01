@@ -55,6 +55,8 @@ def moduleSource (modName : String) : Option (String × String) :=
     some (".lake/packages/cslib/" ++ modulePath, cslibSourceUrl ++ modulePath)
   else if modName.startsWith "Protocols." then
     some ("../" ++ modulePath, repositorySourceUrl ++ modulePath)
+  else if modName.startsWith "Libsignal." then
+    some ("../rust/" ++ modulePath, repositorySourceUrl ++ "rust/" ++ modulePath)
   else if modName.startsWith "LibsignalVerifyBlueprint." then
     some (modulePath, repositorySourceUrl ++ "vb-docs/" ++ modulePath)
   else none
