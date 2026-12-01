@@ -23,21 +23,24 @@ open Verso.Genre Verso.Genre.Manual Informal
 tag := "correctness"
 %%%
 
-# What this chapter states
+# The model theorem: `pqxdh_correct`
 
-This chapter states three proved theorems about one honest PQXDH run. First, `pqxdh_correct`
-states completion and key agreement for an abstract model whose primitives can return protocol
-errors. Next, `pqxdh_correct_extracted` states completion and key agreement for the extracted
-synchronous steps of Alice's and Bob's callers, up to the keys that `pqxdh_initiate` and
-`pqxdh_accept` return. Last, `sessionSetup_completion` states completion for the two
-extracted session set-up calls on the run's values.
+::::theorem "pqxdhgen_correct" (lean := "Protocols.Models.PQXDHGen.pqxdh_correct") (uses := "pqxdhgen_types, pqxdhgen_ops, pqxdhgen_inputs, pqxdhgen_honest_run, pqxdhgen_joint, pqxdhgen_pq_keys_shape, pqxdhgen_alice_draw_valid, pqxdhgen_sign_valid, pqxdhgen_agree_symm, pqxdhgen_pub_canonical, pqxdhgen_derive_returns, pqxdhgen_fresh_no_reuse, pqxdhgen_honest, pqxdhgen_decaps_returns, pqxdhgen_kem_delta_correct")
+:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.pqxdh_correct (part := "signature") -docstrings -comments
+Let $`t` be carrier types, $`o` primitives over $`t`, $`c` inputs, and `valid`, `shape`,
+`good` and `cipher` predicates on $`\mathrm{EC}(t)`, $`\mathrm{PQ}(t)`, $`t.\mathrm{Bytes}`
+and $`t.\mathrm{CT}`. Let $`\delta \in [0, \infty]`. Suppose `PqKeysShape`, `AliceDrawValid`,
+`SignValid`, `AgreeSymm`, `PubCanonical`, `DeriveReturns`, `FreshNoReuse`, `Honest`,
+`DecapsReturns` and `KemDeltaCorrect` hold for these data and $`\delta`. Then
+$$`\Pr[x \leftarrow \mathrm{honestRun}(o, c) : x.\mathrm{isSome} = \mathrm{true}] = 1`
+and
+$$`1 - \delta \le \Pr[x \leftarrow \mathrm{honestRun}(o, c) : \mathrm{joint}(x)].`
+:::
+::::
 
-`pqxdh_correct_extracted` transfers `honest_completion` and `honest_joint` (the two parts of
-`pqxdh_correct`) through refinement and zero fault probability. Read the three statements,
-the shown definitions and contracts, "What the theorems rest on", and the "Where to audit"
-table.
-
-# The model with fallible primitives
+This theorem applies to one honest run on fixed inputs $`c`. It assumes every primitive
+property as a hypothesis and says nothing about the extracted code, repeated sessions, or an
+adversary.
 
 The model in chapter 3 uses total primitives. Here every fallible primitive returns either a
 value or an error of an abstract error type.
@@ -196,24 +199,42 @@ Because `kemOK` checks both components of `o.aliceDraw`, `KemDeltaCorrect` count
 draw of Alice's base key pair as a failure alongside Kyber encapsulation errors and
 decapsulation mismatches.
 
-::::theorem "pqxdhgen_correct" (lean := "Protocols.Models.PQXDHGen.pqxdh_correct") (uses := "pqxdhgen_types, pqxdhgen_ops, pqxdhgen_inputs, pqxdhgen_honest_run, pqxdhgen_joint, pqxdhgen_pq_keys_shape, pqxdhgen_alice_draw_valid, pqxdhgen_sign_valid, pqxdhgen_agree_symm, pqxdhgen_pub_canonical, pqxdhgen_derive_returns, pqxdhgen_fresh_no_reuse, pqxdhgen_honest, pqxdhgen_decaps_returns, pqxdhgen_kem_delta_correct")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.pqxdh_correct (part := "signature") -docstrings -comments
-Let $`t` be carrier types, $`o` primitives over $`t`, $`c` inputs, and `valid`, `shape`,
-`good` and `cipher` predicates on $`\mathrm{EC}(t)`, $`\mathrm{PQ}(t)`, $`t.\mathrm{Bytes}`
-and $`t.\mathrm{CT}`. Let $`\delta \in [0, \infty]`. Suppose `PqKeysShape`, `AliceDrawValid`,
-`SignValid`, `AgreeSymm`, `PubCanonical`, `DeriveReturns`, `FreshNoReuse`, `Honest`,
-`DecapsReturns` and `KemDeltaCorrect` hold for these data and $`\delta`. Then
-$$`\Pr[x \leftarrow \mathrm{honestRun}(o, c) : x.\mathrm{isSome} = \mathrm{true}] = 1`
+# The code theorem: `pqxdh_correct_extracted`
+
+::::theorem "pqxdh_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_completion_exp, pqxdh_caller_joint_key_exp, pqxdh_core_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_kyber_delta_correct_after_generate, rust_runtime")
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_correct_extracted (part := "signature") -docstrings -comments
+Let $`P` be parameters, $`c` caller inputs, $`H` a MAC interface, `Dom` a predicate on `Rand`,
+and $`\delta \in [0, \infty]`. Suppose:
+
+* Contracts: `CoreContracts`, `SignTotal`, `SignVerify`, `GenerateTotal`, and
+  `HkdfSha256Contract H` hold, and both `RngCore` views of `P.cryptoRngInst` and `P.rngInst`
+  satisfy `RngTotal` on `Dom`.
+* Experiment premises: every key pair in the support of `P.pqKeygen` satisfies
+  `PQKeyPairShape`, and every state in the support of `P.coins` lies in `Dom`.
+* Honest data: `ECKeyPairValid` holds for `c.ikA`, `c.ikB`, `c.spkB`, and the key pair in
+  `c.opkB` if present, and `c.messageVersion ≠ 3` (the pre-Kyber version
+  `CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION`).
+* Account checks: each of the two calls
+  `IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA (identityKeyOf c.ikB) c.addrB`
+  and
+  `IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB (identityKeyOf c.ikA) c.addrA`
+  returns `.ok` of some Boolean (where `identityKeyOf` wraps the public key of a curve25519
+  pair).
+* Kyber error: `KyberDeltaCorrectAfterGenerate P δ` holds.
+
+Then, with $`E_{\mathrm{ext}} := \mathrm{EntryPoints.extracted}`,
+$$`\mathrm{rustRuntime.evalDist}(\mathrm{callerCompletionExp}(P, E_{\mathrm{ext}}, c))(\{\mathrm{true}\}) = 1`
 and
-$$`1 - \delta \le \Pr[x \leftarrow \mathrm{honestRun}(o, c) : \mathrm{joint}(x)].`
+$$`1 - \delta \le \mathrm{rustRuntime.evalDist}(\mathrm{callerJointKeyExp}(P, E_{\mathrm{ext}}, c))(\{\mathrm{true}\}).`
 :::
 ::::
 
-This theorem applies to one honest run on fixed inputs $`c`. It assumes every primitive
-property as a hypothesis and says nothing about the extracted code, repeated sessions, or an
-adversary.
-
-# The extracted callers
+The experiment runs the extracted synchronous steps of `session_core` and the extracted entry
+points `pqxdh_initiate` and `pqxdh_accept`. It supplies honest store answers as data, builds
+Bob's message from the bundle and Alice's view, and ends at the returned views. Because the
+`async` callers in `rust/protocol/src/session.rs` are not extracted, the theorem does not
+cover their call order, message delivery, store persistence, prekey consumption, or the later
+replay check of a last-resort Kyber prekey.
 
 Extracted Rust computations run in `RustOracleComp` under `rustRuntime`. Rust panics and
 divergence become faults (missing probability mass), while returned protocol errors stay
@@ -386,41 +407,6 @@ secret encapsulated on the state returned by `curve.KeyPair.generate` is at most
 Faults of `generate`, encapsulation or decapsulation and protocol errors count as failures.
 :::
 ::::
-
-::::theorem "pqxdh_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_completion_exp, pqxdh_caller_joint_key_exp, pqxdh_core_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_kyber_delta_correct_after_generate, rust_runtime")
-:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_correct_extracted (part := "signature") -docstrings -comments
-Let $`P` be parameters, $`c` caller inputs, $`H` a MAC interface, `Dom` a predicate on `Rand`,
-and $`\delta \in [0, \infty]`. Suppose:
-
-* Contracts: `CoreContracts`, `SignTotal`, `SignVerify`, `GenerateTotal`, and
-  `HkdfSha256Contract H` hold, and both `RngCore` views of `P.cryptoRngInst` and `P.rngInst`
-  satisfy `RngTotal` on `Dom`.
-* Experiment premises: every key pair in the support of `P.pqKeygen` satisfies
-  `PQKeyPairShape`, and every state in the support of `P.coins` lies in `Dom`.
-* Honest data: `ECKeyPairValid` holds for `c.ikA`, `c.ikB`, `c.spkB`, and the key pair in
-  `c.opkB` if present, and `c.messageVersion ≠ 3` (the pre-Kyber version
-  `CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION`).
-* Account checks: each of the two calls
-  `IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA (identityKeyOf c.ikB) c.addrB`
-  and
-  `IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB (identityKeyOf c.ikA) c.addrA`
-  returns `.ok` of some Boolean (where `identityKeyOf` wraps the public key of a curve25519
-  pair).
-* Kyber error: `KyberDeltaCorrectAfterGenerate P δ` holds.
-
-Then, with $`E_{\mathrm{ext}} := \mathrm{EntryPoints.extracted}`,
-$$`\mathrm{rustRuntime.evalDist}(\mathrm{callerCompletionExp}(P, E_{\mathrm{ext}}, c))(\{\mathrm{true}\}) = 1`
-and
-$$`1 - \delta \le \mathrm{rustRuntime.evalDist}(\mathrm{callerJointKeyExp}(P, E_{\mathrm{ext}}, c))(\{\mathrm{true}\}).`
-:::
-::::
-
-The experiment runs the extracted synchronous steps of `session_core` and the extracted entry
-points `pqxdh_initiate` and `pqxdh_accept`. It supplies honest store answers as data, builds
-Bob's message from the bundle and Alice's view, and ends at the returned views. Because the
-`async` callers in `rust/protocol/src/session.rs` are not extracted, the theorem does not
-cover their call order, message delivery, store persistence, prekey consumption, or the later
-replay check of a last-resort Kyber prekey.
 
 # From the model to the code
 
