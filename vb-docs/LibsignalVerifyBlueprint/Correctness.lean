@@ -263,8 +263,8 @@ steps do not read.
 
 ::::definition "pqxdh_caller_run_with" (lean := "Protocols.PQXDH.callerRunWith") (uses := "pqxdh_code_params, pqxdh_caller_inputs, rust_runtime")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.callerRunWith -docstrings -comments
-Bob signs `c.spkB.public_key`, draws a Kyber pair from `P.pqKeygen`, and signs its public
-key. Alice runs `aliceSteps` on a state from `P.coins`, and Bob runs `bobSteps` on
+Bob signs both public prekey encodings under `c.ikB.private_key`, drawing the Kyber pair from
+`P.pqKeygen`. Alice runs `aliceSteps` on a state from `P.coins`, and Bob runs `bobSteps` on
 `honestMessage`. Returned errors or `none` steps yield `none`, and faults propagate. If all
 four pass, `callerRunWith` runs `finish`.
 :::
@@ -442,18 +442,17 @@ transfers the Kyber bound.
 
 # The session set-up
 
-`start_initiator_session` and `start_responder_session` each run their handshake entry point,
-then initialise the Double Ratchet and call `spqr::initial_state`.
+Without faults or errors, `start_initiator_session` and `start_responder_session` run their
+handshakes and call `spqr::initial_state` during Double Ratchet initialisation.
 
 ::::definition "pqxdh_session_setup_exp" (lean := "Protocols.PQXDH.sessionSetupExp") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_caller_run_with, rust_runtime")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.sessionSetupExp -docstrings -comments
 For parameters $`P`, entry points $`E` and inputs $`c`, `sessionSetupExp` runs `callerRunWith`.
-On the run's inputs and Alice's saved state `a.r₁`, the continuation discards Bob's handshake
-view and calls `session_core.start_initiator_session` and then
-`session_core.start_responder_session`. Each start call runs its handshake entry point and
-then initialises its session. The experiment outputs `true` if both return `Ok`, and `false`
-if `callerRunWith` returns `none` or either start returns an error. A fault returns no
-Boolean.
+The continuation discards Bob's view, calls `session_core.start_initiator_session` from `a.r₁`,
+and calls `session_core.start_responder_session` only if Alice's start returns `Ok`. Inside
+each start, a handshake error skips initialisation. The experiment outputs `true` if both
+return `Ok`, and `false` if `callerRunWith` returns `none` or either start returns an error.
+A fault returns no Boolean.
 :::
 ::::
 
@@ -552,16 +551,15 @@ section 9). The honest run calls seven of them under contracts: `crypto::hkdf_sh
 the other six, which carry no contract: `KeyKind::key_length` for `kem::Public` and
 `kem::Secret`, and `clear`, `encode_raw`, `encoded_len` and `merge_field` of
 `proto::storage::SessionStructure`. The XEdDSA signer and verifier are libsignal's own
-algorithm. `SignTotal` and `SignVerify` assume that signing returns and that a returned
-signature is accepted. Their bodies have no Lean proof
+algorithm. `SignTotal` and `SignVerify` assume signing succeeds on the generator's domain and
+matching signatures verify. The Rust bodies lack Lean proofs
 ([issue #108](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/108)).
 
 Lean's `#print axioms` lists the axioms reached through the elaborated statement and proof,
 including definition bodies. None of the three lists contains `sorryAx`. These lists show
-neither that the definitions express PQXDH nor that the hypotheses hold together. This
-chapter shows the three statements, their model, experiment and contract definitions,
-`callerRunWith`, `JointKeys` and `JointKeys.ofHandshakeKeys`. "Where to audit" lists the
-remaining definitions with their files.
+neither that the definitions express PQXDH nor that the hypotheses hold together. The cards
+show the statements and principal definitions. "Where to audit" gives the files of selected
+helpers.
 
 # Where to audit
 
@@ -577,8 +575,6 @@ remaining definitions with their files.
   `InitialStateContract`, and `Protocols/CONTRACTS.md`.
 * Axiom checks: `Protocols/Specs/Models/PQXDHGen.lean` and `Protocols/Specs/PQXDH.lean`.
 * Trust ledger: `Protocols/LEDGER.md`, section "Own code without a Lean body".
-
-The table lists the unboxed definitions used by the boxes.
 
 :::table +header
 *
@@ -596,27 +592,27 @@ The table lists the unboxed definitions used by the boxes.
 *
   * `honestStores`
   * `Protocols/Models/PQXDHGen/Honest.lean`
-  * Model Bob stores returning supplied keys on matching IDs, else errors
+  * Fixed identity, prekeys by ID (if present), errors on misses
 *
   * `aliceSteps`, `bobSteps`
   * `Protocols/PQXDH/CallerSteps.lean`
-  * Extracted caller steps; map errors and reuse to `none`, propagate faults
+  * Lean wrappers around extracted steps; preserve faults, collapse errors and reuse
 *
   * `honestBundle`, `honestMessage`
   * `Protocols/PQXDH/CallerSteps.lean`
-  * Bob's signed bundle and Alice's message carrying her key and ciphertext
+  * Bundle (two signed prekeys), Alice's message (her public keys and ciphertext)
 *
   * `honestBobStores`
   * `Protocols/PQXDH/CallerSteps.lean`
-  * Code Bob stores returning bundle key pairs on matching IDs, else errors
+  * Fixed identity, supplied prekeys by bundle ID (if present), errors on misses
 *
   * `kyberKemAfterGenerate`
   * `Protocols/PQXDH/Kem.lean`
-  * Extracted Kyber KEM encapsulating after `KeyPair.generate`; error ciphertexts return `none`
+  * Lean KEM: supplied `P.pqKeygen`, extracted calls. Error ciphertexts give `none`.
 *
   * `IdentityKey.is_same_account`
   * `rust/Libsignal/Translated/Protocol/Funs.lean`
-  * Extracted account check; returns `false` on distinct keys, else parses addresses
+  * Distinct keys: `false`. Otherwise compares service IDs if both addresses parse.
 *
   * `AgreementDerived`, `AgreementTotal`, `TorsionFreeTotal`, `DerivedCanonical`, `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps`, `ToOwnedTotal`
   * `Protocols/PQXDH/Contracts.lean`
@@ -624,5 +620,5 @@ The table lists the unboxed definitions used by the boxes.
 *
   * `hkdfSha256Okm96`, `hkdfSha256Okm`
   * `rust/Libsignal/Proofs/Protocol/Crypto/HkdfSha256.lean`
-  * RFC 5869 Extract-then-Expand over `H` (96 or `L` bytes)
+  * Extract-then-Expand using `H` (96 or `L` bytes)
 :::
