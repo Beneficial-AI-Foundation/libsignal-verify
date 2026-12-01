@@ -13,7 +13,7 @@ the admission counts of the State table. The command is at the end.
 | VCVio | 88efe971 |
 | Aeneas | nightly-2026.11.03-ab34bd2 |
 | curve25519-dalek fork | 19c37220 |
-| `sorry` or `sorryAx` under `Protocols/` | 11 |
+| `sorry` or `sorryAx` under `Protocols/` | 9 |
 | `sorry` or `sorryAx` under `ProtocolsTest/` | 0 |
 | `axiom`, `native_decide`, `set_option` under `Protocols/` and `ProtocolsTest/` | 0 |
 
@@ -42,6 +42,12 @@ closure, and `lake build` fails when one changes. The checks are in:
 - `rust/Libsignal/Specs/Protocol/Pqxdh.lean`: the extracted `pqxdh_initiate` and `pqxdh_accept`;
 - `rust/Libsignal/Specs/Protocol/SessionCore.lean`: the specifications of the items of
   `session_core.rs`, among them `start_initiator_session_eq` and `start_responder_session_eq`;
+- `rust/Libsignal/Specs/Protocol/Ratchet.lean`: `spqr_chain_params_ok`,
+  `initialize_recipient_session_ok` and `initialize_initiator_session_ok`;
+- `rust/Libsignal/Specs/Protocol/Ratchet/Keys.lean`: `RootKey.create_chain_ok`;
+- `rust/Libsignal/Specs/Protocol/State/Session.lean`: the specifications of the items of
+  `state/session.rs`, among them `SessionState.new_ok`, `add_receiver_chain_ok` and
+  `set_sender_chain_ok`;
 - `ProtocolsTest/PQXDH/FaultFixtures.lean`: the three fault fixtures `alwaysPanic_fails`,
   `alwaysError_fails` and `alwaysDiverge_fails`. The file has no summary, and its checks are at its end;
 - `ProtocolsTest/PQXDH/CallerFaultFixtures.lean`: every theorem of the file that is not private,
@@ -127,11 +133,11 @@ Until the restatement, these statements differ from production in three ways.
 
 These statements concern the session set-up that follows the handshake. Each statement in the table
 has been reviewed, and its proof is deferred. Its file has one `sorry` for it, and its closure
-contains `sorryAx`. The 4 statements under `Protocols/` are counted in the State table.
+contains `sorryAx`. The 2 statements under `Protocols/` are counted in the State table.
 
 | Statements | File | Content |
 | --- | --- | --- |
-| `callerSteps_setup_eq`, `callerSteps_setup_eq_all`, `createChain_returns`, `sessionSetup_completion` | `Protocols/PQXDH/SessionSetup.lean` | the two start steps are the Double Ratchet set-up on the keys of the entry points, `RootKey::create_chain` returns, and the set-up completes with probability `1` under `InitialStateContract` |
+| `callerSteps_setup_eq`, `callerSteps_setup_eq_all` | `Protocols/PQXDH/SessionSetup.lean` | the two start steps are the Double Ratchet set-up on the keys of the entry points |
 
 The statements of the callers' steps take their hypotheses on the extracted code from the contracts
 below. `sessionSetup_completion` also takes `InitialStateContract`.

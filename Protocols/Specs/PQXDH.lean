@@ -2361,10 +2361,10 @@ model's steps and honest run by the code's (`aliceStep_refines` to
 `callerSteps_joint_ok`, `callerRun_noFault`, `code_requirements`, `code_derive_spec`,
 `code_same_delta`, `refines_step`, `refines_draw`, `refines_bind`, `refines_event`,
 `aliceStep_refines`, `aliceStep_refines_dist`, `bobStep_refines`, `callerRun_refines`,
-`callerCompletion_extracted` and `callerJointKeyAgreement_extracted` are complete. The proofs of the
-other theorems listed above are deferred. The headline theorem `pqxdh_correct_extracted` combines
-`callerCompletion_extracted` and `callerJointKeyAgreement_extracted`, and its closure carries no
-stub marker. -/
+`callerCompletion_extracted`, `callerJointKeyAgreement_extracted`, `createChain_returns` and
+`sessionSetup_completion` are complete. The proofs of the other theorems listed above are deferred.
+The headline theorem `pqxdh_correct_extracted` combines `callerCompletion_extracted` and
+`callerJointKeyAgreement_extracted`, and its closure carries no stub marker. -/
 
 section CallerSteps
 
@@ -3700,7 +3700,6 @@ recall Protocols.PQXDH.createChain_returns (hA : AgreementDerived) (H : crypto.H
 /--
 info: 'Protocols.PQXDH.createChain_returns' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
@@ -3738,7 +3737,6 @@ recall Protocols.PQXDH.sessionSetup_completion
 /--
 info: 'Protocols.PQXDH.sessionSetup_completion' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
