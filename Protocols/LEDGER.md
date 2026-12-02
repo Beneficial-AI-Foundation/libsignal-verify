@@ -7,7 +7,7 @@ the admission counts of the State table. The command is at the end.
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-11-26 |
+| Date | 2026-12-01 |
 | Lean | v4.35.0 |
 | Mathlib | 56a00585 (v4.35.0) |
 | VCVio | 88efe971 |
@@ -19,11 +19,14 @@ the admission counts of the State table. The command is at the end.
 
 ## Axiom closures
 
-This ledger does not record axiom closures. A `#guard_msgs` check on `#print axioms` freezes each
-closure, and `lake build` fails when one changes. The checks are in:
+This ledger does not record axiom closures. A `#guard_msgs` check on `#print axioms`, or a
+`guard_axioms` check against a named set of `Protocols/Specs/AxiomSets.lean`, freezes each closure,
+and `lake build` fails when one changes. The checks are in:
 
 - `Protocols/Specs/Models/PQXDH.lean`: the six endpoint theorems of the abstract model and its
   security hops;
+- `Protocols/Specs/Models/PQXDHGen.lean`: `pqxdh_keyAgreement_correct` for the model with fallible
+  primitives and its components `honest_returnsKeys` and `honest_joint`;
 - `Protocols/Specs/PQXDH.lean`: the equality in law of `KeyPair::generate` on `P.coins` with
   `readClampDerive`, the contracts on curve25519-dalek and x25519-dalek and the proof of
   `GenerateTotal` from them, the key-derivation mirror, the branch equations of the two entry points, the
@@ -37,13 +40,18 @@ closure, and `lake build` fails when one changes. The checks are in:
 - `rust/Libsignal/Specs/Protocol/Pqxdh.lean`: the extracted `pqxdh_initiate` and `pqxdh_accept`;
 - `ProtocolsTest/PQXDH/FaultFixtures.lean`: the three fault fixtures `alwaysPanic_fails`,
   `alwaysError_fails` and `alwaysDiverge_fails`. The file has no summary, and its checks are at its end;
+- `ProtocolsTest/Models/PQXDHGen/Fixtures.lean`: every theorem of the file that is not private, the
+  fixtures of the model with fallible primitives and of the lift of
+  `Protocols/Realization/FaultRefinement.lean`. The file has no summary, and its checks are at its
+  end;
 - `ProtocolsTest/ToVCVio/CryptoFoundations/AEADAxioms.lean`: the twelve lemmas listed under "AEAD lemmas"
   below.
 
 The `sorryAx` in the closures of the two security theorems of the abstract model comes from the four
 admitted hops below, which are the only admitted declarations these theorems depend on. The four AEAD
 lemmas that their imports reach are proved; see "AEAD lemmas" below. The `sorryAx` in the closures of the
-Full realization statements comes from the stubs under "Security placeholders".
+Full realization statements comes from the stubs under "Security placeholders". No fixture has
+`sorryAx` in its closure.
 
 ## AEAD lemmas
 
@@ -104,6 +112,13 @@ Until the restatement, these statements differ from production in three ways.
   wrapper draws her key with `generate` and encapsulates on the state that `generate` returns, and no premise
   relates the two.
 - `PartialContracts` has no fault-or-value form of `generate`.
+
+## Deferred proofs of the caller statements
+
+None remain. Every statement that this section listed is proved. The statements on the honest
+correctness of the model with fallible primitives are proved in
+`Protocols/Models/PQXDHGen/Honest.lean`; and those on the lift of a computation of extracted code
+that may fault to a model, in `Protocols/Realization/FaultRefinement.lean`.
 
 ## Temporary stubs
 
