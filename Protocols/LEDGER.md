@@ -131,17 +131,16 @@ Until the restatement, these statements differ from production in three ways.
 
 ## Deferred proofs of the caller statements
 
-None remain. Every statement that this section listed is proved. The statements on the honest
-correctness of the model with fallible primitives are proved in
-`Protocols/Models/PQXDHGen/Honest.lean`; those on the lift of a computation of extracted code that
-may fault to a model, in `Protocols/Realization/FaultRefinement.lean`; the one on the honest run of
-the callers' steps, in `Protocols/PQXDH/CallerSteps.lean`; those on the instance of the model on
-the extracted code, in `Protocols/PQXDH/CallerModel.lean`; those on the refinement of the model by
-the steps and by the honest run of the two callers, and on that run's absence of faults, its return
-of keys and its joint key-record agreement, in `Protocols/PQXDH/CallerRefinement.lean`; those on the
-session set-up that follows the handshake, in `Protocols/PQXDH/SessionSetup.lean`; and the two
-equations on the start steps, in
-`rust/Libsignal/Proofs/Protocol/SessionCore/StartInitiatorSession.lean` and
+No caller statement has a deferred proof. The statements on the honest correctness of the model with
+fallible primitives are proved in `Protocols/Models/PQXDHGen/Honest.lean`; those on the lift of a
+computation of extracted code that may fault to a model, in
+`Protocols/Realization/FaultRefinement.lean`; the one on the honest run of the callers' steps, in
+`Protocols/PQXDH/CallerSteps.lean`; those on the instance of the model on the extracted code, in
+`Protocols/PQXDH/CallerModel.lean`; those on the refinement of the model by the steps and by the
+honest run of the two callers, and on that run's absence of faults, its return of keys and its joint
+key-record agreement, in `Protocols/PQXDH/CallerRefinement.lean`; those on the session set-up that
+follows the handshake, in `Protocols/PQXDH/SessionSetup.lean`; and the two equations on the start
+steps, in `rust/Libsignal/Proofs/Protocol/SessionCore/StartInitiatorSession.lean` and
 `StartResponderSession.lean`.
 
 The statements of the callers' steps take their hypotheses on the extracted code from the contracts

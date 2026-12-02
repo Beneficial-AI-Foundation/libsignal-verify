@@ -357,10 +357,13 @@ holds. Under these hypotheses, the honest run `honestRun o c` returns both views
 `1`. With probability at least `1 - δ`, where `δ` is the bound of `KemDeltaCorrect o δ`, it returns
 both views with the same keys and chain index `0`.
 This combines `honest_returnsKeys` and `honest_joint`.
-The corresponding result for the extracted callers is meant to follow from this result through
+For the synchronous caller steps, `Protocols.PQXDH.callerReturnsKeys_extracted` and
+`Protocols.PQXDH.callerJointKeyAgreement_extracted` transfer `honest_returnsKeys` and
+`honest_joint` separately through `Protocols.Realization.refines_event`, from
 `Protocols.PQXDH.callerRun_refines`, `Protocols.PQXDH.callerRun_noFault`,
-`Protocols.PQXDH.code_requirements`, `Protocols.PQXDH.code_derive_spec` and
-`Protocols.PQXDH.code_same_delta`. -/
+`Protocols.PQXDH.code_requirements` and (for the joint bound) `Protocols.PQXDH.code_same_delta`.
+That transfer does not call this bundled theorem or `Protocols.PQXDH.code_derive_spec`, which
+stand beside it. -/
 theorem pqxdh_keyAgreement_correct (o : Ops t) (c : Inputs t) (valid : EC t → Prop)
     (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
     (hPQ : PqKeysShape o shape) (hDraw : AliceDrawValid o valid shape good cipher)

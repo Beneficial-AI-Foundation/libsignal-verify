@@ -760,12 +760,17 @@ it: they draw the ephemeral key from `P.ecKeygen` (`coreHonestRun` in
 
 ## 9. Opaque declarations reached by the PQXDH statements
 
-The declarations below are all the axioms of the extraction that the frozen closures of
-`pqxdh_initiate`, `pqxdh_accept` and the Full statements contain. A closure is frozen when a
-`#guard_msgs` check on its `#print axioms` output, or a `guard_axioms` check against a named set of
-`Protocols/Specs/AxiomSets.lean`, fixes it, so that `lake build` fails when it changes. The checks
-are those of the three spec summaries named under "Scope and conventions". No other axiom of the
-extraction is reached. Besides these declarations, the closures contain `propext`,
+The declarations below are all the axioms of the extraction that the frozen closures of the core
+entry points (`pqxdh_initiate` and `pqxdh_accept`) and the original Full statements contain. A
+closure is frozen when a `#guard_msgs` check on its `#print axioms` output, or a `guard_axioms`
+check against a named set of `Protocols/Specs/AxiomSets.lean`, fixes it, so that `lake build` fails
+when it changes. For the core entry points and the original Full statements, the checks are those of
+the three spec summaries named under "Scope and conventions". No other axiom of the extraction is
+reached in those closures. The closures of the callers' steps and the session set-up reach more
+extraction leaves, such as `prost.message.Message.decode.external` (under `bobStep_ok`) and
+`spqr.initial_state` (section 12). The named sets in `Protocols/Specs/AxiomSets.lean` (including
+`aliceStepAxioms`, `bobStepAxioms`, `callerStepsAxioms`, `setupEqAxioms` and `sessionSetupAxioms`)
+list those closures in full. Besides these declarations, those closures contain `propext`,
 `Classical.choice` and `Quot.sound`. Among the Full realization statements, five closures in
 `Protocols/Specs/PQXDH.lean` also contain `sorryAx`: those of `uakeInitiator_secure_dh`,
 `uakeInitiator_secure_pq`, their two `_total` corollaries and `fullExp_noLostMass`. This `sorryAx`
