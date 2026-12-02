@@ -23,9 +23,9 @@ after the box says how.
    well-formedness theorems, the two security theorems with the six hops of their proof, and
    the places where the model differs from the specification.
 4. **Correctness: model with fallible primitives and extracted code.** The chapter's two main
-   statements for one honest PQXDH run, `pqxdh_keyAgreement_correct` and `pqxdh_keyAgreement_correct_extracted`, with
-   their dependency lists, the code statement's leaf table, the session set-up theorem and
-   axiom checks.
+   key-agreement statements for one honest PQXDH run, `pqxdh_keyAgreement_correct` and
+   `pqxdh_keyAgreement_correct_extracted`, with their dependency lists, the code statement's leaf
+   table, the session set-up theorem and axiom checks.
 
 ## Credits
 

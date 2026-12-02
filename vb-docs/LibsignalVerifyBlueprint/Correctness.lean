@@ -28,7 +28,13 @@ open Verso.Genre Verso.Genre.Manual Informal
 tag := "correctness"
 %%%
 
-# Correctness of PQXDH model
+Under their hypotheses, the two main theorems of this chapter state key agreement for one
+honest PQXDH run: both steps return key records with probability 1, and with probability at
+least $`1 - \delta` the two sides hold the same keys at chain index 0. Neither theorem states
+that Bob decrypts Alice's first message, which is the last step of Signal's specification of
+PQXDH (Section 3.4).
+
+# Key agreement for the model with fallible primitives
 
 ::::theorem "pqxdhgen_key_agreement_correct" (lean := "Protocols.Models.PQXDHGen.pqxdh_keyAgreement_correct") (uses := "pqxdhgen_types, pqxdhgen_ops, pqxdhgen_inputs, pqxdhgen_records, pqxdhgen_honest_run, pqxdhgen_joint, pqxdhgen_pq_keys_shape, pqxdhgen_alice_draw_valid, pqxdhgen_sign_valid, pqxdhgen_agree_symm, pqxdhgen_pub_canonical, pqxdhgen_derive_returns, pqxdhgen_fresh_no_reuse, pqxdhgen_honest, pqxdhgen_decaps_returns, pqxdhgen_kem_delta_correct")
 :::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.pqxdh_keyAgreement_correct (part := "signature") -docstrings -comments
@@ -218,7 +224,8 @@ decapsulation mismatches.
 A record $`t` of _carrier types_ fixes fourteen types: curve25519 public and private keys,
 Kyber public and secret keys, byte strings, Kyber ciphertexts, signatures, derived keys,
 protocol errors, party addresses, prekey identifiers, message versions, session records, and
-the remaining message fields (`Tail`). We write $`\mathrm{EC}(t) := t.\mathrm{Pub} \times t.\mathrm{Priv}`,
+the remaining message fields (`Tail`). We write
+$`\mathrm{EC}(t) := t.\mathrm{Pub} \times t.\mathrm{Priv}`,
 $`\mathrm{PQ}(t) := t.\mathrm{PK} \times t.\mathrm{SK}`, and
 $`\mathrm{Ans}(t, \alpha) := \mathrm{Except}(t.\mathrm{Err}, \alpha)` for an answer that is
 either a value in $`\alpha` or an error in $`t.\mathrm{Err}`.
@@ -279,10 +286,10 @@ remaining message fields (`tail`).
 :::
 ::::
 
-The axiom check of `pqxdh_keyAgreement_correct` lists only Lean's three standard axioms. Event probability
-(VCVio) and extended non-negative reals (Mathlib) come from external libraries.
+The axiom check of `pqxdh_keyAgreement_correct` lists only Lean's three standard axioms. Event
+probability (VCVio) and extended non-negative reals (Mathlib) come from external libraries.
 
-# Correctness of the implemented PQXDH
+# Key agreement for the extracted caller steps
 
 ::::theorem "pqxdh_key_agreement_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_returns_keys_exp, pqxdh_caller_joint_key_exp, pqxdh_honest_data_builders, pqxdh_core_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_kyber_delta_correct_after_generate, rust_runtime")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted (part := "signature") -docstrings -comments
@@ -385,7 +392,8 @@ four pass, `callerRunWith` runs `finish`.
 `encodeKEM` lifts extracted serialization of a Kyber public key into `RustOracleComp`.
 :::
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.signBytes -docstrings -comments
-`signBytes` draws a generator state from `P.coins` and lifts `curve.PrivateKey.calculate_signature` on `m`.
+`signBytes` draws a generator state from `P.coins` and lifts
+`curve.PrivateKey.calculate_signature` on `m`.
 :::
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.signedKyberPrekey -docstrings -comments
 `signedKyberPrekey` draws a Kyber key pair from `P.pqKeygen`, encodes its public half, and
@@ -805,10 +813,10 @@ $`y` (each with the discrete σ-algebra) under which this postcondition holds al
 :::
 ::::
 
-`pqxdh_keyAgreement_correct_extracted` transfers `honest_returnsKeys` and `honest_joint` (the two parts of
-`pqxdh_keyAgreement_correct`) using `callerRun_refines` and `callerRun_noFault`. `code_requirements` gives
-the eight primitive laws, `inputsRep_honest` gives honest inputs, and `code_same_delta`
-transfers the Kyber bound.
+`pqxdh_keyAgreement_correct_extracted` transfers `honest_returnsKeys` and `honest_joint` (the
+two parts of `pqxdh_keyAgreement_correct`) using `callerRun_refines` and `callerRun_noFault`.
+`code_requirements` gives the eight primitive laws, `inputsRep_honest` gives honest inputs, and
+`code_same_delta` transfers the Kyber bound.
 
 # Session set-up
 
@@ -868,13 +876,14 @@ $$`\mathrm{rustRuntime.evalDist}(\mathrm{sessionSetupExp}(P, \mathrm{EntryPoints
 :::
 ::::
 
-This theorem states completion only. It puts no condition on the returned session states, and
-the experiment stops before the `async` stores and Alice's later prekey-ID setters.
+This theorem states only that both session set-ups return sessions with probability 1. It puts
+no condition on the returned session states, and the experiment stops before the `async` stores
+and Alice's later prekey-ID setters.
 
 # What theorems rest on
 
-The table groups the hypotheses of `pqxdh_keyAgreement_correct_extracted` and `sessionSetup_returnsSessions` by
-kind.
+The table groups the hypotheses of `pqxdh_keyAgreement_correct_extracted` and
+`sessionSetup_returnsSessions` by kind.
 
 :::table +header
 *
@@ -907,12 +916,17 @@ kind.
   * `spqr::initial_state`
 :::
 
-The files `Protocols/Specs/Models/PQXDHGen.lean` and `Protocols/Specs/PQXDH.lean` record each
-theorem's axiom list with `#guard_msgs in #print axioms`, so the repository build checks each
-list against Lean's output. `pqxdh_keyAgreement_correct` uses the 3 standard axioms of Lean (`propext`,
-`Classical.choice`, `Quot.sound`). `pqxdh_keyAgreement_correct_extracted` lists 50 axioms (those 3 and 47
-Rust items without a Lean body), and `sessionSetup_returnsSessions` lists 55 (those 3 and 52 Rust
-items). Thirteen of these Rust items are functions of libsignal's own code
+`Protocols/Specs/Models/PQXDHGen.lean` checks `pqxdh_keyAgreement_correct` with
+`#guard_msgs in #print axioms`. `Protocols/Specs/PQXDH.lean` checks
+`pqxdh_keyAgreement_correct_extracted` against `callerStepsAxioms` and
+`sessionSetup_returnsSessions` against `sessionSetupAxioms` with `guard_axioms`. Both named sets
+are written out once in `Protocols/Specs/AxiomSets.lean`. Because `#guard_msgs` checks Lean's
+printed output and `guard_axioms` compares the exact set of axioms that Lean collects, the
+repository build fails on any difference. `pqxdh_keyAgreement_correct` uses the 3 standard
+axioms of Lean (`propext`, `Classical.choice`, `Quot.sound`).
+`pqxdh_keyAgreement_correct_extracted` uses 50 axioms (those 3 and 47 Rust items without a Lean
+body), and `sessionSetup_returnsSessions` uses 55 (those 3 and 52 Rust items).
+Thirteen of these Rust items are functions of libsignal's own code
 (`Protocols/LEDGER.md`, section "Own code without a Lean body"; `Protocols/CONTRACTS.md`,
 section 9). The honest run calls seven of them under contracts: `crypto::hkdf_sha256`,
 `PrivateKey::calculate_agreement`, `PublicKey::is_torsion_free`,
@@ -925,10 +939,10 @@ algorithm. `SignTotal` and `SignVerify` assume signing succeeds on the generator
 matching signatures verify. The Rust bodies lack Lean proofs
 ([issue #108](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/108)).
 
-Lean's `#print axioms` lists the axioms reached through the elaborated statement and proof,
-including definition bodies. None of the three lists contains `sorryAx`. These lists show
-neither that the definitions express PQXDH nor that the hypotheses hold together. The first
-two pages cover the definitions reached from `pqxdh_keyAgreement_correct` and `pqxdh_keyAgreement_correct_extracted`
-within the stated boundaries (four in chapters 2 and 3) and list `BoxSlice.cloneElems`
-alongside the generated-file and bodyless leaves. `hkdfSha256Okm` is in
-`rust/Libsignal/Proofs/Protocol/Crypto/HkdfSha256.lean`.
+Both `#print axioms` and `guard_axioms` collect the axioms reached through the elaborated
+statement and proof, including definition bodies. None of the three axiom sets contains
+`sorryAx`. These sets show neither that the definitions express PQXDH nor that the hypotheses
+hold together. The first two pages cover the definitions reached from `pqxdh_keyAgreement_correct`
+and `pqxdh_keyAgreement_correct_extracted` within the stated boundaries (four in chapters 2 and
+3) and list `BoxSlice.cloneElems` alongside the generated-file and bodyless leaves.
+`hkdfSha256Okm` is in `rust/Libsignal/Proofs/Protocol/Crypto/HkdfSha256.lean`.
