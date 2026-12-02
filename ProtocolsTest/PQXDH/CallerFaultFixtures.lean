@@ -5,6 +5,7 @@ Authors: Alessandro D'Angelo
 -/
 import Protocols.PQXDH.CallerRefinement
 import Protocols.PQXDH.CallerSteps
+import Protocols.PQXDH.SessionSetup
 import Protocols.Specs.AxiomSets
 import ProtocolsTest.PQXDH.FaultFixtures
 
@@ -13,11 +14,12 @@ import ProtocolsTest.PQXDH.FaultFixtures
 
 The statements of `Protocols/PQXDH/CallerRefinement.lean` say that the event that both callers
 return keys in the honest run has probability `1` and that the joint key-record event has
-probability at least `1 - δ`. These fixtures check that none of the events holds for broken entry
-points. They run the callers' steps on the three broken entry points of
-`ProtocolsTest/PQXDH/FaultFixtures.lean`, which always panic, always return an error or never
-terminate, and prove that the event that both return keys and the joint key-record event then have
-probability `0`, so that the statements fail for every `δ < 1`.
+probability at least `1 - δ`, and the statement of `Protocols/PQXDH/SessionSetup.lean` says that
+both session set-ups return sessions with probability `1`. These fixtures check that none of the
+events holds for broken entry points. They run the callers' steps on the three broken entry points
+of `ProtocolsTest/PQXDH/FaultFixtures.lean`, which always panic, always return an error or never
+terminate, and prove that the event that both return keys and the joint key-record event, and the
+set-up event, then have probability `0`, so that the statements fail for every `δ < 1`.
 
 The argument needs only that the initiator's entry point never returns an agreement
 (`EntryPoints.NeverAgrees`): then Alice's run never returns keys, and the honest run never reaches
@@ -49,7 +51,11 @@ Alice's key generation reads it. On it the draw requirement of `code_requirement
 Kyber bounds with `δ = 0` of `code_same_delta` fail (`draw_fault_breaks_validity`,
 `draw_fault_breaks_both_delta_bounds`).
 
-No fixture shows that a contract on a function without a body holds.
+`sessionSetupExp_sound` shows that the experiment of `sessionSetup_returnsSessions` can return
+`true` only if both start steps returned a session on some bundle, Kyber key pair and view of Alice,
+and `initialState_domain_inhabited` gives a parameter record that meets the premises that
+`InitialStateContract` puts on its input. No fixture shows that a contract on a function without a
+body holds.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -207,6 +213,17 @@ theorem callerJointKeyExp_eq_zero {E : EntryPoints Rand} (hE : E.NeverAgrees)
   simp only [callerJointKeyExp, support_bind, Set.mem_iUnion, exists_prop] at h
   obtain ⟨x, hx, h⟩ := h
   rw [callerRun_none hE P c x hx] at h
+  simp at h
+
+/-- The set-up event has probability `0` when the initiator never returns an agreement. -/
+theorem setup_neverAgrees_zero (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    {E : EntryPoints Rand} (hE : E.NeverAgrees) :
+    rustRuntime.evalDist (sessionSetupExp P E c) {true} = 0 := by
+  rw [probOutput_rustRuntime_eq_zero_iff]
+  intro h
+  simp only [sessionSetupExp, support_bind, Set.mem_iUnion, exists_prop] at h
+  obtain ⟨x, hx, h⟩ := h
+  rw [callerRunWith_none hE P c _ x hx] at h
   simp at h
 
 /-- Entry points that never return an agreement fail both statements at the level of the
@@ -627,16 +644,98 @@ theorem draw_fault_breaks_both_delta_bounds :
     rw [Protocols.Models.PQXDHGen.KemDeltaCorrect, h0] at h
     simp at h
 
+/-! ## The set-up -/
+
+/-- A parameter record of version `V1` with a 32-byte authentication key, the length that the
+session initializer passes, meets the two premises that `InitialStateContract` puts on its input.
+So the assumption is not a statement about an empty set of records. This does not show that the
+assumption holds. -/
+theorem initialState_domain_inhabited :
+    ∃ p : spqr.Params, p.version = .V1 ∧ p.auth_key.length = 32 ∧
+      p.auth_key.length + 32 ≤ Usize.max := by
+  refine ⟨⟨.A2B, .V1, .V1, (Aeneas.Std.Array.repeat 32#usize 0#u8).to_slice, ⟨0#u32, 0#u32⟩⟩,
+    rfl, ?_, ?_⟩
+  · rw [Slice.length, Array.val_to_slice, Array.repeat_val, List.length_replicate]
+    rfl
+  · have h64 : 64 ≤ Usize.max := by
+      rcases Usize.bounds_eq with h | h <;> rw [h] <;> simp only [U32.max, U64.max] <;> scalar_tac
+    rw [Slice.length, Array.val_to_slice, Array.repeat_val, List.length_replicate]
+    exact h64
+
+/-- If the honest run of the callers followed by `finish` can return `some v`, then `finish` can
+return it on some bundle, Kyber key pair and pair of views. -/
+private theorem callerRunWith_some (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand)
+    (c : CallerInputs) {α : Type}
+    (finish : state.bundle.PreKeyBundle → PQKeyPair → AliceView Rand → BobView →
+      RustOracleComp unifSpec (Option α)) (v : α)
+    (h : some v ∈ support (callerRunWith P E c finish)) :
+    ∃ B pq a b, some v ∈ support (finish B pq a b) := by
+  unfold callerRunWith at h
+  simp only [support_bind, Set.mem_iUnion, exists_prop] at h
+  obtain ⟨_, -, sig₁, -, h⟩ := h
+  cases sig₁ with
+  | Err e => simp at h
+  | Ok σ₁ =>
+  simp only [support_bind, Set.mem_iUnion, exists_prop] at h
+  obtain ⟨⟨pq, sig₂⟩, -, h⟩ := h
+  cases sig₂ with
+  | Err e => simp at h
+  | Ok σ₂ =>
+  simp only [support_bind, Set.mem_iUnion, exists_prop] at h
+  obtain ⟨R, -, al, -, h⟩ := h
+  cases al with
+  | none => simp at h
+  | some a =>
+  simp only [support_bind, Set.mem_iUnion, exists_prop] at h
+  obtain ⟨_, -, bl, -, h⟩ := h
+  cases bl with
+  | none => simp at h
+  | some b => exact ⟨_, _, a, b, h⟩
+
+/-- If the set-up experiment can return `true`, then there are a bundle, a Kyber key pair and a
+view of Alice on which the start of the initiator returned a session and the start of the
+responder, on the honest message built from these values, returned a session. This does not show
+that the experiment can return `true`. -/
+theorem sessionSetupExp_sound (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand)
+    (c : CallerInputs) (h : true ∈ support (sessionSetupExp P E c)) :
+    ∃ (B : state.bundle.PreKeyBundle) (pq : PQKeyPair) (a : AliceView Rand) (sa : _) (s : Rand)
+      (sb : _),
+      session_core.start_initiator_session P.rngInst P.cryptoRngInst c.addrA c.addrB
+          (identityKeyOf c.ikB) (identityKeyPairOf c.ikA) a.ekA c.spkB.public_key pq.public_key
+          B a.r₁ = .ok (.Ok sa, s) ∧
+      session_core.start_responder_session
+          (honestMessage c B a.ekA a.agreement.kyber_ciphertext) c.addrA c.addrB
+          (identityKeyPairOf c.ikB) c.spkB c.opkB pq a.agreement.kyber_ciphertext =
+        .ok (.Ok sb) := by
+  simp only [sessionSetupExp, support_bind, Set.mem_iUnion, exists_prop] at h
+  obtain ⟨x, hx, h⟩ := h
+  cases x with
+  | none => simp at h
+  | some u =>
+  obtain ⟨B, pq, a, -, hf⟩ := callerRunWith_some P E c _ u hx
+  simp only [support_bind, Set.mem_iUnion, exists_prop] at hf
+  obtain ⟨⟨va, s⟩, hva, hf⟩ := hf
+  rw [mem_support_liftResult] at hva
+  cases va with
+  | Err e => simp at hf
+  | Ok sa =>
+  simp only [support_bind, Set.mem_iUnion, exists_prop] at hf
+  obtain ⟨vb, hvb, hf⟩ := hf
+  rw [mem_support_liftResult] at hvb
+  cases vb with
+  | Err e => simp at hf
+  | Ok sb => exact ⟨B, pq, a, sa, s, sb, hva, hvb⟩
+
 end Protocols.PQXDH
 
 /-! ## Dependencies of the fixtures
 
 No fixture depends on a stub or on a theorem whose proof is deferred. Every axiom set named below
 holds the standard axioms `propext`, `Classical.choice` and `Quot.sound`, except that of
-`constantMac`, which holds only `propext`; some lists, such as that of `rngTotal_witness`, hold
-nothing else. The other constants are leaves of the extraction without a body that the definitions
-of the callers' steps, of the honest run and of the code's instance mention. The fixtures assume
-nothing about these leaves. -/
+`constantMac`, which holds only `propext`; some lists, such as that of
+`initialState_domain_inhabited`, hold nothing else. The other constants are leaves of the
+extraction without a body that the definitions of the callers' steps, of the honest run, of the
+set-up and of the code's instance mention. The fixtures assume nothing about these leaves. -/
 
 open Protocols.AxiomSets
 
@@ -645,6 +744,7 @@ guard_axioms Protocols.PQXDH.callerRunWith_none = callerRunAxioms
 guard_axioms Protocols.PQXDH.callerRun_none = callerRunAxioms
 guard_axioms Protocols.PQXDH.callerReturnsKeysExp_eq_zero = callerRunAxioms
 guard_axioms Protocols.PQXDH.callerJointKeyExp_eq_zero = callerRunAxioms
+guard_axioms Protocols.PQXDH.setup_neverAgrees_zero = sessionSetupAxioms
 guard_axioms Protocols.PQXDH.caller_fails_of_neverAgrees = callerRunAxioms
 guard_axioms Protocols.PQXDH.caller_alwaysPanic_fails = callerRunAxioms
 guard_axioms Protocols.PQXDH.caller_alwaysError_fails = callerRunAxioms
@@ -666,3 +766,5 @@ guard_axioms Protocols.PQXDH.fixturePQ = standardAxioms
 guard_axioms Protocols.PQXDH.drawFaultParams = standardAxioms
 guard_axioms Protocols.PQXDH.draw_fault_breaks_validity = callerStepsAxioms
 guard_axioms Protocols.PQXDH.draw_fault_breaks_both_delta_bounds = callerStepsAxioms
+guard_axioms Protocols.PQXDH.initialState_domain_inhabited = standardAxioms
+guard_axioms Protocols.PQXDH.sessionSetupExp_sound = sessionSetupAxioms

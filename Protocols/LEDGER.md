@@ -32,9 +32,9 @@ and `lake build` fails when one changes. The checks are in:
   `GenerateTotal` from them, the key-derivation mirror, the branch equations of the two entry
   points, the lemmas of one honest run, the two wrapper agreement lemmas, the statements of the Full
   realization and the four facts about X25519 and clamping of `Protocols/PQXDH/X25519.lean`,
-  `pqxdh_keyAgreement_correct_extracted` and the statements of the callers' steps with their four
-  lift theorems (`Protocols.Realization.refines_step`, `refines_draw`, `refines_bind` and
-  `refines_event`);
+  `pqxdh_keyAgreement_correct_extracted` and the statements of the callers' steps and of the session
+  set-up with their four lift theorems (`Protocols.Realization.refines_step`, `refines_draw`,
+  `refines_bind` and `refines_event`), and `InitialStateContract`;
 - `rust/Libsignal/Specs/Core/Curve.lean`: the serialization of a curve25519 public key, the equation
   on `PrivateKey::public_key`, and the equation on `KeyPair::generate` with its right-hand side
   `readClampDerive`;
@@ -43,13 +43,19 @@ and `lake build` fails when one changes. The checks are in:
 - `rust/Libsignal/Specs/Protocol/Pqxdh.lean`: the extracted `pqxdh_initiate` and `pqxdh_accept`;
 - `rust/Libsignal/Specs/Protocol/SessionCore.lean`: the specifications of the items of
   `session_core.rs`, among them `start_initiator_session_eq` and `start_responder_session_eq`;
+- `rust/Libsignal/Specs/Protocol/Ratchet.lean`: `spqr_chain_params_ok`,
+  `initialize_recipient_session_ok` and `initialize_initiator_session_ok`;
+- `rust/Libsignal/Specs/Protocol/Ratchet/Keys.lean`: `RootKey.create_chain_ok`;
+- `rust/Libsignal/Specs/Protocol/State/Session.lean`: the specifications of the items of
+  `state/session.rs`, among them `SessionState.new_ok`, `add_receiver_chain_ok` and
+  `set_sender_chain_ok`;
 - `ProtocolsTest/PQXDH/FaultFixtures.lean`: the three fault fixtures `alwaysPanic_fails`,
   `alwaysError_fails` and `alwaysDiverge_fails`. The file has no summary, and its checks are at its end;
 - `ProtocolsTest/PQXDH/CallerFaultFixtures.lean`: every theorem of the file that is not private,
-  among them the fault fixtures of the callers' steps, the fixtures on the exact errors of the two
-  steps, `rngTotal_witness`, and the fixtures of the step statements and of the code's instance; and
-  the four definitions `unitCore`, `constantMac`, `fixturePQ` and `drawFaultParams`. The file has no
-  summary, and its checks are at its end;
+  among them the fault fixtures of the callers' steps and of the set-up, the fixtures on the exact
+  errors of the two steps, `rngTotal_witness`, and the fixtures of the step statements, of the
+  code's instance and of the set-up; and the four definitions `unitCore`, `constantMac`,
+  `fixturePQ` and `drawFaultParams`. The file has no summary, and its checks are at its end;
 - `ProtocolsTest/Models/PQXDHGen/Fixtures.lean`: every theorem of the file that is not private, the
   fixtures of the model with fallible primitives and of the lift of
   `Protocols/Realization/FaultRefinement.lean`. The file has no summary, and its checks are at its
@@ -129,16 +135,17 @@ None remain. Every statement that this section listed is proved. The statements 
 correctness of the model with fallible primitives are proved in
 `Protocols/Models/PQXDHGen/Honest.lean`; those on the lift of a computation of extracted code that
 may fault to a model, in `Protocols/Realization/FaultRefinement.lean`; the one on the honest run of
-the callers' steps, in `Protocols/PQXDH/CallerSteps.lean`; those on the instance of the model on the
-extracted code, in `Protocols/PQXDH/CallerModel.lean`; those on the refinement of the model by the
-steps and by the honest run of the two callers, and on that run's absence of faults, its return of
-keys and its joint key-record agreement, in `Protocols/PQXDH/CallerRefinement.lean`; and the two
+the callers' steps, in `Protocols/PQXDH/CallerSteps.lean`; those on the instance of the model on
+the extracted code, in `Protocols/PQXDH/CallerModel.lean`; those on the refinement of the model by
+the steps and by the honest run of the two callers, and on that run's absence of faults, its return
+of keys and its joint key-record agreement, in `Protocols/PQXDH/CallerRefinement.lean`; those on the
+session set-up that follows the handshake, in `Protocols/PQXDH/SessionSetup.lean`; and the two
 equations on the start steps, in
 `rust/Libsignal/Proofs/Protocol/SessionCore/StartInitiatorSession.lean` and
 `StartResponderSession.lean`.
 
 The statements of the callers' steps take their hypotheses on the extracted code from the contracts
-below.
+below. `sessionSetup_returnsSessions` also takes `InitialStateContract`.
 
 ## Temporary stubs
 
@@ -165,6 +172,7 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 | `GenerateTotal` | contract | Core's `KeyPair::generate`, the call that draws Alice's ephemeral key in `initiate`: on a state in the domain of a total generator it returns a valid pair and a state in the domain. Only the total form exists; `PartialContracts` has no fault-or-value form. `generate` is extracted with its body; the outside items that it calls have no body. Proved from `ClampIntegerContract` and `X25519SecretContract` (`generateTotal_of_contracts`), using its premise `RngTotal` of the `CryptoRng` view; the statements that take it still take it as a hypothesis | `ClampIntegerContract` and `X25519SecretContract` |
 | `ClampIntegerContract` | contract | curve25519-dalek's `clamp_integer`, which `KeyPair::generate` and `PrivateKey::public_key` call: it returns on every 32-byte array, and returns its own output unchanged | curve25519-dalek-fork (`clamp_integer_spec`), with clamp idempotence on numbers and the link from our constant to the fork's function |
 | `X25519SecretContract` | contract | x25519-dalek's `StaticSecret` returns the bytes it was built from, and `PublicKey::from(&StaticSecret)` and `PublicKey::as_bytes` return | an extraction or a verification of x25519-dalek, which the curve25519-dalek fork does not translate to Lean |
+| `InitialStateContract` | proposed assumption | `spqr::initial_state`, which has no body in the extraction and which both set-up calls reach: for every parameter record of version `V1` whose authentication key has at most `Usize.max − 32` bytes, the call returns, and its result is an `Ok`. An outer return with an inner `Err` does not satisfy it. It is a hypothesis of `sessionSetup_returnsSessions`, defined in `Protocols/PQXDH/SessionSetup.lean`, and no axiom states it | SPQR-verify's theorem `initial_state_spec_v1` (#102), with the source, types and toolchain of the extraction matched to it |
 | `KyberBridge` | contract | extracted Kyber calls fault or return the outputs of an abstract KEM `K` | a model of libcrux |
 | `KyberDeltaCorrect` | contract | correctness error of the extracted Kyber operations at most `δ`, with encapsulation on a state from `P.coins` (core statement) | published Kyber analysis with a model of libcrux |
 | `KyberDeltaCorrectAfterGenerate` | contract | the same bound with encapsulation on the state that Alice's `generate` returns, as in the wrapper; faults of `generate` count as failures; assumes no distribution of that state beyond the distribution of `P.coins` (wrapper statements) | published Kyber analysis with a model of libcrux |
