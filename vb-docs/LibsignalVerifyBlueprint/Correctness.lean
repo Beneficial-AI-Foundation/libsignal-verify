@@ -30,8 +30,8 @@ tag := "correctness"
 
 # Correctness of PQXDH model
 
-::::theorem "pqxdhgen_correct" (lean := "Protocols.Models.PQXDHGen.pqxdh_correct") (uses := "pqxdhgen_types, pqxdhgen_ops, pqxdhgen_inputs, pqxdhgen_records, pqxdhgen_honest_run, pqxdhgen_joint, pqxdhgen_pq_keys_shape, pqxdhgen_alice_draw_valid, pqxdhgen_sign_valid, pqxdhgen_agree_symm, pqxdhgen_pub_canonical, pqxdhgen_derive_returns, pqxdhgen_fresh_no_reuse, pqxdhgen_honest, pqxdhgen_decaps_returns, pqxdhgen_kem_delta_correct")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.pqxdh_correct (part := "signature") -docstrings -comments
+::::theorem "pqxdhgen_key_agreement_correct" (lean := "Protocols.Models.PQXDHGen.pqxdh_keyAgreement_correct") (uses := "pqxdhgen_types, pqxdhgen_ops, pqxdhgen_inputs, pqxdhgen_records, pqxdhgen_honest_run, pqxdhgen_joint, pqxdhgen_pq_keys_shape, pqxdhgen_alice_draw_valid, pqxdhgen_sign_valid, pqxdhgen_agree_symm, pqxdhgen_pub_canonical, pqxdhgen_derive_returns, pqxdhgen_fresh_no_reuse, pqxdhgen_honest, pqxdhgen_decaps_returns, pqxdhgen_kem_delta_correct")
+:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.pqxdh_keyAgreement_correct (part := "signature") -docstrings -comments
 Let $`t` be carrier types, $`o` primitives over $`t`, $`c` inputs, and `valid`, `shape`,
 `good` and `cipher` predicates on $`\mathrm{EC}(t)`, $`\mathrm{PQ}(t)`, $`t.\mathrm{Bytes}`
 and $`t.\mathrm{CT}`. Let $`\delta \in [0, \infty]`. Suppose `PqKeysShape`, `AliceDrawValid`,
@@ -279,13 +279,13 @@ remaining message fields (`tail`).
 :::
 ::::
 
-The axiom check of `pqxdh_correct` lists only Lean's three standard axioms. Event probability
+The axiom check of `pqxdh_keyAgreement_correct` lists only Lean's three standard axioms. Event probability
 (VCVio) and extended non-negative reals (Mathlib) come from external libraries.
 
 # Correctness of the implemented PQXDH
 
-::::theorem "pqxdh_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_completion_exp, pqxdh_caller_joint_key_exp, pqxdh_honest_data_builders, pqxdh_core_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_kyber_delta_correct_after_generate, rust_runtime")
-:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_correct_extracted (part := "signature") -docstrings -comments
+::::theorem "pqxdh_key_agreement_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_returns_keys_exp, pqxdh_caller_joint_key_exp, pqxdh_honest_data_builders, pqxdh_core_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_kyber_delta_correct_after_generate, rust_runtime")
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted (part := "signature") -docstrings -comments
 Let $`P` be parameters, $`c` caller inputs, $`H` a MAC interface, `Dom` a predicate on `Rand`,
 and $`\delta \in [0, \infty]`. Suppose:
 
@@ -306,7 +306,7 @@ and $`\delta \in [0, \infty]`. Suppose:
 * Kyber error: `KyberDeltaCorrectAfterGenerate P δ` holds.
 
 Then, with $`E_{\mathrm{ext}} := \mathrm{EntryPoints.extracted}`,
-$$`\mathrm{rustRuntime.evalDist}(\mathrm{callerCompletionExp}(P, E_{\mathrm{ext}}, c))(\{\mathrm{true}\}) = 1`
+$$`\mathrm{rustRuntime.evalDist}(\mathrm{callerReturnsKeysExp}(P, E_{\mathrm{ext}}, c))(\{\mathrm{true}\}) = 1`
 and
 $$`1 - \delta \le \mathrm{rustRuntime.evalDist}(\mathrm{callerJointKeyExp}(P, E_{\mathrm{ext}}, c))(\{\mathrm{true}\}).`
 :::
@@ -326,9 +326,9 @@ only through them. It reached 92 definitions: 88 below and three in chapter 2 (`
 
 ## Experiments and key projection
 
-::::definition "pqxdh_caller_completion_exp" (lean := "Protocols.PQXDH.callerCompletionExp") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_run_with, rust_runtime")
-:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.callerCompletionExp -docstrings -comments
-For parameters $`P`, entry points $`E` and inputs $`c`, `callerCompletionExp` runs `callerRun`
+::::definition "pqxdh_caller_returns_keys_exp" (lean := "Protocols.PQXDH.callerReturnsKeysExp") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_run_with, rust_runtime")
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.callerReturnsKeysExp -docstrings -comments
+For parameters $`P`, entry points $`E` and inputs $`c`, `callerReturnsKeysExp` runs `callerRun`
 and outputs `out.isSome`.
 :::
 ::::
@@ -805,8 +805,8 @@ $`y` (each with the discrete σ-algebra) under which this postcondition holds al
 :::
 ::::
 
-`pqxdh_correct_extracted` transfers `honest_completion` and `honest_joint` (the two parts of
-`pqxdh_correct`) using `callerRun_refines` and `callerRun_noFault`. `code_requirements` gives
+`pqxdh_keyAgreement_correct_extracted` transfers `honest_returnsKeys` and `honest_joint` (the two parts of
+`pqxdh_keyAgreement_correct`) using `callerRun_refines` and `callerRun_noFault`. `code_requirements` gives
 the eight primitive laws, `inputsRep_honest` gives honest inputs, and `code_same_delta`
 transfers the Kyber bound.
 
@@ -845,8 +845,8 @@ with `out'.length = L` and bytes `hkdfSha256Okm H (salt.map (·.val)) ikm.val in
 :::
 ::::
 
-::::theorem "pqxdh_session_setup_completion" (lean := "Protocols.PQXDH.sessionSetup_completion") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_core_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_rfc_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_initial_state_contract, pqxdh_session_setup_exp, rust_runtime")
-:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.sessionSetup_completion (part := "signature") -docstrings -comments
+::::theorem "pqxdh_session_setup_returns_sessions" (lean := "Protocols.PQXDH.sessionSetup_returnsSessions") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_core_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_rfc_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_initial_state_contract, pqxdh_session_setup_exp, rust_runtime")
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.sessionSetup_returnsSessions (part := "signature") -docstrings -comments
 Let $`P` be parameters, $`c` caller inputs, $`H` a MAC interface, and `Dom` a predicate on
 `Rand`. Suppose:
 
@@ -873,7 +873,7 @@ the experiment stops before the `async` stores and Alice's later prekey-ID sette
 
 # What theorems rest on
 
-The table groups the hypotheses of `pqxdh_correct_extracted` and `sessionSetup_completion` by
+The table groups the hypotheses of `pqxdh_keyAgreement_correct_extracted` and `sessionSetup_returnsSessions` by
 kind.
 
 :::table +header
@@ -883,7 +883,7 @@ kind.
   * Role
 *
   * Contracts
-  * `CoreContracts`, `SignTotal`, `SignVerify`, `GenerateTotal`, `HkdfSha256Contract` (replaced by `HkdfSha256RfcContract` in `sessionSetup_completion`), `RngTotal` for both views on `Dom`
+  * `CoreContracts`, `SignTotal`, `SignVerify`, `GenerateTotal`, `HkdfSha256Contract` (replaced by `HkdfSha256RfcContract` in `sessionSetup_returnsSessions`), `RngTotal` for both views on `Dom`
   * Opaque primitives, `KeyPair::generate`, and caller generator
 *
   * Experiment premises
@@ -899,19 +899,19 @@ kind.
   * Libsignal account check
 *
   * Kyber error
-  * `KyberDeltaCorrectAfterGenerate` (`pqxdh_correct_extracted` only)
+  * `KyberDeltaCorrectAfterGenerate` (`pqxdh_keyAgreement_correct_extracted` only)
   * KEM correctness error bound
 *
   * Session set-up
-  * `InitialStateContract` (`sessionSetup_completion` only)
+  * `InitialStateContract` (`sessionSetup_returnsSessions` only)
   * `spqr::initial_state`
 :::
 
 The files `Protocols/Specs/Models/PQXDHGen.lean` and `Protocols/Specs/PQXDH.lean` record each
 theorem's axiom list with `#guard_msgs in #print axioms`, so the repository build checks each
-list against Lean's output. `pqxdh_correct` uses the 3 standard axioms of Lean (`propext`,
-`Classical.choice`, `Quot.sound`). `pqxdh_correct_extracted` lists 50 axioms (those 3 and 47
-Rust items without a Lean body), and `sessionSetup_completion` lists 55 (those 3 and 52 Rust
+list against Lean's output. `pqxdh_keyAgreement_correct` uses the 3 standard axioms of Lean (`propext`,
+`Classical.choice`, `Quot.sound`). `pqxdh_keyAgreement_correct_extracted` lists 50 axioms (those 3 and 47
+Rust items without a Lean body), and `sessionSetup_returnsSessions` lists 55 (those 3 and 52 Rust
 items). Thirteen of these Rust items are functions of libsignal's own code
 (`Protocols/LEDGER.md`, section "Own code without a Lean body"; `Protocols/CONTRACTS.md`,
 section 9). The honest run calls seven of them under contracts: `crypto::hkdf_sha256`,
@@ -928,7 +928,7 @@ matching signatures verify. The Rust bodies lack Lean proofs
 Lean's `#print axioms` lists the axioms reached through the elaborated statement and proof,
 including definition bodies. None of the three lists contains `sorryAx`. These lists show
 neither that the definitions express PQXDH nor that the hypotheses hold together. The first
-two pages cover the definitions reached from `pqxdh_correct` and `pqxdh_correct_extracted`
+two pages cover the definitions reached from `pqxdh_keyAgreement_correct` and `pqxdh_keyAgreement_correct_extracted`
 within the stated boundaries (four in chapters 2 and 3) and list `BoxSlice.cloneElems`
 alongside the generated-file and bodyless leaves. `hkdfSha256Okm` is in
 `rust/Libsignal/Proofs/Protocol/Crypto/HkdfSha256.lean`.

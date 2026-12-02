@@ -18,8 +18,8 @@ The first chapter introduces the part of the VCV-io library that the statements 
 second chapter states unilaterally authenticated key exchange (UAKE), as Dodis and Fiore
 define it, and the cryptographic notions that the PQXDH theorems assume. The third chapter
 models PQXDH as a UAKE, and states its correctness and security theorems. The fourth chapter
-states its two main correctness theorems, `pqxdh_correct` (the model with fallible
-primitives) and `pqxdh_correct_extracted` (the extracted synchronous caller steps), with
+states its two main correctness theorems, `pqxdh_keyAgreement_correct` (the model with fallible
+primitives) and `pqxdh_keyAgreement_correct_extracted` (the extracted synchronous caller steps), with
 their dependency lists, the code statement's leaf table, and the session set-up theorem.
 
 The model of PQXDH, its formulation as a UAKE, and the statements of the two security
