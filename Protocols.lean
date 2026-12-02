@@ -10,7 +10,9 @@ import Protocols.PQXDH.Kdf
 import Protocols.PQXDH.Security
 import Protocols.PQXDH.X25519
 import Protocols.Realization.RustOracleComp
+import Protocols.Specs.AxiomSets
 import Protocols.Specs.Models.PQXDH
+import Protocols.Specs.Models.PQXDHGen
 import Protocols.Specs.PQXDH
 import Protocols.ToMathlib
 import Protocols.ToVCVio
