@@ -10,8 +10,8 @@ import Libsignal.Translated.Core.Funs
 Core's `PrivateKey::public_key` on a Djb key clamps the 32 bytes of the key, stores the result in
 an x25519-dalek `StaticSecret`, derives the public bytes from it, and returns them as `Ok`.
 `public_key_djb_eq` states this as an equality of `Result` values. The function has no `Err`
-branch. The equation is proved from the extracted code and uses no behavioral law for the dalek
-calls.
+branch. The equation is proved from the extracted code and uses no behavioral requirement for the
+dalek calls.
 
 The calls into curve25519-dalek and x25519-dalek stay opaque, so the equation says nothing about
 what they return: not that `clamp_integer` clamps, not which point `PublicKey::from` computes, and

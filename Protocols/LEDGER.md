@@ -27,19 +27,26 @@ and `lake build` fails when one changes. The checks are in:
   security hops;
 - `Protocols/Specs/Models/PQXDHGen.lean`: `pqxdh_keyAgreement_correct` for the model with fallible
   primitives and its components `honest_returnsKeys` and `honest_joint`;
-- `Protocols/Specs/PQXDH.lean`: the equality in law of `KeyPair::generate` on `P.coins` with
+- `Protocols/Specs/PQXDH.lean`: the equal distributions of `KeyPair::generate` on `P.coins` and
   `readClampDerive`, the contracts on curve25519-dalek and x25519-dalek and the proof of
-  `GenerateTotal` from them, the key-derivation mirror, the branch equations of the two entry points, the
-  lemmas of one honest run, the two wrapper agreement lemmas, the statements of the Full
-  realization and the four facts about X25519 and clamping of `Protocols/PQXDH/X25519.lean`;
+  `GenerateTotal` from them, the key-derivation mirror, the branch equations of the two entry
+  points, the lemmas of one honest run, the two wrapper agreement lemmas, the statements of the Full
+  realization and the four facts about X25519 and clamping of `Protocols/PQXDH/X25519.lean`, and
+  the statements of the callers' steps;
 - `rust/Libsignal/Specs/Core/Curve.lean`: the serialization of a curve25519 public key, the equation
   on `PrivateKey::public_key`, and the equation on `KeyPair::generate` with its right-hand side
   `readClampDerive`;
-- `rust/Libsignal/Specs/Protocol/Kem.lean`: the serialization of a Kyber key and the serialization
-  and deserialization of a Kyber ciphertext;
+- `rust/Libsignal/Specs/Protocol/Kem.lean`: the serialization and the clone of a Kyber key and the
+  serialization and deserialization of a Kyber ciphertext;
 - `rust/Libsignal/Specs/Protocol/Pqxdh.lean`: the extracted `pqxdh_initiate` and `pqxdh_accept`;
+- `rust/Libsignal/Specs/Protocol/SessionCore.lean`: the specifications of the items of
+  `session_core.rs`, among them `start_initiator_session_eq` and `start_responder_session_eq`;
 - `ProtocolsTest/PQXDH/FaultFixtures.lean`: the three fault fixtures `alwaysPanic_fails`,
   `alwaysError_fails` and `alwaysDiverge_fails`. The file has no summary, and its checks are at its end;
+- `ProtocolsTest/PQXDH/CallerFaultFixtures.lean`: every theorem of the file that is not private,
+  among them the fault fixtures of the callers' steps, the fixtures on the exact errors of the two
+  steps and `rngTotal_witness`; and the definition `unitCore`. The file has no summary, and its
+  checks are at its end;
 - `ProtocolsTest/Models/PQXDHGen/Fixtures.lean`: every theorem of the file that is not private, the
   fixtures of the model with fallible primitives and of the lift of
   `Protocols/Realization/FaultRefinement.lean`. The file has no summary, and its checks are at its
@@ -87,7 +94,7 @@ restatement. The restatement will:
 
 - move them to a Full-side experiment with a replay store for the last-resort Kyber prekey and a step of Alice
   that keeps the generator state;
-- add a joint law of `generate` on `P.coins` as a premise;
+- add a joint distribution of `generate` on `P.coins` as a premise;
 - cover both kinds of Kyber prekey;
 - relate the new experiment to the shared UAKE experiment by a proved bridge.
 
@@ -117,8 +124,14 @@ Until the restatement, these statements differ from production in three ways.
 
 None remain. Every statement that this section listed is proved. The statements on the honest
 correctness of the model with fallible primitives are proved in
-`Protocols/Models/PQXDHGen/Honest.lean`; and those on the lift of a computation of extracted code
-that may fault to a model, in `Protocols/Realization/FaultRefinement.lean`.
+`Protocols/Models/PQXDHGen/Honest.lean`; those on the lift of a computation of extracted code that
+may fault to a model, in `Protocols/Realization/FaultRefinement.lean`; the one on the honest run of
+the callers' steps, in `Protocols/PQXDH/CallerSteps.lean`; and the two equations on the start steps,
+in `rust/Libsignal/Proofs/Protocol/SessionCore/StartInitiatorSession.lean` and
+`StartResponderSession.lean`.
+
+The statements of the callers' steps take their hypotheses on the extracted code from the contracts
+below.
 
 ## Temporary stubs
 
@@ -147,16 +160,46 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 | `X25519SecretContract` | contract | x25519-dalek's `StaticSecret` returns the bytes it was built from, and `PublicKey::from(&StaticSecret)` and `PublicKey::as_bytes` return | an extraction or a verification of x25519-dalek, which the curve25519-dalek fork does not translate to Lean |
 | `KyberBridge` | contract | extracted Kyber calls fault or return the outputs of an abstract KEM `K` | a model of libcrux |
 | `KyberDeltaCorrect` | contract | correctness error of the extracted Kyber operations at most `δ`, with encapsulation on a state from `P.coins` (core statement) | published Kyber analysis with a model of libcrux |
-| `KyberDeltaCorrectAfterGenerate` | contract | the same bound with encapsulation on the state that Alice's `generate` returns, as in the wrapper; faults of `generate` count as failures; assumes no law of that state beyond the law of `P.coins` (wrapper statements) | published Kyber analysis with a model of libcrux |
+| `KyberDeltaCorrectAfterGenerate` | contract | the same bound with encapsulation on the state that Alice's `generate` returns, as in the wrapper; faults of `generate` count as failures; assumes no distribution of that state beyond the distribution of `P.coins` (wrapper statements) | published Kyber analysis with a model of libcrux |
 | `ECKeyPairValid` on `P.ecKeygen` | policy | key pairs from the ideal generator have derived public halves | a correspondence with production key generation |
 | `PQKeyPairShape` on `P.pqKeygen` | policy | Kyber pairs have the Kyber1024 type and lengths | a correspondence with production key generation |
 | `Adversary.SendsFittingMessages` | policy | no message carries a Kyber key of `usize::MAX` bytes, which Rust cannot allocate | none needed |
-| `P.coins` | modelling choice | an ideal draw of the generator state. Alice draws her initial generator state from it once per session. Each call to `signBytes` draws again: `setup` draws twice, for the signed prekey and for the last-resort Kyber prekey, unless an earlier step faults; a one-time session of Bob draws once more to sign its Kyber prekey when the signed-prekey signature is `Ok` and encoding the Kyber key does not fault; a last-resort session draws nothing for signing. The correctness statements hold for every law `P.coins`. The Kyber bound is stated for a state drawn from it independently of Bob's keys. So the statements cover one session of that kind. They say nothing about a generator that lives across sessions, or about several sessions together. libsignal's language bridge builds a new `OsRng` in each call (`rust/bridge/shared/src/protocol.rs:1011`). `OsRng` has no state in Rust and reads the operating system's generator. A Rust caller of `process_prekey_bundle` can instead pass a generator that lives across calls. No statement relates the draws from `P.coins` to either | a correspondence with a caller's generator across sessions, in the Full-side security experiment (#84) |
-| `P.ecKeygen`, `P.pqKeygen` | modelling choice | ideal key draws in place of `KeyPair::generate` on the caller's generator; their law is related neither to production's clamped generation nor to the abstract uniform exponent (see "Full EC key generation and abstract-generator relation" below). Alice's ephemeral key in `initiate` is the exception: it comes from Core's `generate` on her generator state, and the core statements still draw it from `P.ecKeygen` | a correspondence with production key generation |
+| `P.coins` | modelling choice | an ideal draw of the generator state. Alice draws her initial generator state from it once per session. Each call to `signBytes` draws again: `setup` draws twice, for the signed prekey and for the last-resort Kyber prekey, unless an earlier step faults; a one-time session of Bob draws once more to sign its Kyber prekey when the signed-prekey signature is `Ok` and encoding the Kyber key does not fault; a last-resort session draws nothing for signing. The correctness statements hold for every distribution `P.coins`. The Kyber bound is stated for a state drawn from it independently of Bob's keys. So the statements cover one session of that kind. They say nothing about a generator that lives across sessions, or about several sessions together. libsignal's language bridge builds a new `OsRng` in each call (`rust/bridge/shared/src/protocol.rs:1011`). `OsRng` has no state in Rust and reads the operating system's generator. A Rust caller of `process_prekey_bundle` can instead pass a generator that lives across calls. No statement relates the draws from `P.coins` to either | a correspondence with a caller's generator across sessions, in the Full-side security experiment (#84) |
+| `P.ecKeygen`, `P.pqKeygen` | modelling choice | ideal key draws in place of `KeyPair::generate` on the caller's generator; their distribution is related neither to production's clamped generation nor to the abstract uniform exponent (see "Full EC key generation and abstract-generator relation" below). Alice's ephemeral key in `initiate` is the exception: it comes from Core's `generate` on her generator state, and the core statements still draw it from `P.ecKeygen` | a correspondence with production key generation |
 | Last-resort Kyber prekey, `RecipientIdentity.lrpqpkB` | modelling choice | Bob draws one last-resort Kyber prekey from `P.pqKeygen` and signs it once in `setup`; sessions of the last-resort kind use it. The PQXDH specification (Kret and Schmidt, "The PQXDH Key Agreement Protocol", revision of 23 January 2024, §2.5) has Bob change this key periodically; the model never changes it. The store's replay check for it (`rust/protocol/src/storage/traits.rs:129-133`) is not modelled | a correspondence with production's prekey store |
 | Kind of Kyber prekey, `KyberPrekeyKind` | modelling choice | a statement parameter chosen once for all of Bob's sessions: one-time or last-resort. Runs in which some sessions use one kind and others the other kind are not covered | a restatement over mixed runs |
 | No corruption oracle for long-term or prekey secrets | limit | the UAKE game has no oracle that exposes a long-term or prekey secret (`UAKE/Defs.lean`, the `Op` type). So no statement can show the weaker forward secrecy of runs without one-time prekeys (the specification, §4.6 and §4.7). The model of Fiedler and Günther ("Security Analysis of Signal's PQXDH Handshake", PKC 2025, §4.2) has such an oracle, `CorruptSSKey` | a game with a corruption oracle |
 | `syntheticAeadRoles`, `P.aead` | modelling choice | the synthetic UAKE/AEAD wrapper and its key roles; production has no such ciphertexts | a correspondence with production's first message |
+
+## Own code without a Lean body
+
+The honest run calls seven functions of libsignal's own Rust that have no Lean body: the helper
+`crypto::hkdf_sha256` that a translation patch adds (one call to the `hkdf` crate),
+`PrivateKey::calculate_agreement`, `PublicKey::is_torsion_free`, `PrivateKey::calculate_signature`
+and `PublicKey::verify_signature_for_multipart_message` of libsignal-core, and `encapsulate` and
+`decapsulate` of `kem::kyber1024::Parameters`. The contracts above state everything that the
+statements assume about these seven functions, and no proof covers their bodies. A proof of a
+contract on one of them that rests on no other contract needs a Lean body for that function first.
+In particular, the XEdDSA signer and verifier in `rust/core/src/curve/curve25519.rs` (called from
+`rust/core/src/curve.rs`) are libsignal's own algorithm, not thin wrappers around a library call.
+`SignVerify` assumes that if `PrivateKey::public_key` derives `pk` from `sk` and
+`PrivateKey::calculate_signature` returns a signature on a message under `sk`, then
+`PublicKey::verify_signature` (which calls `verify_signature_for_multipart_message`) returns `true`
+for `pk`, that message and that signature.
+
+Six further functions of libsignal's own code appear in the printed closures of the statements on
+the extracted code with no contract: the two `KeyKind::key_length` functions of `kem::Public` and
+`kem::Secret`, and four `prost::Message` methods of `proto::storage::SessionStructure` (`clear`,
+`encode_raw`, `encoded_len` and `merge_field`), generated at build time by `prost-build` from
+`rust/protocol/src/proto/storage.proto`. No hypothesis speaks of them, so the statements assume
+nothing about what they return. They appear because extracted definitions that the statements
+mention pass the `KeyKind` and `prost::Message` instances that hold them as fields. Only
+`kem.Key.deserialize` calls `key_length`, and Kyber keys enter these statements as values, not
+parsed from bytes. The four `SessionStructure` methods enter through Bob's session search. The
+honest run passes `SessionRecord::new_fresh`, and `reuse_matching_session_new_fresh` proves that
+the search returns `Ok false` on that fresh record without reaching the decoding or archiving
+branches. Details are in `Protocols/CONTRACTS.md` and `extraction-notes.md` ("Own code without a
+body").
 
 ## Modelling choices of the abstract model
 
@@ -169,7 +212,7 @@ an admission.
 | Joint EUF-CMA of the identity key (hop 3) | premise | the premise `hsig` of both security theorems bounds every adversary in `SignatureAlg.jointUnforgeableExp` for `P.sig`: signing queries and agreement queries `Y ↦ DH x Y` on the one key pair, with no freshness condition on agreement queries, and a win by a valid signature on a message that was never signed. The signature forgery event compares signed keys and not signature bytes, because XEdDSA signatures are malleable. The bound has no resource limit (#41) | assumed; the Full realization states the same premise as `jointSigForgeExp` |
 | Original-key partnering, `originalKeyPartnering` | modelling choice | the experiment of both security theorems is `PartneredExp`: Alice's challenge session and a session of Bob are partners when both accepted with the same associated data and the same key material `km`, the input of `P.kdf`, which each session context stores; an authentication partner must have accepted no later than Alice; the key identifiers, the signatures and the bytes of an unsigned one-time pre-key are not authenticated | the same relation as the Full realization's `fullPartnering`, which takes `km` from the entry-point call |
 | `hkemCorrect` in the PQ hops 5 and 6 | idealization | perfect correctness of the abstract KEM, false for production Kyber, which decapsulates wrongly with a small probability; no theorem instantiates these hops at production Kyber | assumed |
-| Full EC key generation and abstract-generator relation | open bridge obligation | the abstract model draws identity, signed and one-time keys with `dhKeygen`, a uniform exponent; the Full realization draws with `P.ecKeygen`, whose law, public/private relation (`ECKeyPairValid`), clamping and generator assumption are separate. No correctness statement uses the law of a curve25519 key: they use only `ECKeyPairValid` on the support of `P.ecKeygen` and, in the `wrapperAgreement_*` statements, where Core's `generate` draws Alice's ephemeral key, the contract `GenerateTotal`. So for the correctness statements (#72) the difference is a modelling choice. The restated security statements of the Full realization (#84) will state their premises on the law of the key pair that Core's `generate` gives on 32 uniform bytes, so that the experiment and the premises draw keys with the same law. These premises are then assumptions on X25519 with its own key generation. The relation between these premises and the uniform exponent of the abstract model is a separate proof, which the bridge of #84 must give | open: the bridge of #84; no statement transfers results on the uniform exponent to production |
+| Full EC key generation and abstract-generator relation | open bridge obligation | the abstract model draws identity, signed and one-time keys with `dhKeygen`, a uniform exponent; the Full realization draws with `P.ecKeygen`, whose distribution, public/private relation (`ECKeyPairValid`), clamping and generator assumption are separate. No correctness statement uses the distribution of a curve25519 key: they use only `ECKeyPairValid` and the contract `GenerateTotal`. They use `ECKeyPairValid` on the support of `P.ecKeygen` or, in the correctness statements that take the curve25519 identity and prekey pairs as fixed data of the inputs `c`, as a hypothesis on each of these pairs. They use `GenerateTotal` in the `wrapperAgreement_*` statements, where Core's `generate` draws Alice's ephemeral key, and in those statements on fixed inputs `c`, where it draws Alice's base key pair in the callers' steps. So for the correctness statements (#72) the difference is a modelling choice. The restated security statements of the Full realization (#84) will state their premises on the distribution of the key pair that Core's `generate` gives on 32 uniform bytes, so that the experiment and the premises draw keys with the same distribution. These premises are then assumptions on X25519 with its own key generation. The relation between these premises and the uniform exponent of the abstract model is a separate proof, which the bridge of #84 must give | open: the bridge of #84; no statement transfers results on the uniform exponent to production |
 
 ## How to check
 

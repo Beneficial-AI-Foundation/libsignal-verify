@@ -6,6 +6,7 @@ Authors: Jin Xing Lim
 
 import ProtocolsTest.Models.PQXDH.PartneringFixtures
 import ProtocolsTest.Models.PQXDHGen.Fixtures
+import ProtocolsTest.PQXDH.CallerFaultFixtures
 import ProtocolsTest.PQXDH.FaultFixtures
 import ProtocolsTest.ToVCVio.CryptoFoundations.AEADAxioms
 import ProtocolsTest.ToVCVio.CryptoFoundations.AKE.UAKE.ExperimentFixtures

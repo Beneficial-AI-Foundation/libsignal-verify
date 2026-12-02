@@ -13,7 +13,7 @@ body of `generate`, in the order of that body, with nothing else. `generate_eq_r
 states that `generate` equals it, for every generator and every state, as an equality of `Result`
 values: the same key pair and state, the same fault, or divergence on both sides. Such an equality
 compares outcomes, not the number of calls. The equation is proved from the extracted code and
-uses no behavioral law for the generator or the dalek calls.
+uses no behavioral requirement for the generator or the dalek calls.
 
 The calls into curve25519-dalek and x25519-dalek stay opaque, so the equation says nothing about
 what they return:
@@ -23,7 +23,7 @@ what they return:
 * not which point `PublicKey::from` computes;
 * not that any of them returns.
 
-It says nothing about what `fill_bytes` returns or about its law on any state. Only the
+It says nothing about what `fill_bytes` returns or about its distribution on any state. Only the
 `CryptoRng` view of the generator is read. The extracted function also takes the `rand::Rng` view
 and does not use it; Lean has two views of the generator with no stated relation, where Rust has
 one generator. If `fill_bytes` returns a slice of a length other than 32, the array that
