@@ -205,6 +205,52 @@ theorem probFailure_rustRuntime [MeasurableSpace α] (mx : RustOracleComp unifSp
   change _ = 𝒟[ExceptT.run mx] {r : Except Fault α | r.toBool = false}
   rw [hc, MeasureTheory.prob_compl_eq_one_sub hr]
 
+/-- A pure computation never stops with a fault: no fault is a possible result of its run. -/
+theorem noError_pure (a : α) :
+    ∀ e, Except.error e ∉ support (pure a : RustOracleComp unifSpec α).run := by
+  intro e
+  simp
+
+/-- A lifted `Result` that returns a value never stops with a fault. -/
+theorem noError_liftResult (x : Aeneas.Std.Result α) (a : α) (h : x = .ok a) :
+    ∀ e, Except.error e ∉ support (liftResult x : RustOracleComp unifSpec α).run := by
+  subst h
+  rw [liftResult_ok]
+  exact noError_pure a
+
+/-- A draw lifted from `ProbComp` never stops with a fault. -/
+theorem noError_liftM (p : ProbComp α) :
+    ∀ e, Except.error e ∉ support (liftM p : RustOracleComp unifSpec α).run := by
+  intro e
+  simp [ExceptT.run_liftM]
+
+/-- A bind never stops with a fault if its first computation never does, and its continuation
+never does on a possible value of the first computation. -/
+theorem noError_bind (x : RustOracleComp unifSpec α) (f : α → RustOracleComp unifSpec β)
+    (hx : ∀ e, Except.error e ∉ support x.run)
+    (hf : ∀ a ∈ support x, ∀ e, Except.error e ∉ support (f a).run) :
+    ∀ e, Except.error e ∉ support (x >>= f).run := by
+  intro e hmem
+  rw [ExceptT.run_bind, mem_support_bind_iff] at hmem
+  obtain ⟨r, hr, hmem⟩ := hmem
+  cases r with
+  | error e' =>
+    simp only [MonadAttach.support_pure, Set.mem_singleton_iff, Except.error.injEq] at hmem
+    subst hmem
+    exact hx e hr
+  | ok a =>
+    exact hf a ((ExceptT.mem_support_iff x a).mpr hr) e hmem
+
+/-- A computation whose run never stops with a fault loses no mass in the runtime: its probability
+of failure is `0`. -/
+theorem prFail_eq_zero_of_noError [MeasurableSpace α] (mx : RustOracleComp unifSpec α)
+    (h : ∀ e, Except.error e ∉ support mx.run) : rustRuntime.prFail mx = 0 := by
+  rw [probFailure_rustRuntime, prEvent_eq_zero_iff]
+  intro r hr
+  cases r with
+  | error e => exact absurd hr (h e)
+  | ok a => simp [Except.toBool]
+
 /-- An output has probability `0` exactly when it is not a possible output. -/
 theorem probOutput_rustRuntime_eq_zero_iff [MeasurableSpace α] [MeasurableSingletonClass α]
     (mx : RustOracleComp unifSpec α) (a : α) :

@@ -5,6 +5,7 @@ Authors: Jin Xing Lim
 -/
 
 import Protocols.Models.PQXDH
+import Protocols.PQXDH.CallerRefinement
 import Protocols.PQXDH.Correctness
 import Protocols.PQXDH.Kdf
 import Protocols.PQXDH.Security

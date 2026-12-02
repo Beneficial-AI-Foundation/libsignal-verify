@@ -31,8 +31,10 @@ and `lake build` fails when one changes. The checks are in:
   `readClampDerive`, the contracts on curve25519-dalek and x25519-dalek and the proof of
   `GenerateTotal` from them, the key-derivation mirror, the branch equations of the two entry
   points, the lemmas of one honest run, the two wrapper agreement lemmas, the statements of the Full
-  realization and the four facts about X25519 and clamping of `Protocols/PQXDH/X25519.lean`, and
-  the statements of the callers' steps;
+  realization and the four facts about X25519 and clamping of `Protocols/PQXDH/X25519.lean`,
+  `pqxdh_keyAgreement_correct_extracted` and the statements of the callers' steps with their four
+  lift theorems (`Protocols.Realization.refines_step`, `refines_draw`, `refines_bind` and
+  `refines_event`);
 - `rust/Libsignal/Specs/Core/Curve.lean`: the serialization of a curve25519 public key, the equation
   on `PrivateKey::public_key`, and the equation on `KeyPair::generate` with its right-hand side
   `readClampDerive`;
@@ -45,8 +47,9 @@ and `lake build` fails when one changes. The checks are in:
   `alwaysError_fails` and `alwaysDiverge_fails`. The file has no summary, and its checks are at its end;
 - `ProtocolsTest/PQXDH/CallerFaultFixtures.lean`: every theorem of the file that is not private,
   among them the fault fixtures of the callers' steps, the fixtures on the exact errors of the two
-  steps and `rngTotal_witness`; and the definition `unitCore`. The file has no summary, and its
-  checks are at its end;
+  steps, `rngTotal_witness`, and the fixtures of the step statements and of the code's instance; and
+  the four definitions `unitCore`, `constantMac`, `fixturePQ` and `drawFaultParams`. The file has no
+  summary, and its checks are at its end;
 - `ProtocolsTest/Models/PQXDHGen/Fixtures.lean`: every theorem of the file that is not private, the
   fixtures of the model with fallible primitives and of the lift of
   `Protocols/Realization/FaultRefinement.lean`. The file has no summary, and its checks are at its
@@ -126,8 +129,12 @@ None remain. Every statement that this section listed is proved. The statements 
 correctness of the model with fallible primitives are proved in
 `Protocols/Models/PQXDHGen/Honest.lean`; those on the lift of a computation of extracted code that
 may fault to a model, in `Protocols/Realization/FaultRefinement.lean`; the one on the honest run of
-the callers' steps, in `Protocols/PQXDH/CallerSteps.lean`; and the two equations on the start steps,
-in `rust/Libsignal/Proofs/Protocol/SessionCore/StartInitiatorSession.lean` and
+the callers' steps, in `Protocols/PQXDH/CallerSteps.lean`; those on the instance of the model on the
+extracted code, in `Protocols/PQXDH/CallerModel.lean`; those on the refinement of the model by the
+steps and by the honest run of the two callers, and on that run's absence of faults, its return of
+keys and its joint key-record agreement, in `Protocols/PQXDH/CallerRefinement.lean`; and the two
+equations on the start steps, in
+`rust/Libsignal/Proofs/Protocol/SessionCore/StartInitiatorSession.lean` and
 `StartResponderSession.lean`.
 
 The statements of the callers' steps take their hypotheses on the extracted code from the contracts
@@ -212,7 +219,7 @@ an admission.
 | Joint EUF-CMA of the identity key (hop 3) | premise | the premise `hsig` of both security theorems bounds every adversary in `SignatureAlg.jointUnforgeableExp` for `P.sig`: signing queries and agreement queries `Y ↦ DH x Y` on the one key pair, with no freshness condition on agreement queries, and a win by a valid signature on a message that was never signed. The signature forgery event compares signed keys and not signature bytes, because XEdDSA signatures are malleable. The bound has no resource limit (#41) | assumed; the Full realization states the same premise as `jointSigForgeExp` |
 | Original-key partnering, `originalKeyPartnering` | modelling choice | the experiment of both security theorems is `PartneredExp`: Alice's challenge session and a session of Bob are partners when both accepted with the same associated data and the same key material `km`, the input of `P.kdf`, which each session context stores; an authentication partner must have accepted no later than Alice; the key identifiers, the signatures and the bytes of an unsigned one-time pre-key are not authenticated | the same relation as the Full realization's `fullPartnering`, which takes `km` from the entry-point call |
 | `hkemCorrect` in the PQ hops 5 and 6 | idealization | perfect correctness of the abstract KEM, false for production Kyber, which decapsulates wrongly with a small probability; no theorem instantiates these hops at production Kyber | assumed |
-| Full EC key generation and abstract-generator relation | open bridge obligation | the abstract model draws identity, signed and one-time keys with `dhKeygen`, a uniform exponent; the Full realization draws with `P.ecKeygen`, whose distribution, public/private relation (`ECKeyPairValid`), clamping and generator assumption are separate. No correctness statement uses the distribution of a curve25519 key: they use only `ECKeyPairValid` and the contract `GenerateTotal`. They use `ECKeyPairValid` on the support of `P.ecKeygen` or, in the correctness statements that take the curve25519 identity and prekey pairs as fixed data of the inputs `c`, as a hypothesis on each of these pairs. They use `GenerateTotal` in the `wrapperAgreement_*` statements, where Core's `generate` draws Alice's ephemeral key, and in those statements on fixed inputs `c`, where it draws Alice's base key pair in the callers' steps. So for the correctness statements (#72) the difference is a modelling choice. The restated security statements of the Full realization (#84) will state their premises on the distribution of the key pair that Core's `generate` gives on 32 uniform bytes, so that the experiment and the premises draw keys with the same distribution. These premises are then assumptions on X25519 with its own key generation. The relation between these premises and the uniform exponent of the abstract model is a separate proof, which the bridge of #84 must give | open: the bridge of #84; no statement transfers results on the uniform exponent to production |
+| Full EC key generation and abstract-generator relation | open bridge obligation | the abstract model draws identity, signed and one-time keys with `dhKeygen`, a uniform exponent; the Full realization draws with `P.ecKeygen`, whose distribution, public/private relation (`ECKeyPairValid`), clamping and generator assumption are separate. No correctness statement uses the distribution of a curve25519 key: they use only `ECKeyPairValid` and the contract `GenerateTotal`. They use `ECKeyPairValid` on the support of `P.ecKeygen` or, in the correctness statements that take the curve25519 identity and prekey pairs as fixed data of the inputs `c`, among them `pqxdh_keyAgreement_correct_extracted`, as a hypothesis on each of these pairs. They use `GenerateTotal` in the `wrapperAgreement_*` statements, where Core's `generate` draws Alice's ephemeral key, and in those statements on fixed inputs `c`, where it draws Alice's base key pair in the callers' steps. So for the correctness statements (#72) the difference is a modelling choice. The restated security statements of the Full realization (#84) will state their premises on the distribution of the key pair that Core's `generate` gives on 32 uniform bytes, so that the experiment and the premises draw keys with the same distribution. These premises are then assumptions on X25519 with its own key generation. The relation between these premises and the uniform exponent of the abstract model is a separate proof, which the bridge of #84 must give | open: the bridge of #84; no statement transfers results on the uniform exponent to production |
 
 ## How to check
 

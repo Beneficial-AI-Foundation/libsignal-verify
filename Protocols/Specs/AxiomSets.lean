@@ -56,6 +56,11 @@ def noAxioms : AxiomSet :=
 def propextOnly : AxiomSet :=
   [`propext]
 
+/-- Propositional extensionality and the soundness of quotients. -/
+def propextQuotSound : AxiomSet :=
+  [`propext,
+   `Quot.sound]
+
 /-- The three standard axioms of Lean: propositional extensionality, choice and the soundness of
 quotients. -/
 def standardAxioms : AxiomSet :=
