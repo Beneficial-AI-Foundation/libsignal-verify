@@ -4,6 +4,7 @@ Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
 import Protocols.Models.PQXDHGen.Honest
+import Protocols.Models.PQXDHGen.UAKE
 import Protocols.Realization.FaultRefinement
 import Protocols.Specs.AxiomSets
 
@@ -40,7 +41,8 @@ for `correlatedOps` (`correlated_requirements`), and `toyInputs` are honest for 
 (`correlated_honest`), but its draw is not the product of any two distributions
 (`correlated_ne_product`).
 So the requirements do not imply `AliceDrawSplits`, and it must be assumed where it is needed.
-`productOps` meets it (`product_splits`).
+`productOps` meets it (`product_splits`). `toy_uake_steps` runs the two parties of `uakeInitiator`
+on the toy operations, Alice on Bob's bundle and Bob on the message that she sent.
 
 The last fixtures are about `Refines` for the code that may fault. A returned value that
 differs from the model's is not a refinement (`wrong_return`). A panic is related to every value
@@ -378,6 +380,27 @@ theorem product_splits : AliceDrawSplits productOps keyDist encDist := by
   intro k _
   exact EvalDistEq.refl _
 
+/-- Both parties of `uakeInitiator` on the toy operations take their steps: Alice accepts Bob's
+bundle and sends her message, and Bob accepts that message and answers with a confirmation. -/
+theorem toy_uake_steps :
+    let ae : AEAD.Scheme ProbComp Unit toyTypes.Key (toyTypes.Pub × toyTypes.Pub × toyTypes.PK)
+        Unit :=
+      { encrypt := fun _ _ m => pure m
+        decrypt := fun _ _ c => some c }
+    let u := uakeInitiator toyOps ae (fun _ => ()) (fun _ => ()) () false
+      KyberPrekeyKind.lastResort
+    let bu : Protocols.Models.PQXDH.PreKeyBundle toyTypes.Pub toyTypes.PK toyTypes.Sig Unit Unit :=
+      ⟨false, (false, ()), (), ((), ()), (), none⟩
+    let p : LiveBob toyTypes := ⟨(false, false), (false, false), none, ((), ())⟩
+    ∃ sa im sb reply,
+      u.U.step (AState.start (false, false) false ()) (Protocols.Models.PQXDH.Message.bundle bu) =
+        pure (Party.StepResult.acceptAndSend sa (Protocols.Models.PQXDH.Message.initial im)
+          false) ∧
+      u.T.step (BState.awaiting p) (Protocols.Models.PQXDH.Message.initial im) =
+        pure (Party.StepResult.acceptAndSend sb
+          (Protocols.Models.PQXDH.Message.confirmation reply) true) := by
+  exact ⟨_, _, _, _, rfl, rfl⟩
+
 /-- A returned value that differs from the model's value is not a refinement. -/
 theorem wrong_return :
     ¬ Refines (pure false : RustOracleComp unifSpec Bool) Eq (pure true : ProbComp Bool) := by
@@ -546,6 +569,7 @@ guard_axioms Protocols.Models.PQXDHGen.Fixtures.correlated_requirements = standa
 guard_axioms Protocols.Models.PQXDHGen.Fixtures.correlated_honest = standardAxioms
 guard_axioms Protocols.Models.PQXDHGen.Fixtures.correlated_ne_product = standardAxioms
 guard_axioms Protocols.Models.PQXDHGen.Fixtures.product_splits = standardAxioms
+guard_axioms Protocols.Models.PQXDHGen.Fixtures.toy_uake_steps = propextOnly
 guard_axioms Protocols.Models.PQXDHGen.Fixtures.wrong_return = standardAxioms
 guard_axioms Protocols.Models.PQXDHGen.Fixtures.panic_refines = standardAxioms
 guard_axioms Protocols.Models.PQXDHGen.Fixtures.divergence_gap = standardAxioms
