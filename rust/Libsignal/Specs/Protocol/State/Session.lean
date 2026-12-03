@@ -3,7 +3,10 @@ Copyright 2026 The Beneficial AI Foundation. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alessandro D'Angelo
 -/
+import Libsignal.Proofs.Protocol.State.Session.SessionState.AddReceiverChain
+import Libsignal.Proofs.Protocol.State.Session.SessionState.New
 import Libsignal.Proofs.Protocol.State.Session.SessionState.SetKyberCiphertext
+import Libsignal.Proofs.Protocol.State.Session.SessionState.SetSenderChain
 import Libsignal.Proofs.Protocol.State.Session.SessionState.SetUnacknowledgedKyberPreKeyId
 import Libsignal.Proofs.Protocol.State.Session.SessionState.SetUnacknowledgedPreKeyMessage
 
@@ -110,3 +113,61 @@ info: 'libsignal_protocol.state.session.SessionState.set_unacknowledged_kyber_pr
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.state.session.SessionState.set_unacknowledged_kyber_pre_key_id_none
+
+/-! ## `SessionState::new` -/
+
+open Aeneas Aeneas.Std Result libsignal_protocol libsignal_protocol.state.session.SessionState in
+recall libsignal_protocol.state.session.SessionState.new_ok
+    (version : Std.U8) (our_identity their_identity : identity_key.IdentityKey)
+    (root_key : ratchet.keys.RootKey) (alice_base_key : libsignal_core.curve.PublicKey)
+    (pq_ratchet_state : alloc.vec.Vec Std.U8) :
+    ∃ st, state.session.SessionState.new version our_identity their_identity root_key
+        alice_base_key pq_ratchet_state = .ok st ∧
+      st.session.receiver_chains = alloc.vec.Vec.new _
+
+/--
+info: 'libsignal_protocol.state.session.SessionState.new_ok' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.state.session.SessionState.new_ok
+
+
+/-! ## `SessionState::add_receiver_chain` -/
+
+open Aeneas Aeneas.Std Result libsignal_protocol libsignal_protocol.state.session.SessionState in
+recall libsignal_protocol.state.session.SessionState.add_receiver_chain_ok
+    (st : state.session.SessionState)
+    (sender : libsignal_core.curve.PublicKey) (chain_key : ratchet.keys.ChainKey)
+    (h : st.session.receiver_chains = alloc.vec.Vec.new _) :
+    ∃ st', state.session.SessionState.add_receiver_chain st sender chain_key = .ok st'
+
+/--
+info: 'libsignal_protocol.state.session.SessionState.add_receiver_chain_ok' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ alloc.vec.Vec.remove]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.state.session.SessionState.add_receiver_chain_ok
+
+
+/-! ## `SessionState::set_sender_chain` -/
+
+open Aeneas Aeneas.Std Result libsignal_protocol libsignal_protocol.state.session.SessionState in
+recall libsignal_protocol.state.session.SessionState.set_sender_chain_ok
+    (st : state.session.SessionState)
+    (sender : libsignal_core.curve.KeyPair) (next_chain_key : ratchet.keys.ChainKey) :
+    ∃ st', state.session.SessionState.set_sender_chain st sender next_chain_key = .ok st'
+
+/--
+info: 'libsignal_protocol.state.session.SessionState.set_sender_chain_ok' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.state.session.SessionState.set_sender_chain_ok

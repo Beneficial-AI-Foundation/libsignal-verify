@@ -1949,9 +1949,11 @@ joint key records agree and the chain index is `0`.
 The run gives the steps the honest store answers as data and builds Bob's message from the bundle
 and Alice's view. The experiment ends at the returned views and covers neither delivery nor
 persistence. This combines `callerReturnsKeys_extracted` and `callerJointKeyAgreement_extracted`.
-The code result is meant to follow from `Protocols.Models.PQXDHGen.pqxdh_keyAgreement_correct`
-through `callerRun_refines`, `callerRun_noFault`, `code_requirements`, `code_derive_spec` and
-`code_same_delta`. -/
+Those two theorems transfer `Protocols.Models.PQXDHGen.honest_returnsKeys` and
+`Protocols.Models.PQXDHGen.honest_joint` separately through `refines_event`, from
+`callerRun_refines`, `callerRun_noFault`, `code_requirements` and (for the joint bound)
+`code_same_delta`. The proof does not call `Protocols.Models.PQXDHGen.pqxdh_keyAgreement_correct`
+or `code_derive_spec`, which stand beside it. -/
 theorem pqxdh_keyAgreement_correct_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)

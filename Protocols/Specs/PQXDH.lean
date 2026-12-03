@@ -8,6 +8,7 @@ import Protocols.PQXDH.Correctness
 import Protocols.PQXDH.Kdf
 import Protocols.PQXDH.KeyGen
 import Protocols.PQXDH.Security
+import Protocols.PQXDH.SessionSetup
 import Protocols.PQXDH.X25519
 import Protocols.Specs.AxiomSets
 import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.DistAdvantage
@@ -31,13 +32,14 @@ placeholders apart from the admitted hops of the abstract model.
 
 The fault fixtures are in `ProtocolsTest/PQXDH/FaultFixtures.lean` and
 `ProtocolsTest/PQXDH/CallerFaultFixtures.lean`, and carry their own dependency checks. They show
-that the events of the correctness statements fail for broken entry points, and that the premises on
-the generator can hold. On a trust answer that is an error, they show that the step statements hold
-with a returned value and reject a model with another error. They also show that the conclusion of
-the derivation statement of the code's instance fails for at least one of two constant MAC
-interfaces, and that the draw requirement and the Kyber bounds with `δ = 0` of that instance fail
-for a generator that does not terminate. No fixture shows that the contract premises hold, or that
-an extracted step returns a view.
+that the events of the correctness statements fail for broken entry points, and that the premises
+on the generator can hold. On a trust answer that is an error, they show that the step statements
+hold with a returned value and reject a model with another error. They also show that the
+conclusion of the derivation statement of the code's instance fails for at least one of two
+constant MAC interfaces, that the draw requirement and the Kyber bounds with `δ = 0` of that
+instance fail for a generator that does not terminate, and that the set-up experiment can return
+`true` only if both start steps returned a session on some bundle, Kyber key pair and view of
+Alice. No fixture shows that the contract premises hold, or that an extracted step returns a view.
 -/
 
 open Protocols.PQXDH Protocols.Realization
@@ -2316,14 +2318,17 @@ info: 'Protocols.PQXDH.clamp_clamp' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.clamp_clamp
 
-/-! ## The callers' steps
+/-! ## The callers' steps and the session set-up
 
 The one-run statement on the steps of the two callers (`callerSteps_joint_ok`), the extracted code
 as an instance of the model with fallible primitives (`code_requirements`, `code_derive_spec`,
-`code_same_delta`), the lift that relates a computation of extracted code that may fault to a model
-(`refines_step`, `refines_draw`, `refines_bind`, `refines_event`), and the refinement of the model's
-steps and honest run by the code's (`aliceStep_refines` to `callerJointKeyAgreement_extracted`). The
-proofs of all the theorems listed above are complete. The headline theorem
+`code_same_delta`), the lift that relates a computation of extracted code that may fault to a
+model (`refines_step`, `refines_draw`, `refines_bind`, `refines_event`), the refinement of the
+model's steps and honest run by the code's (`aliceStep_refines` to
+`callerJointKeyAgreement_extracted`), and the session set-up that follows the handshake
+(`callerSteps_setup_eq` to `sessionSetup_returnsSessions`). `InitialStateContract` is the assumption
+on `spqr::initial_state` that `sessionSetup_returnsSessions` takes as a hypothesis. The proofs of
+all the theorems listed above are complete. The headline theorem
 `pqxdh_keyAgreement_correct_extracted` combines `callerReturnsKeys_extracted` and
 `callerJointKeyAgreement_extracted`, and its closure carries no stub marker. -/
 
@@ -2670,6 +2675,94 @@ recall Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted
       1 - δ ≤ rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c) {true}
 
 guard_axioms Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted = callerStepsAxioms
+
+recall Protocols.PQXDH.callerSteps_setup_eq
+    {Rand : Type} (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand)
+    (c : CallerInputs) (pqpkB : PQKeyPair) (σ₁ σ₂ : Slice U8) (R : Rand)
+    (a : AliceView Rand) (fresh : state.session.SessionRecord) (b : BobView)
+    (ha : aliceSteps EntryPoints.extracted rng crng c.addrA c.addrB (.Ok true)
+      (.Ok (identityKeyPairOf c.ikA)) (.Ok none) (honestBundle c pqpkB σ₁ σ₂) R = .ok (some a))
+    (hf : state.session.SessionRecord.new_fresh = .ok fresh)
+    (hb : bobSteps (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB (.Ok true)
+      (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB)
+      (honestMessage c (honestBundle c pqpkB σ₁ σ₂) a.ekA a.agreement.kyber_ciphertext)
+      fresh = .ok (some b)) :
+    session_core.start_initiator_session rng crng c.addrA c.addrB (identityKeyOf c.ikB)
+        (identityKeyPairOf c.ikA) a.ekA c.spkB.public_key pqpkB.public_key
+        (honestBundle c pqpkB σ₁ σ₂) a.r₁ =
+      ratchet.initialize_initiator_session rng crng a.params a.agreement.keys.root_key
+        a.agreement.keys.chain_key a.agreement.keys.pqr_key a.agreement.kyber_ciphertext a.r' ∧
+    session_core.start_responder_session
+        (honestMessage c (honestBundle c pqpkB σ₁ σ₂) a.ekA a.agreement.kyber_ciphertext)
+        c.addrA c.addrB (identityKeyPairOf c.ikB) c.spkB c.opkB pqpkB a.agreement.kyber_ciphertext =
+      ratchet.initialize_recipient_session b.params c.spkB b.keys.root_key b.keys.chain_key
+        b.keys.pqr_key
+
+guard_axioms Protocols.PQXDH.callerSteps_setup_eq = setupEqAxioms
+
+recall Protocols.PQXDH.callerSteps_setup_eq_all
+    {Rand : Type} :
+    (∀ (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand)
+      (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+      (ikpA : Answer IdKeyPair) (stored : Answer (Option state.session.SessionRecord))
+      (B : state.bundle.PreKeyBundle) (R : Rand) (a : AliceView Rand) (s : Rand),
+      aliceStep EntryPoints.extracted rng crng addrA addrB trusted ikpA stored B R =
+        .ok (.ok a, s) →
+      ∃ ik, ikpA = .Ok ik ∧
+        session_core.start_initiator_session rng crng addrA addrB B.identity_key ik a.ekA
+            B.ec_signed_pre_key.public_key B.kyber_pre_key.public_key B a.r₁ =
+          ratchet.initialize_initiator_session rng crng a.params a.agreement.keys.root_key
+            a.agreement.keys.chain_key a.agreement.keys.pqr_key
+            a.agreement.kyber_ciphertext a.r') ∧
+    (∀ (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+      (S : BobStores) (m : protocol.PreKeySignalMessage)
+      (record : state.session.SessionRecord) (b : BobView) (rec' : state.session.SessionRecord),
+      bobStep (EntryPoints.extracted : EntryPoints Rand) addrA addrB trusted S m record =
+        .ok (.ok (some b), rec') →
+      ∃ ik sp op kp payload,
+        S.identityKeyPair = .Ok ik ∧ S.signedPreKey m.signed_pre_key_id = .Ok sp ∧
+        m.kyber_payload = some payload ∧ S.kyberPreKey payload.pre_key_id = .Ok kp ∧
+        m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) = .ok op ∧
+        session_core.start_responder_session m addrA addrB ik sp op kp payload.ciphertext =
+          ratchet.initialize_recipient_session b.params sp b.keys.root_key b.keys.chain_key
+            b.keys.pqr_key)
+
+guard_axioms Protocols.PQXDH.callerSteps_setup_eq_all = setupEqAxioms
+
+recall Protocols.PQXDH.InitialStateContract : Prop :=
+  ∀ p : spqr.Params, p.version = .V1 → p.auth_key.length + 32 ≤ Usize.max →
+    ∃ v : alloc.vec.Vec U8, spqr.initial_state p = .ok (.Ok v)
+
+guard_axioms Protocols.PQXDH.InitialStateContract = initialStateContractAxioms
+
+recall Protocols.PQXDH.createChain_returns (hA : AgreementDerived) (H : crypto.HmacSha256)
+    (hH : crypto.HkdfSha256RfcContract H)
+    (root : ratchet.keys.RootKey) (x y : ECKeyPair)
+    (hx : ECKeyPairValid x) (hy : ECKeyPairValid y) :
+    ∃ rk ck, ratchet.keys.RootKey.create_chain root y.public_key x.private_key =
+      .ok (.Ok (rk, ck))
+
+guard_axioms Protocols.PQXDH.createChain_returns = createChainAxioms
+
+recall Protocols.PQXDH.sessionSetup_returnsSessions
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256RfcContract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b)
+    (hInit : InitialStateContract) :
+    rustRuntime.evalDist (sessionSetupExp P EntryPoints.extracted c) {true} = 1
+
+guard_axioms Protocols.PQXDH.sessionSetup_returnsSessions = sessionSetupAxioms
 
 end CallerSteps
 

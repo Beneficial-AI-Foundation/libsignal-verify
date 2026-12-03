@@ -4,8 +4,9 @@ The PQXDH statements of the Full realization rest on contracts: named hypotheses
 the extraction, or about extracted functions whose bodies call opaque leaves. `Protocols/LEDGER.md`
 lists them. This file reviews the contracts that stay assumptions: what each one states, which Rust
 code it stands for, why we believe it, what breaks if it is false, and what would discharge it. It
-also reviews `GenerateTotal`, which is now proved from two of them (section 8), and
-`HkdfSha256Contract`, which is now proved from `HkdfSha256RfcContract` (section 1).
+also reviews `GenerateTotal`, which is now proved from two of them (section 8),
+`HkdfSha256Contract`, which is now proved from `HkdfSha256RfcContract` (section 1), and
+`InitialStateContract`, a proposed assumption on `spqr::initial_state` (section 12).
 
 ## Scope and conventions
 
@@ -16,14 +17,17 @@ The file covers:
   `HkdfSha256Contract` in the same file, which is proved from it;
 - `KyberBridge` in `Protocols/PQXDH/SecurityDefs.lean`, and `KyberDeltaCorrect` and
   `KyberDeltaCorrectAfterGenerate` in `Protocols/PQXDH/Kem.lean`;
+- `InitialStateContract` in `Protocols/PQXDH/SessionSetup.lean`, the assumption on
+  `spqr::initial_state` that the session set-up statement takes as a hypothesis;
 - the opaque declarations of the extraction that the PQXDH statements of the Full realization reach.
   These are the axioms of the extraction among those that the `#guard_msgs` checks of
   `rust/Libsignal/Specs/Protocol/Pqxdh.lean`, `rust/Libsignal/Specs/Protocol/Kem.lean` and the
   Full-realization sections of `Protocols/Specs/PQXDH.lean` print. The checks also
   print `propext`, `Classical.choice` and `Quot.sound`, and five checks in `Protocols/Specs/PQXDH.lean`
   print `sorryAx`. None of these comes from the extraction (section 9). The `guard_axioms` checks of
-  the section on the callers' steps in `Protocols/Specs/PQXDH.lean` name more leaves of the
-  extraction in their sets, such as the `prost` message functions.
+  the section on the callers' steps and the session set-up in `Protocols/Specs/PQXDH.lean` name more
+  leaves of the extraction in their sets, such as the `prost` message functions. This file reviews
+  only `spqr.initial_state` among them (section 12).
 
 The fault-or-value form of a contract says only what a call returns when it returns: each `*Partial`
 definition in `Protocols/PQXDH/Contracts.lean` assumes that the call equals `.ok r` and constrains `r`,
@@ -109,6 +113,7 @@ numbers in that patched copy. This file cites the committed tree unless it says 
 | `GenerateTotal` | `KeyPair::generate` of libsignal-core (`rust/core/src/curve.rs`), extracted with its body, which calls items of curve25519-dalek and x25519-dalek that have no body | proved from `ClampIntegerContract` and `X25519SecretContract` (`generateTotal_of_contracts`); `RngTotal` is a premise inside `GenerateTotal` |
 | `ClampIntegerContract` | `clamp_integer` of `curve25519-dalek` 5.0.0 | the fork's `clamp_integer_spec`, with clamp idempotence on numbers and the link from our constant to the fork's function |
 | `X25519SecretContract` | `StaticSecret`, `PublicKey::from(&StaticSecret)` and `PublicKey::as_bytes` of `x25519-dalek` 3.0.0 | an extraction or a verification of `x25519-dalek` |
+| `InitialStateContract` (proposed assumption) | `spqr::initial_state` of SPQR 1.6.0, which both session set-up calls reach with version `V1`: it returns, with an inner `Ok`, for a parameter record of version `V1` whose authentication key has at most `Usize.max − 32` bytes | SPQR-verify's theorem `initial_state_spec_v1` (#102), with the source, types and toolchain of the extraction matched to it, and the protobuf, HKDF and HMAC assumptions of that theorem |
 
 ## 1. `HkdfSha256RfcContract` and `HkdfSha256Contract`
 
@@ -755,12 +760,17 @@ it: they draw the ephemeral key from `P.ecKeygen` (`coreHonestRun` in
 
 ## 9. Opaque declarations reached by the PQXDH statements
 
-The declarations below are all the axioms of the extraction that the frozen closures of
-`pqxdh_initiate`, `pqxdh_accept` and the Full statements contain. A closure is frozen when a
-`#guard_msgs` check on its `#print axioms` output, or a `guard_axioms` check against a named set of
-`Protocols/Specs/AxiomSets.lean`, fixes it, so that `lake build` fails when it changes. The checks
-are those of the three spec summaries named under "Scope and conventions". No other axiom of the
-extraction is reached. Besides these declarations, the closures contain `propext`,
+The declarations below are all the axioms of the extraction that the frozen closures of the core
+entry points (`pqxdh_initiate` and `pqxdh_accept`) and the original Full statements contain. A
+closure is frozen when a `#guard_msgs` check on its `#print axioms` output, or a `guard_axioms`
+check against a named set of `Protocols/Specs/AxiomSets.lean`, fixes it, so that `lake build` fails
+when it changes. For the core entry points and the original Full statements, the checks are those of
+the three spec summaries named under "Scope and conventions". No other axiom of the extraction is
+reached in those closures. The closures of the callers' steps and the session set-up reach more
+extraction leaves, such as `prost.message.Message.decode.external` (under `bobStep_ok`) and
+`spqr.initial_state` (section 12). The named sets in `Protocols/Specs/AxiomSets.lean` (including
+`aliceStepAxioms`, `bobStepAxioms`, `callerStepsAxioms`, `setupEqAxioms` and `sessionSetupAxioms`)
+list those closures in full. Besides these declarations, those closures contain `propext`,
 `Classical.choice` and `Quot.sound`. Among the Full realization statements, five closures in
 `Protocols/Specs/PQXDH.lean` also contain `sorryAx`: those of `uakeInitiator_secure_dh`,
 `uakeInitiator_secure_pq`, their two `_total` corollaries and `fullExp_noLostMass`. This `sorryAx`
@@ -783,9 +793,9 @@ not from the extraction.
 | `kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length`, `kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length` | none needed, see below |
 | `core.num.niche_types.NonZeroU8Inner`, `core.num.nonzero.NonZero` | none needed, see below |
 
-Thirteen of the opaque functions in these closures and in the closures of the callers' steps are
-libsignal's own code without a Lean body, not functions of outside libraries (`extraction-notes.md`,
-"Own code without a body"). The honest run calls seven of them, and the
+Thirteen of the opaque functions in these closures and in the closures of the callers' steps and
+session set-up are libsignal's own code without a Lean body, not functions of outside libraries
+(`extraction-notes.md`, "Own code without a body"). The honest run calls seven of them, and the
 contracts in this file constrain each one: the helper `crypto::hkdf_sha256` that a translation
 patch adds (one call to the `hkdf` crate), `PrivateKey::calculate_agreement`,
 `PublicKey::is_torsion_free`, `PrivateKey::calculate_signature` and
@@ -838,17 +848,17 @@ and no hypothesis speaks of them: the two `KeyKind::key_length` functions of `ke
   `GenerateTotal` uses; sections 10 and 11 review them and cite the lines of their source.
 - The two `key_length` declarations enter the closures only as the field of the `KeyKind` instances
   (`rust/Libsignal/Translated/Protocol/Funs.lean`). On the paths of `pqxdh_initiate`,
-  `pqxdh_accept`, the Full realization statements and the callers' steps, the instance goes to
-  `KeyMaterial`'s `deref` and, in the callers' steps, to `Key`'s `clone`. Both ignore it. Only
-  `kem.Key.deserialize` calls `key_length`. None of these statements calls `kem.Key.deserialize` or
-  `key_length`, because Kyber keys enter them as values and are not parsed from bytes. By contrast,
-  libsignal's parsing of a Kyber key from bytes (`Key::deserialize` in
-  `rust/protocol/src/kem.rs:319-331`) does call `key_length`, as when `process_prekey_impl` loads a
-  stored Kyber prekey (`rust/protocol/src/session.rs:139-143`).
+  `pqxdh_accept`, the Full realization statements, the callers' steps and the session set-up, the
+  instance goes to `KeyMaterial`'s `deref` and, in the callers' steps and set-up, to `Key`'s
+  `clone`. Both ignore it. Only `kem.Key.deserialize` calls `key_length`. None of these statements
+  calls `kem.Key.deserialize` or `key_length`, because Kyber keys enter them as values and are not
+  parsed from bytes. By contrast, libsignal's parsing of a Kyber key from bytes (`Key::deserialize`
+  in `rust/protocol/src/kem.rs:319-331`) does call `key_length`, as when `process_prekey_impl`
+  loads a stored Kyber prekey (`rust/protocol/src/session.rs:139-143`).
 - The four `SessionStructure` methods (`clear`, `encode_raw`, `encoded_len` and `merge_field` on
   `proto.storage.SessionStructure.Insts.ProstMessageMessage`) and the generic `prost` message
   functions beside them (`prost.message.Message.decode.external`, `encode.external` and
-  `encode_to_vec.external`) enter the closures of the callers' steps through
+  `encode_to_vec.external`) enter the closures of the callers' steps and session set-up through
   `reuse_matching_session`. Through `SessionRecord::promote_matching_session`, its helpers pass the
   `SessionStructure` instance to `decode.default` and `encode_to_vec.default`
   (`rust/Libsignal/Translated/Protocol/Funs.lean:577-602`, `:7084-7087`, `:7181-7185`,
@@ -962,3 +972,63 @@ not discharge this contract.
 **Fault-or-value form.** None of its own. The first clause also gives the fault-or-value form of the
 round trip: if `StaticSecret::from` on `x` returns `s`, then `to_bytes` on `s`, when it returns,
 returns `x`.
+
+## 12. `InitialStateContract`
+
+**Statement.** `InitialStateContract` in `Protocols/PQXDH/SessionSetup.lean`. For every `spqr.Params`
+record `p` with `p.version = .V1` and `p.auth_key.length + 32 ≤ Usize.max`, the call
+`spqr.initial_state p` returns, and its result is `.Ok v` for some byte vector `v`. An outer return
+with an inner `Err` does not satisfy it. It is a proposed assumption: a proposition that
+`sessionSetup_returnsSessions` takes as its hypothesis `hInit`. No axiom states it.
+
+**Stands for.** `spqr::initial_state` of SPQR 1.6.0 (`src/lib.rs`, line 211), which the extraction
+declares without a body (`rust/Libsignal/Translated/Protocol/FunsExternal.lean`). libsignal calls it
+once in each session set-up:
+
+- `initialize_initiator_session` (`rust/protocol/src/ratchet.rs:83-96`), with direction `A2B`;
+- `initialize_recipient_session` (`ratchet.rs:146-159`), with direction `B2A`.
+
+Both calls pass `version: Version::V1`, `min_version: Version::V1`, the PQR key of the handshake,
+which has 32 bytes, as `auth_key`, and `chain_params: spqr_chain_params(self_session)`. Both turn an
+error into `SignalProtocolError::InvalidArgument`, with a message that `format!` builds. In the
+extraction `spqr_chain_params` has a body, and so has the `Default` instance of `ChainParams` that it
+calls, so neither adds an assumption.
+
+**Checked here.**
+
+- Both call sites pass `V1` as `version` and as `min_version`, and a 32-byte array as the key. The
+  two hypotheses of the contract hold for them: the key length is 32, and `32 + 32 ≤ Usize.max`. The
+  directions are opposite, and the chain parameters come from `spqr_chain_params`.
+- An error of the call reaches `map_err`, which builds its message with `format!` through the
+  `Display` formatter of `spqr::Error`. The extraction declares that formatter without a body
+  (`spqr.Error.Insts.CoreFmtDisplay.fmt`). So a returned error is not a case that a proof of the
+  set-up can follow, and the contract asks for an inner `Ok`.
+
+**From the source.** SPQR-verify is a separate project that extracts SPQR and proves specifications
+of some of its functions. A clone of it has the theorems `initial_state_spec_v0` and
+`initial_state_spec_v1`. The first gives an empty vector at version `V0`. The second has the two
+hypotheses of the contract, version `V1` and the bound on the key length, and concludes that the call
+returns an `Ok`. It also describes the decoding of the bytes and the well-formedness of the decoded
+state. We did not check these theorems or their proofs.
+
+**Gaps.**
+
+- The contract says only that the call returns `Ok v`. It does not say what `v` is. The extraction
+  contains `spqr.Params` but not SPQR's protobuf state type or its decoding relation, so no statement
+  here says anything about the state that `v` encodes. A return of arbitrary bytes satisfies the
+  contract.
+- The upstream theorem rests on assumptions about protobuf, HKDF and HMAC. A discharge has to match
+  them.
+- Nothing in Lean links the definitions of SPQR-verify to this extraction.
+
+**If false.** A fault or an inner `Err` on either call means that `start_initiator_session` or
+`start_responder_session` returns no session on that input, and in production the error becomes
+`InvalidArgument`. Then the progress argument of `sessionSetup_returnsSessions` fails, and the
+statement says nothing about production. The statements of the handshake do not use the contract,
+because they stop before the set-up.
+
+**Discharge.** SPQR-verify's `initial_state_spec_v1` (#102). It needs matching source, types and
+toolchain between the extraction and SPQR-verify, and the assumptions of the upstream theorem on
+protobuf, HKDF and HMAC. This file copies no SPQR text.
+
+**Fault-or-value form.** None.
