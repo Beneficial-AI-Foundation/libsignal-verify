@@ -16,11 +16,14 @@ The file covers:
   `HkdfSha256Contract` in the same file, which is proved from it;
 - `KyberBridge` in `Protocols/PQXDH/SecurityDefs.lean`, and `KyberDeltaCorrect` and
   `KyberDeltaCorrectAfterGenerate` in `Protocols/PQXDH/Kem.lean`;
-- the opaque declarations of the extraction that the PQXDH statements reach. These are the axioms of
-  the extraction among those that the `#guard_msgs` checks of `rust/Libsignal/Specs/Protocol/Pqxdh.lean`,
-  `rust/Libsignal/Specs/Protocol/Kem.lean` and `Protocols/Specs/PQXDH.lean` print. The checks also
+- the opaque declarations of the extraction that the PQXDH statements of the Full realization reach.
+  These are the axioms of the extraction among those that the `#guard_msgs` checks of
+  `rust/Libsignal/Specs/Protocol/Pqxdh.lean`, `rust/Libsignal/Specs/Protocol/Kem.lean` and the
+  Full-realization sections of `Protocols/Specs/PQXDH.lean` print. The checks also
   print `propext`, `Classical.choice` and `Quot.sound`, and five checks in `Protocols/Specs/PQXDH.lean`
-  print `sorryAx`. None of these comes from the extraction (section 9).
+  print `sorryAx`. None of these comes from the extraction (section 9). The `guard_axioms` checks of
+  the section on the callers' steps in `Protocols/Specs/PQXDH.lean` name more leaves of the
+  extraction in their sets, such as the `prost` message functions.
 
 The fault-or-value form of a contract says only what a call returns when it returns: each `*Partial`
 definition in `Protocols/PQXDH/Contracts.lean` assumes that the call equals `.ok r` and constrains `r`,
@@ -75,8 +78,8 @@ numbers in that patched copy. This file cites the committed tree unless it says 
    no such proof is done. The contract does not need the draws to be production's (#75), nor
    termination on every key (section 4): only the failure mass on the ideal draws counts.
    `KyberDeltaCorrectAfterGenerate` bounds the same mass with encapsulation on the state that Core's
-   `generate` returns. No premise describes the law of that state, and this contract cannot be derived
-   in Lean from `KyberDeltaCorrect`. See section 6.
+   `generate` returns. No premise describes the distribution of that state, and this contract cannot
+   be derived in Lean from `KyberDeltaCorrect`. See section 6.
 4. **The HKDF contracts describe a patched helper.** `crypto::hkdf_sha256` exists only in the patched
    copy. Its link to production is the translation patches that add it and route its callers through
    it, which we checked. See section 1.
@@ -87,9 +90,9 @@ numbers in that patched copy. This file cites the committed tree unless it says 
    the outside items that its body calls (section 9). These statements take neither `GenerateTotal`
    nor a fault-or-value form of it, because `PartialContracts` has none. They count the faults of
    `generate` in `Pr[⊥]`, but no premise says what a returning call gives: a pair with a derived
-   public half, or a key whose law relates to `P.ecKeygen`. `Protocols/LEDGER.md` records this under
-   "Security placeholders". `ToOwnedTotal` has no fault-or-value form either, but its string goes only
-   into an error value (section 2). See section 8.
+   public half, or a key whose distribution relates to `P.ecKeygen`. `Protocols/LEDGER.md` records
+   this under "Security placeholders". `ToOwnedTotal` has no fault-or-value form either, but its
+   string goes only into an error value (section 2). See section 8.
 
 ## Summary
 
@@ -99,10 +102,10 @@ numbers in that patched copy. This file cites the committed tree unless it says 
 | `HkdfSha256Contract` | the same helper with no salt and 96 bytes of output, on the same input lengths | proved from `HkdfSha256RfcContract` (`hkdfSha256Contract_of_rfc`) |
 | `ToOwnedTotal` | `<str as ToOwned>::to_owned` | a model of `String` construction in the Aeneas standard library |
 | `RngTotal` | the caller's generator; production passes `UnwrapErr<OsRng>` | the caller's choice of generator; #84 for how the drawn states relate to it; an OS entropy failure stays outside any proof |
-| `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | `kyber1024::Parameters`, libcrux `kyber1024` | a model of libcrux; for termination, a bound in libcrux, an assumption on SHAKE128, or the permutation argument of section 4 once all its steps are checked |
-| `KyberBridge` | libcrux Kyber-1024 as the abstract KEM of the PQ statement | a model of libcrux, with #84 for the coins |
-| `KyberDeltaCorrect`, `KyberDeltaCorrectAfterGenerate` | the decryption-failure probability of Kyber-1024, with encapsulation on a state from `P.coins` or on the state that `generate` returns | a proof that the failure mass on the ideal draws is at most δ, from the published analysis and a model of libcrux; for the second, also a description of the state that `generate` returns |
-| `AgreementDerived`, `AgreementTotal`, `TorsionFreeTotal`, `DerivedCanonical`, `SignTotal`, `SignVerify`, `VerifyTotal` | X25519 and XEdDSA in `rust/core/src/curve.rs` | #76, from the curve25519-dalek specifications |
+| `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | `kyber1024::Parameters`, libcrux `kyber1024` | Lean bodies for libsignal's `encapsulate` and `decapsulate` first, then a model of libcrux; for termination, a bound in libcrux, an assumption on SHAKE128, or the permutation argument of section 4 once all its steps are checked |
+| `KyberBridge` | libcrux Kyber-1024 as the abstract KEM of the PQ statement | Lean bodies for libsignal's `encapsulate` and `decapsulate` first, then a model of libcrux, with #84 for the coins |
+| `KyberDeltaCorrect`, `KyberDeltaCorrectAfterGenerate` | the decryption-failure probability of Kyber-1024, with encapsulation on a state from `P.coins` or on the state that `generate` returns | Lean bodies for libsignal's `encapsulate` and `decapsulate` first, then a proof that the failure mass on the ideal draws is at most δ, from the published analysis and a model of libcrux; for the second, also a description of the state that `generate` returns |
+| `AgreementDerived`, `AgreementTotal`, `TorsionFreeTotal`, `DerivedCanonical`, `SignTotal`, `SignVerify`, `VerifyTotal` | X25519 and XEdDSA in `rust/core/src/curve.rs` | Lean bodies for libsignal's `calculate_agreement`, `is_torsion_free`, `calculate_signature` and `verify_signature_for_multipart_message` first, then #76 from the curve25519-dalek specifications |
 | `GenerateTotal` | `KeyPair::generate` of libsignal-core (`rust/core/src/curve.rs`), extracted with its body, which calls items of curve25519-dalek and x25519-dalek that have no body | proved from `ClampIntegerContract` and `X25519SecretContract` (`generateTotal_of_contracts`); `RngTotal` is a premise inside `GenerateTotal` |
 | `ClampIntegerContract` | `clamp_integer` of `curve25519-dalek` 5.0.0 | the fork's `clamp_integer_spec`, with clamp idempotence on numbers and the link from our constant to the fork's function |
 | `X25519SecretContract` | `StaticSecret`, `PublicKey::from(&StaticSecret)` and `PublicKey::as_bytes` of `x25519-dalek` 3.0.0 | an extraction or a verification of `x25519-dalek` |
@@ -278,7 +281,7 @@ with inputs in the domain, `HkdfSha256Contract` fails too.
 fails for HMAC-SHA256, this hypothesis fails for that `H`. The two theorems then say nothing about
 production: neither that the derivation returns, nor that the root key, the chain key and the pqr key
 are bytes 0 to 32, 32 to 64 and 64 to 96 of the HKDF output. The same hypothesis fails in
-`deriveKeysTotal` and in every Full statement that takes the contract: `coreCompletion_extracted`,
+`deriveKeysTotal` and in every Full statement that takes the contract: `coreReturnsKeys_extracted`,
 `jointKeyAgreement_extracted`, both `wrapperAgreement_*`, `fullExp_noLostMass` and the two `_total`
 corollaries. The security statements take the fault-or-value form `HkdfSha256Partial` through
 `PartialContracts`. If the helper returns anything else (an error, another length or other bytes),
@@ -368,11 +371,12 @@ outside any proof. The extraction declares the methods of `UnwrapErr` as axioms
 statements hold for every generator that satisfies `RngTotal`.
 
 **If false.** Signing, Kyber encapsulation and Core's `generate` could fault, because `SignTotal`,
-`KyberEncapsBackend` and `GenerateTotal` take `RngTotal` as a premise. The completion and agreement
-statements and `fullExp_noLostMass` depend on it. The two fault-counting security statements,
-`uakeInitiator_secure_dh` and `uakeInitiator_secure_pq`, do not take it: they count faults in `Pr[⊥]`.
-The two `_total` corollaries take `RngTotal` for both views of the generator, on a domain that
-contains the states from `P.coins` (`Protocols/PQXDH/Security.lean`), so they depend on it.
+`KyberEncapsBackend` and `GenerateTotal` take `RngTotal` as a premise. The statements that both
+return keys, the agreement statements and `fullExp_noLostMass` depend on it. The two fault-counting
+security statements, `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq`, do not take it: they
+count faults in `Pr[⊥]`. The two `_total` corollaries take `RngTotal` for both views of the
+generator, on a domain that contains the states from `P.coins` (`Protocols/PQXDH/Security.lean`), so
+they depend on it.
 
 **Discharge.** The draws from `P.coins` stay a modelling choice for the correctness statements. How
 they relate to a caller's generator across sessions belongs to the Full-side security experiment
@@ -461,13 +465,15 @@ the first three steps below in `libcrux-sha3` 0.0.10 and in the portable backend
 
 The argument gives no useful time bound, because `p` can be as large as 2^1600.
 
-**If false.** Alice's encapsulation or Bob's decapsulation could fault on honest runs. All completion
-and agreement statements and `fullExp_noLostMass` depend on these contracts. The security statements
-use the fault-or-value form `KyberPartial`, which claims no termination.
+**If false.** Alice's encapsulation or Bob's decapsulation could fault on honest runs. All
+statements that both return keys, all agreement statements and `fullExp_noLostMass` depend on these
+contracts. The security statements use the fault-or-value form `KyberPartial`, which claims no
+termination.
 
-**Discharge.** A model of libcrux's Kyber-1024. Termination needs a bound on the sampling loop in
-libcrux, an explicit assumption on SHAKE128, or the route above once all its steps are checked for
-every backend.
+**Discharge.** Lean bodies for libsignal's `encapsulate` and `decapsulate` of
+`kem::kyber1024::Parameters` first, together with a model of libcrux's Kyber-1024. Termination
+needs a bound on the sampling loop in libcrux, an explicit assumption on SHAKE128, or the route
+above once all its steps are checked for every backend.
 
 **Fault-or-value form.** `KyberPartial`. Its decapsulation part and its bad-length part follow from
 `KyberDecaps` and `KyberEncapsBadLength`. Its 1568-byte encapsulation part says, for every generator,
@@ -513,19 +519,22 @@ assumption only if these bytes are uniform when the state comes from `P.coins`. 
 security experiment (#84) is where this question belongs. Two more
 differences separate the Lean premise from the usual computational assumption. The premise `hkem` of
 `uakeInitiator_secure_pq` bounds the advantage of every `K.IND_CCA_Adversary`, with no resource bound
-(#41; see the limits in the module docstring of `Protocols/PQXDH/Security.lean`). And `K`'s key
-generation is the law of `P.pqKeygen`, so the premise is about Kyber's own key generation only if
-`P.pqKeygen` draws keys as Kyber does. #75 lists `P.pqKeygen` among the ideal draws that nothing
-relates yet, but none of its proposed steps relates it to Kyber's key generation. Last, the bridge's
-clause on the extracted encapsulation holds on every state, but `K`'s encapsulation draws its state
-from `P.coins`. In the wrapper, Alice encapsulates on the state that Core's `generate` returns from a
-state drawn from `P.coins`, and no premise relates the law of that state to `P.coins` (section 8).
+(#41; see the limits in the module docstring of `Protocols/PQXDH/Security.lean`). And the key
+generation of `K` has the distribution of `P.pqKeygen`, so the premise is about Kyber's own key
+generation only if `P.pqKeygen` draws keys as Kyber does. #75 lists `P.pqKeygen` among the ideal
+draws that nothing relates yet, but none of its proposed steps relates it to Kyber's key generation.
+Last, the bridge's clause on the extracted encapsulation holds on every state, but `K`'s
+encapsulation draws its state from `P.coins`. In the wrapper, Alice encapsulates on the state that
+Core's `generate` returns from a state drawn from `P.coins`, and no premise relates the distribution
+of that state to `P.coins` (section 8).
 
 **If false.** `uakeInitiator_secure_pq` and `uakeInitiator_secure_pq_total` take `KyberBridge P K` as a
 hypothesis, next to the IND-CCA premise on `K`. If the bridge fails for a `K`, the statements say
 nothing for that `K`, so its IND-CCA premise gives no bound on the extracted Kyber.
 
-**Discharge.** A model of libcrux's Kyber-1024, with #84 for the coins.
+**Discharge.** Lean bodies for libsignal's `encapsulate` and `decapsulate` of
+`kem::kyber1024::Parameters` first, together with a model of libcrux's Kyber-1024, with #84 for
+the coins.
 
 ## 6. `KyberDeltaCorrect` and `KyberDeltaCorrectAfterGenerate`
 
@@ -558,8 +567,8 @@ generator has drawn her ephemeral key.
   (`Protocols/PQXDH/Scheme.lean`) runs the initiator's entry point on the state that `generate`
   returns, which is the state that `kyberKemAfterGenerate` uses.
 - Neither contract can be derived in Lean from the other. Both bound an average over the
-  encapsulation state, and the two states can have different laws. `GenerateTotal` says only that the
-  returned state is in `Dom` (section 8). No Lean lemma relates the two contracts.
+  encapsulation state, and the two states can have different distributions. `GenerateTotal` says
+  only that the returned state is in `Dom` (section 8). No Lean lemma relates the two contracts.
 
 **Why believed.** In this paragraph, three facts about libcrux's `kyber1024` are checked here: its
 round-3 label (`src/lib.rs:104-114`), rank 4, and compression 11 and 5. The failure analysis is cited
@@ -593,23 +602,27 @@ question for libcrux (#72 puts it out of scope).
   necessary for it.
 - A published δ reaches `KyberDeltaCorrectAfterGenerate` only with a proof that the failure mass is at
   most δ when encapsulation runs on the state that `generate` returns from a state drawn from
-  `P.coins`. `KyberDeltaCorrect P δ` does not give this, and no premise describes the law of that
-  state (section 8).
+  `P.coins`. `KyberDeltaCorrect P δ` does not give this, and no premise describes the distribution
+  of that state (section 8).
 
 **If false.** `jointKeyAgreement_extracted` takes `KyberDeltaCorrect P δ` as a hypothesis, and both
 `wrapperAgreement_*` take `KyberDeltaCorrectAfterGenerate P δ`. They conclude that the two parties
 agree with probability at least `1 − δ`. If the correctness error of the KEM in the hypothesis is
 above the chosen `δ`, the hypothesis fails, and the statement gives no agreement bound for that `δ`.
 
-**Discharge.** For `KyberDeltaCorrect`, a proof that the failure mass on the ideal draws is at most δ,
-from the published analysis and a model of libcrux. #75 has no step yet for `P.pqKeygen`. For
-`KyberDeltaCorrectAfterGenerate`, the same proof for encapsulation on the state that `generate`
-returns, which needs more about that state than `GenerateTotal` says.
+**Discharge.** Both bounds need Lean bodies for libsignal's `encapsulate` and `decapsulate` of
+`kem::kyber1024::Parameters` first. For `KyberDeltaCorrect`, a proof that the failure mass on the
+ideal draws is at most δ, from the published analysis and a model of libcrux. #75 has no step yet
+for `P.pqKeygen`. For `KyberDeltaCorrectAfterGenerate`, the same proof for encapsulation on the
+state that `generate` returns, which needs more about that state than `GenerateTotal` says.
 
 ## 7. Curve25519 and XEdDSA contracts
 
 All seven are in `Protocols/PQXDH/Contracts.lean`. #76 plans to discharge them from the
-curve25519-dalek specifications. This review stands until then.
+curve25519-dalek specifications. A discharge needs Lean bodies for four opaque curve functions of
+libsignal first (`PrivateKey::calculate_agreement`, `PublicKey::is_torsion_free`,
+`PrivateKey::calculate_signature` and `PublicKey::verify_signature_for_multipart_message`). This
+review stands until then.
 
 **Stands for.** `PrivateKey::public_key`, `calculate_agreement` and `calculate_signature` and
 `PublicKey::is_torsion_free`, `is_canonical` and `verify_signature_for_multipart_message` in
@@ -654,10 +667,11 @@ panics.
 **Gaps.** `VerifyTotal` states only that verification returns a Boolean. It does not say which
 signatures or keys give `false`.
 
-**If false.** The completion and agreement statements and `fullExp_noLostMass` take `CoreContracts`
-and, for the wrapper, `SignatureContracts`. The security statements take the fault-or-value forms.
-Both `wrapperAgreement_*`, `fullExp_noLostMass` and the two `_total` corollaries also take
-`GenerateTotal` (section 8), and `coreCompletion_extracted` and `jointKeyAgreement_extracted` do not.
+**If false.** The statements that both return keys, the agreement statements and
+`fullExp_noLostMass` take `CoreContracts` and, for the wrapper, `SignatureContracts`. The security
+statements take the fault-or-value forms. Both `wrapperAgreement_*`, `fullExp_noLostMass` and the
+two `_total` corollaries also take `GenerateTotal` (section 8), and `coreReturnsKeys_extracted` and
+`jointKeyAgreement_extracted` do not.
 
 **Fault-or-value forms.** `AgreementPartial` and `DerivedCanonicalPartial` follow from the total forms.
 The second part of `SignaturePartial` follows from `SignVerify`. The first part says, for every
@@ -672,7 +686,7 @@ that satisfy `RngTotal`, so this part is a separate claim. It holds for the Rust
 `Dom`, Core's `curve.KeyPair.generate` terminates without a panic. It returns a key pair that satisfies
 `ECKeyPairValid` and a state in `Dom`. `ECKeyPairValid` (`Protocols/PQXDH/Defs.lean`) says that
 `PrivateKey::public_key` on the private half returns `Ok` of the public half. The contract says
-nothing about the law of the pair or of the returned state.
+nothing about the distribution of the pair or of the returned state.
 
 **Stands for.** `KeyPair::generate` of libsignal-core (`rust/core/src/curve.rs:327-341`). This is a
 function of libsignal-core itself, not of an outside library. The Core extraction gives it and the
@@ -718,10 +732,10 @@ part of `RngTotal` that keeps the length of the buffer.
 - No fault-or-value form. `PartialContracts` does not include `GenerateTotal`.
   `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` run `curve.KeyPair.generate`, and these
   statements take no premise on it (finding 6).
-- `ECKeyPairValid` is the only property of the pair. No premise describes the law of Alice's ephemeral
-  key, which comes from `generate` and not from `P.ecKeygen`, or the law of the state that `generate`
-  returns from a state drawn from `P.coins`. `Protocols/LEDGER.md` records this under "Security
-  placeholders". Sections 5 and 6 meet the same gap for the state.
+- `ECKeyPairValid` is the only property of the pair. No premise describes the distribution of
+  Alice's ephemeral key, which comes from `generate` and not from `P.ecKeygen`, or the distribution
+  of the state that `generate` returns from a state drawn from `P.coins`. `Protocols/LEDGER.md`
+  records this under "Security placeholders". Sections 5 and 6 meet the same gap for the state.
 - The statements that use the contract still take it as the hypothesis `hG`. They do not take the two
   contracts in its place.
 
@@ -729,9 +743,9 @@ part of `RngTotal` that keeps the length of the buffer.
 is false. Alice's ephemeral draw could fault on honest runs, or give a pair whose public half is
 not the one derived from its private half. `fullExp_noLostMass`, the two `_total` corollaries and both
 `wrapperAgreement_*` take `GenerateTotal` as the hypothesis `hG`. If it fails, these statements say
-nothing about production. `coreCompletion_extracted` and `jointKeyAgreement_extracted` do not take it:
-they draw the ephemeral key from `P.ecKeygen` (`coreHonestRun` in `Protocols/PQXDH/Correctness.lean`),
-and they do not run `generate`.
+nothing about production. `coreReturnsKeys_extracted` and `jointKeyAgreement_extracted` do not take
+it: they draw the ephemeral key from `P.ecKeygen` (`coreHonestRun` in
+`Protocols/PQXDH/Correctness.lean`), and they do not run `generate`.
 
 **Discharge.** Proved: `generateTotal_of_contracts` derives `GenerateTotal` from
 `ClampIntegerContract` and `X25519SecretContract`. What remains is to discharge these two contracts
@@ -743,13 +757,15 @@ and they do not run `generate`.
 
 The declarations below are all the axioms of the extraction that the frozen closures of
 `pqxdh_initiate`, `pqxdh_accept` and the Full statements contain. A closure is frozen when a
-`#guard_msgs` check on its `#print axioms` output fixes it, so that `lake build` fails when it
-changes. The checks are those of the three spec summaries named under "Scope and conventions". No other
-axiom of the extraction is reached. Besides these declarations, the closures contain `propext`,
-`Classical.choice` and `Quot.sound`. Five closures in `Protocols/Specs/PQXDH.lean` also contain
-`sorryAx`: those of `uakeInitiator_secure_dh`, `uakeInitiator_secure_pq`, their two `_total`
-corollaries and `fullExp_noLostMass`. This `sorryAx` comes from the admitted statements that
-`Protocols/LEDGER.md` lists under "Security placeholders", not from the extraction.
+`#guard_msgs` check on its `#print axioms` output, or a `guard_axioms` check against a named set of
+`Protocols/Specs/AxiomSets.lean`, fixes it, so that `lake build` fails when it changes. The checks
+are those of the three spec summaries named under "Scope and conventions". No other axiom of the
+extraction is reached. Besides these declarations, the closures contain `propext`,
+`Classical.choice` and `Quot.sound`. Among the Full realization statements, five closures in
+`Protocols/Specs/PQXDH.lean` also contain `sorryAx`: those of `uakeInitiator_secure_dh`,
+`uakeInitiator_secure_pq`, their two `_total` corollaries and `fullExp_noLostMass`. This `sorryAx`
+comes from the admitted statements that `Protocols/LEDGER.md` lists under "Security placeholders",
+not from the extraction.
 
 | Declaration | Covered by |
 | --- | --- |
@@ -766,6 +782,21 @@ corollaries and `fullExp_noLostMass`. This `sorryAx` comes from the admitted sta
 | `x25519_dalek.x25519.StaticSecret.to_bytes` | `X25519SecretContract` (section 11); the body of `generate` calls it, see below |
 | `kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length`, `kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length` | none needed, see below |
 | `core.num.niche_types.NonZeroU8Inner`, `core.num.nonzero.NonZero` | none needed, see below |
+
+Thirteen of the opaque functions in these closures and in the closures of the callers' steps are
+libsignal's own code without a Lean body, not functions of outside libraries (`extraction-notes.md`,
+"Own code without a body"). The honest run calls seven of them, and the
+contracts in this file constrain each one: the helper `crypto::hkdf_sha256` that a translation
+patch adds (one call to the `hkdf` crate), `PrivateKey::calculate_agreement`,
+`PublicKey::is_torsion_free`, `PrivateKey::calculate_signature` and
+`PublicKey::verify_signature_for_multipart_message` of libsignal-core, and `encapsulate` and
+`decapsulate` of `kem::kyber1024::Parameters`. In particular, `PrivateKey::calculate_signature` and
+`PublicKey::verify_signature_for_multipart_message` call libsignal's own XEdDSA algorithm in
+`rust/core/src/curve/curve25519.rs`, not a thin wrapper around a library call. Six have no contract
+and no hypothesis speaks of them: the two `KeyKind::key_length` functions of `kem::Public` and
+`kem::Secret`, and four `prost::Message` methods of `proto::storage::SessionStructure` (`clear`,
+`encode_raw`, `encoded_len` and `merge_field`), generated at build time by `prost-build` from
+`rust/protocol/src/proto/storage.proto`.
 
 **Checked here.**
 
@@ -798,19 +829,48 @@ corollaries and `fullExp_noLostMass`. This `sorryAx` comes from the admitted sta
   that key's bytes. These four and `clamp_integer` are declared in
   `rust/Libsignal/Translated/Core/FunsExternal.lean`. `public_key` calls all of them but `to_bytes`,
   and `generate` calls all seven, `to_bytes` through `private_key_bytes`. So the closures of
-  `CoreContracts`, `SignatureContracts`, `PartialContracts`, `coreCompletion_extracted` and
+  `CoreContracts`, `SignatureContracts`, `PartialContracts`, `coreReturnsKeys_extracted` and
   `jointKeyAgreement_extracted` contain all of them but `StaticSecret.to_bytes`, and the closures of
   the statements that run `generate`, such as the four security statements, `fullExp_noLostMass`,
   both `wrapperAgreement_*`, `GenerateTotal` and `KyberDeltaCorrectAfterGenerate`, contain all
   seven. The closures of `pqxdh_initiate` and `pqxdh_accept` contain none of them.
   `ClampIntegerContract` and `X25519SecretContract` state the facts about them that the proof of
   `GenerateTotal` uses; sections 10 and 11 review them and cite the lines of their source.
-- The two `key_length` axioms enter the closures only as the field of the `KeyKind` instances
-  (`rust/Libsignal/Translated/Protocol/Funs.lean`). On the PQXDH paths the instance is passed to
-  `KeyMaterial`'s `deref`, which ignores it and returns the key bytes. No PQXDH path calls `key_length`.
-- The two `NonZero` axioms are opaque types from Rust's `core`. They enter because variants of
-  `SignalProtocolError` carry a `ProtocolAddress`, whose `DeviceId` holds a `NonZero<u8>`. An axiom of
-  type `Type` claims only that a type exists.
+- The two `key_length` declarations enter the closures only as the field of the `KeyKind` instances
+  (`rust/Libsignal/Translated/Protocol/Funs.lean`). On the paths of `pqxdh_initiate`,
+  `pqxdh_accept`, the Full realization statements and the callers' steps, the instance goes to
+  `KeyMaterial`'s `deref` and, in the callers' steps, to `Key`'s `clone`. Both ignore it. Only
+  `kem.Key.deserialize` calls `key_length`. None of these statements calls `kem.Key.deserialize` or
+  `key_length`, because Kyber keys enter them as values and are not parsed from bytes. By contrast,
+  libsignal's parsing of a Kyber key from bytes (`Key::deserialize` in
+  `rust/protocol/src/kem.rs:319-331`) does call `key_length`, as when `process_prekey_impl` loads a
+  stored Kyber prekey (`rust/protocol/src/session.rs:139-143`).
+- The four `SessionStructure` methods (`clear`, `encode_raw`, `encoded_len` and `merge_field` on
+  `proto.storage.SessionStructure.Insts.ProstMessageMessage`) and the generic `prost` message
+  functions beside them (`prost.message.Message.decode.external`, `encode.external` and
+  `encode_to_vec.external`) enter the closures of the callers' steps through
+  `reuse_matching_session`. Through `SessionRecord::promote_matching_session`, its helpers pass the
+  `SessionStructure` instance to `decode.default` and `encode_to_vec.default`
+  (`rust/Libsignal/Translated/Protocol/Funs.lean:577-602`, `:7084-7087`, `:7181-7185`,
+  `:7249-7269`). No hypothesis constrains any of them. The default models ignore the
+  `SessionStructure` instance and call the `.external` constants
+  (`rust/Libsignal/Translated/Protocol/FunsExternal.lean:782-828`). On the honest run, the
+  statements pass the fresh session record `SessionRecord::new_fresh`, and
+  `reuse_matching_session_new_fresh`
+  (`rust/Libsignal/Proofs/Protocol/SessionCore/ReuseMatchingSession.lean`) proves that
+  `reuse_matching_session` returns `Ok false` on that record without entering the decoding or
+  archiving branches.
+- The two `NonZero` axioms are types from Rust's `core` that have no Lean body:
+  `rust/Libsignal/Translated/Core/TypesExternal.lean` declares them as axioms, `NonZeroU8Inner` of
+  type `Type` and `NonZero` as a type with two type arguments. That file also declares a third such
+  type, `core.num.niche_types.NonZeroU64Inner`, which no Lean file under `Protocols/` or
+  `ProtocolsTest/` names. The `DeviceId` of a `ProtocolAddress` holds a value of
+  `core.num.nonzero.NonZero Std.U8 core.num.niche_types.NonZeroU8Inner`, and the function that
+  builds such a value, `core.num.nonzero.NonZero.new`, is an outside function without a body too
+  (`rust/Libsignal/Translated/Core/FunsExternal.lean`). So Lean has no concrete device id or
+  address. Variants of `SignalProtocolError` carry an address, and the statements of the callers'
+  steps take addresses as inputs and quantify over them. An axiom that declares a type claims only
+  that the type exists.
 
 ## 10. `ClampIntegerContract`
 
@@ -838,8 +898,8 @@ and `PrivateKey::public_key` reach it.
 translation of `clamp_integer`: the call returns, and the value of the result, read as a
 little-endian number, is the RFC 7748 clamp of the value of the input. We did not check that proof.
 
-**Gaps.** The contract does not give the value of the result. A statement about the law of the
-generated key needs that value (#84). Nothing in Lean links our constant
+**Gaps.** The contract does not give the value of the result. A statement about the distribution of
+the generated key needs that value (#84). Nothing in Lean links our constant
 `curve25519_dalek.scalar.clamp_integer` to the fork's definition.
 
 **If false.** `generateTotal_of_contracts` gives nothing, and nothing then supports the hypothesis
@@ -885,7 +945,7 @@ panics, as in section 7.
 **Gaps.**
 
 - The second clause says only that the derivation returns. A statement about agreement or about
-  the law of the public key needs the point it computes.
+  the distribution of the public key needs the point it computes.
 - In Lean `StaticSecret` is opaque, so the second clause is stated for every value of that type. In
   Rust a `StaticSecret` is 32 bytes.
 

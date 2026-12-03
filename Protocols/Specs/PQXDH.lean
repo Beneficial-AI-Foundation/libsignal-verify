@@ -3,11 +3,13 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
+import Protocols.PQXDH.CallerSteps
 import Protocols.PQXDH.Correctness
 import Protocols.PQXDH.Kdf
 import Protocols.PQXDH.KeyGen
 import Protocols.PQXDH.Security
 import Protocols.PQXDH.X25519
+import Protocols.Specs.AxiomSets
 import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.DistAdvantage
 
 /-!
@@ -15,21 +17,26 @@ import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.DistAdvantage
 
 This file freezes the headline statements of the Full realization. Each theorem is restated with
 `recall`, which checks that the restatement is definitionally equal to the declared statement.
-Each theorem and central definition also has a `#guard_msgs` check on the constants it depends
-on. The build fails if a statement or its trust changes. A reader can check the statements here,
-together with the definitions they mention, without reading the proofs.
+Each theorem and central definition also has a check on the constants it depends on, a
+`#guard_msgs` check on `#print axioms` or a `guard_axioms` check against a named set of
+`Protocols/Specs/AxiomSets.lean`. The build fails if a statement or its trust changes. A reader can
+check the statements here, together with the definitions they mention, without reading the proofs.
 
 The dependencies of a statement are the opaque leaves of the extracted code that its definitions
 mention (for example `curve.PrivateKey.calculate_agreement`), and the stub marker when the proof, or
-a proof it uses, is a stub. In this file only the security statements and `fullExp_noLostMass` carry
+a proof it uses, is a stub. In this file the security statements and `fullExp_noLostMass` carry
 the marker, and their corollaries inherit it. `Protocols/LEDGER.md` lists these security
 placeholders apart from the admitted hops of the abstract model.
 
-The fault fixtures, which show that the correctness statements are not vacuous, are in
-`ProtocolsTest/PQXDH/FaultFixtures.lean` and carry their own dependency checks.
+The fault fixtures are in `ProtocolsTest/PQXDH/FaultFixtures.lean` and
+`ProtocolsTest/PQXDH/CallerFaultFixtures.lean`, and carry their own dependency checks. They show
+that the events of the correctness statements fail for broken entry points, and that the premises on
+the generator can hold. No fixture shows that the contract premises hold, or that an extracted step
+returns a view.
 -/
 
 open Protocols.PQXDH Protocols.Realization
+open Protocols.AxiomSets
 
 /-! ## Security -/
 
@@ -289,16 +296,16 @@ info: 'Protocols.PQXDH.fullExp_noLostMass' depends on axioms:
 
 /-! ## Correctness -/
 
-recall Protocols.PQXDH.coreCompletion_extracted
+recall Protocols.PQXDH.coreReturnsKeys_extracted
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (hasOPK : Bool) (hC : CoreContracts)
     (H : libsignal_protocol.crypto.HmacSha256) (hH : libsignal_protocol.crypto.HkdfSha256Contract H)
     (hEC : ∀ kp ∈ support P.ecKeygen, ECKeyPairValid kp)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp) (Dom : Rand → Prop)
     (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom) (hCoins : ∀ r ∈ support P.coins, Dom r)
-    : rustRuntime.evalDist (coreCompletionExp P EntryPoints.extracted hasOPK) {true} = 1
+    : rustRuntime.evalDist (coreReturnsKeysExp P EntryPoints.extracted hasOPK) {true} = 1
 
 /--
-info: 'Protocols.PQXDH.coreCompletion_extracted' depends on axioms:
+info: 'Protocols.PQXDH.coreReturnsKeys_extracted' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
@@ -320,7 +327,7 @@ info: 'Protocols.PQXDH.coreCompletion_extracted' depends on axioms:
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.coreCompletion_extracted
+#print axioms Protocols.PQXDH.coreReturnsKeys_extracted
 
 recall Protocols.PQXDH.jointKeyAgreement_extracted
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (hasOPK : Bool) (hC : CoreContracts)
@@ -1891,7 +1898,7 @@ info: 'Protocols.PQXDH.kdfPRF' depends on axioms:
 #print axioms Protocols.PQXDH.kdfPRF
 
 /--
-info: 'Protocols.PQXDH.coreCompletionExp' depends on axioms:
+info: 'Protocols.PQXDH.coreReturnsKeysExp' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
@@ -1899,7 +1906,7 @@ info: 'Protocols.PQXDH.coreCompletionExp' depends on axioms:
  core.num.nonzero.NonZero]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.coreCompletionExp
+#print axioms Protocols.PQXDH.coreReturnsKeysExp
 
 /--
 info: 'Protocols.PQXDH.jointKeyExp' depends on axioms:
@@ -2270,6 +2277,153 @@ info: 'Protocols.PQXDH.clamp_clamp' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.clamp_clamp
+
+/-! ## The callers' steps
+
+The one-run statement on the steps of the two callers (`callerSteps_joint_ok`). Its proof is
+complete. -/
+
+section CallerSteps
+
+open OracleSpec OracleComp
+open Aeneas Aeneas.Std
+open libsignal_protocol
+open scoped ENNReal
+
+recall Protocols.PQXDH.CallerM.run_bind_ok {σ α β : Type} (x : CallerM σ α) (f : α → CallerM σ β)
+    (s s₁ : σ) (a : α) (hx : (ExceptT.run x) s = .ok (.ok a, s₁)) :
+    (ExceptT.run (x >>= f)) s = (ExceptT.run (f a)) s₁
+
+guard_axioms Protocols.PQXDH.CallerM.run_bind_ok = standardNonZeroAxioms
+
+recall Protocols.PQXDH.CallerM.run_liftM {σ α : Type} (x : Result α) (a : α) (hx : x = .ok a)
+    (s : σ) :
+    (ExceptT.run (liftM x : CallerM σ α)) s = .ok (.ok a, s)
+
+guard_axioms Protocols.PQXDH.CallerM.run_liftM = standardNonZeroAxioms
+
+recall Protocols.PQXDH.CallerM.run_liftExcept_ok {σ α : Type} (a : α) (s : σ) :
+    (ExceptT.run
+        (liftExcept (Except.ok a : Except error.SignalProtocolError α) : CallerM σ α)) s =
+      .ok (.ok a, s)
+
+guard_axioms Protocols.PQXDH.CallerM.run_liftExcept_ok = standardNonZeroAxioms
+
+recall Protocols.PQXDH.CallerM.run_updateFromCall {σ α : Type}
+    (f : σ → Result (Answer α × σ)) (s s' : σ) (a : α) (h : f s = .ok (.Ok a, s')) :
+    (ExceptT.run (updateFromCall f)) s = .ok (.ok a, s')
+
+guard_axioms Protocols.PQXDH.CallerM.run_updateFromCall = standardNonZeroAxioms
+
+recall Protocols.PQXDH.CallerM.run_get {σ : Type} (s : σ) :
+    (ExceptT.run (get : CallerM σ σ)) s = .ok (.ok s, s)
+
+guard_axioms Protocols.PQXDH.CallerM.run_get = standardNonZeroAxioms
+
+recall Protocols.PQXDH.CallerM.run_pure {σ α : Type} (a : α) (s : σ) :
+    (ExceptT.run (pure a : CallerM σ α)) s = .ok (.ok a, s)
+
+guard_axioms Protocols.PQXDH.CallerM.run_pure = standardNonZeroAxioms
+
+recall Protocols.PQXDH.aliceStep_ok {Rand : Type} (E : EntryPoints Rand)
+    (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand)
+    (addrA addrB : libsignal_core.address.ProtocolAddress)
+    (ikp : IdKeyPair) (B : state.bundle.PreKeyBundle) (R r₁ r' : Rand) (ekA : ECKeyPair)
+    (b : Bool) (ag : InitiatorAgreement)
+    (hver : session_core.verify_bundle_signatures B.identity_key B = .ok (.Ok ()))
+    (hgen : curve.KeyPair.generate rng crng R = .ok (ekA, r₁))
+    (hacct : identity_key.IdentityKey.is_same_account ikp.identity_key addrA B.identity_key
+      addrB = .ok b)
+    (hinit : E.initiate rng crng
+      { our_identity_key_pair := ikp, our_ephemeral_key_pair := ekA
+        their_identity_key := B.identity_key
+        their_signed_pre_key := B.ec_signed_pre_key.public_key
+        their_one_time_pre_key := B.pre_key_public
+        their_ratchet_key := B.ec_signed_pre_key.public_key
+        their_kyber_pre_key := B.kyber_pre_key.public_key, self_session := b } r₁ =
+      .ok (.Ok ag, r')) :
+    aliceStep E rng crng addrA addrB (.Ok true) (.Ok ikp) (.Ok none) B R =
+      .ok (.ok ⟨ekA, r₁,
+        { our_identity_key_pair := ikp, our_ephemeral_key_pair := ekA
+          their_identity_key := B.identity_key
+          their_signed_pre_key := B.ec_signed_pre_key.public_key
+          their_one_time_pre_key := B.pre_key_public
+          their_ratchet_key := B.ec_signed_pre_key.public_key
+          their_kyber_pre_key := B.kyber_pre_key.public_key, self_session := b },
+        ag, r'⟩, r')
+
+guard_axioms Protocols.PQXDH.aliceStep_ok = aliceStepAxioms
+
+recall Protocols.PQXDH.bobStep_ok {Rand : Type} (E : EntryPoints Rand)
+    (addrA addrB : libsignal_core.address.ProtocolAddress)
+    (S : BobStores) (m : protocol.PreKeySignalMessage) (record : state.session.SessionRecord)
+    (ikp : IdKeyPair) (spk : ECKeyPair) (kp : PQKeyPair) (opk : Option ECKeyPair)
+    (payload : protocol.KyberPayload) (b : Bool) (hk : HandshakeKeys)
+    (hreuse : session_core.reuse_matching_session m record = .ok (.Ok false, record))
+    (hv : m.message_version ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hspk : S.signedPreKey m.signed_pre_key_id = .Ok spk)
+    (hpay : m.kyber_payload = some payload)
+    (hkp : S.kyberPreKey payload.pre_key_id = .Ok kp)
+    (hs : ∃ s, Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq ciphertext") = .ok s)
+    (hopk : m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) = .ok opk)
+    (hik : S.identityKeyPair = .Ok ikp)
+    (hacct : identity_key.IdentityKey.is_same_account ikp.identity_key addrB m.identity_key
+      addrA = .ok b)
+    (hacc : E.accept
+      { our_identity_key_pair := ikp, our_signed_pre_key_pair := spk
+        our_one_time_pre_key_pair := opk, our_kyber_pre_key_pair := kp
+        their_identity_key := m.identity_key, their_ephemeral_key := m.base_key
+        their_kyber_ciphertext := payload.ciphertext, self_session := b } = .ok (.Ok hk)) :
+    bobStep E addrA addrB (.Ok true) S m record =
+      .ok (.ok (some ⟨
+        { our_identity_key_pair := ikp, our_signed_pre_key_pair := spk
+          our_one_time_pre_key_pair := opk, our_kyber_pre_key_pair := kp
+          their_identity_key := m.identity_key, their_ephemeral_key := m.base_key
+          their_kyber_ciphertext := payload.ciphertext, self_session := b }, hk⟩), record)
+
+guard_axioms Protocols.PQXDH.bobStep_ok = bobStepAxioms
+
+recall Protocols.PQXDH.callerSteps_joint_ok
+    {Rand : Type} (hC : CoreContracts) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand) (Dom : Rand → Prop)
+    (hRng : RngTotal crng.RngCoreInst Dom) (hSigRng : RngTotal rng.rand_core_1RngCoreInst Dom)
+    (c : CallerInputs) (pqpkB : PQKeyPair) (σ₁ σ₂ : Slice U8) (R : Rand)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hpq : PQKeyPairShape pqpkB)
+    (hσ₁ : ∃ (s : Slice U8) (r r' : Rand),
+      libsignal_core.curve.PublicKey.serialize c.spkB.public_key = .ok s ∧
+        curve.PrivateKey.calculate_signature crng rng c.ikB.private_key s r = .ok (.Ok σ₁, r'))
+    (hσ₂ : ∃ (s : Slice U8) (r r' : Rand),
+      kem.Key.serialize kem.Public.Insts.Libsignal_protocolKemKeyKind pqpkB.public_key = .ok s ∧
+        curve.PrivateKey.calculate_signature crng rng c.ikB.private_key s r = .ok (.Ok σ₂, r'))
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION) (hR : Dom R)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b) :
+    ∃ (a : AliceView Rand) (fresh : state.session.SessionRecord) (b : BobView)
+      (ss ss' : Slice U8),
+      aliceSteps EntryPoints.extracted rng crng c.addrA c.addrB (.Ok true)
+          (.Ok (identityKeyPairOf c.ikA)) (.Ok none) (honestBundle c pqpkB σ₁ σ₂) R =
+        .ok (some a) ∧
+      curve.KeyPair.generate rng crng R = .ok (a.ekA, a.r₁) ∧
+      kem.KeyPublic.encapsulate crng pqpkB.public_key a.r₁ =
+        .ok (.Ok (ss, a.agreement.kyber_ciphertext), a.r') ∧
+      kem.KeySecret.decapsulate pqpkB.secret_key a.agreement.kyber_ciphertext = .ok (.Ok ss') ∧
+      state.session.SessionRecord.new_fresh = .ok fresh ∧
+      bobSteps (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB (.Ok true)
+          (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB)
+          (honestMessage c (honestBundle c pqpkB σ₁ σ₂) a.ekA a.agreement.kyber_ciphertext)
+          fresh = .ok (some b) ∧
+      b.keys.chain_key.index = 0#u32 ∧
+      (ss' = ss →
+        JointKeys.ofHandshakeKeys a.agreement.keys = JointKeys.ofHandshakeKeys b.keys)
+
+guard_axioms Protocols.PQXDH.callerSteps_joint_ok = callerStepsAxioms
+
+end CallerSteps
 
 /-! ## Score convention
 

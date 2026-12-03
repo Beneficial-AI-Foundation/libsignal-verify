@@ -48,7 +48,7 @@ Until then, the statements differ from production in three ways:
 * The premises do not describe Alice's ephemeral draw. `hEC` and the key `a` of `pqxdhODHExp` are
   stated for `P.ecKeygen`. `KyberBridge` ties her encapsulation to a state drawn from `P.coins`.
   The wrapper draws her key with `generate` and encapsulates on the state that `generate` returns,
-  and the statements assume no law that relates the two.
+  and the statements assume no distribution that relates the two.
 * `PartialContracts` has no fault-or-value form of `generate`. `fullExp_noLostMass` and the two
   `_total` corollaries take the total form, `GenerateTotal`.
 

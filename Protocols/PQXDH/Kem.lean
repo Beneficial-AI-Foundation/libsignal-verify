@@ -20,8 +20,8 @@ bounds this failure for the extracted Kyber operations. This file defines that b
 
 `kyberKem P` packages the extracted `kem::Key<Public>::encapsulate` and
 `kem::Key<Secret>::decapsulate` as a VCVio `KEMScheme` in `RustOracleComp unifSpec`. It shares
-with the Full scheme the key generator `P.pqKeygen`, the law `P.coins` of the generator state
-and the runtime `rustRuntime`. The KEM uses no default value. A protocol error is a value: the
+with the Full scheme the key generator `P.pqKeygen`, the distribution `P.coins` of the generator
+state and the runtime `rustRuntime`. The KEM uses no default value. A protocol error is a value: the
 shared secret and the ciphertext are the `Result`s that the extracted calls return, and
 decapsulating an encapsulation error returns no key. Hence the experiment
 `KEMScheme.correctnessExperiment` returns `true` only when encapsulation returned a ciphertext and
@@ -141,8 +141,8 @@ noncomputable def kyberKemAfterGenerate (P : Params Rand Msg C IdC IdK) :
 /-- `δ`-correctness of the extracted Kyber operations on the state that `generate` returns: the
 correctness error of `kyberKemAfterGenerate P` under `rustRuntime` is at most `δ`. It is the
 bound of `KyberDeltaCorrect` for the state on which Alice's entry point encapsulates in the
-wrapper, and it assumes no law of that state beyond the law of `P.coins`. Faults of `generate`
-count as failures. -/
+wrapper, and it assumes no distribution of that state beyond the distribution of `P.coins`. Faults
+of `generate` count as failures. -/
 def KyberDeltaCorrectAfterGenerate (P : Params Rand Msg C IdC IdK) (δ : ℝ≥0∞) : Prop :=
   (kyberKemAfterGenerate P).deltaCorrect rustRuntime δ
 

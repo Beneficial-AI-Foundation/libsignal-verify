@@ -15,7 +15,7 @@ import Libsignal.Proofs.Protocol.Crypto.HkdfSha256
 /-!
 # Correctness of the Full realization
 
-Core completion (`coreCompletion_extracted`) and joint key-record agreement
+That both entry points return keys (`coreReturnsKeys_extracted`) and joint key-record agreement
 (`jointKeyAgreement_extracted`) concern an honest PQXDH run on the extracted handshake alone.
 Wrapper agreement (`wrapperAgreement_uakeInitiator`, `wrapperAgreement_uakeRecipient`) adds the
 synthetic wrapper of `Scheme.lean`.
@@ -96,8 +96,8 @@ def coreHonestRun (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand) (hasOPK
       let resB ← liftResult (E.accept rp)
       pure (.Ok ag, some resB)
 
-/-- The core-completion event: both entry points returned their keys. -/
-def coreCompletionExp (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand) (hasOPK : Bool) :
+/-- The core event that both return keys: both entry points returned their keys. -/
+def coreReturnsKeysExp (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand) (hasOPK : Bool) :
     RustOracleComp unifSpec Bool := do
   let (resA, resB) ← coreHonestRun P E hasOPK
   pure (match resA, resB with
@@ -115,24 +115,24 @@ def jointKeyExp (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand) (hasOPK :
           (JointKeys.ofHandshakeKeys hk).chainIndex = 0#u32)
     | _, _ => false)
 
-/-- Core completion: on honest inputs, the extracted `pqxdh_initiate` and `pqxdh_accept` both
+/-- Both return keys: on honest inputs, the extracted `pqxdh_initiate` and `pqxdh_accept` both
 return their keys with probability `1`. The hypotheses are the leaf contracts, the HKDF contract
 for some MAC interface `H`, valid curve25519 pairs from `P.ecKeygen`, Kyber1024-shaped pairs from
 `P.pqKeygen`, and a generator total on a domain that contains every state drawn from `P.coins`.
 
-Completion does not depend on Kyber's correctness. Kyber decapsulation returns a secret even when
-it disagrees with the encapsulated one (`rust/protocol/src/kem/kyber1024.rs:42-54`), and
+That both return keys does not depend on Kyber's correctness. Kyber decapsulation returns a secret
+even when it disagrees with the encapsulated one (`rust/protocol/src/kem/kyber1024.rs:42-54`), and
 `pqxdh_accept` derives keys without checking them (`rust/protocol/src/pqxdh.rs:379-386`). -/
-theorem coreCompletion_extracted (P : Params Rand Msg C IdC IdK) (hasOPK : Bool)
+theorem coreReturnsKeys_extracted (P : Params Rand Msg C IdC IdK) (hasOPK : Bool)
     (hC : CoreContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hEC : ∀ kp ∈ support P.ecKeygen, ECKeyPairValid kp)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
     (hCoins : ∀ r ∈ support P.coins, Dom r) :
-    rustRuntime.evalDist (coreCompletionExp P EntryPoints.extracted hasOPK) {true} = 1 := by
+    rustRuntime.evalDist (coreReturnsKeysExp P EntryPoints.extracted hasOPK) {true} = 1 := by
   rw [rustRuntime_evalDist_true]
   refine le_antisymm (prEvent_le_one _) ?_
-  simp only [coreCompletionExp, coreHonestRun, bind_assoc]
+  simp only [coreReturnsKeysExp, coreHonestRun, bind_assoc]
   refine le_prEvent_bind_of_forall_le_of_support _ (prEvent_true_liftM _) _ _
     fun ikA hikA => ?_
   refine le_prEvent_bind_of_forall_le_of_support _ (prEvent_true_liftM _) _ _
@@ -160,7 +160,7 @@ theorem coreCompletion_extracted (P : Params Rand Msg C IdC IdK) (hasOPK : Bool)
 the two joint outputs agree on the root key, the chain key with its index and the post-quantum
 ratchet key, and the chain index is `0`, with probability at least `1 - δ`. Here `δ` bounds the
 correctness error of the extracted Kyber operations, and a Kyber mismatch is the only way the
-keys can differ. The hypotheses are those of `coreCompletion_extracted` and
+keys can differ. The hypotheses are those of `coreReturnsKeys_extracted` and
 `KyberDeltaCorrect P δ`. -/
 theorem jointKeyAgreement_extracted (P : Params Rand Msg C IdC IdK) (hasOPK : Bool)
     (hC : CoreContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)

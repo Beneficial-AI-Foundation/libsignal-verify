@@ -63,15 +63,15 @@ structure Params (Rand Msg C IdC IdK : Type) where
   rngInst : rand.rng.Rng Rand
   /-- The caller's generator, as `rand_core::CryptoRng`. -/
   cryptoRngInst : rand_core_1.CryptoRng Rand
-  /-- The law of the caller's generator state at the start of a session, drawn once per session
-  (modelling choice). Production's generator is long-lived, and the model does not relate its
-  sessions. -/
+  /-- The distribution of the caller's generator state at the start of a session, drawn once per
+  session (modelling choice). Production's generator is long-lived, and the model does not relate
+  its sessions. -/
   coins : ProbComp Rand
   /-- The ideal curve25519 key generator (modelling choice). Every curve25519 key pair comes from
   it, except Alice's ephemeral key in the wrapper (`initiate`), which comes from Core's
   `KeyPair::generate` on her generator state, as in production
   (`rust/protocol/src/session.rs:237`). The core statements and the premise games still draw her
-  ephemeral key from it. Its law is related neither to
+  ephemeral key from it. Its distribution is related neither to
   production's clamped generation (`rust/core/src/curve/curve25519.rs:27-37`) nor to the abstract
   model's uniform exponent. -/
   ecKeygen : ProbComp ECKeyPair

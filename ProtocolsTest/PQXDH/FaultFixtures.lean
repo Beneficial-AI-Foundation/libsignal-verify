@@ -83,12 +83,12 @@ theorem coreHonestRun_snd_eq_none (hE : E.NeverAgrees) :
   · simp only [support_pure, Set.mem_singleton_iff] at hx
     rw [hx]
 
-/-- Core completion has probability `0` when the initiator never returns an agreement. -/
-theorem coreCompletionExp_eq_zero (hE : E.NeverAgrees) :
-    rustRuntime.evalDist (coreCompletionExp P E hasOPK) {true} = 0 := by
+/-- That both return keys has probability `0` when the initiator never returns an agreement. -/
+theorem coreReturnsKeysExp_eq_zero (hE : E.NeverAgrees) :
+    rustRuntime.evalDist (coreReturnsKeysExp P E hasOPK) {true} = 0 := by
   rw [probOutput_rustRuntime_eq_zero_iff]
   intro h
-  simp only [coreCompletionExp, support_bind, Set.mem_iUnion, exists_prop] at h
+  simp only [coreReturnsKeysExp, support_bind, Set.mem_iUnion, exists_prop] at h
   obtain ⟨x, hx, h⟩ := h
   rw [coreHonestRun_snd_eq_none P hasOPK hE x hx] at h
   rcases x with ⟨_ | _, _⟩ <;> simp at h
@@ -268,19 +268,19 @@ theorem not_one_sub_le_zero {δ : ℝ≥0∞} (hδ : δ < 1) : ¬ 1 - δ ≤ 0 :
   rw [nonpos_iff_eq_zero, tsub_eq_zero_iff_le]
   exact not_le.mpr hδ
 
-/-- Entry points that never return an agreement fail all three correctness statements: core
-completion does not hold with probability `1`, and for every `δ < 1` neither joint key-record
-agreement nor wrapper agreement (in either scheme, for either kind of Kyber prekey) holds with
-probability at least `1 - δ`. -/
+/-- Entry points that never return an agreement fail all three correctness statements: that both
+entry points return keys does not hold with probability `1`, and for every `δ < 1` neither joint
+key-record agreement nor wrapper agreement (in either scheme, for either kind of Kyber prekey) holds
+with probability at least `1 - δ`. -/
 theorem fails_of_neverAgrees {E : EntryPoints Rand} (hE : E.NeverAgrees) {δ : ℝ≥0∞}
     (hδ : δ < 1) :
-    rustRuntime.evalDist (coreCompletionExp P E hasOPK) {true} ≠ 1 ∧
+    rustRuntime.evalDist (coreReturnsKeysExp P E hasOPK) {true} ≠ 1 ∧
       ¬ 1 - δ ≤ rustRuntime.evalDist (jointKeyExp P E hasOPK) {true} ∧
       ¬ 1 - δ ≤ rustRuntime.evalDist (agreementExp (uakeInitiator P E msg hasOPK kind)) {true} ∧
       ¬ 1 - δ ≤
         rustRuntime.evalDist (agreementExp (uakeRecipient P E msg hasOPK kind)) {true} := by
   refine ⟨?_, ?_, ?_, ?_⟩
-  · rw [coreCompletionExp_eq_zero P hasOPK hE]
+  · rw [coreReturnsKeysExp_eq_zero P hasOPK hE]
     exact zero_ne_one
   · rw [jointKeyExp_eq_zero P hasOPK hE]
     exact not_one_sub_le_zero hδ
@@ -292,7 +292,7 @@ theorem fails_of_neverAgrees {E : EntryPoints Rand} (hE : E.NeverAgrees) {δ : �
 /-- The always-panic fixture: entry points that always panic fail every correctness statement,
 for every `δ < 1`. -/
 theorem alwaysPanic_fails {δ : ℝ≥0∞} (hδ : δ < 1) :
-    rustRuntime.evalDist (coreCompletionExp P EntryPoints.alwaysPanic hasOPK) {true} ≠ 1 ∧
+    rustRuntime.evalDist (coreReturnsKeysExp P EntryPoints.alwaysPanic hasOPK) {true} ≠ 1 ∧
       ¬ 1 - δ ≤ rustRuntime.evalDist (jointKeyExp P EntryPoints.alwaysPanic hasOPK) {true} ∧
       ¬ 1 - δ ≤ rustRuntime.evalDist
         (agreementExp (uakeInitiator P EntryPoints.alwaysPanic msg hasOPK kind)) {true} ∧
@@ -303,7 +303,7 @@ theorem alwaysPanic_fails {δ : ℝ≥0∞} (hδ : δ < 1) :
 /-- The always-error fixture: entry points that always return the protocol error `e` fail every
 correctness statement, for every `δ < 1`. -/
 theorem alwaysError_fails (e : error.SignalProtocolError) {δ : ℝ≥0∞} (hδ : δ < 1) :
-    rustRuntime.evalDist (coreCompletionExp P (EntryPoints.alwaysError e) hasOPK) {true} ≠
+    rustRuntime.evalDist (coreReturnsKeysExp P (EntryPoints.alwaysError e) hasOPK) {true} ≠
         1 ∧
       ¬ 1 - δ ≤
         rustRuntime.evalDist (jointKeyExp P (EntryPoints.alwaysError e) hasOPK) {true} ∧
@@ -316,7 +316,7 @@ theorem alwaysError_fails (e : error.SignalProtocolError) {δ : ℝ≥0∞} (hδ
 /-- The always-diverge fixture: entry points that never terminate fail every correctness
 statement, for every `δ < 1`. -/
 theorem alwaysDiverge_fails {δ : ℝ≥0∞} (hδ : δ < 1) :
-    rustRuntime.evalDist (coreCompletionExp P EntryPoints.alwaysDiverge hasOPK) {true} ≠
+    rustRuntime.evalDist (coreReturnsKeysExp P EntryPoints.alwaysDiverge hasOPK) {true} ≠
         1 ∧
       ¬ 1 - δ ≤
         rustRuntime.evalDist (jointKeyExp P EntryPoints.alwaysDiverge hasOPK) {true} ∧
