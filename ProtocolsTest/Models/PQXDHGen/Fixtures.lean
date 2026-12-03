@@ -208,7 +208,7 @@ theorem badKem_delta : ¬ KemDeltaCorrect badKem 0 := by
     intro b hb
     have hb' : b = false := by simpa [kemOK, badKem, toyOps] using hb
     simp [hb']
-  rw [KemDeltaCorrect, h0] at h
+  rw [KemDeltaCorrect, kemOf_deltaCorrect_iff, h0] at h
   simp at h
 
 /-- With a decapsulation that returns the wrong secret, the honest run still returns both views: the
@@ -331,7 +331,7 @@ theorem correlated_requirements :
       rw [prEvent_eq_one_iff]
       intro b hb
       simpa [kemOK, correlatedOps, toyOps, bit] using hb
-    rw [KemDeltaCorrect, h]
+    rw [KemDeltaCorrect, kemOf_deltaCorrect_iff, h]
     simp
   · intro d₁ d₂ d₃ d₄ ss
     rfl

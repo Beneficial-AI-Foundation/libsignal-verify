@@ -641,7 +641,8 @@ theorem draw_fault_breaks_both_delta_bounds :
       rw [fixture_codeAliceDraw] at hb
       rw [eq_of_mem_support_pure _ hb]
       simp
-    rw [Protocols.Models.PQXDHGen.KemDeltaCorrect, h0] at h
+    rw [Protocols.Models.PQXDHGen.KemDeltaCorrect,
+      Protocols.Models.PQXDHGen.kemOf_deltaCorrect_iff, h0] at h
     simp at h
 
 /-! ## The set-up -/

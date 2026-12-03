@@ -4,6 +4,7 @@ Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
 import Protocols.Models.PQXDHGen.Caller
+import Protocols.ToVCVio.CryptoFoundations.KEMCorrectness
 
 /-!
 # A PQXDH model with fallible primitives: the honest run
@@ -21,11 +22,13 @@ model, and the file declares no constant for it. The predicates `PqKeysShape`, `
 `SignValid`, `AgreeSymm`, `PubCanonical`, `DecapsReturns`, `DeriveReturns` and `FreshNoReuse` say
 what the primitives return on valid inputs. Each of them is independent of the others. `Honest`
 says that the inputs are valid, that the message version is not the pre-Kyber version, and that
-the two account checks return. `KemDeltaCorrect o δ` says that the experiment `kemOK` returns
-`true` with probability at least `1 - δ`. The experiment draws a Kyber key pair and runs `aliceDraw`
-on its public key. It returns `true` when both draws of `aliceDraw`, Alice's base key pair and the
-encapsulation, return values, and the decapsulation of the ciphertext with the secret key returns
-the encapsulated secret.
+the two account checks return. `kemOf o` is the KEM scheme of the Kyber operations of `o`.
+`KemDeltaCorrect o δ` says that `δ` bounds the correctness error of `kemOf o`, the missing success
+mass of its correctness experiment, under the `ProbComp` runtime. `kemOf_deltaCorrect_iff` says that
+this holds if and only if the experiment `kemOK` returns `true` with probability at least `1 - δ`.
+The experiment draws a Kyber key pair and runs `aliceDraw` on its public key. It returns `true`
+when both draws of `aliceDraw`, Alice's base key pair and the encapsulation, return values, and the
+decapsulation of the ciphertext with the secret key returns the encapsulated secret.
 
 `honest_returnsKeys` says that, under these premises, the run returns both views with probability
 `1`. It needs a good decapsulation result on every ciphertext of the right shape, because Bob's
@@ -120,10 +123,65 @@ def kemOK (o : Ops t) : ProbComp Bool := do
   let .ok ss' := o.decaps pq.2 ct | return false
   return decide (ss' = ss)
 
-/-- `δ`-correctness of the Kyber operations: the experiment `kemOK` returns `true` with probability
-at least `1 - δ`. -/
+/-- The Kyber operations of `o` as a KEM scheme whose secrets and ciphertexts are answers. Key
+generation draws a Kyber key pair. Encapsulation to `pk` runs `o.aliceDraw pk`. It returns the
+ciphertext and the secret of the encapsulation if both draws of `aliceDraw` return values. If a
+draw returns an error, encapsulation returns the error of the first such draw as both the
+ciphertext and the secret. Decapsulation of a ciphertext that is a value returns the decapsulation
+of `o` on it, and decapsulation of a ciphertext that is an error returns `none`. -/
+def kemOf (o : Ops t) :
+    KEMScheme ProbComp (Ans t t.Bytes) t.PK t.SK (Ans t t.CT) where
+  keygen := o.pqKeys
+  encaps pk := do
+    let (g, e) ← o.aliceDraw pk
+    return match g, e with
+      | .ok _, .ok (ss, ct) => (.ok ct, .ok ss)
+      | .error x, _ => (.error x, .error x)
+      | .ok _, .error x => (.error x, .error x)
+  decaps sk c := pure (match c with
+    | .ok ct => some (o.decaps sk ct)
+    | .error _ => none)
+
+open Classical in
+/-- The correctness experiment of `kemOf o` is the Kyber experiment `kemOK o`. -/
+private theorem kemOf_correctnessExperiment_eq (o : Ops t) :
+    (kemOf o).correctnessExperiment = kemOK o := by
+  unfold KEMScheme.correctnessExperiment kemOK kemOf
+  simp only [bind_assoc]
+  refine bind_congr fun pq => ?_
+  refine bind_congr fun z => ?_
+  rcases z with ⟨g | x, e | ⟨ss, ct⟩⟩
+  · simp
+  · simp
+  · simp
+  · rcases hd : o.decaps pq.2 ct with d | ss'
+    · simp [hd]
+    · simp [hd]
+
+open Classical in
+/-- The probability that the correctness experiment of `kemOf o` returns `true` under the
+`ProbComp` runtime is the probability that the Kyber experiment `kemOK o` returns `true`. -/
+theorem kemOf_correctnessExperiment (o : Ops t) :
+    ProbCompRuntime.probComp.evalDist (kemOf o).correctnessExperiment {true} =
+      Pr{let b ← kemOK o}[b = true] := by
+  rw [kemOf_correctnessExperiment_eq, prEvent_eq_evalDist_singleton]
+  rfl
+
+open Classical in
+/-- The scheme `kemOf o` is `δ`-correct under the `ProbComp` runtime if and only if the Kyber
+experiment `kemOK o` returns `true` with probability at least `1 - δ`. -/
+theorem kemOf_deltaCorrect_iff (o : Ops t) (δ : ℝ≥0∞) :
+    (kemOf o).deltaCorrect ProbCompRuntime.probComp δ ↔
+      1 - δ ≤ Pr{let b ← kemOK o}[b = true] := by
+  rw [KEMScheme.deltaCorrect, KEMScheme.correctnessError, kemOf_correctnessExperiment]
+  exact tsub_le_iff_tsub_le
+
+open Classical in
+/-- `δ`-correctness of the Kyber operations: `δ` bounds the correctness error of the scheme
+`kemOf o` under the `ProbComp` runtime. By `kemOf_deltaCorrect_iff`, this holds if and only if the
+experiment `kemOK` returns `true` with probability at least `1 - δ`. -/
 def KemDeltaCorrect (o : Ops t) (δ : ℝ≥0∞) : Prop :=
-  1 - δ ≤ Pr{let b ← kemOK o}[b = true]
+  (kemOf o).deltaCorrect ProbCompRuntime.probComp δ
 
 /-- The inputs `c` are honest for the primitives `o` and the validity predicate `valid` of
 curve25519 key pairs: the key pairs of `c` are valid, the message version is not the pre-Kyber
@@ -348,8 +406,8 @@ theorem honest_joint (o : Ops t) (c : Inputs t) (valid : EC t → Prop) (shape :
     (hCanonical : PubCanonical o valid) (hDerive : DeriveReturns o good)
     (hFresh : FreshNoReuse o) (hc : Honest o valid c) (δ : ℝ≥0∞) (hδ : KemDeltaCorrect o δ) :
     1 - δ ≤ Pr{let x ← honestRun o c}[joint x] :=
-  hδ.trans (kemOK_le_joint o c valid shape good cipher hPQ hDraw hSign hAgree hCanonical hDerive
-    hFresh hc)
+  ((kemOf_deltaCorrect_iff o δ).mp hδ).trans
+    (kemOK_le_joint o c valid shape good cipher hPQ hDraw hSign hAgree hCanonical hDerive hFresh hc)
 
 /-- **Key agreement of the PQXDH model with fallible primitives.** Assume the hypotheses of
 `honest_returnsKeys` on the primitives and the honest inputs, and suppose `KemDeltaCorrect o δ`
