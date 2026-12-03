@@ -848,14 +848,12 @@ generated at build time by `prost-build` from
 - The two `key_length` methods of `kem::Public` and `kem::Secret` have extracted definitions
   (`rust/Libsignal/Translated/Protocol/Funs.lean`) that depend on no axiom beyond `propext`,
   `Classical.choice` and `Quot.sound`. So they are not in the closures above. They are fields of
-  the `KeyKind` instances. On the paths of `pqxdh_initiate`, `pqxdh_accept`, the Full realization
-  statements, the callers' steps and the session set-up, the instance goes to `KeyMaterial`'s
-  `deref` and, in the callers' steps and set-up, to `Key`'s `clone`. Both ignore it. Only
-  `kem.Key.deserialize` calls `key_length`. None of these statements
-  calls `kem.Key.deserialize` or `key_length`, because Kyber keys enter them as values and are not
-  parsed from bytes. By contrast, libsignal's parsing of a Kyber key from bytes (`Key::deserialize`
-  in `rust/protocol/src/kem.rs:319-331`) does call `key_length`, as when `process_prekey_impl`
-  loads a stored Kyber prekey (`rust/protocol/src/session.rs:139-143`).
+  the `KeyKind` instances. The handshake entry points take Kyber keys as values. Bob's
+  record-backed caller loads a Kyber prekey record and runs `key_pair`. This decodes the public and
+  secret keys with `kem.Key.deserialize`. After reading the type byte, the decoder calls the
+  corresponding `KeyKind.key_length` method and checks the length of the tagged key. For
+  Kyber1024, the public key material has 1568 bytes and the secret key material has 3168 bytes.
+  The two methods have extracted definitions.
 - The four `SessionStructure` methods (`clear`, `encode_raw`, `encoded_len` and `merge_field` on
   `proto.storage.SessionStructure.Insts.ProstMessageMessage`) and the generic `prost` message
   functions beside them (`prost.message.Message.decode.external`, `encode.external` and

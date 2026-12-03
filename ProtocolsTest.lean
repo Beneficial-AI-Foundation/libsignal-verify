@@ -8,6 +8,7 @@ import ProtocolsTest.Models.PQXDH.PartneringFixtures
 import ProtocolsTest.Models.PQXDHGen.Fixtures
 import ProtocolsTest.PQXDH.CallerFaultFixtures
 import ProtocolsTest.PQXDH.FaultFixtures
+import ProtocolsTest.PQXDH.RecordFixtures
 import ProtocolsTest.ToVCVio.CryptoFoundations.AEADAxioms
 import ProtocolsTest.ToVCVio.CryptoFoundations.AKE.UAKE.ExperimentFixtures
 import ProtocolsTest.ToVCVio.CryptoFoundations.AKE.UAKE.OpeningBudgetFixtures

@@ -7,14 +7,14 @@ the admission counts of the State table. The command is at the end.
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-01 |
+| Date | 2026-12-03 |
 | Lean | v4.35.0 |
 | Mathlib | 56a00585 (v4.35.0) |
 | VCVio | 88efe971 |
 | Aeneas | nightly-2026.11.03-ab34bd2 |
 | curve25519-dalek fork | 19c37220 |
-| `sorry` or `sorryAx` under `Protocols/` | 7 |
-| `sorry` or `sorryAx` under `ProtocolsTest/` | 0 |
+| `sorry` or `sorryAx` under `Protocols/` | 17 |
+| `sorry` or `sorryAx` under `ProtocolsTest/` | 3 |
 | `axiom`, `native_decide`, `set_option` under `Protocols/` and `ProtocolsTest/` | 0 |
 
 ## Axiom closures
@@ -35,6 +35,9 @@ and `lake build` fails when one changes. The checks are in:
   `pqxdh_keyAgreement_correct_extracted` and the statements of the callers' steps and of the session
   set-up with their four lift theorems (`Protocols.Realization.refines_step`, `refines_draw`,
   `refines_bind` and `refines_event`), and `InitialStateContract`;
+- `Protocols/Specs/PQXDH.lean`, section "Prekey records in Bob's stores": the two clamping
+  invariants `generate_clamped` and `deserialize_clamped` and the eight statements of
+  `Protocols.PQXDH.StagedRecords` on the callers' steps with prekey records;
 - `rust/Libsignal/Specs/Core/Curve.lean`: the serialization of a curve25519 public key, the equation
   on `PrivateKey::public_key`, and the equation on `KeyPair::generate` with its right-hand side
   `readClampDerive`;
@@ -46,6 +49,10 @@ and `lake build` fails when one changes. The checks are in:
 - `rust/Libsignal/Specs/Protocol/Ratchet.lean`: `spqr_chain_params_ok`,
   `initialize_recipient_session_ok` and `initialize_initiator_session_ok`;
 - `rust/Libsignal/Specs/Protocol/Ratchet/Keys.lean`: `RootKey.create_chain_ok`;
+- `rust/Libsignal/Specs/Protocol/State.lean`: the three round trips of the prekey records
+  (`signedPreKeyRecord_key_pair_new`, `kyberPreKeyRecord_key_pair_new` and
+  `preKeyRecord_key_pair_new`), the record instances `signedRecordInst` and `kyberRecordInst`, and
+  `ECKeyPairClamped`;
 - `rust/Libsignal/Specs/Protocol/State/Session.lean`: the specifications of the items of
   `state/session.rs`, among them `SessionState.new_ok`, `add_receiver_chain_ok` and
   `set_sender_chain_ok`;
@@ -66,7 +73,10 @@ and `lake build` fails when one changes. The checks are in:
 The `sorryAx` in the closures of the two security theorems of the abstract model comes from the four
 admitted hops below, which are the only admitted declarations these theorems depend on. The four AEAD
 lemmas that their imports reach are proved; see "AEAD lemmas" below. The `sorryAx` in the closures of the
-Full realization statements comes from the stubs under "Security placeholders". No fixture has
+Full realization statements comes from the stubs under "Security placeholders". The `sorryAx` in the
+closures of the two clamping invariants and of the eight statements of `Protocols.PQXDH.StagedRecords`
+comes from their own deferred proofs, listed under "Deferred proofs of the caller statements". Apart from
+the three fixtures of `ProtocolsTest/PQXDH/RecordFixtures.lean`, whose proofs are deferred, no fixture has
 `sorryAx` in its closure.
 
 ## AEAD lemmas
@@ -131,7 +141,30 @@ Until the restatement, these statements differ from production in three ways.
 
 ## Deferred proofs of the caller statements
 
-No caller statement has a deferred proof. The statements on the honest correctness of the model with
+Each declaration below has one deferred proof. The first ten are recalled with their axiom closures in
+`Protocols/Specs/PQXDH.lean`. The statements on the callers' steps with prekey records are in the namespace
+`Protocols.PQXDH.StagedRecords`, beside the proved statements of the callers' steps whose stores return key
+pairs. In them Bob's stores return his signed, Kyber and one-time prekey records, Bob's step decodes each
+record with the extracted `key_pair`, and the honest run builds the records with the extracted constructors,
+on the timestamps `tsS` and `tsK` of the two signed records.
+
+| Declaration | File | Statement |
+| --- | --- | --- |
+| `Protocols.PQXDH.generate_clamped` | `Protocols/PQXDH/KeyGen.lean` | a key pair that Core's `KeyPair::generate` returns has a clamped private key (`ECKeyPairClamped`), under `ClampIntegerContract` and `X25519SecretContract` |
+| `Protocols.PQXDH.deserialize_clamped` | `Protocols/PQXDH/KeyGen.lean` | a private key that Core's `PrivateKey::deserialize` returns is clamped, under `ClampIntegerContract` |
+| `Protocols.PQXDH.StagedRecords.bobStep_ok` | `Protocols/PQXDH/CallerRecords.lean` | Bob's step returns the view on honest answers whose records decode to the given key pairs |
+| `Protocols.PQXDH.StagedRecords.callerSteps_joint_ok` | `Protocols/PQXDH/CallerRecords.lean` | in one honest run with clamped prekeys, the three record constructors return, both callers return keys, Bob's chain index is `0`, and the two joint key records are equal when decapsulation returns the encapsulated secret |
+| `Protocols.PQXDH.StagedRecords.bobStep_refines` | `Protocols/PQXDH/CallerRecords.lean` | Bob's step refines the model's step on the stores of decoded records, on every input |
+| `Protocols.PQXDH.StagedRecords.callerRun_refines` | `Protocols/PQXDH/CallerRecords.lean` | the honest run refines the model's honest run, for Kyber1024-shaped pairs from `P.pqKeygen` and clamped prekeys |
+| `Protocols.PQXDH.StagedRecords.callerRun_noFault` | `Protocols/PQXDH/CallerRecords.lean` | the honest run neither panics nor fails to terminate |
+| `Protocols.PQXDH.StagedRecords.callerReturnsKeys_extracted` | `Protocols/PQXDH/CallerRecords.lean` | both callers return keys with probability `1` |
+| `Protocols.PQXDH.StagedRecords.callerJointKeyAgreement_extracted` | `Protocols/PQXDH/CallerRecords.lean` | the joint key records agree and the chain index is `0` with probability at least `1 - δ` |
+| `Protocols.PQXDH.StagedRecords.pqxdh_keyAgreement_correct_extracted` | `Protocols/PQXDH/CallerRecords.lean` | the conjunction of the two statements above |
+| `Protocols.PQXDH.StagedRecords.bobStep_signed31` | `ProtocolsTest/PQXDH/RecordFixtures.lean` | a signed prekey record with a 31-byte private key makes Bob's step return `BadKeyLength` |
+| `Protocols.PQXDH.StagedRecords.bobStep_kyberBadTag` | `ProtocolsTest/PQXDH/RecordFixtures.lean` | a Kyber prekey record with the type byte `0` makes Bob's step return `BadKEMKeyType 0` |
+| `Protocols.PQXDH.StagedRecords.exists_valid_clamped` | `ProtocolsTest/PQXDH/RecordFixtures.lean` | some curve25519 key pair is valid and clamped, under the two curve contracts |
+
+The other statements on the honest correctness of the model with
 fallible primitives are proved in `Protocols/Models/PQXDHGen/Honest.lean`; those on the lift of a
 computation of extracted code that may fault to a model, in
 `Protocols/Realization/FaultRefinement.lean`; the one on the honest run of the callers' steps, in
@@ -144,7 +177,10 @@ steps, in `rust/Libsignal/Proofs/Protocol/SessionCore/StartInitiatorSession.lean
 `StartResponderSession.lean`.
 
 The statements of the callers' steps take their hypotheses on the extracted code from the contracts
-below. `sessionSetup_returnsSessions` also takes `InitialStateContract`.
+below. `sessionSetup_returnsSessions` also takes `InitialStateContract`. The statements on the honest run
+with prekey records also take `hspkC` and `hopkC`: the private keys of Bob's signed prekey and of his
+one-time prekey are clamped. A stored record whose private bytes are not clamped, which libsignal accepts and
+clamps when it decodes it, is outside these statements.
 
 ## Temporary stubs
 
@@ -224,7 +260,7 @@ results of the Rust function. `extraction-notes.md` ("Lean model choices") lists
 
 | Item | Kind | Describes | Status |
 | --- | --- | --- | --- |
-| `core::slice::{split_first, split_first_chunk}`, in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | `split_first`: `none` on an empty slice, else the first element and a slice of the rest. `split_first_chunk N`: `none` when the slice has fewer than `N` elements, else an array of the first `N` elements and a slice of the rest; for `N = 0`, an empty array and the whole slice. The only extracted caller is libsignal-core's `PublicKey::deserialize`, which the extracted code of Bob's step, the callers' steps and the session set-up reaches | checked against the results that the core library documents; no proof unfolds them |
+| `core::slice::{split_first, split_first_chunk}`, in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | `split_first`: `none` on an empty slice, else the first element and a slice of the rest. `split_first_chunk N`: `none` when the slice has fewer than `N` elements, else an array of the first `N` elements and a slice of the rest; for `N = 0`, an empty array and the whole slice. The only extracted caller is libsignal-core's `PublicKey::deserialize`, which the extracted code of Bob's step, the callers' steps and the session set-up reaches | checked against the results that the core library documents; `signedPreKeyRecord_key_pair_new` and `preKeyRecord_key_pair_new` (`rust/Libsignal/Proofs/Protocol/State/PreKeyRecords.lean`) unfold both |
 
 ## Modelling choices of the abstract model
 
