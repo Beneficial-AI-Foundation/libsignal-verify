@@ -37,6 +37,15 @@ clamped (`ECKeyPairClamped`). By `signedPreKeyRecord_key_pair_new` and
 record whose private bytes are not clamped, which libsignal accepts and clamps when it decodes it,
 is outside these statements. The proofs of the eight theorems are deferred; `Protocols/LEDGER.md`
 lists them.
+
+`callerFirstMessageRun` adds the first message to this honest run. After both views exist, Alice
+encrypts the plaintext `m` with `P.aead` under her key of `syntheticAeadRoles` on her joint key
+record, with the associated data of her identity key, Bob's identity key and Bob's Kyber prekey from
+her parameter record. Bob decrypts the ciphertext under his key of `syntheticAeadRoles` on his joint
+key record, with the associated data of Alice's identity key, his identity key and his Kyber prekey
+from his parameter record. `pqxdh_correct_extracted` says that, with a perfectly correct `P.aead`,
+Bob recovers `m`, the two joint key records agree and the chain index is `0` with probability at
+least `1 - δ`. Its proof is deferred.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -455,6 +464,75 @@ theorem pqxdh_keyAgreement_correct_extracted (P : Params Rand Msg C IdC IdK) (c 
     rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.extracted c tsS tsK) {true} = 1 ∧
       1 - δ ≤
         rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c tsS tsK) {true} := by
+  sorry
+
+/-! ## The first message -/
+
+/-- The honest run `callerRun` followed by the first message. When both callers' runs returned
+views `a` and `b`, Alice encrypts `m` with `P.aead` under her key of `syntheticAeadRoles` on her
+joint key record, with the associated data of her identity key, Bob's identity key and Bob's Kyber
+prekey from her parameter record. Bob decrypts the ciphertext with `P.aead` under his key of
+`syntheticAeadRoles` on his joint key record, with the associated data of Alice's identity key, his
+identity key and his Kyber prekey from his parameter record. The result is `none` when the honest
+run returned `none`; Alice's view and `none` when decryption returned `none`; and Alice's view with
+Bob's view and the decrypted plaintext otherwise. -/
+def callerFirstMessageRun (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand)
+    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg) :
+    RustOracleComp unifSpec (Option (AliceView Rand × Option (BobView × Msg))) := do
+  let some (a, b) ← callerRun P E c tsS tsK | return none
+  let adA : ECPub × ECPub × PQPub :=
+    (a.params.our_identity_key_pair.identity_key.public_key,
+     a.params.their_identity_key.public_key, a.params.their_kyber_pre_key)
+  let adB : ECPub × ECPub × PQPub :=
+    (b.params.their_identity_key.public_key,
+     b.params.our_identity_key_pair.identity_key.public_key,
+     b.params.our_kyber_pre_key_pair.public_key)
+  let body ← (liftM (P.aead.encrypt
+    (syntheticAeadRoles (JointKeys.ofHandshakeKeys a.agreement.keys)).alice adA m) :
+    RustOracleComp unifSpec C)
+  let recovered := P.aead.decrypt
+    (syntheticAeadRoles (JointKeys.ofHandshakeKeys b.keys)).alice adB body
+  return some (a, recovered.map fun m' => (b, m'))
+
+/-- The delivery event of the first message: Bob decrypted the plaintext `m`, the two joint key
+records are equal, and the chain index is `0`. -/
+def callerFirstMessageExp [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
+    (E : EntryPoints Rand) (c : CallerInputs) (tsS tsK : timestamp.Timestamp)
+    (m : Msg) : RustOracleComp unifSpec Bool := do
+  let out ← callerFirstMessageRun P E c tsS tsK m
+  return match out with
+    | some (a, some (b, m')) =>
+      decide (m' = m ∧
+        JointKeys.ofHandshakeKeys a.agreement.keys = JointKeys.ofHandshakeKeys b.keys ∧
+        (JointKeys.ofHandshakeKeys b.keys).chainIndex = 0#u32)
+    | _ => false
+
+/-- **Correctness of the first message of PQXDH on the extracted callers' steps, with records in
+Bob's stores.** The hypotheses are those of `pqxdh_keyAgreement_correct_extracted` in this
+namespace, with `P.aead` perfectly correct. Then, for all timestamps `tsS` and `tsK` of Bob's
+signed and Kyber prekey records and every plaintext `m`, in one honest run on the extracted entry
+points followed by the first message, Bob decrypts `m`, the two joint key records agree and the
+chain index is `0`, with probability at least `1 - δ`. The proof is deferred. -/
+theorem pqxdh_correct_extracted [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
+    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b)
+    (hAead : AEAD.PerfectlyCorrect P.aead)
+    (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
+    1 - δ ≤ rustRuntime.evalDist
+      (callerFirstMessageExp P EntryPoints.extracted c tsS tsK m) {true} := by
   sorry
 
 end

@@ -13,8 +13,8 @@ the admission counts of the State table. The command is at the end.
 | VCVio | 88efe971 |
 | Aeneas | nightly-2026.11.03-ab34bd2 |
 | curve25519-dalek fork | 19c37220 |
-| `sorry` or `sorryAx` under `Protocols/` | 20 |
-| `sorry` or `sorryAx` under `ProtocolsTest/` | 11 |
+| `sorry` or `sorryAx` under `Protocols/` | 22 |
+| `sorry` or `sorryAx` under `ProtocolsTest/` | 15 |
 | `axiom`, `native_decide`, `set_option` under `Protocols/` and `ProtocolsTest/` | 0 |
 
 ## Axiom closures
@@ -40,6 +40,10 @@ and `lake build` fails when one changes. The checks are in:
 - `Protocols/Specs/PQXDH.lean`, section "Prekey records in Bob's stores": the two clamping
   invariants `generate_clamped` and `deserialize_clamped` and the eight statements of
   `Protocols.PQXDH.StagedRecords` on the callers' steps with prekey records;
+- `Protocols/Specs/PQXDH.lean`, section "The first message on the extracted callers' steps": the two
+  statements on the first message, `Protocols.PQXDH.callerFirstMessageSent_extracted` and
+  `Protocols.PQXDH.StagedRecords.pqxdh_correct_extracted`, whose closures have `sorryAx` because
+  their proofs are deferred;
 - `rust/Libsignal/Specs/Core/Curve.lean`: the serialization of a curve25519 public key, the equation
   on `PrivateKey::public_key`, and the equation on `KeyPair::generate` with its right-hand side
   `readClampDerive`;
@@ -78,12 +82,14 @@ lemmas that their imports reach are proved; see "AEAD lemmas" below. The `sorryA
 Full realization statements comes from the stubs under "Security placeholders". The `sorryAx` in the
 closures of the two clamping invariants and of the eight statements of `Protocols.PQXDH.StagedRecords`
 comes from their own deferred proofs, listed under "Deferred proofs of the caller statements". The
-`sorryAx` in the closures of `honest_firstMessageSent`, `pqxdh_correct` and `AEAD.perfectlyCorrect_iff`
-comes from their own deferred proofs, listed under "Deferred proofs of the first-message statements".
-No fixture that an axiom check covers has `sorryAx` in its closure. The three fixtures of
-`ProtocolsTest/PQXDH/RecordFixtures.lean` and the eight fixtures of
-`ProtocolsTest/Models/PQXDHGen/FirstMessageFixtures.lean` have deferred proofs, so each has `sorryAx`
-in its closure, and neither file has axiom checks.
+`sorryAx` in the closures of `honest_firstMessageSent`, `pqxdh_correct`, `AEAD.perfectlyCorrect_iff`,
+`callerFirstMessageSent_extracted` and `StagedRecords.pqxdh_correct_extracted` comes from their own
+deferred proofs, listed under "Deferred proofs of the first-message statements". No fixture that an
+axiom check covers has `sorryAx` in its closure. The three fixtures of
+`ProtocolsTest/PQXDH/RecordFixtures.lean`, the eight fixtures of
+`ProtocolsTest/Models/PQXDHGen/FirstMessageFixtures.lean` and the four fixtures of
+`ProtocolsTest/PQXDH/FirstMessageFixtures.lean` have deferred proofs, so each has `sorryAx` in its
+closure, and none of these files has axiom checks.
 
 ## AEAD lemmas
 
@@ -191,12 +197,22 @@ clamps when it decodes it, is outside these statements.
 
 ## Deferred proofs of the first-message statements
 
-Eleven statements on the first message of the model with fallible primitives are stated, and their
-proofs are deferred. Each has one deferred proof and no other admission. The three statements of
-`Protocols/` are the equivalence of perfect correctness of an AEAD scheme with decryption inverting
-every ciphertext that encryption returns, the return of Alice's view and a ciphertext by the
-sender's run with probability `1`, and the delivery of the first message with probability at least
-`1 - δ`. The eight fixtures are in the namespace `Protocols.Models.PQXDHGen.Fixtures`.
+Seventeen statements on the first message are stated, and their proofs are deferred. Each has one
+deferred proof and no other admission. Eleven are on the model with fallible primitives. Its three
+statements in `Protocols/` are the equivalence of perfect correctness of an AEAD scheme with
+decryption inverting every ciphertext that encryption returns, the return of Alice's view and a
+ciphertext by the sender's run with probability `1`, and the delivery of the first message with
+probability at least `1 - δ`. Its eight fixtures are in the namespace
+`Protocols.Models.PQXDHGen.Fixtures`.
+
+Six are on the extracted callers' steps. `Protocols.PQXDH.callerFirstMessageSendRun` runs the honest
+run of `Protocols/PQXDH/CallerSteps.lean` up to Alice's view and then encrypts the first message
+with `P.aead` under Alice's key of `syntheticAeadRoles` and her associated data.
+`Protocols.PQXDH.StagedRecords.callerFirstMessageRun` runs the honest run with prekey records in
+Bob's stores, encrypts the first message in the same way, and decrypts it under Bob's key of
+`syntheticAeadRoles` and his associated data. The two theorems on these runs are recalled with their
+axiom closures in `Protocols/Specs/PQXDH.lean`. The four fixtures are in
+`ProtocolsTest/PQXDH/FirstMessageFixtures.lean`.
 
 | Statement | File | Content |
 | --- | --- | --- |
@@ -211,6 +227,12 @@ sender's run with probability `1`, and the delivery of the first message with pr
 | `firstMessage_ownAD` | `ProtocolsTest/Models/PQXDHGen/FirstMessageFixtures.lean` | on two views with the same keys and different associated data, decryption returns no message |
 | `firstMessageSent_failKem` | `ProtocolsTest/Models/PQXDHGen/FirstMessageFixtures.lean` | with a decapsulation error, the sender's run returns a view with probability `1`, and the honest run returns `none` |
 | `firstMessageSent_badAgreement` | `ProtocolsTest/Models/PQXDHGen/FirstMessageFixtures.lean` | with an agreement that always fails, the sender's run returns a view with probability `0` |
+| `Protocols.PQXDH.callerFirstMessageSent_extracted` | `Protocols/PQXDH/CallerRefinement.lean` | on the extracted entry points, under the premises of Alice's path, the sender's run returns Alice's view and a ciphertext with probability `1` |
+| `Protocols.PQXDH.StagedRecords.pqxdh_correct_extracted` | `Protocols/PQXDH/CallerRecords.lean` | on the extracted entry points with prekey records in Bob's stores, with a perfectly correct `P.aead`, Bob decrypts the first message to the plaintext, the two joint key records agree and the chain index is `0`, with probability at least `1 - δ` |
+| `Protocols.PQXDH.StagedRecords.callerFirstMessage_abort` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | with a decryption that always returns `none`, delivery has probability `0` |
+| `Protocols.PQXDH.StagedRecords.callerFirstMessage_neverAgrees` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | with entry points whose initiator never returns an agreement, delivery has probability `0` |
+| `Protocols.PQXDH.callerFirstMessageSent_acceptDiv` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | a responder entry point that does not terminate leaves the sender's run unchanged |
+| `Protocols.PQXDH.callerFirstMessageSent_neverAgrees` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | with entry points whose initiator never returns an agreement, the sender's run returns a view with probability `0` |
 
 ## Temporary stubs
 
