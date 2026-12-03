@@ -27,6 +27,7 @@ import Libsignal.Proofs.Protocol.SessionCore.SetUnacknowledgedPrekeyIds
 import Libsignal.Proofs.Protocol.SessionCore.StartInitiatorSession
 import Libsignal.Proofs.Protocol.SessionCore.StartResponderSession
 import Libsignal.Proofs.Protocol.SessionCore.VerifyBundleSignatures
+import Libsignal.Proofs.Protocol.State.PreKeyRecords
 import Libsignal.Proofs.Protocol.State.Session.SessionState.AddReceiverChain
 import Libsignal.Proofs.Protocol.State.Session.SessionState.New
 import Libsignal.Proofs.Protocol.State.Session.SessionState.SetKyberCiphertext

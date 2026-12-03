@@ -6,6 +6,7 @@ import Libsignal.Specs.Protocol.Pqxdh
 import Libsignal.Specs.Protocol.Ratchet
 import Libsignal.Specs.Protocol.Ratchet.Keys
 import Libsignal.Specs.Protocol.SessionCore
+import Libsignal.Specs.Protocol.State
 import Libsignal.Specs.Protocol.State.Session
 import Libsignal.Specs.Std.Alloc.Boxed
 import Libsignal.Specs.Std.Alloc.Vec
