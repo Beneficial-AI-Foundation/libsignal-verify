@@ -790,10 +790,9 @@ not from the extraction.
 | `curve25519_dalek.scalar.clamp_integer` | `ClampIntegerContract` (section 10); the bodies of `public_key` and `generate` call it, see below |
 | `x25519_dalek.x25519.StaticSecret`, `x25519_dalek.x25519.PublicKey`, `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from`, `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from`, `x25519_dalek.x25519.PublicKey.as_bytes` | `X25519SecretContract` (section 11); the bodies of `public_key` and `generate` call them, see below |
 | `x25519_dalek.x25519.StaticSecret.to_bytes` | `X25519SecretContract` (section 11); the body of `generate` calls it, see below |
-| `kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length`, `kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length` | none needed, see below |
 | `core.num.niche_types.NonZeroU8Inner`, `core.num.nonzero.NonZero` | none needed, see below |
 
-Thirteen of the opaque functions in these closures and in the closures of the callers' steps and
+Eleven of the opaque functions in these closures and in the closures of the callers' steps and
 session set-up are libsignal's own code without a Lean body, not functions of outside libraries
 (`extraction-notes.md`, "Own code without a body"). The honest run calls seven of them, and the
 contracts in this file constrain each one: the helper `crypto::hkdf_sha256` that a translation
@@ -802,10 +801,10 @@ patch adds (one call to the `hkdf` crate), `PrivateKey::calculate_agreement`,
 `PublicKey::verify_signature_for_multipart_message` of libsignal-core, and `encapsulate` and
 `decapsulate` of `kem::kyber1024::Parameters`. In particular, `PrivateKey::calculate_signature` and
 `PublicKey::verify_signature_for_multipart_message` call libsignal's own XEdDSA algorithm in
-`rust/core/src/curve/curve25519.rs`, not a thin wrapper around a library call. Six have no contract
-and no hypothesis speaks of them: the two `KeyKind::key_length` functions of `kem::Public` and
-`kem::Secret`, and four `prost::Message` methods of `proto::storage::SessionStructure` (`clear`,
-`encode_raw`, `encoded_len` and `merge_field`), generated at build time by `prost-build` from
+`rust/core/src/curve/curve25519.rs`, not a thin wrapper around a library call. Four have no
+contract and no hypothesis speaks of them: the `prost::Message` methods of
+`proto::storage::SessionStructure` (`clear`, `encode_raw`, `encoded_len` and `merge_field`),
+generated at build time by `prost-build` from
 `rust/protocol/src/proto/storage.proto`.
 
 **Checked here.**
@@ -846,11 +845,13 @@ and no hypothesis speaks of them: the two `KeyKind::key_length` functions of `ke
   seven. The closures of `pqxdh_initiate` and `pqxdh_accept` contain none of them.
   `ClampIntegerContract` and `X25519SecretContract` state the facts about them that the proof of
   `GenerateTotal` uses; sections 10 and 11 review them and cite the lines of their source.
-- The two `key_length` declarations enter the closures only as the field of the `KeyKind` instances
-  (`rust/Libsignal/Translated/Protocol/Funs.lean`). On the paths of `pqxdh_initiate`,
-  `pqxdh_accept`, the Full realization statements, the callers' steps and the session set-up, the
-  instance goes to `KeyMaterial`'s `deref` and, in the callers' steps and set-up, to `Key`'s
-  `clone`. Both ignore it. Only `kem.Key.deserialize` calls `key_length`. None of these statements
+- The two `key_length` methods of `kem::Public` and `kem::Secret` have extracted definitions
+  (`rust/Libsignal/Translated/Protocol/Funs.lean`) that depend on no axiom beyond `propext`,
+  `Classical.choice` and `Quot.sound`. So they are not in the closures above. They are fields of
+  the `KeyKind` instances. On the paths of `pqxdh_initiate`, `pqxdh_accept`, the Full realization
+  statements, the callers' steps and the session set-up, the instance goes to `KeyMaterial`'s
+  `deref` and, in the callers' steps and set-up, to `Key`'s `clone`. Both ignore it. Only
+  `kem.Key.deserialize` calls `key_length`. None of these statements
   calls `kem.Key.deserialize` or `key_length`, because Kyber keys enter them as values and are not
   parsed from bytes. By contrast, libsignal's parsing of a Kyber key from bytes (`Key::deserialize`
   in `rust/protocol/src/kem.rs:319-331`) does call `key_length`, as when `process_prekey_impl`

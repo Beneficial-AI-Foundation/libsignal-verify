@@ -201,19 +201,30 @@ In particular, the XEdDSA signer and verifier in `rust/core/src/curve/curve25519
 `PublicKey::verify_signature` (which calls `verify_signature_for_multipart_message`) returns `true`
 for `pk`, that message and that signature.
 
-Six further functions of libsignal's own code appear in the printed closures of the statements on
-the extracted code with no contract: the two `KeyKind::key_length` functions of `kem::Public` and
-`kem::Secret`, and four `prost::Message` methods of `proto::storage::SessionStructure` (`clear`,
-`encode_raw`, `encoded_len` and `merge_field`), generated at build time by `prost-build` from
-`rust/protocol/src/proto/storage.proto`. No hypothesis speaks of them, so the statements assume
-nothing about what they return. They appear because extracted definitions that the statements
-mention pass the `KeyKind` and `prost::Message` instances that hold them as fields. Only
-`kem.Key.deserialize` calls `key_length`, and Kyber keys enter these statements as values, not
-parsed from bytes. The four `SessionStructure` methods enter through Bob's session search. The
+Four further functions of libsignal's own code appear in the printed closures of the statements on
+the extracted code with no contract: the `prost::Message` methods of
+`proto::storage::SessionStructure` (`clear`, `encode_raw`, `encoded_len` and `merge_field`),
+generated at build time by `prost-build` from `rust/protocol/src/proto/storage.proto`. No
+hypothesis speaks of them, so the statements assume nothing about what they return. They appear
+because extracted definitions that the statements mention pass the `prost::Message` instance that
+holds them as fields. The two `KeyKind::key_length` methods of `kem::Public` and `kem::Secret` have
+extracted definitions and are not in the closures. Only `kem.Key.deserialize` calls `key_length`,
+and Kyber keys enter these statements as values, not parsed from bytes. The four
+`SessionStructure` methods enter through Bob's session search. The
 honest run passes `SessionRecord::new_fresh`, and `reuse_matching_session_new_fresh` proves that
 the search returns `Ok false` on that fresh record without reaching the decoding or archiving
 branches. Details are in `Protocols/CONTRACTS.md` and `extraction-notes.md` ("Own code without a
 body").
+
+## Hand models of Rust's core library
+
+Functions of Rust's `core` library that the Aeneas library does not model, given a Lean definition
+by hand in place of an axiom. A proof that unfolds one of them relies on the definition giving the
+results of the Rust function. `extraction-notes.md` ("Lean model choices") lists every such choice.
+
+| Item | Kind | Describes | Status |
+| --- | --- | --- | --- |
+| `core::slice::{split_first, split_first_chunk}`, in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | `split_first`: `none` on an empty slice, else the first element and a slice of the rest. `split_first_chunk N`: `none` when the slice has fewer than `N` elements, else an array of the first `N` elements and a slice of the rest; for `N = 0`, an empty array and the whole slice. The only extracted caller is libsignal-core's `PublicKey::deserialize`, which the extracted code of Bob's step, the callers' steps and the session set-up reaches | checked against the results that the core library documents; no proof unfolds them |
 
 ## Modelling choices of the abstract model
 

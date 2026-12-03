@@ -349,7 +349,6 @@ info: 'Protocols.PQXDH.alwaysPanic_fails' depends on axioms:
  core.num.nonzero.NonZero,
  x25519_dalek.x25519.PublicKey.as_bytes,
  x25519_dalek.x25519.StaticSecret.to_bytes,
- kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
  x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
@@ -370,7 +369,6 @@ info: 'Protocols.PQXDH.alwaysError_fails' depends on axioms:
  core.num.nonzero.NonZero,
  x25519_dalek.x25519.PublicKey.as_bytes,
  x25519_dalek.x25519.StaticSecret.to_bytes,
- kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
  x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
@@ -391,7 +389,6 @@ info: 'Protocols.PQXDH.alwaysDiverge_fails' depends on axioms:
  core.num.nonzero.NonZero,
  x25519_dalek.x25519.PublicKey.as_bytes,
  x25519_dalek.x25519.StaticSecret.to_bytes,
- kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
  x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
