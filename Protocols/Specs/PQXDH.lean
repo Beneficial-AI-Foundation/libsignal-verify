@@ -3,7 +3,7 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Protocols.PQXDH.CallerSteps
+import Protocols.PQXDH.CallerRefinement
 import Protocols.PQXDH.Correctness
 import Protocols.PQXDH.Kdf
 import Protocols.PQXDH.KeyGen
@@ -27,12 +27,17 @@ mention (for example `curve.PrivateKey.calculate_agreement`), and the stub marke
 a proof it uses, is a stub. In this file the security statements and `fullExp_noLostMass` carry
 the marker, and their corollaries inherit it. `Protocols/LEDGER.md` lists these security
 placeholders apart from the admitted hops of the abstract model.
+`pqxdh_keyAgreement_correct_extracted` and its two component theorems do not carry it.
 
 The fault fixtures are in `ProtocolsTest/PQXDH/FaultFixtures.lean` and
 `ProtocolsTest/PQXDH/CallerFaultFixtures.lean`, and carry their own dependency checks. They show
 that the events of the correctness statements fail for broken entry points, and that the premises on
-the generator can hold. No fixture shows that the contract premises hold, or that an extracted step
-returns a view.
+the generator can hold. On a trust answer that is an error, they show that the step statements hold
+with a returned value and reject a model with another error. They also show that the conclusion of
+the derivation statement of the code's instance fails for at least one of two constant MAC
+interfaces, and that the draw requirement and the Kyber bounds with `δ = 0` of that instance fail
+for a generator that does not terminate. No fixture shows that the contract premises hold, or that
+an extracted step returns a view.
 -/
 
 open Protocols.PQXDH Protocols.Realization
@@ -1456,6 +1461,39 @@ info: 'Protocols.Realization.probFailure_rustRuntime' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.Realization.probFailure_rustRuntime
 
+recall Protocols.Realization.noError_pure
+    {α : Type} (a : α)
+    : ∀ e, Except.error e ∉ support (pure a : RustOracleComp unifSpec α).run
+
+guard_axioms Protocols.Realization.noError_pure = propextQuotSound
+
+recall Protocols.Realization.noError_liftResult
+    {α : Type} (x : Aeneas.Std.Result α) (a : α) (h : x = .ok a)
+    : ∀ e, Except.error e ∉ support (liftResult x : RustOracleComp unifSpec α).run
+
+guard_axioms Protocols.Realization.noError_liftResult = standardAxioms
+
+recall Protocols.Realization.noError_liftM
+    {α : Type} (p : ProbComp α)
+    : ∀ e, Except.error e ∉ support (liftM p : RustOracleComp unifSpec α).run
+
+guard_axioms Protocols.Realization.noError_liftM = propextQuotSound
+
+recall Protocols.Realization.noError_bind
+    {α β : Type} (x : RustOracleComp unifSpec α) (f : α → RustOracleComp unifSpec β)
+    (hx : ∀ e, Except.error e ∉ support x.run)
+    (hf : ∀ a ∈ support x, ∀ e, Except.error e ∉ support (f a).run)
+    : ∀ e, Except.error e ∉ support (x >>= f).run
+
+guard_axioms Protocols.Realization.noError_bind = propextQuotSound
+
+recall Protocols.Realization.prFail_eq_zero_of_noError
+    {α : Type} [MeasurableSpace α] (mx : RustOracleComp unifSpec α)
+    (h : ∀ e, Except.error e ∉ support mx.run)
+    : rustRuntime.prFail mx = 0
+
+guard_axioms Protocols.Realization.prFail_eq_zero_of_noError = standardAxioms
+
 recall KEMScheme.correctnessError_eq_zero_iff_perfectlyCorrect
     {m : Type → Type} [Monad m] {K PK SK C : Type} [DecidableEq K] (kem : KEMScheme m K PK SK C)
     (runtime : ProbCompRuntime m)
@@ -2280,8 +2318,14 @@ info: 'Protocols.PQXDH.clamp_clamp' depends on axioms:
 
 /-! ## The callers' steps
 
-The one-run statement on the steps of the two callers (`callerSteps_joint_ok`). Its proof is
-complete. -/
+The one-run statement on the steps of the two callers (`callerSteps_joint_ok`), the extracted code
+as an instance of the model with fallible primitives (`code_requirements`, `code_derive_spec`,
+`code_same_delta`), the lift that relates a computation of extracted code that may fault to a model
+(`refines_step`, `refines_draw`, `refines_bind`, `refines_event`), and the refinement of the model's
+steps and honest run by the code's (`aliceStep_refines` to `callerJointKeyAgreement_extracted`). The
+proofs of all the theorems listed above are complete. The headline theorem
+`pqxdh_keyAgreement_correct_extracted` combines `callerReturnsKeys_extracted` and
+`callerJointKeyAgreement_extracted`, and its closure carries no stub marker. -/
 
 section CallerSteps
 
@@ -2422,6 +2466,210 @@ recall Protocols.PQXDH.callerSteps_joint_ok
         JointKeys.ofHandshakeKeys a.agreement.keys = JointKeys.ofHandshakeKeys b.keys)
 
 guard_axioms Protocols.PQXDH.callerSteps_joint_ok = callerStepsAxioms
+
+recall Protocols.PQXDH.code_requirements
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r) :
+    let o := codeOps P
+    Protocols.Models.PQXDHGen.PqKeysShape o (fun k => PQKeyPairShape ⟨k.1, k.2⟩) ∧
+    Protocols.Models.PQXDHGen.AliceDrawValid o (fun k => ECKeyPairValid ⟨k.1, k.2⟩)
+      (fun k => PQKeyPairShape ⟨k.1, k.2⟩) (fun s => s.length = 32)
+      (fun ct => ∃ raw : Slice U8, raw.length = 1568 ∧ ct.val = 8#u8 :: raw.val) ∧
+    Protocols.Models.PQXDHGen.SignValid o (fun k => ECKeyPairValid ⟨k.1, k.2⟩) ∧
+    Protocols.Models.PQXDHGen.AgreeSymm o (fun k => ECKeyPairValid ⟨k.1, k.2⟩)
+      (fun s => s.length = 32) ∧
+    Protocols.Models.PQXDHGen.PubCanonical o (fun k => ECKeyPairValid ⟨k.1, k.2⟩) ∧
+    Protocols.Models.PQXDHGen.DecapsReturns o (fun k => PQKeyPairShape ⟨k.1, k.2⟩)
+      (fun ct => ∃ raw : Slice U8, raw.length = 1568 ∧ ct.val = 8#u8 :: raw.val)
+      (fun s => s.length = 32) ∧
+    Protocols.Models.PQXDHGen.DeriveReturns o (fun s => s.length = 32) ∧
+    Protocols.Models.PQXDHGen.FreshNoReuse o
+
+guard_axioms Protocols.PQXDH.code_requirements = callerStepsAxioms
+
+recall Protocols.PQXDH.code_derive_spec
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (H : crypto.HmacSha256)
+    (hH : crypto.HkdfSha256Contract H) :
+    Protocols.Models.PQXDHGen.DeriveSpec (codeOps P) (κ := Key)
+      (fun k => Aeneas.Std.Array.to_slice k) (kdfSpec H)
+
+guard_axioms Protocols.PQXDH.code_derive_spec = callerStepsAxioms
+
+recall Protocols.PQXDH.code_same_delta
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (δ : ℝ≥0∞)
+    (hδ : KyberDeltaCorrectAfterGenerate P δ) :
+    Protocols.Models.PQXDHGen.KemDeltaCorrect (codeOps P) δ
+
+guard_axioms Protocols.PQXDH.code_same_delta = callerStepsAxioms
+
+recall Protocols.Realization.refines_step {α β : Type} (x : Result α) (R : α → β → Prop) (b : β)
+    (h : FaultsOr x R b) : Refines (liftResult x) R (pure b)
+
+guard_axioms Protocols.Realization.refines_step = standardAxioms
+
+recall Protocols.Realization.refines_draw {α β : Type} (x : ProbComp α) (f : α → β) :
+    Refines (liftM x) (fun a b => b = f a) (f <$> x)
+
+guard_axioms Protocols.Realization.refines_draw = standardAxioms
+
+recall Protocols.Realization.refines_bind {α β γ η : Type} (x : RustOracleComp unifSpec α)
+    (R : α → β → Prop) (y : ProbComp β) (k : α → RustOracleComp unifSpec γ) (S : γ → η → Prop)
+    (l : β → ProbComp η) (hx : Refines x R y)
+    (hk : ∀ a b, R a b → Refines (k a) S (l b)) :
+    Refines (x >>= k) S (y >>= l)
+
+guard_axioms Protocols.Realization.refines_bind = standardAxioms
+
+recall Protocols.Realization.refines_event {α β : Type} (x : RustOracleComp unifSpec α)
+    (R : α → β → Prop) (y : ProbComp β) (h : Refines x R y) (p : α → Prop) (q : β → Prop)
+    (hpq : ∀ a b, R a b → (p a ↔ q b)) :
+    letI : MeasurableSpace α := ⊤
+    (Pr{let a ← x}[p a] ≤ Pr{let b ← y}[q b]) ∧
+    (Pr{let b ← y}[q b] ≤ Pr{let a ← x}[p a] + rustRuntime.prFail x)
+
+guard_axioms Protocols.Realization.refines_event = standardAxioms
+
+recall Protocols.PQXDH.aliceStep_refines
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK)
+    (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+    (ikpA : Answer IdKeyPair) (stored : Answer (Option state.session.SessionRecord))
+    (B : state.bundle.PreKeyBundle) (R : Rand) :
+    let x := aliceStep EntryPoints.extracted P.rngInst P.cryptoRngInst
+      addrA addrB trusted ikpA stored B R
+    let pk := B.kyber_pre_key.public_key
+    let z := codeAliceDraw P pk R
+    FaultsOr x (ExitRel aliceRep (stateAt P pk R))
+      (Protocols.Models.PQXDHGen.aliceStep (codeOps P) addrA addrB (answerExcept trusted)
+        ((answerExcept ikpA).map idRep) (answerExcept stored) (bundleRep B) z.1 z.2) ∧
+    ∀ a s, x = .ok (.ok a, s) →
+      a.ekA = a.params.our_ephemeral_key_pair ∧
+      a.r₁ = stateAt P pk R .generated ∧ a.r' = s
+
+guard_axioms Protocols.PQXDH.aliceStep_refines = callerStepsAxioms
+
+recall Protocols.PQXDH.aliceStep_refines_dist
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK)
+    (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+    (ikpA : Answer IdKeyPair) (stored : Answer (Option state.session.SessionRecord))
+    (B : state.bundle.PreKeyBundle) :
+    Refines
+      (do
+        let r ← (liftM P.coins : RustOracleComp unifSpec Rand)
+        liftResult (aliceStep EntryPoints.extracted P.rngInst P.cryptoRngInst
+          addrA addrB trusted ikpA stored B r))
+      (fun v w => v.1.map aliceRep = w)
+      (Protocols.Models.PQXDHGen.aliceStepDraw (codeOps P) addrA addrB (answerExcept trusted)
+        ((answerExcept ikpA).map idRep) (answerExcept stored) (bundleRep B))
+
+guard_axioms Protocols.PQXDH.aliceStep_refines_dist = callerStepsAxioms
+
+recall Protocols.PQXDH.bobStep_refines
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK)
+    (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+    (S : BobStores) (m : protocol.PreKeySignalMessage)
+    (record : state.session.SessionRecord) :
+    FaultsOr (bobStep (EntryPoints.extracted : EntryPoints Rand)
+        addrA addrB trusted S m record)
+      (fun v w => (v.1.map (Option.map bobRep), v.2) = w)
+      (Protocols.Models.PQXDHGen.bobStep (codeOps P) addrA addrB (answerExcept trusted)
+        (storesRep S) (wireRep m) record)
+
+guard_axioms Protocols.PQXDH.bobStep_refines = callerStepsAxioms
+
+recall Protocols.PQXDH.callerRun_refines
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs) :
+    Refines (callerRun P EntryPoints.extracted c)
+      (fun v w => v.map (fun ab => (aliceRep ab.1, bobRep ab.2)) = w)
+      (Protocols.Models.PQXDHGen.honestRun (codeOps P) (inputsRep c))
+
+guard_axioms Protocols.PQXDH.callerRun_refines = callerStepsAxioms
+
+recall Protocols.PQXDH.callerRun_noFault
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b) :
+    letI : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
+    rustRuntime.prFail (callerRun P EntryPoints.extracted c) = 0
+
+guard_axioms Protocols.PQXDH.callerRun_noFault = callerStepsAxioms
+
+recall Protocols.PQXDH.callerReturnsKeys_extracted
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b) :
+    rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.extracted c) {true} = 1
+
+guard_axioms Protocols.PQXDH.callerReturnsKeys_extracted = callerStepsAxioms
+
+recall Protocols.PQXDH.callerJointKeyAgreement_extracted
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b)
+    (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
+    1 - δ ≤ rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c) {true}
+
+guard_axioms Protocols.PQXDH.callerJointKeyAgreement_extracted = callerStepsAxioms
+
+/-! ### Key agreement of PQXDH on the extracted callers' steps -/
+
+recall Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b)
+    (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
+    rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.extracted c) {true} = 1 ∧
+      1 - δ ≤ rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c) {true}
+
+guard_axioms Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted = callerStepsAxioms
 
 end CallerSteps
 
