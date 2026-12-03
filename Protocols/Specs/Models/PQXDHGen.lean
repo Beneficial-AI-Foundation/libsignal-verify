@@ -3,6 +3,7 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
+import Protocols.Models.PQXDHGen.FirstMessage
 import Protocols.Models.PQXDHGen.Honest
 import Protocols.Specs.AxiomSets
 
@@ -12,8 +13,13 @@ import Protocols.Specs.AxiomSets
 This file freezes `pqxdh_keyAgreement_correct` and its two component statements in
 `Protocols/Models/PQXDHGen/Honest.lean`. The components state that the honest run returns both keys
 and that its two views agree. The file also freezes the two statements that relate the Kyber premise
-`KemDeltaCorrect` to the experiment `kemOK`. Each theorem is restated with `recall` and has a check
-on the axioms it depends on, a `#guard_msgs` check or a `guard_axioms` check.
+`KemDeltaCorrect` to the experiment `kemOK`. It also restates the two statements of
+`Protocols/Models/PQXDHGen/FirstMessage.lean` on the first message that Alice sends after the
+handshake: `honest_firstMessageSent` for the sender's run, and `pqxdh_correct` for its delivery to
+Bob. The proofs of these two statements are deferred. Each theorem is restated with `recall` and has
+a check on the axioms it depends on, a `#guard_msgs` check or a `guard_axioms` check. The checks of
+the two deferred statements are `#guard_msgs` checks that record the axiom that a deferred proof
+leaves in a closure, and no named set of `Protocols/Specs/AxiomSets.lean` has it.
 
 The theorems take the model's requirements as hypotheses.
 -/
@@ -110,3 +116,61 @@ recall Protocols.Models.PQXDHGen.kemOf_deltaCorrect_iff
       1 - δ ≤ Pr{let b ← kemOK o}[b = true]
 
 guard_axioms Protocols.Models.PQXDHGen.kemOf_deltaCorrect_iff = standardAxioms
+
+/-! ## The first message
+
+Two statements on the first message of `Protocols/Models/PQXDHGen/FirstMessage.lean`, with deferred
+proofs. `honest_firstMessageSent` says that the sender's run returns Alice's view and a ciphertext
+with probability `1`, under the premises of Alice's path only. `pqxdh_correct` says that Bob
+decrypts the first message to the plaintext, with the same keys as Alice and the chain index `0`,
+with probability at least `1 - δ`. Each statement has a `#guard_msgs` check on `#print axioms`. The
+recorded closure has the axiom that a deferred proof leaves, and it has no other axiom beyond those
+of `standardAxioms`. -/
+
+open OracleSpec OracleComp Protocols.Models.PQXDHGen in
+recall Protocols.Models.PQXDHGen.honest_firstMessageSent
+    {t : Types} {Msg κ C : Type} (o : Ops t) (c : Inputs t) (valid : EC t → Prop)
+    (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
+    (hPQ : PqKeysShape o shape) (hDraw : AliceDrawValid o valid shape good cipher)
+    (hSign : SignValid o valid) (hAgree : AgreeSymm o valid good)
+    (hDerive : DeriveReturns o good)
+    (hikA : valid c.ikA) (hikB : valid c.ikB) (hspk : valid c.spk)
+    (hopk : ∀ k ∈ c.opk, valid k)
+    (hAcct : ∃ b, o.account c.ikA.1 c.a c.ikB.1 c.b = .ok b)
+    (ae : AEAD.Scheme ProbComp Msg κ (t.Pub × t.Pub × t.PK) C)
+    (key : Keys t → κ) (m : Msg) :
+    Pr{let x ← honestFirstMessageSendRun o ae key c m}[x.isSome = true] = 1
+
+/--
+info: 'Protocols.Models.PQXDHGen.honest_firstMessageSent' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Models.PQXDHGen.honest_firstMessageSent
+
+open OracleSpec OracleComp Protocols.Models.PQXDHGen in
+open scoped ENNReal in
+recall Protocols.Models.PQXDHGen.pqxdh_correct
+    {t : Types} {Msg κ C : Type} [DecidableEq Msg] [SampleableType κ] (o : Ops t) (c : Inputs t)
+    (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
+    (hPQ : PqKeysShape o shape) (hDraw : AliceDrawValid o valid shape good cipher)
+    (hSign : SignValid o valid) (hAgree : AgreeSymm o valid good)
+    (hCanonical : PubCanonical o valid) (hDerive : DeriveReturns o good)
+    (hFresh : FreshNoReuse o) (hc : Honest o valid c)
+    (ae : AEAD.Scheme ProbComp Msg κ (t.Pub × t.Pub × t.PK) C)
+    (hAead : AEAD.PerfectlyCorrect ae) (key : Keys t → κ) (m : Msg)
+    (δ : ℝ≥0∞) (hδ : KemDeltaCorrect o δ) :
+    1 - δ ≤ Pr{let x ← honestFirstMessageRun o ae key c m}[firstMessageDelivered m x]
+
+/--
+info: 'Protocols.Models.PQXDHGen.pqxdh_correct' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Models.PQXDHGen.pqxdh_correct

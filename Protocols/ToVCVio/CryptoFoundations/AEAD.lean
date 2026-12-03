@@ -589,6 +589,14 @@ theorem decrypt_eq_of_mem_support_encrypt {aead : Scheme ProbComp Msg Key AD C}
     simp
   simpa using h _ hmem
 
+omit [DecidableEq AD] [DecidableEq C] in
+/-- A scheme is perfectly correct if and only if, under every key, associated data and message,
+decryption returns the message on every ciphertext that encryption can return. -/
+theorem perfectlyCorrect_iff {aead : Scheme ProbComp Msg Key AD C} :
+    PerfectlyCorrect aead ↔
+      ∀ k ad m, ∀ c ∈ support (aead.encrypt k ad m), aead.decrypt k ad c = some m := by
+  sorry
+
 /-- The core bound: from a log `L` of valid pairs, the verification game's flag has
 probability at most the sum, over the next `n` verification-query indices, of the plain game's
 win probability for the reduction that captures that index. -/
