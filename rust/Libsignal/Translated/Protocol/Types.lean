@@ -714,7 +714,7 @@ def identity_key.TryFromIdentityKeyPairShared0SliceU8SignalProtocolError.try_fro
 Unit
 
 /-- [libsignal_protocol::kem::KeyMaterial]
-    Source: 'rust/protocol/src/kem.rs', lines 276:0-280:1 -/
+    Source: 'rust/protocol/src/kem.rs', lines 282:0-286:1 -/
 structure kem.KeyMaterial (T : Type _) where
   data : Slice Std.U8
   kind : core.marker.PhantomData T
@@ -730,7 +730,7 @@ inductive kem.Public where
 def kem.BadKEMKeyLength := Unit
 
 /-- [libsignal_protocol::kem::Secret]
-    Source: 'rust/protocol/src/kem.rs', lines 266:0-266:18
+    Source: 'rust/protocol/src/kem.rs', lines 269:0-269:18
     Visibility: public -/
 inductive kem.Secret where
 
@@ -748,29 +748,29 @@ structure kem.KeyKind (Self : Type _) where
   key_length : kem.KeyType → Result Std.Usize
 
 /-- [libsignal_protocol::kem::Key]
-    Source: 'rust/protocol/src/kem.rs', lines 315:0-318:1
+    Source: 'rust/protocol/src/kem.rs', lines 321:0-324:1
     Visibility: public -/
 structure kem.Key (T : Type _) where
   key_type : kem.KeyType
   key_data : kem.KeyMaterial T
 
 /-- [libsignal_protocol::kem::Ciphertext]
-    Source: 'rust/protocol/src/kem.rs', lines 512:0-515:1 -/
+    Source: 'rust/protocol/src/kem.rs', lines 518:0-521:1 -/
 structure kem.Ciphertext where
   key_type : kem.KeyType
   data : Slice Std.U8
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Public>}::encapsulate::{closure}]
-    Source: 'rust/protocol/src/kem.rs', lines 373:21-375:13 -/
+    Source: 'rust/protocol/src/kem.rs', lines 379:21-381:13 -/
 @[reducible]
 def kem.KeyPublic.encapsulate.closure (R : Type _) := kem.Key kem.Public
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Secret>}::decapsulate::{closure}]
-    Source: 'rust/protocol/src/kem.rs', lines 406:21-413:13 -/
+    Source: 'rust/protocol/src/kem.rs', lines 412:21-419:13 -/
 def kem.KeySecret.decapsulate.closure := kem.Key kem.Secret × Slice Std.U8
 
 /-- [libsignal_protocol::kem::KeyPair]
-    Source: 'rust/protocol/src/kem.rs', lines 463:0-466:1
+    Source: 'rust/protocol/src/kem.rs', lines 469:0-472:1
     Visibility: public -/
 structure kem.KeyPair where
   public_key : kem.Key kem.Public

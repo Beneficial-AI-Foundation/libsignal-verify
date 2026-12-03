@@ -1,9 +1,9 @@
 Translation patch: libsignal_protocol::kem::DynParameters
 
-Change: under the `extraction` feature, the trait and its blanket impl are `#[charon::exclude]`. Its three uses (`Key<Public>::encapsulate`, `Key<Secret>::decapsulate`, `Ciphertext::deserialize`) now `match` on the `KeyType` and call `<kyber1024::Parameters as Parameters>` directly, with the same error mapping as the blanket impl.
+Change: under the `extraction` feature, the trait and its blanket impl are `#[charon::exclude]`. Five of its uses (`KeyKind::key_length` for `Public` and for `Secret`, `Key<Public>::encapsulate`, `Key<Secret>::decapsulate`, `Ciphertext::deserialize`) now `match` on the `KeyType` and use `<kyber1024::Parameters as Parameters>` directly: the two `key_length` methods return its `PUBLIC_KEY_LENGTH` and `SECRET_KEY_LENGTH`, and the other three call it with the same error mapping as the blanket impl. Its remaining uses, in `KeyPair::generate` (opaque in the extraction) and in the tests, are unchanged.
 Why: `KeyType::parameters` returns a `&'static dyn DynParameters`, and `dyn` trait dispatch does not translate (blocker catalog DYN-TRAIT).
-Behaviour: same results in the default feature set, where `Kyber1024` is the only `KeyType`. The blanket impl forwarded to the same `Parameters` functions.
-Relies on: the default feature set: with `kyber768` or `mlkem1024`, `KeyType` has more variants and the three `match`es are not exhaustive.
+Behaviour: same results in the default feature set, where `Kyber1024` is the only `KeyType`. The blanket impl forwarded to the same `Parameters` functions and returned the same `Parameters` constants.
+Relies on: the default feature set: with `kyber768` or `mlkem1024`, `KeyType` has more variants and the five `match`es are not exhaustive.
 
 diff --git a/rust/protocol/src/kem.rs b/rust/protocol/src/kem.rs
 --- a/rust/protocol/src/kem.rs
@@ -24,7 +24,31 @@ diff --git a/rust/protocol/src/kem.rs b/rust/protocol/src/kem.rs
  impl<T: Parameters> DynParameters for T {
      fn public_key_length(&self) -> usize {
          Self::PUBLIC_KEY_LENGTH
-@@ -351,10 +353,16 @@ impl Key<Public> {
+@@ -257,7 +259,10 @@ pub enum Public {}
+ 
+ impl KeyKind for Public {
+     fn key_length(key_type: KeyType) -> usize {
+-        key_type.parameters().public_key_length()
++        // Direct dispatch (replaces vtable dispatch through `DynParameters`).
++        match key_type {
++            KeyType::Kyber1024 => <kyber1024::Parameters as Parameters>::PUBLIC_KEY_LENGTH,
++        }
+     }
+ }
+ 
+@@ -265,7 +270,10 @@ pub enum Secret {}
+ 
+ impl KeyKind for Secret {
+     fn key_length(key_type: KeyType) -> usize {
+-        key_type.parameters().secret_key_length()
++        // Direct dispatch (replaces vtable dispatch through `DynParameters`).
++        match key_type {
++            KeyType::Kyber1024 => <kyber1024::Parameters as Parameters>::SECRET_KEY_LENGTH,
++        }
+     }
+ }
+ 
+@@ -351,10 +359,16 @@ impl Key<Public> {
          &self,
          csprng: &mut R,
      ) -> Result<(SharedSecret, SerializedCiphertext)> {
@@ -45,7 +69,7 @@ diff --git a/rust/protocol/src/kem.rs b/rust/protocol/src/kem.rs
          Ok((
              ss,
              Ciphertext {
-@@ -378,9 +386,21 @@ impl Key<Secret> {
+@@ -378,9 +392,21 @@ impl Key<Secret> {
                  self.key_type.value(),
              ));
          }
@@ -70,7 +94,7 @@ diff --git a/rust/protocol/src/kem.rs b/rust/protocol/src/kem.rs
      }
  }
  
-@@ -491,7 +511,12 @@ impl Ciphertext {
+@@ -491,7 +517,12 @@ impl Ciphertext {
              return Err(SignalProtocolError::NoKeyTypeIdentifier);
          }
          let key_type = KeyType::try_from(value[0])?;

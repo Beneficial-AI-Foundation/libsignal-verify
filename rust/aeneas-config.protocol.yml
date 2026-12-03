@@ -122,8 +122,9 @@ charon:
     # kem::KeyType::parameters returns `&'static dyn DynParameters` — excluded
     # (invisible) so its `&dyn` signature is never translated and the
     # DynParameters trait + blanket impl (with `&mut dyn CryptoRng`) are never
-    # pulled. Its only callers (key_length, KeyPair::generate) are opaque, so
-    # nothing references it transparently. (`_::` = inherent-method form.)
+    # pulled. After the DynParameters patch its only non-test caller is
+    # KeyPair::generate, which is opaque, so nothing references it
+    # transparently. (`_::` = inherent-method form.)
     - "libsignal_protocol::kem::_::parameters"
     # previous_session_states is opaque (below). At de16f3c, Aeneas also
     # reaches the FnMut/FnOnce impls of its map closure, and their bodies fail a
@@ -161,12 +162,13 @@ charon:
     - "libsignal_protocol::proto::_::_::_::{impl prost::message::Message for _}"
     - "libsignal_protocol::proto::_::_::_::_::{impl prost::message::Message for _}"
     # libsignal-protocol::kem — which functions are translated and which stay opaque:
-    # encapsulate, decapsulate, Ciphertext::serialize/deserialize are
-    # TRANSPARENT (their bodies are extracted; the libcrux Kyber-1024 primitive is
-    # the axiomatic leaf). Everything else in kem.rs that touches the
-    # `DynParameters` vtable becomes opaque — these aren't called from the
-    # PQXDH verification target.
-    - "libsignal_protocol::kem::_::key_length"            # KeyKind::key_length impls (Public, Secret) use parameters()
+    # encapsulate, decapsulate, Ciphertext::serialize/deserialize and the KeyKind::key_length
+    # impls (Public, Secret) are TRANSPARENT (their bodies are extracted; the
+    # DynParameters patch replaces their `DynParameters` vtable calls by direct
+    # dispatch, and the libcrux Kyber-1024 primitive is the axiomatic leaf).
+    # KeyPair::generate is the only non-test caller in kem.rs that still uses the
+    # `DynParameters` vtable, so it stays opaque — it isn't called from the PQXDH
+    # verification target.
     - "libsignal_protocol::kem::_::generate"              # KeyPair::generate uses parameters().generate() (inherent-method `_::` form)
     # libcrux Kyber-1024 primitive — the axiomatic leaf. kyber1024.rs calls
     # libcrux_ml_kem::kyber1024, which libcrux documents as Kyber 1024 of NIST PQC Round 3,
