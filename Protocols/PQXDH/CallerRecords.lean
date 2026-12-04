@@ -1138,7 +1138,63 @@ theorem callerRun_noFault (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
       (identityKeyOf c.ikA) c.addrA = .ok b) :
     letI : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
     rustRuntime.prFail (callerRun P EntryPoints.extracted c tsS tsK) = 0 := by
-  sorry
+  let : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
+  refine prFail_eq_zero_of_noError _ ?_
+  unfold callerRun callerRunWith
+  simp only [signedKyberPrekey, bind_assoc, pure_bind]
+  obtain ⟨s₀, hs₀, -⟩ :=
+    exists_ok_of_spec (libsignal_core.curve.PublicKey.serialize_spec c.spkB.public_key)
+  refine noError_bind _ _ (noError_liftResult _ s₀ hs₀) ?_
+  intro spkBytes hspkBytes
+  have hser₁ : libsignal_core.curve.PublicKey.serialize c.spkB.public_key = .ok spkBytes :=
+    (mem_support_liftResult _ _).mp hspkBytes
+  refine noError_bind _ _ (signBytes_noError P hST Dom hRng hSigRng hCoins _ _) ?_
+  intro sig₁ hsig₁
+  cases sig₁ with
+  | Err e' => exact noError_pure _
+  | Ok σ₁ =>
+    obtain ⟨q₁, -, q₁', hcalc₁⟩ := signBytes_support P _ _ _ hsig₁
+    refine noError_bind _ _ (noError_liftM _) ?_
+    intro kp hkp
+    have hpq := hPQ kp (by simpa [ExceptT.support_liftM] using hkp)
+    have hlen : kp.public_key.key_data.data.length < Usize.max := by
+      obtain ⟨-, -, hl, -⟩ := hpq
+      rw [hl]
+      rcases Usize.bounds_eq with h | h <;> rw [h] <;> simp only [U32.max, U64.max] <;>
+        scalar_tac
+    obtain ⟨kbytes₀, hkb₀, -⟩ := exists_ok_of_spec
+      (kem.Key.serialize_spec kem.Public.Insts.Libsignal_protocolKemKeyKind kp.public_key hlen)
+    refine noError_bind _ _ (noError_liftResult _ kbytes₀ hkb₀) ?_
+    intro kbytes hkbytes
+    have hser₂ : kem.Key.serialize kem.Public.Insts.Libsignal_protocolKemKeyKind kp.public_key =
+        .ok kbytes := (mem_support_liftResult _ _).mp hkbytes
+    refine noError_bind _ _ (signBytes_noError P hST Dom hRng hSigRng hCoins _ _) ?_
+    intro sig₂ hsig₂
+    cases sig₂ with
+    | Err e' => exact noError_pure _
+    | Ok σ₂ =>
+      obtain ⟨q₂, -, q₂', hcalc₂⟩ := signBytes_support P _ _ _ hsig₂
+      refine noError_bind _ _ (noError_liftM _) ?_
+      intro R hR
+      have hRd : Dom R := hCoins R (by simpa [ExceptT.support_liftM] using hR)
+      obtain ⟨a, fresh, b, -, -, spr, kpr, opr, hnewS, hnewK, hnewO, hAlice, -, -, -, hfresh,
+          hBob, -, -⟩ :=
+        callerSteps_joint_ok hC hSV hG H hH P.rngInst P.cryptoRngInst Dom hRng hSigRng c tsS tsK
+          kp σ₁ σ₂ R hikA hikB hspkB hopkB hspkC hopkC hpq ⟨spkBytes, q₁, q₁', hser₁, hcalc₁⟩
+          ⟨kbytes, q₂, q₂', hser₂, hcalc₂⟩ hv hRd hAcctA hAcctB
+      rw [hAlice]
+      simp only [liftResult_ok, pure_bind]
+      rw [hnewS]
+      simp only [liftResult_ok, pure_bind]
+      rw [hnewK]
+      simp only [liftResult_ok, pure_bind]
+      rw [hnewO]
+      simp only [liftResult_ok, pure_bind]
+      rw [hfresh]
+      simp only [liftResult_ok, pure_bind]
+      rw [hBob]
+      simp only [liftResult_ok, pure_bind]
+      exact noError_pure _
 
 /-- **Both callers return keys, with records in Bob's stores.** The hypotheses are those of
 `Protocols.PQXDH.callerReturnsKeys_extracted`, with the private keys of Bob's signed prekey and of
@@ -1164,7 +1220,22 @@ theorem callerReturnsKeys_extracted (P : Params Rand Msg C IdC IdK) (c : CallerI
     (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
       (identityKeyOf c.ikA) c.addrA = .ok b) :
     rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.extracted c tsS tsK) {true} = 1 := by
-  sorry
+  obtain ⟨hPQs, hDraw, hSign, hAgree, hCan, hDec, hDer, hFresh⟩ :=
+    code_requirements P hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
+  have hM := Protocols.Models.PQXDHGen.honest_returnsKeys (codeOps P) (inputsRep c) _ _ _ _
+    hPQs hDraw hSign hAgree hCan hDer hFresh
+    (inputsRep_honest P c hikA hikB hspkB hopkB hv hAcctA hAcctB) hDec
+  have hF := callerRun_noFault P c tsS tsK hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins hikA
+    hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
+  let : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
+  have hT := (refines_event _ _ _ (callerRun_refines P c tsS tsK hPQ hspkC hopkC)
+    (fun v => v.isSome = true) (fun w => w.isSome = true)
+    (by rintro v w rfl; cases v <;> simp)).2
+  rw [hM, hF, add_zero] at hT
+  rw [rustRuntime_evalDist_true]
+  unfold callerReturnsKeysExp
+  rw [bind_pure_comp, prEvent_map]
+  exact le_antisymm (prEvent_le_one _) hT
 
 /-- **Joint key-record agreement at the level of the callers, with records in Bob's stores.** The
 hypotheses are those of `Protocols.PQXDH.callerJointKeyAgreement_extracted`, with the private keys
@@ -1193,7 +1264,21 @@ theorem callerJointKeyAgreement_extracted (P : Params Rand Msg C IdC IdK) (c : C
     (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
     1 - δ ≤
       rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c tsS tsK) {true} := by
-  sorry
+  obtain ⟨hPQs, hDraw, hSign, hAgree, hCan, -, hDer, hFresh⟩ :=
+    code_requirements P hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
+  have hM := Protocols.Models.PQXDHGen.honest_joint (codeOps P) (inputsRep c) _ _ _ _
+    hPQs hDraw hSign hAgree hCan hDer hFresh
+    (inputsRep_honest P c hikA hikB hspkB hopkB hv hAcctA hAcctB) δ (code_same_delta P δ hδ)
+  have hF := callerRun_noFault P c tsS tsK hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins hikA
+    hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
+  let : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
+  have hT := (refines_event _ _ _ (callerRun_refines P c tsS tsK hPQ hspkC hopkC) _
+    Protocols.Models.PQXDHGen.joint (by rintro v w rfl; exact callerJoint_iff_joint v)).2
+  rw [hF, add_zero] at hT
+  rw [rustRuntime_evalDist_true]
+  unfold callerJointKeyExp
+  rw [bind_pure_comp, prEvent_map]
+  exact hM.trans hT
 
 /-- **Key agreement of PQXDH on the extracted callers' steps, with records in Bob's stores.** The
 hypotheses are those of `Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted`, with the private
@@ -1222,8 +1307,11 @@ theorem pqxdh_keyAgreement_correct_extracted (P : Params Rand Msg C IdC IdK) (c 
     (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
     rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.extracted c tsS tsK) {true} = 1 ∧
       1 - δ ≤
-        rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c tsS tsK) {true} := by
-  sorry
+        rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c tsS tsK) {true} :=
+  ⟨callerReturnsKeys_extracted P c tsS tsK hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins hikA
+      hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB,
+    callerJointKeyAgreement_extracted P c tsS tsK hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
+      hikA hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB δ hδ⟩
 
 /-! ## The first message -/
 
