@@ -4,17 +4,21 @@ Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
 import Protocols.Models.PQXDHGen.Honest
+import Protocols.Specs.AxiomSets
 
 /-!
 # Spec summary: the PQXDH model with fallible primitives
 
 This file freezes `pqxdh_keyAgreement_correct` and its two component statements in
 `Protocols/Models/PQXDHGen/Honest.lean`. The components state that the honest run returns both keys
-and that its two views agree. Each theorem is restated with `recall` and has a `#guard_msgs` check
-on the axioms it depends on.
+and that its two views agree. The file also freezes the two statements that relate the Kyber premise
+`KemDeltaCorrect` to the experiment `kemOK`. Each theorem is restated with `recall` and has a check
+on the axioms it depends on, a `#guard_msgs` check or a `guard_axioms` check.
 
 The theorems take the model's requirements as hypotheses.
 -/
+
+open Protocols.AxiomSets
 
 /-! ## Correctness of the honest run -/
 
@@ -78,3 +82,31 @@ info: 'Protocols.Models.PQXDHGen.pqxdh_keyAgreement_correct' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.Models.PQXDHGen.pqxdh_keyAgreement_correct
+
+/-! ## The Kyber correctness bridge
+
+`KemDeltaCorrect o δ` says that `δ` bounds the correctness error of `kemOf o`, the KEM scheme of the
+Kyber operations of `o`. The first statement below says that the success mass of the correctness
+experiment of `kemOf o` under the `ProbComp` runtime is the probability that the experiment `kemOK`
+returns `true`. The second says that `kemOf o` is `δ`-correct if and only if this probability is at
+least `1 - δ`. Each statement has a `guard_axioms` check against a named set of
+`Protocols/Specs/AxiomSets.lean`. -/
+
+open OracleSpec OracleComp Protocols.Models.PQXDHGen in
+open Classical in
+recall Protocols.Models.PQXDHGen.kemOf_correctnessExperiment
+    {t : Types} (o : Ops t) :
+    ProbCompRuntime.probComp.evalDist (kemOf o).correctnessExperiment {true} =
+      Pr{let b ← kemOK o}[b = true]
+
+guard_axioms Protocols.Models.PQXDHGen.kemOf_correctnessExperiment = standardAxioms
+
+open OracleSpec OracleComp Protocols.Models.PQXDHGen in
+open scoped ENNReal in
+open Classical in
+recall Protocols.Models.PQXDHGen.kemOf_deltaCorrect_iff
+    {t : Types} (o : Ops t) (δ : ℝ≥0∞) :
+    (kemOf o).deltaCorrect ProbCompRuntime.probComp δ ↔
+      1 - δ ≤ Pr{let b ← kemOK o}[b = true]
+
+guard_axioms Protocols.Models.PQXDHGen.kemOf_deltaCorrect_iff = standardAxioms

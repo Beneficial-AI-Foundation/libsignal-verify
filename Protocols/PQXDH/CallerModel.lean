@@ -487,6 +487,7 @@ decapsulation cannot give a successful Boolean result. -/
 theorem code_same_delta (P : Params Rand Msg C IdC IdK) (δ : ℝ≥0∞)
     (hδ : KyberDeltaCorrectAfterGenerate P δ) :
     Protocols.Models.PQXDHGen.KemDeltaCorrect (codeOps P) δ := by
+  refine (Protocols.Models.PQXDHGen.kemOf_deltaCorrect_iff (codeOps P) δ).mpr ?_
   have h1 := KEMScheme.one_sub_le_probOutput_of_deltaCorrect hδ
   rw [rustRuntime_evalDist_true] at h1
   refine h1.trans ?_
