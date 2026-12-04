@@ -34,18 +34,22 @@ and `lake build` fails when one changes. The checks are in:
   `GenerateTotal` from them, the key-derivation mirror, the branch equations of the two entry
   points, the lemmas of one honest run, the two wrapper agreement lemmas, the statements of the Full
   realization and the four facts about X25519 and clamping of `Protocols/PQXDH/X25519.lean`,
-  `pqxdh_keyAgreement_correct_extracted` and the statements of the callers' steps and of the session
-  set-up with their four lift theorems (`Protocols.Realization.refines_step`, `refines_draw`,
-  `refines_bind` and `refines_event`), and `InitialStateContract`;
+  `pqxdh_keyAgreement_correct_extracted` and the statements of the callers' steps, which take Bob's
+  stores as prekey records, and of the session set-up with their four lift theorems
+  (`Protocols.Realization.refines_step`, `refines_draw`, `refines_bind` and `refines_event`), and
+  `InitialStateContract`;
 - `Protocols/Specs/PQXDH.lean`, section "Prekey records in Bob's stores": the two clamping
-  invariants `generate_clamped` and `deserialize_clamped` and the eight statements of
-  `Protocols.PQXDH.StagedRecords` on the callers' steps with prekey records, each against a named
-  set of `Protocols/Specs/AxiomSets.lean`;
+  invariants `generate_clamped` and `deserialize_clamped`, the typed API of the records of Bob's
+  stores (`BobStores` with its constructor and four projections, `honestBobStores`, `storesRep`,
+  `bobStep`, `bobSteps`, `callerRunWith`, `callerRun`, `callerReturnsKeysExp` and
+  `callerJointKeyExp`) and `honestRecordWitness`, each against a named set of
+  `Protocols/Specs/AxiomSets.lean`, except `storesRep` and `honestRecordWitness`, whose common
+  closure of nine leaves has a `#guard_msgs` check;
 - `Protocols/Specs/PQXDH.lean`, section "The first message on the extracted callers' steps": the two
   statements on the first message, `Protocols.PQXDH.callerFirstMessageSent_extracted` and
-  `Protocols.PQXDH.StagedRecords.pqxdh_correct_extracted`, and the statement on the associated data
-  of the honest run, `Protocols.PQXDH.StagedRecords.callerRun_ad`, each against a named set of
-  `Protocols/Specs/AxiomSets.lean`. The three helpers of the sender's proof,
+  `Protocols.PQXDH.pqxdh_correct_extracted`, and the statement on the associated data of the honest
+  run, `Protocols.PQXDH.callerRun_ad`, and the delivery run `callerFirstMessageRun` and its event
+  `callerFirstMessageExp`, each against a named set of `Protocols/Specs/AxiomSets.lean`. The three helpers of the sender's proof,
   `Protocols.PQXDH.honest_initiate_ok`, `Protocols.PQXDH.callerAliceSteps_ok` and
   `Protocols.PQXDH.code_alice_requirements`, are checked in the sections on the honest run, on the
   callers' steps and on the requirements of the instance;
@@ -94,11 +98,11 @@ The `sorryAx` in the closures of the two security theorems of the abstract model
 admitted hops below, which are the only admitted declarations these theorems depend on. The four AEAD
 lemmas that their imports reach are proved; see "AEAD lemmas" below. The `sorryAx` in the closures of the
 Full realization statements comes from the stubs under "Security placeholders". The two clamping
-invariants and the eight statements of `Protocols.PQXDH.StagedRecords` on the callers' steps with
-prekey records are proved, and their closures have no `sorryAx`; see "Prekey records in Bob's stores"
+invariants and the eight statements of `Protocols.PQXDH` on the callers' steps with prekey records
+are proved, and their closures have no `sorryAx`; see "Prekey records in Bob's stores"
 below. The statements `honestRun_ad`, `honest_firstMessageSent` and `pqxdh_correct` of the model with
 fallible primitives and `AEAD.perfectlyCorrect_iff` are proved, and none of their closures has `sorryAx`.
-The statements `callerFirstMessageSent_extracted` and `StagedRecords.pqxdh_correct_extracted` on the
+The statements `callerFirstMessageSent_extracted` and `pqxdh_correct_extracted` on the
 first message on the extracted callers' steps are proved too, and their closures have no `sorryAx`;
 see "The first message on the extracted callers' steps" below. No fixture that an axiom check covers
 has `sorryAx` in its closure. The eight fixtures of
@@ -169,24 +173,36 @@ Until the restatement, these statements differ from production in three ways.
 
 ## Prekey records in Bob's stores
 
-The statements on the callers' steps with prekey records are in the namespace
-`Protocols.PQXDH.StagedRecords`, beside the proved statements of the callers' steps whose stores return key
-pairs. In them Bob's stores return his signed, Kyber and one-time prekey records, Bob's step decodes each
-record with the extracted `key_pair`, and the honest run builds the records with the extracted constructors,
-on the timestamps `tsS` and `tsK` of the two signed records.
+The callers' steps and the honest run in `Protocols.PQXDH` take Bob's stores as prekey records. Bob's
+stores return his signed, Kyber and one-time prekey records (`BobStores`), Bob's step decodes each record
+with the extracted `key_pair`, and the honest run builds the records with the extracted constructors, on
+the timestamps `tsS` and `tsK` of the two signed records. The records are in `Protocols/PQXDH/CallerSteps.lean`
+(`BobStores`, `honestBobStores`, `bobStep`, `bobSteps`, `callerRunWith`, `callerRun`,
+`callerReturnsKeysExp`, `callerJointKeyExp`, `bobStep_ok`, `honestRecordWitness` and
+`callerSteps_joint_ok`), `Protocols/PQXDH/CallerModel.lean` (`storesRep`) and
+`Protocols/PQXDH/CallerRefinement.lean` (`bobStep_refines`, `callerRun_refines`, `callerRun_noFault`,
+`callerReturnsKeys_extracted`, `callerJointKeyAgreement_extracted` and
+`pqxdh_keyAgreement_correct_extracted`). The set-up of `Protocols/PQXDH/SessionSetup.lean` runs on the same
+callers. The statements on the honest run take the timestamps and the two clamping premises below. The
+responder's start in `sessionSetupExp` runs on Bob's input pairs, which agree with the pairs that his step
+decoded from his records when the private keys of his signed and one-time prekeys are clamped and his Kyber
+pair has the Kyber1024 shape; `callerSteps_setup_eq` takes the three records and the three decoder
+equations, and `honestRecordWitness` supplies them under those two conditions.
 
 All of them are proved: the two clamping invariants `generate_clamped` and `deserialize_clamped`
-(`Protocols/PQXDH/KeyGen.lean`), the eight statements of `Protocols/PQXDH/CallerRecords.lean`, and the
-three fixtures of `ProtocolsTest/PQXDH/RecordFixtures.lean`. The first ten are recalled with their axiom
-closures in `Protocols/Specs/PQXDH.lean`. Each closure is frozen against a named set of
+(`Protocols/PQXDH/KeyGen.lean`), the statements of the files above, and the three fixtures of
+`ProtocolsTest/PQXDH/RecordFixtures.lean`. The statements are recalled with their axiom closures in
+`Protocols/Specs/PQXDH.lean`. Each closure is frozen against a named set of
 `Protocols/Specs/AxiomSets.lean`: `generateClampedAxioms` for `generate_clamped` and
 `exists_valid_clamped`, `deserializeClampedAxioms` for `deserialize_clamped`, `recordBobStepAxioms` for
-`bobStep_ok` and the two fixtures on Bob's step, and `recordCallerStepsAxioms` for the other seven
-statements of `CallerRecords.lean`. No closure has `sorryAx`. Compared with the statements on key pairs,
-the closures of the statements on records add the two dictionary leaves below. `bobStep_ok` and the two
-fixtures on Bob's step also add `curve25519_dalek.scalar.clamp_integer`, which the decoders of the EC
-records call; the closure of every other statement of `CallerRecords.lean` has it already, from the honest
-run on key pairs.
+`bobStep_ok`, `bobStep`, `bobSteps` and the fixtures on Bob's step, `recordCallerRunAxioms` for the runs and
+experiments, `recordSetupEqAxioms` for `callerSteps_setup_eq` and `callerSteps_setup_eq_all`,
+`recordSessionSetupAxioms` for `sessionSetup_returnsSessions`, and `recordCallerStepsAxioms` for the other
+statements. The closures of `storesRep` and of `honestRecordWitness` have nine leaves in common and are
+frozen by a `#guard_msgs` check on `#print axioms`. No closure has `sorryAx`. Compared with the statements
+before the records, the closures add the two dictionary leaves below. `bobStep_ok` and the two fixtures on
+Bob's step also add `curve25519_dalek.scalar.clamp_integer`, which the decoders of the EC records call; the
+closure of every other statement has it already, from the honest run.
 
 The other statements on the honest correctness of the model with
 fallible primitives are proved in `Protocols/Models/PQXDHGen/Honest.lean`; those on the lift of a
@@ -214,13 +230,13 @@ encryption returns, the pinning of the associated data of the two views of the h
 of Alice's view and a ciphertext by the sender's run with probability `1`, the delivery of the first
 message with probability at least `1 - δ`, and the eight fixtures in the namespace
 `Protocols.Models.PQXDHGen.Fixtures`. On the extracted callers' steps they are the two statements and
-four fixtures below, and the statement `Protocols.PQXDH.StagedRecords.callerRun_ad` on the associated
+four fixtures below, and the statement `Protocols.PQXDH.callerRun_ad` on the associated
 data of the honest run.
 
 `Protocols.PQXDH.callerFirstMessageSendRun` runs the honest run of `Protocols/PQXDH/CallerSteps.lean`
 up to Alice's view and then encrypts the first message with `P.aead` under Alice's key of
 `syntheticAeadRoles` and her associated data.
-`Protocols.PQXDH.StagedRecords.callerFirstMessageRun` runs the honest run with prekey records in
+`Protocols.PQXDH.callerFirstMessageRun` runs the honest run with prekey records in
 Bob's stores, encrypts the first message in the same way, and decrypts it under the initiator-message
 chain key `(syntheticAeadRoles (JointKeys.ofHandshakeKeys b.keys)).alice` of Bob's own joint key
 record and his associated data. The closures of the statements on these runs are recalled in
@@ -230,10 +246,10 @@ fixtures are in `ProtocolsTest/PQXDH/FirstMessageFixtures.lean`.
 | Statement | File | Content | Closure |
 | --- | --- | --- | --- |
 | `Protocols.PQXDH.callerFirstMessageSent_extracted` | `Protocols/PQXDH/CallerRefinement.lean` | on the extracted entry points, under the premises of Alice's path, the sender's run returns Alice's view and a ciphertext with probability `1` | `callerStepsAxioms` |
-| `Protocols.PQXDH.StagedRecords.pqxdh_correct_extracted` | `Protocols/PQXDH/CallerRecords.lean` | on the extracted entry points with prekey records in Bob's stores, with a perfectly correct `P.aead`, Bob decrypts the first message to the plaintext, the two joint key records agree and the chain index is `0`, with probability at least `1 - δ` | `recordCallerStepsAxioms` |
-| `Protocols.PQXDH.StagedRecords.callerRun_ad` | `Protocols/PQXDH/CallerRecords.lean` | on every pair of views that the honest run with prekey records returns, Alice's associated data and Bob's are the same triple, and its first two coordinates are the identity public keys of `c.ikA` and `c.ikB` | `recordCallerStepsAxioms` |
-| `Protocols.PQXDH.StagedRecords.callerFirstMessage_abort` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | with a decryption that always returns `none`, delivery has probability `0` | `recordCallerRunAxioms` |
-| `Protocols.PQXDH.StagedRecords.callerFirstMessage_neverAgrees` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | with entry points whose initiator never returns an agreement, delivery has probability `0` | `recordCallerRunAxioms` |
+| `Protocols.PQXDH.pqxdh_correct_extracted` | `Protocols/PQXDH/CallerRefinement.lean` | on the extracted entry points with prekey records in Bob's stores, with a perfectly correct `P.aead`, Bob decrypts the first message to the plaintext, the two joint key records agree and the chain index is `0`, with probability at least `1 - δ` | `recordCallerStepsAxioms` |
+| `Protocols.PQXDH.callerRun_ad` | `Protocols/PQXDH/CallerRefinement.lean` | on every pair of views that the honest run with prekey records returns, Alice's associated data and Bob's are the same triple, and its first two coordinates are the identity public keys of `c.ikA` and `c.ikB` | `recordCallerStepsAxioms` |
+| `Protocols.PQXDH.callerFirstMessage_abort` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | with a decryption that always returns `none`, delivery has probability `0` | `recordCallerRunAxioms` |
+| `Protocols.PQXDH.callerFirstMessage_neverAgrees` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | with entry points whose initiator never returns an agreement, delivery has probability `0` | `recordCallerRunAxioms` |
 | `Protocols.PQXDH.callerFirstMessageSent_acceptDiv` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | a responder entry point that does not terminate leaves the sender's run unchanged | `callerSendRunAxioms` |
 | `Protocols.PQXDH.callerFirstMessageSent_neverAgrees` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | with entry points whose initiator never returns an agreement, the sender's run returns a view with probability `0` | `callerSendRunAxioms` |
 
@@ -250,8 +266,8 @@ of Bob. The closures of `honest_initiate_ok` and `callerAliceSteps_ok` are their
 leaf of the Kyber1024 decapsulation is in the second one, through `EntryPoints.extracted`, whose
 responder entry point is `pqxdh_accept`, and Alice's run does not call it.
 
-The delivery statement takes the hypotheses of `pqxdh_keyAgreement_correct_extracted` of the same
-namespace and a perfectly correct `P.aead`. Bob decrypts under his own joint key record, and the
+The delivery statement takes the hypotheses of `pqxdh_keyAgreement_correct_extracted` and a perfectly
+correct `P.aead`. Bob decrypts under his own joint key record, and the
 code's decryption is the model's: a decryption that returns `none` leaves Alice's view with `none`,
 even when the two joint key records differ.
 

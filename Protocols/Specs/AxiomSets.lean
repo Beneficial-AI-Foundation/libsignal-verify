@@ -468,7 +468,7 @@ def deserializeClampedAxioms : AxiomSet :=
    `Quot.sound,
    `curve25519_dalek.scalar.clamp_integer]
 
-/-- The closure of Bob's step with prekey records in his stores (`StagedRecords.bobStep_ok`). It is
+/-- The closure of Bob's step with prekey records in his stores (`bobStep_ok`). It is
 that of `bobStepAxioms`, with `clamp_integer` and the two leaves that the extracted dictionaries of
 the prekey records reach. `Shared0T.Insts.CoreConvertAsRef.as_ref` is reached through
 `GenericSignedPreKey.public_key.default`, and
@@ -512,7 +512,7 @@ def recordBobStepAxioms : AxiomSet :=
    `proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field]
 
 /-- The closure of the honest run of the callers' steps with prekey records in Bob's stores
-(`StagedRecords.callerSteps_joint_ok`). It is that of `callerStepsAxioms`, with the two leaves that
+(`callerSteps_joint_ok`). It is that of `callerStepsAxioms`, with the two leaves that
 the extracted dictionaries of the prekey records reach and that no step calls:
 `Shared0T.Insts.CoreConvertAsRef.as_ref` and
 `state.signed_prekey.GenericSignedPreKey.deserialize.external`. -/
@@ -568,8 +568,8 @@ def recordCallerStepsAxioms : AxiomSet :=
 
 
 /-- The closure of the honest run of the callers with prekey records in Bob's stores on any entry
-points (`StagedRecords.callerFirstMessage_abort` and `StagedRecords.callerFirstMessage_neverAgrees`).
-It is that of `callerRunAxioms`, with the two leaves that the extracted dictionaries of the prekey
+points (`callerFirstMessage_abort` and `callerFirstMessage_neverAgrees`). It is that of
+`callerRunAxioms`, with the two leaves that the extracted dictionaries of the prekey
 records reach and that no step calls: `Shared0T.Insts.CoreConvertAsRef.as_ref` and
 `state.signed_prekey.GenericSignedPreKey.deserialize.external`. -/
 def recordCallerRunAxioms : AxiomSet :=
@@ -616,5 +616,23 @@ def recordCallerRunAxioms : AxiomSet :=
    `proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
    `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
    `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+
+/-- The closure of the start equations with prekey records in Bob's stores
+(`callerSteps_setup_eq` and `callerSteps_setup_eq_all`). It is that of `setupEqAxioms`, with the two
+leaves that the extracted dictionaries of the prekey records reach and that no step calls:
+`Shared0T.Insts.CoreConvertAsRef.as_ref` and
+`state.signed_prekey.GenericSignedPreKey.deserialize.external`. -/
+def recordSetupEqAxioms : AxiomSet :=
+  setupEqAxioms ++
+    [`Shared0T.Insts.CoreConvertAsRef.as_ref,
+     `state.signed_prekey.GenericSignedPreKey.deserialize.external]
+
+/-- The closure of the session set-up with prekey records in Bob's stores
+(`sessionSetup_returnsSessions`, `setup_neverAgrees_zero` and `sessionSetupExp_sound`). It is that
+of `sessionSetupAxioms`, with the same two leaves of the prekey record dictionaries. -/
+def recordSessionSetupAxioms : AxiomSet :=
+  sessionSetupAxioms ++
+    [`Shared0T.Insts.CoreConvertAsRef.as_ref,
+     `state.signed_prekey.GenericSignedPreKey.deserialize.external]
 
 end Protocols.AxiomSets

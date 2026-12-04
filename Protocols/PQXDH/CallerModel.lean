@@ -114,13 +114,6 @@ def inputsRep (c : CallerInputs) : Protocols.Models.PQXDHGen.Inputs codeTypes :=
    c.addrA, c.addrB, c.signedPreKeyId, c.kyberPreKeyId, c.preKeyId,
    c.messageVersion, c.registrationIdA, c.signalMessage, c.serialized⟩
 
-/-- The model's stores for Bob's stores: each answer of a store becomes an answer of the model. -/
-def storesRep (s : BobStores) : Protocols.Models.PQXDHGen.Stores codeTypes where
-  identity := (answerExcept s.identityKeyPair).map idRep
-  signed i := (answerExcept (s.signedPreKey i)).map ecRep
-  kyber i := (answerExcept (s.kyberPreKey i)).map pqRep
-  one i := (answerExcept (s.preKey i)).map ecRep
-
 /-- The model's view for Alice's view. The generator states of the view are not part of the model's
 view. -/
 def aliceRep (a : AliceView Rand) : Protocols.Models.PQXDHGen.AView codeTypes :=
@@ -145,6 +138,24 @@ def returnedOr {α : Type} (x : Result α) (fallback : α) : α :=
   | .ok a => a
   | .vis (.fail _) _ => fallback
   | .div => fallback
+
+open libsignal_protocol.state in
+/-- The model's stores for Bob's stores. The identity answer is mapped by `idRep`. A prekey answer
+is the record's decoded key pair: the error of the store, the error that `key_pair` returned, or
+the pair. When `key_pair` panics or does not terminate, the model's answer is the error
+`InvalidKeyAgreement`; this fallback belongs to the representation only, since `bobStep` runs the
+decoder and keeps its fault. -/
+def storesRep (s : BobStores) : Protocols.Models.PQXDHGen.Stores codeTypes where
+  identity := (answerExcept s.identityKeyPair).map idRep
+  signed i := (answerExcept (s.signedPreKey i) >>= fun r =>
+    returnedOr (answerExcept <$> state.signed_prekey.GenericSignedPreKey.key_pair.default
+      signedRecordInst r) (.error .InvalidKeyAgreement)).map ecRep
+  kyber i := (answerExcept (s.kyberPreKey i) >>= fun r =>
+    returnedOr (answerExcept <$> state.signed_prekey.GenericSignedPreKey.key_pair.default
+      kyberRecordInst r) (.error .InvalidKeyAgreement)).map pqRep
+  one i := (answerExcept (s.preKey i) >>= fun r =>
+    returnedOr (answerExcept <$> state.prekey.PreKeyRecord.key_pair r)
+      (.error .InvalidKeyAgreement)).map ecRep
 
 /-- The error that the extracted conversion from a curve error returns, or `InvalidKeyAgreement` if
 the conversion panics or does not terminate. -/

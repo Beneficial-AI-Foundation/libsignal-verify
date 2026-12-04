@@ -14,6 +14,7 @@ import Libsignal.Proofs.Protocol.SessionCore.ReuseMatchingSession
 import Libsignal.Proofs.Protocol.SessionCore.StartInitiatorSession
 import Libsignal.Proofs.Protocol.SessionCore.StartResponderSession
 import Libsignal.Proofs.Protocol.SessionCore.VerifyBundleSignatures
+import Libsignal.Proofs.Protocol.State.PreKeyRecords
 import Protocols.PQXDH.Correctness
 
 /-!
@@ -26,8 +27,8 @@ the extraction contains. This file runs those steps in the order of the callers,
 of the stores given as data, up to the two calls of the entry points `pqxdh_initiate` and
 `pqxdh_accept`.
 
-The answer of a store is a value or the error that the store returned (`Answer`): a trust answer,
-an identity key pair, Alice's stored session record (if any), and the key pairs of Bob's stores
+The answer of a store is a value or the error that the store returned (`Answer`): a trust answer, an
+identity key pair, Alice's stored session record (if any), and the prekey records of Bob's stores
 under an ID. `aliceStep` runs Alice's steps on arbitrary answers. It reads the bundle's identity
 key, checks the trust answer with `require_trusted_identity` and the bundle's two signatures with
 `verify_bundle_signatures`, reads the answer of her session store (or the fresh record), draws her
@@ -35,13 +36,15 @@ base key pair with `choose_initiator_keys` (which calls Core's `KeyPair::generat
 extracted calls of `start_initiator_session` that come before its entry point: the clone of the
 Kyber prekey, the account check `IdentityKey::is_same_account`, the constructor of the parameter
 record and the setter of the one-time prekey. It then calls the initiator's entry point on the
-generator state that `choose_initiator_keys` returned. `bobStep` runs Bob's steps: the trust
-answer with `require_trusted_identity`, `reuse_matching_session` on his session record,
-`reject_pre_kyber_version`, the lookup of his signed prekey, the Kyber prekey ID
-`required_kyber_pre_key_id`, the lookup of his Kyber prekey under that ID,
-`required_kyber_ciphertext`, the lookup of his one-time prekey when the message names one, his
-identity key pair, and the extracted calls of `start_responder_session` that come before its entry
-point.
+generator state that `choose_initiator_keys` returned. `bobStep` runs Bob's steps: the trust answer
+with `require_trusted_identity`, `reuse_matching_session` on his session record,
+`reject_pre_kyber_version`, the lookup of his signed prekey record and its decoding with the
+extracted `key_pair`, the Kyber prekey ID `required_kyber_pre_key_id`, the lookup of his Kyber
+prekey record under that ID and its decoding, `required_kyber_ciphertext`, the lookup of his
+one-time prekey record when the message names one and its decoding, his identity key pair, and the
+extracted calls of `start_responder_session` that come before its entry point. A decoder that
+returns an error makes the step return that error, and a decoder that panics or does not terminate
+makes the step do so.
 
 Both steps return the exact outcome of the code: the error that a step or a store returned, or the
 view of the handshake. They return it with the state that the calls left. For Alice this is her
@@ -57,16 +60,18 @@ two extracted start steps as the account check, the entry point on the parameter
 Double Ratchet set-up on its result.
 
 `callerRunWith` is one honest run of both callers, followed by a continuation on what the run
-produced, and `callerRun` is the run that returns the two views. Bob signs his signed prekey and
+produced, and `callerRun` is the run that returns the two views. Both take the timestamps `tsS`
+and `tsK` of Bob's signed prekey record and Kyber prekey record. Bob signs his signed prekey and
 his Kyber prekey with his identity key on their extracted serializations, through the extracted
 `calculate_signature` on states from `P.coins`, and publishes `honestBundle`. His Kyber key pair
 comes from `P.pqKeygen`. Alice draws her generator state from `P.coins` and runs `aliceSteps` on
 the bundle, with the trust answer `true`. Bob's message is `honestMessage`: Alice's identity key,
-the base key and the ciphertext that her run returned, and the bundle's prekey IDs. Bob runs
-`bobSteps` on it, with the trust answer `true`, the stores `honestBobStores` (which return the key
-pairs behind the bundle under the bundle's IDs, and an error under another ID) and the fresh
-session record. The curve25519 key pairs, the addresses and the IDs are fixed inputs
-(`CallerInputs`), with or without a one-time prekey.
+the base key and the ciphertext that her run returned, and the bundle's prekey IDs. Bob builds
+his three prekey records with the extracted constructors, from his key pairs, the timestamps and
+his two signatures. He runs `bobSteps` on the message, with the trust answer `true`, the stores
+`honestBobStores` (which return these records under the bundle's IDs, and an error under another
+ID) and the fresh session record. The curve25519 key pairs, the addresses and the IDs are fixed
+inputs (`CallerInputs`), with or without a one-time prekey.
 
 `callerSteps_joint_ok` is the statement about one run: on honest inputs and a generator state in
 the domain, every step before each entry point returns, both entry points return keys, Bob's chain
@@ -98,10 +103,14 @@ rust/protocol/src/session.rs, of the work copy that Aeneas reads.
   rust/protocol/src/session.rs. No statement proves it, because the extraction does not contain
   the callers.
 - The trust decision is the application's policy. The honest run takes the store's answer `true`
-  for both trust checks. The stores are modelled as lookups that return key pairs or an error.
-  Their record formats, the decoding of stored records, and what a store does after the handshake
-  (consuming a one-time prekey, the replay check of a last-resort Kyber prekey) are outside the
-  statements.
+  for both trust checks. The stores are modelled as lookups that return prekey records or an
+  error, and the step decodes each record with the extracted `key_pair`. The statements on the
+  honest run take two premises on Bob's curve25519 prekeys: the private key of his signed prekey
+  and of his one-time prekey is clamped (`ECKeyPairClamped`). By `signedPreKeyRecord_key_pair_new`
+  and `preKeyRecord_key_pair_new`, decoding a record built from a clamped pair returns that pair. A
+  stored record whose private bytes are not clamped, which libsignal accepts and clamps when it
+  decodes it, is outside these statements. What a store does after the handshake (consuming a
+  one-time prekey, the replay check of a last-resort Kyber prekey) is outside the statements.
 - Every store call in the callers can return an error, which stops the caller before its next step.
   The steps represent each store call before the entry points by its answer, and return the error
   of the first call that failed. The scheduling of the `async` calls, a store or log callback that
@@ -134,6 +143,8 @@ open libsignal_protocol
 open Protocols.Realization
 
 namespace Protocols.PQXDH
+
+open libsignal_protocol.state
 
 noncomputable section
 
@@ -213,32 +224,32 @@ def answerExcept {α ε : Type} : core.result.Result α ε → Except ε α
   | .Ok a => .ok a
   | .Err e => .error e
 
-/-- The answers of Bob's stores: his identity key pair, and for each ID the signed prekey pair, the
-Kyber prekey pair and the one-time prekey pair that the store returns under it, or the error that
-the store returns. -/
+/-- The answers of Bob's stores: his identity key pair, and for each ID the signed prekey record,
+the Kyber prekey record and the one-time prekey record that the store returns under it, or the
+error that the store returns. -/
 structure BobStores where
   /-- The answer of Bob's identity store: his identity key pair or an error. -/
   identityKeyPair : Answer IdKeyPair
-  /-- The signed prekey pair stored under an ID, or an error. -/
-  signedPreKey : state.signed_prekey.SignedPreKeyId → Answer ECKeyPair
-  /-- The Kyber prekey pair stored under an ID, of either kind, or an error. -/
-  kyberPreKey : state.kyber_prekey.KyberPreKeyId → Answer PQKeyPair
-  /-- The one-time prekey pair stored under an ID, or an error. -/
-  preKey : state.prekey.PreKeyId → Answer ECKeyPair
+  /-- The signed prekey record stored under an ID, or an error. -/
+  signedPreKey : state.signed_prekey.SignedPreKeyId → Answer state.signed_prekey.SignedPreKeyRecord
+  /-- The Kyber prekey record stored under an ID, or an error. -/
+  kyberPreKey : state.kyber_prekey.KyberPreKeyId → Answer state.kyber_prekey.KyberPreKeyRecord
+  /-- The one-time prekey record stored under an ID, or an error. -/
+  preKey : state.prekey.PreKeyId → Answer state.prekey.PreKeyRecord
 
 /-- Bob's honest stores for the bundle `B`: his identity key pair, and under each of the three IDs
-that `B` carries the key pair `c.spkB`, `pqpkB` or `c.opkB`. Under every other ID a store returns
-the error for that kind of ID (`InvalidSignedPreKeyId`, `InvalidKyberPreKeyId` or
-`InvalidPreKeyId`). When `B = honestBundle c pqpkB σ₁ σ₂`, as in `callerRun`, each of these is the
-key pair behind the public key that `B` carries with the ID. -/
-def honestBobStores (c : CallerInputs) (B : state.bundle.PreKeyBundle) (pqpkB : PQKeyPair) :
-    BobStores where
+that `B` carries the record `spr`, `kpr` or `opr`. Under every other ID, and under the one-time ID
+when `B` carries none or `opr` is `none`, a store returns the error for that kind of ID
+(`InvalidSignedPreKeyId`, `InvalidKyberPreKeyId` or `InvalidPreKeyId`). In `callerRunWith` the
+three records are those that the extracted constructors built from Bob's key pairs. -/
+def honestBobStores (c : CallerInputs) (B : state.bundle.PreKeyBundle)
+    (spr : state.signed_prekey.SignedPreKeyRecord) (kpr : state.kyber_prekey.KyberPreKeyRecord)
+    (opr : Option state.prekey.PreKeyRecord) : BobStores where
   identityKeyPair := .Ok (identityKeyPairOf c.ikB)
-  signedPreKey id :=
-    if id = B.ec_signed_pre_key.id then .Ok c.spkB else .Err .InvalidSignedPreKeyId
-  kyberPreKey id := if id = B.kyber_pre_key.id then .Ok pqpkB else .Err .InvalidKyberPreKeyId
-  preKey id := match B.pre_key_id, c.opkB with
-    | some i, some k => if i = id then .Ok k else .Err .InvalidPreKeyId
+  signedPreKey id := if id = B.ec_signed_pre_key.id then .Ok spr else .Err .InvalidSignedPreKeyId
+  kyberPreKey id := if id = B.kyber_pre_key.id then .Ok kpr else .Err .InvalidKyberPreKeyId
+  preKey id := match B.pre_key_id, opr with
+    | some i, some r => if i = id then .Ok r else .Err .InvalidPreKeyId
     | _, _ => .Err .InvalidPreKeyId
 
 /-- What Alice's run returns when her entry point returned an agreement: her base key pair, the
@@ -379,14 +390,19 @@ entry point `E.accept`, on the answers `trusted` and `S` of his stores. The inpu
 addresses, the trust answer of his identity store, his stores `S`, Alice's message `m` and his
 session record. The run checks the trust answer, looks in the record for an existing session that
 matches the message (`reuse_matching_session`), rejects the pre-Kyber version, looks up his signed
-prekey under the message's ID, reads the Kyber prekey ID and looks up his Kyber prekey under it,
-reads the ciphertext, and looks up his one-time prekey when the message names one. It then runs
-the steps of `start_responder_session` up to its call of the entry point: the two accessors of the
-message, the clone of the ciphertext, the account check and the extracted constructor of the
-parameter record. It calls `E.accept` on that record. The result is `none` for a matching existing
-session, or the view, or the error that the first failing step or store returned, with the session
-record that `reuse_matching_session` returned, and the given record if that step was not reached.
-A panic or non-termination of any step is one of the run. -/
+prekey record under the message's ID, reads the Kyber prekey ID and looks up his Kyber prekey record
+under it, reads the ciphertext, and looks up his one-time prekey record when the message names one.
+Each prekey lookup returns a record and is followed by the extracted `key_pair` of that record, in
+the order of the Rust: the signed prekey record is decoded before the Kyber prekey ID is read, the
+Kyber prekey record before the ciphertext is read, and the one-time prekey record, when the message
+names one, before the identity store is read. A message without a one-time prekey ID neither looks
+up nor decodes a one-time record. The run then does the steps of `start_responder_session` up to
+its call of the entry point: the two accessors of the message, the clone of the ciphertext, the
+account check and the extracted constructor of the parameter record. It calls `E.accept` on that
+record. An error that a decoder returned is the error of the step, and a panic or non-termination
+of a decoder is one of the run. The result is `none` for a matching existing session, or the view,
+or the error that the first failing step or store returned, with the session record that
+`reuse_matching_session` returned, and the given record if that step was not reached. -/
 def bobStep (E : EntryPoints Rand) (addrA addrB : libsignal_core.address.ProtocolAddress)
     (trusted : Answer Bool) (S : BobStores) (m : protocol.PreKeySignalMessage)
     (record : state.session.SessionRecord) :
@@ -399,13 +415,20 @@ def bobStep (E : EntryPoints Rand) (addrA addrB : libsignal_core.address.Protoco
     if reused then return none
     let v ← liftM (session_core.reject_pre_kyber_version m)
     let _ ← liftExcept (answerExcept v)
-    let spk ← liftExcept (answerExcept (S.signedPreKey m.signed_pre_key_id))
+    let spr ← liftExcept (answerExcept (S.signedPreKey m.signed_pre_key_id))
+    let v ← liftM (state.signed_prekey.GenericSignedPreKey.key_pair.default signedRecordInst spr)
+    let spk ← liftExcept (answerExcept v)
     let v ← liftM (session_core.required_kyber_pre_key_id m)
     let kid ← liftExcept (answerExcept v)
-    let kpk ← liftExcept (answerExcept (S.kyberPreKey kid))
+    let kpr ← liftExcept (answerExcept (S.kyberPreKey kid))
+    let v ← liftM (state.signed_prekey.GenericSignedPreKey.key_pair.default kyberRecordInst kpr)
+    let kpk ← liftExcept (answerExcept v)
     let v ← liftM (session_core.required_kyber_ciphertext m)
     let ct ← liftExcept (answerExcept v)
-    let opk ← m.pre_key_id.mapM fun i => liftExcept (answerExcept (S.preKey i))
+    let opk ← m.pre_key_id.mapM fun i => do
+      let opr ← liftExcept (answerExcept (S.preKey i))
+      let v ← liftM (state.prekey.PreKeyRecord.key_pair opr)
+      liftExcept (answerExcept v)
     let ikp ← liftExcept (answerExcept S.identityKeyPair)
     let ik ← liftM (protocol.PreKeySignalMessage.impl.identity_key m)
     let pk ← liftM (protocol.PreKeySignalMessage.impl.base_key m)
@@ -530,24 +553,36 @@ theorem aliceStep_ok (E : EntryPoints Rand) (rng : rand.rng.Rng Rand)
       CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_updateFromCall _ _ _ _ hinit),
       CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_get _), CallerM.run_pure]
 
-/-- Bob's step on honest answers. Suppose `reuse_matching_session` returns `false` and the same
-record, the message version is not the pre-Kyber one, his stores return the key pairs `spk` and
-`kp` under the IDs of the message, the message has a Kyber payload, `to_owned` returns a value on
-the text of the error for a missing ciphertext, the lookup of the one-time prekey returns `opk`, his
-identity store returns `ikp`, the account check returns `b`, and the entry point on the parameter
-record that the step builds returns the keys `hk`. Then, on the trust answer `true`, the step
-returns the view with that parameter record and `hk`, and the same record. -/
+/-- Bob's step on honest answers, with records in his stores. Suppose `reuse_matching_session`
+returns `false` and the same record, the message version is not the pre-Kyber one, his stores
+return the records `spr` and `kpr` under the IDs of the message and `key_pair` decodes them to `spk`
+and `kp`, the message has a Kyber payload, `to_owned` returns a value on the text of the error for a
+missing ciphertext, the lookup of the one-time prekey returns `opr` and `key_pair` decodes it to
+`opk` (both absent, or both present), his identity store returns `ikp`, the account check returns
+`b`, and the entry point on the parameter record that the step builds returns the keys `hk`. Then,
+on the trust answer `true`, the step returns the view with that parameter record and `hk`, and the
+same record. -/
 theorem bobStep_ok (E : EntryPoints Rand) (addrA addrB : libsignal_core.address.ProtocolAddress)
     (S : BobStores) (m : protocol.PreKeySignalMessage) (record : state.session.SessionRecord)
     (ikp : IdKeyPair) (spk : ECKeyPair) (kp : PQKeyPair) (opk : Option ECKeyPair)
+    (spr : state.signed_prekey.SignedPreKeyRecord) (kpr : state.kyber_prekey.KyberPreKeyRecord)
+    (opr : Option state.prekey.PreKeyRecord)
     (payload : protocol.KyberPayload) (b : Bool) (hk : HandshakeKeys)
     (hreuse : session_core.reuse_matching_session m record = .ok (.Ok false, record))
     (hv : m.message_version ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hspk : S.signedPreKey m.signed_pre_key_id = .Ok spk)
+    (hspk : S.signedPreKey m.signed_pre_key_id = .Ok spr)
+    (hdsp : state.signed_prekey.GenericSignedPreKey.key_pair.default signedRecordInst spr =
+      .ok (.Ok spk))
     (hpay : m.kyber_payload = some payload)
-    (hkp : S.kyberPreKey payload.pre_key_id = .Ok kp)
+    (hkp : S.kyberPreKey payload.pre_key_id = .Ok kpr)
+    (hdkp : state.signed_prekey.GenericSignedPreKey.key_pair.default kyberRecordInst kpr =
+      .ok (.Ok kp))
     (hs : ∃ s, Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq ciphertext") = .ok s)
-    (hopk : m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) = .ok opk)
+    (hopk : m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) = .ok opr)
+    (hdop : (match (generalizing := false) opr, opk with
+      | none, none => True
+      | some rec, some pair => state.prekey.PreKeyRecord.key_pair rec = .ok (.Ok pair)
+      | _, _ => False))
     (hik : S.identityKeyPair = .Ok ikp)
     (hacct : identity_key.IdentityKey.is_same_account ikp.identity_key addrB m.identity_key
       addrA = .ok b)
@@ -570,27 +605,45 @@ theorem bobStep_ok (E : EntryPoints Rand) (addrA addrB : libsignal_core.address.
   have hct := session_core.required_kyber_ciphertext_some m payload hpay s hs'
   have hmap : ∀ r : state.session.SessionRecord,
       ExceptT.run (show CallerM state.session.SessionRecord (Option ECKeyPair) from
-        m.pre_key_id.mapM fun i => liftExcept (answerExcept (S.preKey i))) r =
-        .ok (.ok opk, r) := by
+        m.pre_key_id.mapM fun i => do
+          let opr ← liftExcept (answerExcept (S.preKey i))
+          let v ← liftM (state.prekey.PreKeyRecord.key_pair opr)
+          liftExcept (answerExcept v)) r = .ok (.ok opk, r) := by
     intro r
     cases hm : m.pre_key_id with
     | none =>
       rw [hm] at hopk
-      have hopk' : opk = none := by simpa [Option.mapM] using hopk.symm
+      have hopr : opr = none := by simpa [Option.mapM] using hopk.symm
+      subst hopr
+      have hopk' : opk = none := by cases opk <;> simp_all
       subst hopk'
       rfl
     | some i =>
       rw [hm] at hopk
       cases hi : S.preKey i with
       | Err e => simp [Option.mapM, hi, answerExcept] at hopk
-      | Ok k =>
-        have hopk' : opk = some k := by simpa [Option.mapM, hi, answerExcept] using hopk.symm
-        subst hopk'
-        change ExceptT.run (liftExcept (answerExcept (S.preKey i)) >>= fun a => pure (some a) :
-          CallerM state.session.SessionRecord (Option ECKeyPair)) r = _
-        rw [hi]
-        simp only [answerExcept]
-        rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _), CallerM.run_pure]
+      | Ok rec =>
+        have hopr : opr = some rec := by simpa [Option.mapM, hi, answerExcept] using hopk.symm
+        subst hopr
+        cases opk with
+        | none => exact absurd hdop (by simp)
+        | some pair =>
+          have hdop' : state.prekey.PreKeyRecord.key_pair rec = .ok (.Ok pair) := hdop
+          have hf : ExceptT.run (show CallerM state.session.SessionRecord ECKeyPair from do
+              let opr ← liftExcept (answerExcept (S.preKey i))
+              let v ← liftM (state.prekey.PreKeyRecord.key_pair opr)
+              liftExcept (answerExcept v)) r = .ok (.ok pair, r) := by
+            rw [hi]
+            simp only [answerExcept]
+            rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
+              CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hdop' _)]
+            exact CallerM.run_liftExcept_ok _ _
+          change ExceptT.run ((do
+              let opr ← liftExcept (answerExcept (S.preKey i))
+              let v ← liftM (state.prekey.PreKeyRecord.key_pair opr)
+              liftExcept (answerExcept v)) >>= fun a => pure (some a) :
+            CallerM state.session.SessionRecord (Option ECKeyPair)) r = _
+          rw [CallerM.run_bind_ok _ _ _ _ _ hf, CallerM.run_pure]
   have hident : protocol.PreKeySignalMessage.impl.identity_key m = .ok m.identity_key := rfl
   have hbase : protocol.PreKeySignalMessage.impl.base_key m = .ok m.base_key := rfl
   have hclone := BoxSlice.Insts.CoreCloneClone.clone_u8 payload.ciphertext
@@ -613,10 +666,14 @@ theorem bobStep_ok (E : EntryPoints Rand) (addrA addrB : libsignal_core.address.
   rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hrej _),
     CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
     CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hdsp _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
     CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hkid _),
     CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _)]
   simp only [hkp]
   rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hdkp _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
     CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hct _),
     CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _),
     CallerM.run_bind_ok _ _ _ _ _ (hmap _),
@@ -640,9 +697,9 @@ def aliceSteps (E : EntryPoints Rand) (rng : rand.rng.Rng Rand)
   let (v, _) ← aliceStep E rng crng addrA addrB trusted ikpA stored B R
   pure v.toOption
 
-/-- `bobStep` without the error and the record: the view, or `none` if a step, a store or the entry
-point returned an error, or if a matching existing session was found. A panic or non-termination of
-any step is one of the run. -/
+/-- `bobStep` without the error and the record: the view, or `none` if a step, a store, a decoder
+or the entry point returned an error, or if a matching existing session was found. A panic or
+non-termination of any step is one of the run. -/
 def bobSteps (E : EntryPoints Rand) (addrA addrB : libsignal_core.address.ProtocolAddress)
     (trusted : Answer Bool) (S : BobStores) (m : protocol.PreKeySignalMessage)
     (record : state.session.SessionRecord) : Result (Option BobView) := do
@@ -654,11 +711,16 @@ Bob's Kyber key pair and the two views. Bob signs his signed prekey, draws his K
 `P.pqKeygen` and signs it, each signature on the extracted serialization of the key and on a
 generator state from `P.coins`, and publishes `honestBundle`. Alice draws her generator state from
 `P.coins` and runs `aliceSteps` with the trust answer `true`, her identity key pair and no stored
-session. Bob takes the fresh session record and runs `bobSteps` on `honestMessage` with the trust
-answer `true` and `honestBobStores`. The result is `none` when signing returned an error or either
-run returned `none`, and `finish` on the run otherwise. -/
+session. After Alice's run, Bob builds his three prekey records with the extracted constructors: the
+signed prekey record from `c.signedPreKeyId`, the timestamp `tsS`, `c.spkB` and the signature `σ₁`;
+the Kyber prekey record from `c.kyberPreKeyId`, the timestamp `tsK`, his Kyber key pair and the
+signature `σ₂`; and, when he has a one-time prekey, its record from `c.preKeyId` and that pair. Bob
+then runs `bobSteps` on `honestMessage` with the trust answer `true`, the fresh session record and
+the stores `honestBobStores` that hold these records. The result is `none` when signing returned an
+error or either run returned `none`, and `finish` on the run otherwise. A panic or non-termination
+of a constructor is one of the run. -/
 def callerRunWith {α : Type} (P : Params Rand Msg C IdC IdK)
-    (E : EntryPoints Rand) (c : CallerInputs)
+    (E : EntryPoints Rand) (c : CallerInputs) (tsS tsK : timestamp.Timestamp)
     (finish : state.bundle.PreKeyBundle → PQKeyPair → AliceView Rand → BobView →
       RustOracleComp unifSpec (Option α)) : RustOracleComp unifSpec (Option α) := do
   let spkBytes ← encodeEC c.spkB.public_key
@@ -670,30 +732,37 @@ def callerRunWith {α : Type} (P : Params Rand Msg C IdC IdK)
   let R ← (liftM P.coins : RustOracleComp unifSpec Rand)
   let some a ← liftResult (aliceSteps E P.rngInst P.cryptoRngInst c.addrA c.addrB
     (.Ok true) (.Ok (identityKeyPairOf c.ikA)) (.Ok none) B R) | return none
+  let spr ← liftResult (state.signed_prekey.GenericSignedPreKey.new.default signedRecordInst
+    c.signedPreKeyId tsS c.spkB σ₁)
+  let kpr ← liftResult (state.signed_prekey.GenericSignedPreKey.new.default kyberRecordInst
+    c.kyberPreKeyId tsK pqpkB σ₂)
+  let opr ← liftResult (c.opkB.mapM fun k => state.prekey.PreKeyRecord.new c.preKeyId k)
   let m := honestMessage c B a.ekA a.agreement.kyber_ciphertext
   let fresh ← liftResult state.session.SessionRecord.new_fresh
   let some b ← liftResult (bobSteps E c.addrA c.addrB (.Ok true)
-    (honestBobStores c B pqpkB) m fresh) | return none
+    (honestBobStores c B spr kpr opr) m fresh) | return none
   finish B pqpkB a b
 
-/-- One honest run of the two callers on the entry points `E`. The result is what the two runs
-returned, and `none` when signing returned an error or either run returned `none`. -/
-def callerRun (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand) (c : CallerInputs) :
+/-- One honest run of the two callers on the entry points `E`, with the timestamps `tsS` and `tsK`
+of Bob's signed and Kyber prekey records. The result is what the two runs returned, and `none` when
+signing returned an error or either run returned `none`. -/
+def callerRun (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand) (c : CallerInputs)
+    (tsS tsK : timestamp.Timestamp) :
     RustOracleComp unifSpec (Option (AliceView Rand × BobView)) :=
-  callerRunWith P E c fun _ _ a b => pure (some (a, b))
+  callerRunWith P E c tsS tsK fun _ _ a b => pure (some (a, b))
 
 /-- The event that both return keys: both callers' runs reached their entry point and the entry
 point returned keys. -/
 def callerReturnsKeysExp (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand)
-    (c : CallerInputs) : RustOracleComp unifSpec Bool := do
-  let out ← callerRun P E c
+    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) : RustOracleComp unifSpec Bool := do
+  let out ← callerRun P E c tsS tsK
   pure out.isSome
 
 /-- The joint key-record event: both callers' runs returned keys, the two joint key records are
 equal, and the chain index is `0`. -/
 def callerJointKeyExp (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand)
-    (c : CallerInputs) : RustOracleComp unifSpec Bool := do
-  let out ← callerRun P E c
+    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) : RustOracleComp unifSpec Bool := do
+  let out ← callerRun P E c tsS tsK
   pure (match out with
     | some (a, b) =>
         decide (JointKeys.ofHandshakeKeys a.agreement.keys = JointKeys.ofHandshakeKeys b.keys ∧
@@ -707,26 +776,83 @@ example (c : CallerInputs) (pqpkB : PQKeyPair) (σ₁ σ₂ : Slice U8) :
   ⟨by simp [honestBundle, alloc.vec.Vec.deref, alloc.vec.Vec.val],
     by simp [honestBundle, alloc.vec.Vec.deref, alloc.vec.Vec.val]⟩
 
-/-- **One honest run of the callers.** Suppose the curve25519 key pairs of `c` are valid, Bob's
-Kyber key pair `pqpkB` has the Kyber1024 shape, `σ₁` and `σ₂` are signatures that the extracted
-`calculate_signature` returned for Bob's identity key on the extracted serializations of his signed
-prekey and of his Kyber prekey, the message version is not the pre-Kyber one, the account check
-returns on the two calls of the run, and Alice's generator state `R` is in `Dom`. Then on the
+/-- A key pair whose private key holds the bytes `b` is its own update with the private bytes
+`b`. -/
+private theorem keyPair_update_eq (kp : ECKeyPair) (b : Array U8 32#usize)
+    (hb : kp.private_key.key = .DjbPrivateKey b) :
+    { kp with private_key := { key := .DjbPrivateKey b } } = kp := by
+  obtain ⟨pub, ⟨k⟩⟩ := kp
+  simp only at hb
+  subst hb
+  rfl
+
+/-- **The records of Bob's honest run.** For Bob's clamped signed prekey and one-time prekey and his
+Kyber key pair of the Kyber1024 shape, the extracted constructors return the signed prekey record
+`spr`, the Kyber prekey record `kpr` and the optional one-time prekey record `opr`, on every
+timestamp and signature, and the extracted `key_pair` of each record returns the pair that built
+it. The decoder of the signed and of the one-time record clamps the private bytes, which the
+clamped premises leave unchanged. -/
+theorem honestRecordWitness (c : CallerInputs) (tsS tsK : timestamp.Timestamp)
+    (pqpkB : PQKeyPair) (σ₁ σ₂ : Slice U8)
+    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
+    (hpq : PQKeyPairShape pqpkB) :
+    ∃ (spr : state.signed_prekey.SignedPreKeyRecord) (kpr : state.kyber_prekey.KyberPreKeyRecord)
+      (opr : Option state.prekey.PreKeyRecord),
+      state.signed_prekey.GenericSignedPreKey.new.default signedRecordInst
+        c.signedPreKeyId tsS c.spkB σ₁ = .ok spr ∧
+      state.signed_prekey.GenericSignedPreKey.new.default kyberRecordInst
+        c.kyberPreKeyId tsK pqpkB σ₂ = .ok kpr ∧
+      (c.opkB.mapM fun k => state.prekey.PreKeyRecord.new c.preKeyId k) = .ok opr ∧
+      state.signed_prekey.GenericSignedPreKey.key_pair.default signedRecordInst spr =
+        .ok (.Ok c.spkB) ∧
+      state.signed_prekey.GenericSignedPreKey.key_pair.default kyberRecordInst kpr =
+        .ok (.Ok pqpkB) ∧
+      (match (generalizing := false) opr, c.opkB with
+        | none, none => True
+        | some rec, some pair => state.prekey.PreKeyRecord.key_pair rec = .ok (.Ok pair)
+        | _, _ => False) := by
+  obtain ⟨b, hb, hc⟩ := hspkC
+  obtain ⟨spr, hspr, hdspr⟩ := signedPreKeyRecord_key_pair_new c.signedPreKeyId tsS c.spkB σ₁ b b
+    hb hc
+  rw [keyPair_update_eq c.spkB b hb] at hdspr
+  obtain ⟨kpr, hkpr, hdkpr⟩ := kyberPreKeyRecord_key_pair_new c.kyberPreKeyId tsK pqpkB σ₂ hpq
+  cases hop : c.opkB with
+  | none =>
+    refine ⟨spr, kpr, none, hspr, hkpr, by simp [Option.mapM]; rfl, hdspr, hdkpr, ?_⟩
+    simp
+  | some k =>
+    obtain ⟨b', hb', hc'⟩ := hopkC k (by simp [hop])
+    obtain ⟨r, hr, hdr⟩ := preKeyRecord_key_pair_new c.preKeyId k b' b' hb' hc'
+    rw [keyPair_update_eq k b' hb'] at hdr
+    refine ⟨spr, kpr, some r, hspr, hkpr, by simp [Option.mapM, hr, Functor.map], hdspr, hdkpr, ?_⟩
+    simpa using hdr
+
+/-- **One honest run of the callers, with records in Bob's stores.** Suppose the curve25519 key
+pairs of `c` are valid, the private keys of Bob's signed prekey and of his one-time prekey are
+clamped, Bob's Kyber key pair `pqpkB` has the Kyber1024 shape, `σ₁` and `σ₂` are signatures that the
+extracted `calculate_signature` returned for Bob's identity key on the extracted serializations of
+his signed prekey and of his Kyber prekey, the message version is not the pre-Kyber one, the account
+check returns on the two calls of the run, and Alice's generator state `R` is in `Dom`. Then on the
 extracted entry points and the honest answers of the stores (`.Ok` of the trust answer, of Alice's
-identity key pair and of her empty session store, and `honestBobStores`), Alice's run returns an
-agreement `a`. Core's `generate` on `R` returns her base key pair and the state `a.r₁`, on which
-encapsulation to Bob's Kyber key returns a secret `ss` and the ciphertext of the agreement, and
-decapsulation of that ciphertext returns a secret `ss'`. On the fresh session record and the
-message built from Alice's run, Bob's run returns keys `b`, the chain index of his keys is `0`, and
-the two joint key records are equal when `ss' = ss`. -/
+identity key pair and of her empty session store, and `honestBobStores` on the records below),
+Alice's run returns an agreement `a`. Core's `generate` on `R` returns her base key pair and the
+state `a.r₁`, on which encapsulation to Bob's Kyber key returns a secret `ss` and the ciphertext of
+the agreement, and decapsulation of that ciphertext returns a secret `ss'`. The extracted
+constructors return the signed prekey record `spr` (on the timestamp `tsS`), the Kyber prekey
+record `kpr` (on the timestamp `tsK`) and the optional one-time prekey record `opr`. On the fresh
+session record, the message built from Alice's run and the honest stores that hold these records,
+Bob's run returns keys `b`, the chain index of his keys is `0`, and the two joint key records are
+equal when `ss' = ss`. -/
 theorem callerSteps_joint_ok (hC : CoreContracts) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand) (Dom : Rand → Prop)
     (hRng : RngTotal crng.RngCoreInst Dom) (hSigRng : RngTotal rng.rand_core_1RngCoreInst Dom)
-    (c : CallerInputs) (pqpkB : PQKeyPair) (σ₁ σ₂ : Slice U8) (R : Rand)
+    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (pqpkB : PQKeyPair) (σ₁ σ₂ : Slice U8)
+    (R : Rand)
     -- honest data
     (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
     (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
     (hpq : PQKeyPairShape pqpkB)
     (hσ₁ : ∃ (s : Slice U8) (r r' : Rand),
       libsignal_core.curve.PublicKey.serialize c.spkB.public_key = .ok s ∧
@@ -742,6 +868,13 @@ theorem callerSteps_joint_ok (hC : CoreContracts) (hSV : SignVerify) (hG : Gener
       (identityKeyOf c.ikA) c.addrA = .ok b) :
     ∃ (a : AliceView Rand) (fresh : state.session.SessionRecord) (b : BobView)
       (ss ss' : Slice U8),
+    ∃ (spr : state.signed_prekey.SignedPreKeyRecord) (kpr : state.kyber_prekey.KyberPreKeyRecord)
+      (opr : Option state.prekey.PreKeyRecord),
+      state.signed_prekey.GenericSignedPreKey.new.default signedRecordInst
+        c.signedPreKeyId tsS c.spkB σ₁ = .ok spr ∧
+      state.signed_prekey.GenericSignedPreKey.new.default kyberRecordInst
+        c.kyberPreKeyId tsK pqpkB σ₂ = .ok kpr ∧
+      (c.opkB.mapM fun k => state.prekey.PreKeyRecord.new c.preKeyId k) = .ok opr ∧
       aliceSteps EntryPoints.extracted rng crng c.addrA c.addrB (.Ok true)
           (.Ok (identityKeyPairOf c.ikA)) (.Ok none) (honestBundle c pqpkB σ₁ σ₂) R =
         .ok (some a) ∧
@@ -751,12 +884,14 @@ theorem callerSteps_joint_ok (hC : CoreContracts) (hSV : SignVerify) (hG : Gener
       kem.KeySecret.decapsulate pqpkB.secret_key a.agreement.kyber_ciphertext = .ok (.Ok ss') ∧
       state.session.SessionRecord.new_fresh = .ok fresh ∧
       bobSteps (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB (.Ok true)
-          (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB)
+          (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr)
           (honestMessage c (honestBundle c pqpkB σ₁ σ₂) a.ekA a.agreement.kyber_ciphertext)
           fresh = .ok (some b) ∧
       b.keys.chain_key.index = 0#u32 ∧
       (ss' = ss →
         JointKeys.ofHandshakeKeys a.agreement.keys = JointKeys.ofHandshakeKeys b.keys) := by
+  obtain ⟨spr, kpr, opr, hnewS, hnewK, hnewO, hDS, hDK, hDO⟩ :=
+    honestRecordWitness c tsS tsK pqpkB σ₁ σ₂ hspkC hopkC hpq
   obtain ⟨s₁, q₁, q₁', hs₁, hsig₁⟩ := hσ₁
   obtain ⟨s₂, q₂, q₂', hs₂, hsig₂⟩ := hσ₂
   have hdv₁ : alloc.vec.Vec.deref (honestBundle c pqpkB σ₁ σ₂).ec_signed_pre_key.signature =
@@ -803,41 +938,48 @@ theorem callerSteps_joint_ok (hC : CoreContracts) (hSV : SignVerify) (hG : Gener
     (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct) fresh hfresh
   have hs : ∃ s, Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq ciphertext") =
       .ok s := hC.toOwnedTotal _
-  have hspk : (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB).signedPreKey
-      (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct).signed_pre_key_id = .Ok c.spkB := by
+  have hspk : (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr).signedPreKey
+      (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct).signed_pre_key_id = .Ok spr := by
     simp [honestBobStores, honestMessage]
-  have hkp : (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB).kyberPreKey
-      (honestBundle c pqpkB σ₁ σ₂).kyber_pre_key.id = .Ok pqpkB := by
+  have hkp : (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr).kyberPreKey
+      (honestBundle c pqpkB σ₁ σ₂).kyber_pre_key.id = .Ok kpr := by
     simp [honestBobStores]
   have hopk : (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct).pre_key_id.mapM
-      (fun i => answerExcept ((honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB).preKey i)) =
-      .ok c.opkB := by
+      (fun i => answerExcept
+        ((honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr).preKey i)) = .ok opr := by
     rcases hop : c.opkB with _ | k
-    · simp [honestMessage, honestBundle, Option.mapM, hop]
-    · simp [honestMessage, honestBundle, honestBobStores, Option.mapM, answerExcept, hop]
+    · rw [hop] at hDO
+      cases opr with
+      | none => simp [honestMessage, honestBundle, Option.mapM, hop]
+      | some r => exact absurd hDO (by simp)
+    · rw [hop] at hDO
+      cases opr with
+      | none => exact absurd hDO (by simp)
+      | some r =>
+        simp [honestMessage, honestBundle, honestBobStores, Option.mapM, answerExcept, hop]
   have hacc := (pqxdh.pqxdh_accept_self_session
     { our_identity_key_pair := identityKeyPairOf c.ikB, our_signed_pre_key_pair := c.spkB
       our_one_time_pre_key_pair := c.opkB, our_kyber_pre_key_pair := pqpkB
       their_identity_key := identityKeyOf c.ikA, their_ephemeral_key := ekA.public_key
       their_kyber_ciphertext := ct, self_session := false } bB).trans hacc0
   have hB := bobStep_ok (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB
-    (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB)
+    (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr)
     (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct) fresh (identityKeyPairOf c.ikB) c.spkB
-    pqpkB c.opkB ⟨(honestBundle c pqpkB σ₁ σ₂).kyber_pre_key.id, ct⟩ bB hkB hreuse hv hspk rfl
-    hkp hs hopk rfl hbB hacc
+    pqpkB c.opkB spr kpr opr ⟨(honestBundle c pqpkB σ₁ σ₂).kyber_pre_key.id, ct⟩ bB hkB hreuse
+    hv hspk hDS rfl hkp hDK hs hopk hDO rfl hbB hacc
   obtain ⟨Q, hQ⟩ : ∃ Q : pqxdh.RecipientParameters,
       bobStep (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB (.Ok true)
-        (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB)
+        (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr)
         (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct) fresh =
         .ok (.ok (some ⟨Q, hkB⟩), fresh) := ⟨_, hB⟩
   have hBsteps : bobSteps (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB (.Ok true)
-      (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB)
+      (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr)
       (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct) fresh = .ok (some ⟨Q, hkB⟩) := by
     unfold bobSteps
     rw [hQ]
     simp [pure_tc_eq, Except.toOption]
-  refine ⟨⟨ekA, r₁, P, ⟨hkA, ct⟩, r'⟩, fresh, ⟨Q, hkB⟩, ss, ss', hAsteps, hgen, henc, hdec,
-    hfresh, hBsteps, hidx, ?_⟩
+  refine ⟨⟨ekA, r₁, P, ⟨hkA, ct⟩, r'⟩, fresh, ⟨Q, hkB⟩, ss, ss', spr, kpr, opr, hnewS, hnewK,
+    hnewO, hAsteps, hgen, henc, hdec, hfresh, hBsteps, hidx, ?_⟩
   intro h
   exact congrArg _ (hkeq h)
 

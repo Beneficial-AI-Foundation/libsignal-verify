@@ -4,7 +4,6 @@ Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
 import Protocols.PQXDH.CallerRefinement
-import Protocols.PQXDH.CallerRecords
 import Protocols.PQXDH.Correctness
 import Protocols.PQXDH.Kdf
 import Protocols.PQXDH.KeyGen
@@ -42,16 +41,17 @@ instance fail for a generator that does not terminate, and that the set-up exper
 `true` only if both start steps returned a session on some bundle, Kyber key pair and view of
 Alice. No fixture shows that the contract premises hold, or that an extracted step returns a view.
 
-The section "Prekey records in Bob's stores" recalls the two clamping invariants `generate_clamped`
-and `deserialize_clamped` and the statements of the callers' steps whose stores return prekey
-records, in the namespace
-`Protocols.PQXDH.StagedRecords` (`Protocols/PQXDH/CallerRecords.lean`). Their closures carry no
-stub marker. The fixtures of these steps are in `ProtocolsTest/PQXDH/RecordFixtures.lean`.
+The callers' steps and the honest run take Bob's stores as prekey records, which his step decodes
+with the extracted `key_pair`. The section "The callers' steps and the session set-up" recalls their
+statements, and the section "Prekey records in Bob's stores" recalls the two clamping invariants
+`generate_clamped` and `deserialize_clamped`, the records of Bob's stores, the experiments that run
+on them and the witness of the records that the honest run builds. Their closures carry no stub
+marker. The fixtures of these steps are in `ProtocolsTest/PQXDH/RecordFixtures.lean`.
 
 The section "The first message on the extracted callers' steps" recalls
 `callerFirstMessageSent_extracted`, on the sender's run of the first message,
-`StagedRecords.pqxdh_correct_extracted`, on its delivery after the honest run with prekey records
-in Bob's stores, and `StagedRecords.callerRun_ad`, on the associated data of that honest run. Their
+`pqxdh_correct_extracted`, on its delivery after the honest run with prekey records
+in Bob's stores, and `callerRun_ad`, on the associated data of that honest run. Their
 closures carry no stub marker. The helpers `honest_initiate_ok`, `callerAliceSteps_ok` and
 `code_alice_requirements`, which the sender's proof takes from Alice's path, are recalled with the
 honest run, the callers' steps and the requirements of the instance. The fixtures of the two runs
@@ -2299,7 +2299,10 @@ model's steps and honest run by the code's (`aliceStep_refines` to
 `callerJointKeyAgreement_extracted`), and the session set-up that follows the handshake
 (`callerSteps_setup_eq` to `sessionSetup_returnsSessions`). `InitialStateContract` is the assumption
 on `spqr::initial_state` that `sessionSetup_returnsSessions` takes as a hypothesis. The proofs of
-all the theorems listed above are complete. The headline theorem
+all the theorems listed above are complete. Bob's stores return prekey records, which his step
+decodes with the extracted `key_pair`. The statements on the honest run take the timestamps `tsS`
+and `tsK` of the signed and the Kyber prekey record, and the premises `hspkC` and `hopkC` that the
+private keys of Bob's signed and one-time prekeys are clamped. The headline theorem
 `pqxdh_keyAgreement_correct_extracted` combines `callerReturnsKeys_extracted` and
 `callerJointKeyAgreement_extracted`, and its closure carries no stub marker. -/
 
@@ -2308,6 +2311,7 @@ section CallerSteps
 open OracleSpec OracleComp
 open Aeneas Aeneas.Std
 open libsignal_protocol
+open libsignal_protocol.state
 open scoped ENNReal
 
 recall Protocols.PQXDH.CallerM.run_bind_ok {σ α β : Type} (x : CallerM σ α) (f : α → CallerM σ β)
@@ -2374,18 +2378,29 @@ recall Protocols.PQXDH.aliceStep_ok {Rand : Type} (E : EntryPoints Rand)
 
 guard_axioms Protocols.PQXDH.aliceStep_ok = aliceStepAxioms
 
-recall Protocols.PQXDH.bobStep_ok {Rand : Type} (E : EntryPoints Rand)
-    (addrA addrB : libsignal_core.address.ProtocolAddress)
-    (S : BobStores) (m : protocol.PreKeySignalMessage) (record : state.session.SessionRecord)
+recall Protocols.PQXDH.bobStep_ok
+    {Rand : Type} (E : EntryPoints Rand) (addrA addrB : libsignal_core.address.ProtocolAddress)
+    (S : BobStores) (m : protocol.PreKeySignalMessage)
+    (record : state.session.SessionRecord)
     (ikp : IdKeyPair) (spk : ECKeyPair) (kp : PQKeyPair) (opk : Option ECKeyPair)
+    (spr : state.signed_prekey.SignedPreKeyRecord) (kpr : state.kyber_prekey.KyberPreKeyRecord)
+    (opr : Option state.prekey.PreKeyRecord)
     (payload : protocol.KyberPayload) (b : Bool) (hk : HandshakeKeys)
     (hreuse : session_core.reuse_matching_session m record = .ok (.Ok false, record))
     (hv : m.message_version ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hspk : S.signedPreKey m.signed_pre_key_id = .Ok spk)
+    (hspk : S.signedPreKey m.signed_pre_key_id = .Ok spr)
+    (hdsp : state.signed_prekey.GenericSignedPreKey.key_pair.default signedRecordInst spr =
+      .ok (.Ok spk))
     (hpay : m.kyber_payload = some payload)
-    (hkp : S.kyberPreKey payload.pre_key_id = .Ok kp)
+    (hkp : S.kyberPreKey payload.pre_key_id = .Ok kpr)
+    (hdkp : state.signed_prekey.GenericSignedPreKey.key_pair.default kyberRecordInst kpr =
+      .ok (.Ok kp))
     (hs : ∃ s, Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq ciphertext") = .ok s)
-    (hopk : m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) = .ok opk)
+    (hopk : m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) = .ok opr)
+    (hdop : (match (generalizing := false) opr, opk with
+      | none, none => True
+      | some rec, some pair => state.prekey.PreKeyRecord.key_pair rec = .ok (.Ok pair)
+      | _, _ => False))
     (hik : S.identityKeyPair = .Ok ikp)
     (hacct : identity_key.IdentityKey.is_same_account ikp.identity_key addrB m.identity_key
       addrA = .ok b)
@@ -2401,16 +2416,18 @@ recall Protocols.PQXDH.bobStep_ok {Rand : Type} (E : EntryPoints Rand)
           their_identity_key := m.identity_key, their_ephemeral_key := m.base_key
           their_kyber_ciphertext := payload.ciphertext, self_session := b }, hk⟩), record)
 
-guard_axioms Protocols.PQXDH.bobStep_ok = bobStepAxioms
+guard_axioms Protocols.PQXDH.bobStep_ok = recordBobStepAxioms
 
 recall Protocols.PQXDH.callerSteps_joint_ok
     {Rand : Type} (hC : CoreContracts) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand) (Dom : Rand → Prop)
     (hRng : RngTotal crng.RngCoreInst Dom) (hSigRng : RngTotal rng.rand_core_1RngCoreInst Dom)
-    (c : CallerInputs) (pqpkB : PQKeyPair) (σ₁ σ₂ : Slice U8) (R : Rand)
+    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (pqpkB : PQKeyPair) (σ₁ σ₂ : Slice U8)
+    (R : Rand)
     (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
     (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
     (hpq : PQKeyPairShape pqpkB)
     (hσ₁ : ∃ (s : Slice U8) (r r' : Rand),
       libsignal_core.curve.PublicKey.serialize c.spkB.public_key = .ok s ∧
@@ -2425,6 +2442,13 @@ recall Protocols.PQXDH.callerSteps_joint_ok
       (identityKeyOf c.ikA) c.addrA = .ok b) :
     ∃ (a : AliceView Rand) (fresh : state.session.SessionRecord) (b : BobView)
       (ss ss' : Slice U8),
+    ∃ (spr : state.signed_prekey.SignedPreKeyRecord) (kpr : state.kyber_prekey.KyberPreKeyRecord)
+      (opr : Option state.prekey.PreKeyRecord),
+      state.signed_prekey.GenericSignedPreKey.new.default signedRecordInst
+        c.signedPreKeyId tsS c.spkB σ₁ = .ok spr ∧
+      state.signed_prekey.GenericSignedPreKey.new.default kyberRecordInst
+        c.kyberPreKeyId tsK pqpkB σ₂ = .ok kpr ∧
+      (c.opkB.mapM fun k => state.prekey.PreKeyRecord.new c.preKeyId k) = .ok opr ∧
       aliceSteps EntryPoints.extracted rng crng c.addrA c.addrB (.Ok true)
           (.Ok (identityKeyPairOf c.ikA)) (.Ok none) (honestBundle c pqpkB σ₁ σ₂) R =
         .ok (some a) ∧
@@ -2434,14 +2458,14 @@ recall Protocols.PQXDH.callerSteps_joint_ok
       kem.KeySecret.decapsulate pqpkB.secret_key a.agreement.kyber_ciphertext = .ok (.Ok ss') ∧
       state.session.SessionRecord.new_fresh = .ok fresh ∧
       bobSteps (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB (.Ok true)
-          (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB)
+          (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr)
           (honestMessage c (honestBundle c pqpkB σ₁ σ₂) a.ekA a.agreement.kyber_ciphertext)
           fresh = .ok (some b) ∧
       b.keys.chain_key.index = 0#u32 ∧
       (ss' = ss →
         JointKeys.ofHandshakeKeys a.agreement.keys = JointKeys.ofHandshakeKeys b.keys)
 
-guard_axioms Protocols.PQXDH.callerSteps_joint_ok = callerStepsAxioms
+guard_axioms Protocols.PQXDH.callerSteps_joint_ok = recordCallerStepsAxioms
 
 recall Protocols.PQXDH.callerAliceSteps_ok
     {Rand : Type} (hAgree : AgreementDerived) (hEnc : KyberEncapsBackend)
@@ -2602,18 +2626,21 @@ recall Protocols.PQXDH.bobStep_refines
       (Protocols.Models.PQXDHGen.bobStep (codeOps P) addrA addrB (answerExcept trusted)
         (storesRep S) (wireRep m) record)
 
-guard_axioms Protocols.PQXDH.bobStep_refines = callerStepsAxioms
+guard_axioms Protocols.PQXDH.bobStep_refines = recordCallerStepsAxioms
 
 recall Protocols.PQXDH.callerRun_refines
-    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs) :
-    Refines (callerRun P EntryPoints.extracted c)
+    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (tsS tsK : timestamp.Timestamp) (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp) :
+    Refines (callerRun P EntryPoints.extracted c tsS tsK)
       (fun v w => v.map (fun ab => (aliceRep ab.1, bobRep ab.2)) = w)
       (Protocols.Models.PQXDHGen.honestRun (codeOps P) (inputsRep c))
 
-guard_axioms Protocols.PQXDH.callerRun_refines = callerStepsAxioms
+guard_axioms Protocols.PQXDH.callerRun_refines = recordCallerStepsAxioms
 
 recall Protocols.PQXDH.callerRun_noFault
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (tsS tsK : timestamp.Timestamp)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
@@ -2622,18 +2649,20 @@ recall Protocols.PQXDH.callerRun_noFault
     (hCoins : ∀ r ∈ support P.coins, Dom r)
     (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
     (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
     (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
     (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
       (identityKeyOf c.ikB) c.addrB = .ok b)
     (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
       (identityKeyOf c.ikA) c.addrA = .ok b) :
     letI : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
-    rustRuntime.prFail (callerRun P EntryPoints.extracted c) = 0
+    rustRuntime.prFail (callerRun P EntryPoints.extracted c tsS tsK) = 0
 
-guard_axioms Protocols.PQXDH.callerRun_noFault = callerStepsAxioms
+guard_axioms Protocols.PQXDH.callerRun_noFault = recordCallerStepsAxioms
 
 recall Protocols.PQXDH.callerReturnsKeys_extracted
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (tsS tsK : timestamp.Timestamp)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
@@ -2642,17 +2671,20 @@ recall Protocols.PQXDH.callerReturnsKeys_extracted
     (hCoins : ∀ r ∈ support P.coins, Dom r)
     (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
     (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
     (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
     (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
       (identityKeyOf c.ikB) c.addrB = .ok b)
     (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
       (identityKeyOf c.ikA) c.addrA = .ok b) :
-    rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.extracted c) {true} = 1
+    rustRuntime.evalDist
+      (callerReturnsKeysExp P EntryPoints.extracted c tsS tsK) {true} = 1
 
-guard_axioms Protocols.PQXDH.callerReturnsKeys_extracted = callerStepsAxioms
+guard_axioms Protocols.PQXDH.callerReturnsKeys_extracted = recordCallerStepsAxioms
 
 recall Protocols.PQXDH.callerJointKeyAgreement_extracted
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (tsS tsK : timestamp.Timestamp)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
@@ -2661,20 +2693,24 @@ recall Protocols.PQXDH.callerJointKeyAgreement_extracted
     (hCoins : ∀ r ∈ support P.coins, Dom r)
     (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
     (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
     (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
     (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
       (identityKeyOf c.ikB) c.addrB = .ok b)
     (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
       (identityKeyOf c.ikA) c.addrA = .ok b)
     (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
-    1 - δ ≤ rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c) {true}
+    1 - δ ≤
+      rustRuntime.evalDist
+        (callerJointKeyExp P EntryPoints.extracted c tsS tsK) {true}
 
-guard_axioms Protocols.PQXDH.callerJointKeyAgreement_extracted = callerStepsAxioms
+guard_axioms Protocols.PQXDH.callerJointKeyAgreement_extracted = recordCallerStepsAxioms
 
 /-! ### Key agreement of PQXDH on the extracted callers' steps -/
 
 recall Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (tsS tsK : timestamp.Timestamp)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
@@ -2683,26 +2719,40 @@ recall Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted
     (hCoins : ∀ r ∈ support P.coins, Dom r)
     (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
     (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
     (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
     (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
       (identityKeyOf c.ikB) c.addrB = .ok b)
     (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
       (identityKeyOf c.ikA) c.addrA = .ok b)
     (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
-    rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.extracted c) {true} = 1 ∧
-      1 - δ ≤ rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c) {true}
+    rustRuntime.evalDist
+      (callerReturnsKeysExp P EntryPoints.extracted c tsS tsK) {true} = 1 ∧
+      1 - δ ≤
+        rustRuntime.evalDist
+          (callerJointKeyExp P EntryPoints.extracted c tsS tsK) {true}
 
-guard_axioms Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted = callerStepsAxioms
+guard_axioms Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted = recordCallerStepsAxioms
 
 recall Protocols.PQXDH.callerSteps_setup_eq
     {Rand : Type} (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand)
     (c : CallerInputs) (pqpkB : PQKeyPair) (σ₁ σ₂ : Slice U8) (R : Rand)
     (a : AliceView Rand) (fresh : state.session.SessionRecord) (b : BobView)
+    (spr : state.signed_prekey.SignedPreKeyRecord) (kpr : state.kyber_prekey.KyberPreKeyRecord)
+    (opr : Option state.prekey.PreKeyRecord)
+    (hds : state.signed_prekey.GenericSignedPreKey.key_pair.default signedRecordInst spr =
+      .ok (.Ok c.spkB))
+    (hdk : state.signed_prekey.GenericSignedPreKey.key_pair.default kyberRecordInst kpr =
+      .ok (.Ok pqpkB))
+    (hdo : (match (generalizing := false) opr, c.opkB with
+      | none, none => True
+      | some rec, some pair => state.prekey.PreKeyRecord.key_pair rec = .ok (.Ok pair)
+      | _, _ => False))
     (ha : aliceSteps EntryPoints.extracted rng crng c.addrA c.addrB (.Ok true)
       (.Ok (identityKeyPairOf c.ikA)) (.Ok none) (honestBundle c pqpkB σ₁ σ₂) R = .ok (some a))
     (hf : state.session.SessionRecord.new_fresh = .ok fresh)
     (hb : bobSteps (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB (.Ok true)
-      (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB)
+      (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr)
       (honestMessage c (honestBundle c pqpkB σ₁ σ₂) a.ekA a.agreement.kyber_ciphertext)
       fresh = .ok (some b)) :
     session_core.start_initiator_session rng crng c.addrA c.addrB (identityKeyOf c.ikB)
@@ -2716,7 +2766,7 @@ recall Protocols.PQXDH.callerSteps_setup_eq
       ratchet.initialize_recipient_session b.params c.spkB b.keys.root_key b.keys.chain_key
         b.keys.pqr_key
 
-guard_axioms Protocols.PQXDH.callerSteps_setup_eq = setupEqAxioms
+guard_axioms Protocols.PQXDH.callerSteps_setup_eq = recordSetupEqAxioms
 
 recall Protocols.PQXDH.callerSteps_setup_eq_all
     {Rand : Type} :
@@ -2737,15 +2787,23 @@ recall Protocols.PQXDH.callerSteps_setup_eq_all
       (record : state.session.SessionRecord) (b : BobView) (rec' : state.session.SessionRecord),
       bobStep (EntryPoints.extracted : EntryPoints Rand) addrA addrB trusted S m record =
         .ok (.ok (some b), rec') →
-      ∃ ik sp op kp payload,
-        S.identityKeyPair = .Ok ik ∧ S.signedPreKey m.signed_pre_key_id = .Ok sp ∧
-        m.kyber_payload = some payload ∧ S.kyberPreKey payload.pre_key_id = .Ok kp ∧
-        m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) = .ok op ∧
+      ∃ ik sp op kp payload spr kpr opr,
+        S.identityKeyPair = .Ok ik ∧ S.signedPreKey m.signed_pre_key_id = .Ok spr ∧
+        m.kyber_payload = some payload ∧ S.kyberPreKey payload.pre_key_id = .Ok kpr ∧
+        m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) = .ok opr ∧
+        state.signed_prekey.GenericSignedPreKey.key_pair.default signedRecordInst spr =
+          .ok (.Ok sp) ∧
+        state.signed_prekey.GenericSignedPreKey.key_pair.default kyberRecordInst kpr =
+          .ok (.Ok kp) ∧
+        (match (generalizing := false) opr, op with
+          | none, none => True
+          | some rec, some pair => state.prekey.PreKeyRecord.key_pair rec = .ok (.Ok pair)
+          | _, _ => False) ∧
         session_core.start_responder_session m addrA addrB ik sp op kp payload.ciphertext =
           ratchet.initialize_recipient_session b.params sp b.keys.root_key b.keys.chain_key
             b.keys.pqr_key)
 
-guard_axioms Protocols.PQXDH.callerSteps_setup_eq_all = setupEqAxioms
+guard_axioms Protocols.PQXDH.callerSteps_setup_eq_all = recordSetupEqAxioms
 
 recall Protocols.PQXDH.InitialStateContract : Prop :=
   ∀ p : spqr.Params, p.version = .V1 → p.auth_key.length + 32 ≤ Usize.max →
@@ -2764,6 +2822,7 @@ guard_axioms Protocols.PQXDH.createChain_returns = createChainAxioms
 
 recall Protocols.PQXDH.sessionSetup_returnsSessions
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (tsS tsK : timestamp.Timestamp)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256RfcContract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
@@ -2772,26 +2831,31 @@ recall Protocols.PQXDH.sessionSetup_returnsSessions
     (hCoins : ∀ r ∈ support P.coins, Dom r)
     (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
     (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
     (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
     (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
       (identityKeyOf c.ikB) c.addrB = .ok b)
     (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
       (identityKeyOf c.ikA) c.addrA = .ok b)
     (hInit : InitialStateContract) :
-    rustRuntime.evalDist (sessionSetupExp P EntryPoints.extracted c) {true} = 1
+    rustRuntime.evalDist (sessionSetupExp P EntryPoints.extracted c tsS tsK) {true} = 1
 
-guard_axioms Protocols.PQXDH.sessionSetup_returnsSessions = sessionSetupAxioms
+guard_axioms Protocols.PQXDH.sessionSetup_returnsSessions = recordSessionSetupAxioms
 
 end CallerSteps
 
 /-! ## Prekey records in Bob's stores
 
-The clamping invariants of Core's `KeyPair::generate` and `PrivateKey::deserialize`, and the
-statements of `Protocols/PQXDH/CallerRecords.lean`: the callers' steps and honest run with Bob's
-stores returning prekey records, which Bob's step decodes with the extracted `key_pair`. The
-statements on the honest run take the timestamps `tsS` and `tsK` of the signed and the Kyber prekey
-record, and the premises `hspkC` and `hopkC` that Bob's signed and one-time prekeys are clamped.
-The closures of the theorems of this section carry no stub marker. -/
+The clamping invariants of Core's `KeyPair::generate` and `PrivateKey::deserialize`, and the typed
+API of the callers' steps with Bob's stores returning prekey records, which Bob's step decodes with
+the extracted `key_pair`. `BobStores` holds the answer of his identity store and, for each ID, the
+answer of the signed prekey, Kyber prekey and one-time prekey store, each a record. `storesRep`
+gives the model's stores for them. `honestRecordWitness` says that, for clamped signed and one-time
+prekeys and a Kyber key pair of the Kyber1024 shape, the extracted constructors return the three
+records of the honest run and `key_pair` decodes each of them to the pair that built it. The
+closures of the statements of this section carry no stub marker; the closures of `storesRep` and of
+`honestRecordWitness` hold, besides the standard axioms, only the leaves that the extracted decoders
+and dictionaries of the prekey records reach. -/
 
 section PrekeyRecords
 
@@ -2817,70 +2881,104 @@ recall Protocols.PQXDH.deserialize_clamped (hClamp : ClampIntegerContract)
 
 guard_axioms Protocols.PQXDH.deserialize_clamped = deserializeClampedAxioms
 
-recall Protocols.PQXDH.StagedRecords.bobStep_ok
-    {Rand : Type} (E : EntryPoints Rand) (addrA addrB : libsignal_core.address.ProtocolAddress)
-    (S : StagedRecords.BobStores) (m : protocol.PreKeySignalMessage)
-    (record : state.session.SessionRecord)
-    (ikp : IdKeyPair) (spk : ECKeyPair) (kp : PQKeyPair) (opk : Option ECKeyPair)
+recall Protocols.PQXDH.BobStores : Type
+
+guard_axioms Protocols.PQXDH.BobStores = standardNonZeroAxioms
+
+recall Protocols.PQXDH.BobStores.mk (identityKeyPair : Answer IdKeyPair)
+    (signedPreKey : state.signed_prekey.SignedPreKeyId →
+      Answer state.signed_prekey.SignedPreKeyRecord)
+    (kyberPreKey : state.kyber_prekey.KyberPreKeyId →
+      Answer state.kyber_prekey.KyberPreKeyRecord)
+    (preKey : state.prekey.PreKeyId → Answer state.prekey.PreKeyRecord) : BobStores
+
+guard_axioms Protocols.PQXDH.BobStores.mk = standardNonZeroAxioms
+
+recall Protocols.PQXDH.BobStores.identityKeyPair (self : BobStores) : Answer IdKeyPair
+
+guard_axioms Protocols.PQXDH.BobStores.identityKeyPair = standardNonZeroAxioms
+
+recall Protocols.PQXDH.BobStores.signedPreKey (self : BobStores) :
+    state.signed_prekey.SignedPreKeyId → Answer state.signed_prekey.SignedPreKeyRecord
+
+guard_axioms Protocols.PQXDH.BobStores.signedPreKey = standardNonZeroAxioms
+
+recall Protocols.PQXDH.BobStores.kyberPreKey (self : BobStores) :
+    state.kyber_prekey.KyberPreKeyId → Answer state.kyber_prekey.KyberPreKeyRecord
+
+guard_axioms Protocols.PQXDH.BobStores.kyberPreKey = standardNonZeroAxioms
+
+recall Protocols.PQXDH.BobStores.preKey (self : BobStores) :
+    state.prekey.PreKeyId → Answer state.prekey.PreKeyRecord
+
+guard_axioms Protocols.PQXDH.BobStores.preKey = standardNonZeroAxioms
+
+recall Protocols.PQXDH.honestBobStores (c : CallerInputs) (B : state.bundle.PreKeyBundle)
     (spr : state.signed_prekey.SignedPreKeyRecord) (kpr : state.kyber_prekey.KyberPreKeyRecord)
-    (opr : Option state.prekey.PreKeyRecord)
-    (payload : protocol.KyberPayload) (b : Bool) (hk : HandshakeKeys)
-    (hreuse : session_core.reuse_matching_session m record = .ok (.Ok false, record))
-    (hv : m.message_version ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hspk : S.signedPreKey m.signed_pre_key_id = .Ok spr)
-    (hdsp : state.signed_prekey.GenericSignedPreKey.key_pair.default signedRecordInst spr =
-      .ok (.Ok spk))
-    (hpay : m.kyber_payload = some payload)
-    (hkp : S.kyberPreKey payload.pre_key_id = .Ok kpr)
-    (hdkp : state.signed_prekey.GenericSignedPreKey.key_pair.default kyberRecordInst kpr =
-      .ok (.Ok kp))
-    (hs : ∃ s, Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq ciphertext") = .ok s)
-    (hopk : m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) = .ok opr)
-    (hdop : (match (generalizing := false) opr, opk with
-      | none, none => True
-      | some rec, some pair => state.prekey.PreKeyRecord.key_pair rec = .ok (.Ok pair)
-      | _, _ => False))
-    (hik : S.identityKeyPair = .Ok ikp)
-    (hacct : identity_key.IdentityKey.is_same_account ikp.identity_key addrB m.identity_key
-      addrA = .ok b)
-    (hacc : E.accept
-      { our_identity_key_pair := ikp, our_signed_pre_key_pair := spk
-        our_one_time_pre_key_pair := opk, our_kyber_pre_key_pair := kp
-        their_identity_key := m.identity_key, their_ephemeral_key := m.base_key
-        their_kyber_ciphertext := payload.ciphertext, self_session := b } = .ok (.Ok hk)) :
-    StagedRecords.bobStep E addrA addrB (.Ok true) S m record =
-      .ok (.ok (some ⟨
-        { our_identity_key_pair := ikp, our_signed_pre_key_pair := spk
-          our_one_time_pre_key_pair := opk, our_kyber_pre_key_pair := kp
-          their_identity_key := m.identity_key, their_ephemeral_key := m.base_key
-          their_kyber_ciphertext := payload.ciphertext, self_session := b }, hk⟩), record)
+    (opr : Option state.prekey.PreKeyRecord) : BobStores
 
-guard_axioms Protocols.PQXDH.StagedRecords.bobStep_ok = recordBobStepAxioms
+guard_axioms Protocols.PQXDH.honestBobStores = standardNonZeroAxioms
 
-recall Protocols.PQXDH.StagedRecords.callerSteps_joint_ok
-    {Rand : Type} (hC : CoreContracts) (hSV : SignVerify) (hG : GenerateTotal)
-    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
-    (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand) (Dom : Rand → Prop)
-    (hRng : RngTotal crng.RngCoreInst Dom) (hSigRng : RngTotal rng.rand_core_1RngCoreInst Dom)
-    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (pqpkB : PQKeyPair) (σ₁ σ₂ : Slice U8)
-    (R : Rand)
-    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
-    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+recall Protocols.PQXDH.storesRep (s : BobStores) : Protocols.Models.PQXDHGen.Stores codeTypes
+
+/--
+info: 'Protocols.PQXDH.storesRep' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ curve25519_dalek.scalar.clamp_integer,
+ Shared0T.Insts.CoreConvertAsRef.as_ref,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ prost.message.Message.encode_to_vec.external,
+ state.signed_prekey.GenericSignedPreKey.deserialize.external]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.storesRep
+
+recall Protocols.PQXDH.bobStep {Rand : Type} (E : EntryPoints Rand)
+    (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+    (S : BobStores) (m : protocol.PreKeySignalMessage) (record : state.session.SessionRecord) :
+    Result (Except error.SignalProtocolError (Option BobView) × state.session.SessionRecord)
+
+guard_axioms Protocols.PQXDH.bobStep = recordBobStepAxioms
+
+recall Protocols.PQXDH.bobSteps {Rand : Type} (E : EntryPoints Rand)
+    (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
+    (S : BobStores) (m : protocol.PreKeySignalMessage) (record : state.session.SessionRecord) :
+    Result (Option BobView)
+
+guard_axioms Protocols.PQXDH.bobSteps = recordBobStepAxioms
+
+recall Protocols.PQXDH.callerRunWith {Rand Msg C IdC IdK : Type} {α : Type}
+    (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand) (c : CallerInputs)
+    (tsS tsK : timestamp.Timestamp)
+    (finish : state.bundle.PreKeyBundle → PQKeyPair → AliceView Rand → BobView →
+      RustOracleComp unifSpec (Option α)) : RustOracleComp unifSpec (Option α)
+
+guard_axioms Protocols.PQXDH.callerRunWith = recordCallerRunAxioms
+
+recall Protocols.PQXDH.callerRun {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK)
+    (E : EntryPoints Rand) (c : CallerInputs) (tsS tsK : timestamp.Timestamp) :
+    RustOracleComp unifSpec (Option (AliceView Rand × BobView))
+
+guard_axioms Protocols.PQXDH.callerRun = recordCallerRunAxioms
+
+recall Protocols.PQXDH.callerReturnsKeysExp {Rand Msg C IdC IdK : Type}
+    (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand) (c : CallerInputs)
+    (tsS tsK : timestamp.Timestamp) : RustOracleComp unifSpec Bool
+
+guard_axioms Protocols.PQXDH.callerReturnsKeysExp = recordCallerRunAxioms
+
+recall Protocols.PQXDH.callerJointKeyExp {Rand Msg C IdC IdK : Type}
+    (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand) (c : CallerInputs)
+    (tsS tsK : timestamp.Timestamp) : RustOracleComp unifSpec Bool
+
+guard_axioms Protocols.PQXDH.callerJointKeyExp = recordCallerRunAxioms
+
+recall Protocols.PQXDH.honestRecordWitness (c : CallerInputs) (tsS tsK : timestamp.Timestamp)
+    (pqpkB : PQKeyPair) (σ₁ σ₂ : Slice U8)
     (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
-    (hpq : PQKeyPairShape pqpkB)
-    (hσ₁ : ∃ (s : Slice U8) (r r' : Rand),
-      libsignal_core.curve.PublicKey.serialize c.spkB.public_key = .ok s ∧
-        curve.PrivateKey.calculate_signature crng rng c.ikB.private_key s r = .ok (.Ok σ₁, r'))
-    (hσ₂ : ∃ (s : Slice U8) (r r' : Rand),
-      kem.Key.serialize kem.Public.Insts.Libsignal_protocolKemKeyKind pqpkB.public_key = .ok s ∧
-        curve.PrivateKey.calculate_signature crng rng c.ikB.private_key s r = .ok (.Ok σ₂, r'))
-    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION) (hR : Dom R)
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b) :
-    ∃ (a : AliceView Rand) (fresh : state.session.SessionRecord) (b : BobView)
-      (ss ss' : Slice U8),
+    (hpq : PQKeyPairShape pqpkB) :
     ∃ (spr : state.signed_prekey.SignedPreKeyRecord) (kpr : state.kyber_prekey.KyberPreKeyRecord)
       (opr : Option state.prekey.PreKeyRecord),
       state.signed_prekey.GenericSignedPreKey.new.default signedRecordInst
@@ -2888,140 +2986,28 @@ recall Protocols.PQXDH.StagedRecords.callerSteps_joint_ok
       state.signed_prekey.GenericSignedPreKey.new.default kyberRecordInst
         c.kyberPreKeyId tsK pqpkB σ₂ = .ok kpr ∧
       (c.opkB.mapM fun k => state.prekey.PreKeyRecord.new c.preKeyId k) = .ok opr ∧
-      aliceSteps EntryPoints.extracted rng crng c.addrA c.addrB (.Ok true)
-          (.Ok (identityKeyPairOf c.ikA)) (.Ok none) (honestBundle c pqpkB σ₁ σ₂) R =
-        .ok (some a) ∧
-      curve.KeyPair.generate rng crng R = .ok (a.ekA, a.r₁) ∧
-      kem.KeyPublic.encapsulate crng pqpkB.public_key a.r₁ =
-        .ok (.Ok (ss, a.agreement.kyber_ciphertext), a.r') ∧
-      kem.KeySecret.decapsulate pqpkB.secret_key a.agreement.kyber_ciphertext = .ok (.Ok ss') ∧
-      state.session.SessionRecord.new_fresh = .ok fresh ∧
-      StagedRecords.bobSteps (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB (.Ok true)
-          (StagedRecords.honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr)
-          (honestMessage c (honestBundle c pqpkB σ₁ σ₂) a.ekA a.agreement.kyber_ciphertext)
-          fresh = .ok (some b) ∧
-      b.keys.chain_key.index = 0#u32 ∧
-      (ss' = ss →
-        JointKeys.ofHandshakeKeys a.agreement.keys = JointKeys.ofHandshakeKeys b.keys)
+      state.signed_prekey.GenericSignedPreKey.key_pair.default signedRecordInst spr =
+        .ok (.Ok c.spkB) ∧
+      state.signed_prekey.GenericSignedPreKey.key_pair.default kyberRecordInst kpr =
+        .ok (.Ok pqpkB) ∧
+      (match (generalizing := false) opr, c.opkB with
+        | none, none => True
+        | some rec, some pair => state.prekey.PreKeyRecord.key_pair rec = .ok (.Ok pair)
+        | _, _ => False)
 
-guard_axioms Protocols.PQXDH.StagedRecords.callerSteps_joint_ok = recordCallerStepsAxioms
-
-recall Protocols.PQXDH.StagedRecords.bobStep_refines
-    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK)
-    (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
-    (S : StagedRecords.BobStores) (m : protocol.PreKeySignalMessage)
-    (record : state.session.SessionRecord) :
-    FaultsOr (StagedRecords.bobStep (EntryPoints.extracted : EntryPoints Rand)
-        addrA addrB trusted S m record)
-      (fun v w => (v.1.map (Option.map bobRep), v.2) = w)
-      (Protocols.Models.PQXDHGen.bobStep (codeOps P) addrA addrB (answerExcept trusted)
-        (StagedRecords.storesRep S) (wireRep m) record)
-
-guard_axioms Protocols.PQXDH.StagedRecords.bobStep_refines = recordCallerStepsAxioms
-
-recall Protocols.PQXDH.StagedRecords.callerRun_refines
-    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
-    (tsS tsK : timestamp.Timestamp) (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp) :
-    Refines (StagedRecords.callerRun P EntryPoints.extracted c tsS tsK)
-      (fun v w => v.map (fun ab => (aliceRep ab.1, bobRep ab.2)) = w)
-      (Protocols.Models.PQXDHGen.honestRun (codeOps P) (inputsRep c))
-
-guard_axioms Protocols.PQXDH.StagedRecords.callerRun_refines = recordCallerStepsAxioms
-
-recall Protocols.PQXDH.StagedRecords.callerRun_noFault
-    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
-    (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
-    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
-    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
-    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
-    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b) :
-    letI : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
-    rustRuntime.prFail (StagedRecords.callerRun P EntryPoints.extracted c tsS tsK) = 0
-
-guard_axioms Protocols.PQXDH.StagedRecords.callerRun_noFault = recordCallerStepsAxioms
-
-recall Protocols.PQXDH.StagedRecords.callerReturnsKeys_extracted
-    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
-    (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
-    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
-    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
-    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
-    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b) :
-    rustRuntime.evalDist
-      (StagedRecords.callerReturnsKeysExp P EntryPoints.extracted c tsS tsK) {true} = 1
-
-guard_axioms Protocols.PQXDH.StagedRecords.callerReturnsKeys_extracted = recordCallerStepsAxioms
-
-recall Protocols.PQXDH.StagedRecords.callerJointKeyAgreement_extracted
-    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
-    (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
-    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
-    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
-    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
-    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b)
-    (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
-    1 - δ ≤
-      rustRuntime.evalDist
-        (StagedRecords.callerJointKeyExp P EntryPoints.extracted c tsS tsK) {true}
-
-guard_axioms Protocols.PQXDH.StagedRecords.callerJointKeyAgreement_extracted = recordCallerStepsAxioms
-
-recall Protocols.PQXDH.StagedRecords.pqxdh_keyAgreement_correct_extracted
-    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
-    (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
-    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
-    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
-    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
-    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b)
-    (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
-    rustRuntime.evalDist
-      (StagedRecords.callerReturnsKeysExp P EntryPoints.extracted c tsS tsK) {true} = 1 ∧
-      1 - δ ≤
-        rustRuntime.evalDist
-          (StagedRecords.callerJointKeyExp P EntryPoints.extracted c tsS tsK) {true}
-
-guard_axioms Protocols.PQXDH.StagedRecords.pqxdh_keyAgreement_correct_extracted = recordCallerStepsAxioms
+/--
+info: 'Protocols.PQXDH.honestRecordWitness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ curve25519_dalek.scalar.clamp_integer,
+ Shared0T.Insts.CoreConvertAsRef.as_ref,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ prost.message.Message.encode_to_vec.external,
+ state.signed_prekey.GenericSignedPreKey.deserialize.external]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.honestRecordWitness
 
 end PrekeyRecords
 
@@ -3030,9 +3016,9 @@ end PrekeyRecords
 The two statements on the first message that Alice encrypts with `P.aead` after the handshake.
 `callerFirstMessageSent_extracted` is on the sender's run `callerFirstMessageSendRun`, which runs
 the honest run up to Alice's view and encrypts the plaintext; it takes the hypotheses of Alice's
-path only. `StagedRecords.pqxdh_correct_extracted` is on the delivery run
-`StagedRecords.callerFirstMessageRun`, which runs the honest run with prekey records in Bob's
-stores, encrypts the plaintext and has Bob decrypt it. `StagedRecords.callerRun_ad` says that the
+path only. `pqxdh_correct_extracted` is on the delivery run
+`callerFirstMessageRun`, which runs the honest run with prekey records in Bob's
+stores, encrypts the plaintext and has Bob decrypt it. `callerRun_ad` says that the
 associated data of Alice and of Bob in that run are one triple, on every pair of views that the
 honest run returns. The closures of the three statements carry no stub marker. -/
 
@@ -3062,7 +3048,20 @@ recall Protocols.PQXDH.callerFirstMessageSent_extracted
 
 guard_axioms Protocols.PQXDH.callerFirstMessageSent_extracted = callerStepsAxioms
 
-recall Protocols.PQXDH.StagedRecords.pqxdh_correct_extracted
+recall Protocols.PQXDH.callerFirstMessageRun {Rand Msg C IdC IdK : Type}
+    (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand) (c : CallerInputs)
+    (tsS tsK : timestamp.Timestamp) (m : Msg) :
+    RustOracleComp unifSpec (Option (AliceView Rand × Option (BobView × Msg)))
+
+guard_axioms Protocols.PQXDH.callerFirstMessageRun = recordCallerRunAxioms
+
+recall Protocols.PQXDH.callerFirstMessageExp {Rand Msg C IdC IdK : Type} [DecidableEq Msg]
+    (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand) (c : CallerInputs)
+    (tsS tsK : timestamp.Timestamp) (m : Msg) : RustOracleComp unifSpec Bool
+
+guard_axioms Protocols.PQXDH.callerFirstMessageExp = recordCallerRunAxioms
+
+recall Protocols.PQXDH.pqxdh_correct_extracted
     {Rand Msg C IdC IdK : Type} [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
     (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
@@ -3082,17 +3081,17 @@ recall Protocols.PQXDH.StagedRecords.pqxdh_correct_extracted
     (hAead : AEAD.PerfectlyCorrect P.aead)
     (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
     1 - δ ≤ rustRuntime.evalDist
-      (StagedRecords.callerFirstMessageExp P EntryPoints.extracted c tsS tsK m) {true}
+      (callerFirstMessageExp P EntryPoints.extracted c tsS tsK m) {true}
 
-guard_axioms Protocols.PQXDH.StagedRecords.pqxdh_correct_extracted = recordCallerStepsAxioms
+guard_axioms Protocols.PQXDH.pqxdh_correct_extracted = recordCallerStepsAxioms
 
-recall Protocols.PQXDH.StagedRecords.callerRun_ad
+recall Protocols.PQXDH.callerRun_ad
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp) (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
     {a : AliceView Rand} {b : BobView}
     (h : Except.ok (some (a, b)) ∈
-      support (StagedRecords.callerRun P EntryPoints.extracted c tsS tsK).run) :
+      support (callerRun P EntryPoints.extracted c tsS tsK).run) :
     (a.params.our_identity_key_pair.identity_key.public_key,
         a.params.their_identity_key.public_key, a.params.their_kyber_pre_key) =
       (b.params.their_identity_key.public_key,
@@ -3103,7 +3102,7 @@ recall Protocols.PQXDH.StagedRecords.callerRun_ad
       ((identityKeyOf c.ikA).public_key, (identityKeyOf c.ikB).public_key,
         a.params.their_kyber_pre_key)
 
-guard_axioms Protocols.PQXDH.StagedRecords.callerRun_ad = recordCallerStepsAxioms
+guard_axioms Protocols.PQXDH.callerRun_ad = recordCallerStepsAxioms
 
 end FirstMessage
 

@@ -3,14 +3,14 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Protocols.PQXDH.CallerRecords
+import Protocols.PQXDH.CallerSteps
 import Protocols.PQXDH.KeyGen
 import Protocols.Specs.AxiomSets
 
 /-!
 # Fixtures for Bob's steps with prekey records
 
-These fixtures exercise `Protocols.PQXDH.StagedRecords.bobStep`, whose stores return prekey records
+These fixtures exercise `Protocols.PQXDH.bobStep`, whose stores return prekey records
 that the step decodes with the extracted `key_pair`, and the premises on clamped keys.
 
 - `bobStep_signed31`: a signed prekey record whose public key is the type byte `5` with 32 bytes
@@ -27,7 +27,7 @@ that the step decodes with the extracted `key_pair`, and the premises on clamped
 open Aeneas Aeneas.Std
 open libsignal_protocol
 
-namespace Protocols.PQXDH.StagedRecords
+namespace Protocols.PQXDH
 
 open libsignal_protocol.state
 
@@ -260,7 +260,7 @@ theorem exists_valid_clamped (hClamp : ClampIntegerContract) (hX : X25519SecretC
     exact h
   exact ⟨⟨{ key := .DjbPublicKey a }, { key := .DjbPrivateKey c }⟩, hpub, c, rfl, hcc⟩
 
-end Protocols.PQXDH.StagedRecords
+end Protocols.PQXDH
 
 /-! ## Axioms of the fixtures
 
@@ -270,6 +270,6 @@ are those of `recordBobStepAxioms`. `exists_valid_clamped` uses only the contrac
 
 open Protocols.AxiomSets
 
-guard_axioms Protocols.PQXDH.StagedRecords.bobStep_signed31 = recordBobStepAxioms
-guard_axioms Protocols.PQXDH.StagedRecords.bobStep_kyberBadTag = recordBobStepAxioms
-guard_axioms Protocols.PQXDH.StagedRecords.exists_valid_clamped = generateClampedAxioms
+guard_axioms Protocols.PQXDH.bobStep_signed31 = recordBobStepAxioms
+guard_axioms Protocols.PQXDH.bobStep_kyberBadTag = recordBobStepAxioms
+guard_axioms Protocols.PQXDH.exists_valid_clamped = generateClampedAxioms

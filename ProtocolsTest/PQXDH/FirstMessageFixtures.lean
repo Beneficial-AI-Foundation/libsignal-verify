@@ -3,7 +3,7 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Protocols.PQXDH.CallerRecords
+import Protocols.PQXDH.CallerRefinement
 import Protocols.Specs.AxiomSets
 import ProtocolsTest.PQXDH.CallerFaultFixtures
 
@@ -11,8 +11,8 @@ import ProtocolsTest.PQXDH.CallerFaultFixtures
 # Fixtures for the first message on the extracted callers' steps
 
 These fixtures exercise the two experiments of the first message on the code: the delivery run
-`Protocols.PQXDH.StagedRecords.callerFirstMessageRun`, whose honest run has prekey records in Bob's
-stores, and the sender's run `Protocols.PQXDH.callerFirstMessageSendRun`.
+`Protocols.PQXDH.callerFirstMessageRun`, whose honest run has prekey records in Bob's stores, and
+the sender's run `Protocols.PQXDH.callerFirstMessageSendRun`.
 
 - `callerFirstMessage_abort`: when the AEAD scheme's decryption always returns `none`, the delivery
   event has probability `0`, for every entry points.
@@ -31,7 +31,7 @@ open Aeneas Aeneas.Std
 open libsignal_protocol
 open Protocols.Realization
 
-namespace Protocols.PQXDH.StagedRecords
+namespace Protocols.PQXDH
 
 variable {Rand Msg C IdC IdK : Type}
 
@@ -104,12 +104,6 @@ theorem callerFirstMessage_neverAgrees [DecidableEq Msg] (P : Params Rand Msg C 
   subst hout
   simp at h
 
-end Protocols.PQXDH.StagedRecords
-
-namespace Protocols.PQXDH
-
-variable {Rand Msg C IdC IdK : Type}
-
 /-- The sender's run of the first message does not call the responder's entry point: replacing it
 by one that does not terminate leaves the run unchanged. -/
 theorem callerFirstMessageSent_acceptDiv (P : Params Rand Msg C IdC IdK)
@@ -156,7 +150,7 @@ reach Alice's run and Bob's two signatures and no record, so their axioms are th
 
 open Protocols.AxiomSets
 
-guard_axioms Protocols.PQXDH.StagedRecords.callerFirstMessage_abort = recordCallerRunAxioms
-guard_axioms Protocols.PQXDH.StagedRecords.callerFirstMessage_neverAgrees = recordCallerRunAxioms
+guard_axioms Protocols.PQXDH.callerFirstMessage_abort = recordCallerRunAxioms
+guard_axioms Protocols.PQXDH.callerFirstMessage_neverAgrees = recordCallerRunAxioms
 guard_axioms Protocols.PQXDH.callerFirstMessageSent_acceptDiv = callerSendRunAxioms
 guard_axioms Protocols.PQXDH.callerFirstMessageSent_neverAgrees = callerSendRunAxioms
