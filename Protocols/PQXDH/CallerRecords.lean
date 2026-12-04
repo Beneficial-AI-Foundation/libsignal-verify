@@ -920,6 +920,107 @@ theorem bobStep_refines (P : Params Rand Msg C IdC IdK)
       rfl
     · simp [answerExcept, Except.map] at hcore
 
+/-- A draw refines the model that maps `f` over it, along the graph of `f`, and the drawn value is
+in the support of the draw. -/
+private theorem refines_draw_support {α β : Type} (x : ProbComp α) (f : α → β) :
+    Refines (liftM x) (fun a b => a ∈ support x ∧ b = f a) (f <$> x) := by
+  unfold Refines
+  rw [ExceptT.run_liftM]
+  exact OracleComp.ProgramLogic.Relational.relTriple_map
+    (OracleComp.ProgramLogic.Relational.relTriple_refl_of_mem_support x fun a ha => ⟨ha, rfl⟩)
+
+/-- The model's stores for Bob's honest stores with the records that the constructors built are the
+model's honest stores: the decoder returns the pairs that built the records. -/
+private theorem honest_storesRep_records (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (kp : PQKeyPair) (σ₁ σ₂ : Slice U8)
+    (spr : state.signed_prekey.SignedPreKeyRecord) (kpr : state.kyber_prekey.KyberPreKeyRecord)
+    (opr : Option state.prekey.PreKeyRecord)
+    (hDS : state.signed_prekey.GenericSignedPreKey.key_pair.default signedRecordInst spr =
+      .ok (.Ok c.spkB))
+    (hDK : state.signed_prekey.GenericSignedPreKey.key_pair.default kyberRecordInst kpr =
+      .ok (.Ok kp))
+    (hDO : (match (generalizing := false) opr, c.opkB with
+      | none, none => True
+      | some rec, some pair => state.prekey.PreKeyRecord.key_pair rec = .ok (.Ok pair)
+      | _, _ => False)) :
+    storesRep (honestBobStores c (honestBundle c kp σ₁ σ₂) spr kpr opr) =
+      Protocols.Models.PQXDHGen.honestStores (codeOps P) (inputsRep c) (pqRep kp) := by
+  classical
+  have hsig : ∀ i : state.signed_prekey.SignedPreKeyId,
+      (storesRep (honestBobStores c (honestBundle c kp σ₁ σ₂) spr kpr opr)).signed i =
+        (Protocols.Models.PQXDHGen.honestStores (codeOps P) (inputsRep c) (pqRep kp)).signed i := by
+    intro i
+    simp only [Protocols.Models.PQXDHGen.honestStores]
+    by_cases h : i = c.signedPreKeyId
+    · have hi : (honestBobStores c (honestBundle c kp σ₁ σ₂) spr kpr opr).signedPreKey i =
+          .Ok spr := by simp [honestBobStores, honestBundle, h]
+      rw [storesRep_signed_of _ i spr hi _ hDS,
+        ite_eq_left (show @Eq codeTypes.Id i (inputsRep c).signedId from h)]
+      rfl
+    · have hi : (honestBobStores c (honestBundle c kp σ₁ σ₂) spr kpr opr).signedPreKey i =
+          .Err .InvalidSignedPreKeyId := by simp [honestBobStores, honestBundle, h]
+      rw [ite_eq_right (show ¬ @Eq codeTypes.Id i (inputsRep c).signedId from h)]
+      simp only [storesRep, hi, answerExcept]
+      rfl
+  have hky : ∀ i : state.kyber_prekey.KyberPreKeyId,
+      (storesRep (honestBobStores c (honestBundle c kp σ₁ σ₂) spr kpr opr)).kyber i =
+        (Protocols.Models.PQXDHGen.honestStores (codeOps P) (inputsRep c) (pqRep kp)).kyber i := by
+    intro i
+    simp only [Protocols.Models.PQXDHGen.honestStores]
+    by_cases h : i = c.kyberPreKeyId
+    · have hi : (honestBobStores c (honestBundle c kp σ₁ σ₂) spr kpr opr).kyberPreKey i =
+          .Ok kpr := by simp [honestBobStores, honestBundle, h]
+      rw [storesRep_kyber_of _ i kpr hi _ hDK,
+        ite_eq_left (show @Eq codeTypes.Id i (inputsRep c).kyberId from h)]
+      rfl
+    · have hi : (honestBobStores c (honestBundle c kp σ₁ σ₂) spr kpr opr).kyberPreKey i =
+          .Err .InvalidKyberPreKeyId := by simp [honestBobStores, honestBundle, h]
+      rw [ite_eq_right (show ¬ @Eq codeTypes.Id i (inputsRep c).kyberId from h)]
+      simp only [storesRep, hi, answerExcept]
+      rfl
+  have hone : ∀ i : state.prekey.PreKeyId,
+      (storesRep (honestBobStores c (honestBundle c kp σ₁ σ₂) spr kpr opr)).one i =
+        (Protocols.Models.PQXDHGen.honestStores (codeOps P) (inputsRep c) (pqRep kp)).one i := by
+    intro i
+    simp only [Protocols.Models.PQXDHGen.honestStores]
+    change _ = if @Eq codeTypes.Id i (inputsRep c).oneId then
+        Protocols.Models.PQXDHGen.orError (codeOps P).unknownOne (c.opkB.map ecRep)
+      else .error (codeOps P).unknownOne
+    rcases hc : c.opkB with _ | k
+    · rw [hc] at hDO
+      cases opr with
+      | some r => exact absurd hDO (by simp)
+      | none =>
+        have hi : (honestBobStores c (honestBundle c kp σ₁ σ₂) spr kpr none).preKey i =
+            .Err .InvalidPreKeyId := by simp [honestBobStores, honestBundle, hc]
+        simp only [storesRep, hi, answerExcept]
+        by_cases h : @Eq codeTypes.Id i (inputsRep c).oneId
+        · rw [ite_eq_left h]
+          rfl
+        · rw [ite_eq_right h]
+          rfl
+    · rw [hc] at hDO
+      cases opr with
+      | none => exact absurd hDO (by simp)
+      | some r =>
+        by_cases h : i = c.preKeyId
+        · have hi : (honestBobStores c (honestBundle c kp σ₁ σ₂) spr kpr (some r)).preKey i =
+              .Ok r := by simp [honestBobStores, honestBundle, hc, h]
+          rw [storesRep_one_of _ i r hi _ hDO,
+            ite_eq_left (show @Eq codeTypes.Id i (inputsRep c).oneId from h)]
+          rfl
+        · have hi : (honestBobStores c (honestBundle c kp σ₁ σ₂) spr kpr (some r)).preKey i =
+              .Err .InvalidPreKeyId := by
+            simp [honestBobStores, honestBundle, hc, Ne.symm h]
+          rw [ite_eq_right (show ¬ @Eq codeTypes.Id i (inputsRep c).oneId from h)]
+          simp only [storesRep, hi, answerExcept]
+          rfl
+  change Protocols.Models.PQXDHGen.Stores.mk _ _ _ _ = Protocols.Models.PQXDHGen.Stores.mk _ _ _ _
+  congr 1
+  · funext i; exact hsig i
+  · funext i; exact hky i
+  · funext i; exact hone i
+
 /-- **The honest run of the callers, with records in Bob's stores, refines the honest run of the
 model.** Suppose `P.pqKeygen` draws Kyber1024-shaped pairs and the private keys of Bob's signed
 prekey and of his one-time prekey are clamped. On the extracted entry points, the timestamps `tsS`
@@ -932,7 +1033,87 @@ theorem callerRun_refines (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     Refines (callerRun P EntryPoints.extracted c tsS tsK)
       (fun v w => v.map (fun ab => (aliceRep ab.1, bobRep ab.2)) = w)
       (Protocols.Models.PQXDHGen.honestRun (codeOps P) (inputsRep c)) := by
-  sorry
+  unfold callerRun callerRunWith Protocols.Models.PQXDHGen.honestRun
+  simp only [encodeEC, signedKyberPrekey, encodeKEM, bind_assoc, pure_bind]
+  refine refines_liftResult_bind _ _ _ _ (fun spkBytes hspk => ?_)
+  have hEC : (codeOps P).encodeEC (inputsRep c).spk.1 = spkBytes := returnedOr_eq_of_ok hspk
+  rw [hEC]
+  refine refines_sign_bind P _ _ _ _ _ (fun res => ?_)
+  rcases res with σ₁ | e₁
+  swap
+  · exact refines_pure _ _ _ rfl
+  simp only [curveAnswer]
+  refine refines_bind _ _ _ _ _ _ (refines_draw_support P.pqKeygen pqRep) ?_
+  intro kp pq hpq
+  obtain ⟨hmem, rfl⟩ := hpq
+  refine refines_liftResult_bind _ _ _ _ (fun kbytes hkb => ?_)
+  have hPQ' : (codeOps P).encodePQ (pqRep kp).1 = kbytes := returnedOr_eq_of_ok hkb
+  rw [hPQ']
+  refine refines_sign_bind P _ _ _ _ _ (fun res => ?_)
+  rcases res with σ₂ | e₂
+  swap
+  · exact refines_pure _ _ _ rfl
+  simp only [curveAnswer]
+  rw [honest_bundleRep c kp σ₁ σ₂]
+  have hA := aliceSteps_refines_dist P c.addrA c.addrB (.Ok true) (.Ok (identityKeyPairOf c.ikA))
+    (.Ok none) (honestBundle c kp σ₁ σ₂)
+  rw [← bind_assoc]
+  refine refines_bind _ _ _ _ _ _ hA ?_
+  rintro ao w ⟨⟨v1, v2⟩, rfl, rfl, hek⟩
+  rcases v1 with e | a
+  · exact refines_pure _ _ _ rfl
+  have hek' := hek a rfl
+  dsimp only [Except.toOption, Except.map]
+  refine refines_liftResult_bind _ _ _ _ (fun spr hspr => ?_)
+  refine refines_liftResult_bind _ _ _ _ (fun kpr hkpr => ?_)
+  refine refines_liftResult_bind _ _ _ _ (fun opr hopr => ?_)
+  obtain ⟨spr', kpr', opr', hnS, hnK, hnO, hDS, hDK, hDO⟩ :=
+    honestRecordWitness c tsS tsK kp σ₁ σ₂ hspkC hopkC (hPQ kp hmem)
+  rw [hnS, Result.ok.injEq] at hspr
+  rw [hnK, Result.ok.injEq] at hkpr
+  rw [hnO, Result.ok.injEq] at hopr
+  subst hspr hkpr hopr
+  rw [show state.session.SessionRecord.new_fresh =
+    .ok { current_session := none, previous_sessions := alloc.vec.Vec.new (alloc.vec.Vec U8) }
+    from rfl, liftResult_ok, pure_bind]
+  refine refines_liftResult_bind _ _ _ _ (fun bo hbo => ?_)
+  unfold bobSteps at hbo
+  simp only [bind_eq_ok_iff] at hbo
+  obtain ⟨⟨w1, w2⟩, hw, hbo⟩ := hbo
+  have hbo' : w1.toOption.join = bo := by simpa [pure_tc_eq] using hbo
+  subst hbo'
+  have hb := bobStep_refines P c.addrA c.addrB (.Ok true) (honestBobStores c
+      (honestBundle c kp σ₁ σ₂) spr' kpr' opr')
+    (honestMessage c (honestBundle c kp σ₁ σ₂) a.ekA a.agreement.kyber_ciphertext)
+    { current_session := none, previous_sessions := alloc.vec.Vec.new (alloc.vec.Vec U8) }
+    (w1, w2) hw
+  rw [honest_storesRep_records P c kp σ₁ σ₂ spr' kpr' opr' hDS hDK hDO,
+    ← honest_wireRep c kp σ₁ σ₂ a.ekA, hek'] at hb
+  have hb1 := congrArg Prod.fst hb
+  dsimp only at hb1
+  rcases w1 with e | _ | b
+  · dsimp only [Except.toOption, Option.join, Option.bind, id]
+    split
+    · rename_i bv heq
+      have h2 := hb1.trans heq
+      cases h2
+    · exact refines_pure _ _ _ rfl
+  · dsimp only [Except.toOption, Option.join, Option.bind, id]
+    split
+    · rename_i bv heq
+      have h2 := hb1.trans heq
+      cases h2
+    · exact refines_pure _ _ _ rfl
+  · dsimp only [Except.toOption, Option.join, Option.bind, id]
+    split
+    · rename_i bv heq
+      have h2 := hb1.trans heq
+      injection h2 with h2
+      injection h2 with h2
+      subst h2
+      exact refines_pure _ _ _ rfl
+    · rename_i x heq
+      exact (heq (bobRep b) hb1.symm).elim
 
 /-- **The honest run of the callers, with records in Bob's stores, does not fault.** The
 hypotheses are those of `Protocols.PQXDH.callerRun_noFault`, with the private keys of Bob's signed
