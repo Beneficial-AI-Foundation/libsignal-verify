@@ -797,7 +797,7 @@ not from the extraction.
 | `x25519_dalek.x25519.StaticSecret.to_bytes` | `X25519SecretContract` (section 11); the body of `generate` calls it, see below |
 | `core.num.niche_types.NonZeroU8Inner`, `core.num.nonzero.NonZero` | none needed, see below |
 
-Eleven of the opaque functions in these closures and in the closures of the callers' steps and
+Twelve of the opaque functions in these closures and in the closures of the callers' steps and
 session set-up are libsignal's own code without a Lean body, not functions of outside libraries
 (`extraction-notes.md`, "Own code without a body"). The honest run calls seven of them, and the
 contracts in this file constrain each one: the helper `crypto::hkdf_sha256` that a translation
@@ -806,11 +806,12 @@ patch adds (one call to the `hkdf` crate), `PrivateKey::calculate_agreement`,
 `PublicKey::verify_signature_for_multipart_message` of libsignal-core, and `encapsulate` and
 `decapsulate` of `kem::kyber1024::Parameters`. In particular, `PrivateKey::calculate_signature` and
 `PublicKey::verify_signature_for_multipart_message` call libsignal's own XEdDSA algorithm in
-`rust/core/src/curve/curve25519.rs`, not a thin wrapper around a library call. Four have no
+`rust/core/src/curve/curve25519.rs`, not a thin wrapper around a library call. Five have no
 contract and no hypothesis speaks of them: the `prost::Message` methods of
 `proto::storage::SessionStructure` (`clear`, `encode_raw`, `encoded_len` and `merge_field`),
-generated at build time by `prost-build` from
-`rust/protocol/src/proto/storage.proto`.
+generated at build time by `prost-build` from `rust/protocol/src/proto/storage.proto`, and the
+default trait method `GenericSignedPreKey::deserialize` of libsignal-protocol, which only the
+dictionaries of the prekey records reach and which no step or run calls.
 
 **Checked here.**
 

@@ -326,14 +326,17 @@ In particular, the XEdDSA signer and verifier in `rust/core/src/curve/curve25519
 `PublicKey::verify_signature` (which calls `verify_signature_for_multipart_message`) returns `true`
 for `pk`, that message and that signature.
 
-Four further functions of libsignal's own code appear in the printed closures of the statements on
+Five further functions of libsignal's own code appear in the printed closures of the statements on
 the extracted code with no contract: the `prost::Message` methods of
 `proto::storage::SessionStructure` (`clear`, `encode_raw`, `encoded_len` and `merge_field`),
-generated at build time by `prost-build` from `rust/protocol/src/proto/storage.proto`. No
-hypothesis speaks of them, so the statements assume nothing about what they return. They appear
-because extracted definitions that the statements mention pass the `prost::Message` instance that
-holds them as fields. The two `KeyKind::key_length` methods of `kem::Public` and `kem::Secret` have
-extracted definitions and are not in the closures. Only `kem.Key.deserialize` calls `key_length`. The
+generated at build time by `prost-build` from `rust/protocol/src/proto/storage.proto`, and the
+default trait method `GenericSignedPreKey::deserialize` of libsignal-protocol. No hypothesis speaks
+of them, so the statements assume nothing about what they return. The four `SessionStructure`
+methods appear because extracted definitions that the statements mention pass the `prost::Message`
+instance that holds them as fields. `GenericSignedPreKey::deserialize` appears only through the
+dictionaries of the prekey records, and no step or run calls it (see below). The two
+`KeyKind::key_length` methods of `kem::Public` and `kem::Secret` have extracted definitions and are
+not in the closures. Only `kem.Key.deserialize` calls `key_length`. The
 core entry points `pqxdh_initiate` and `pqxdh_accept` take Kyber keys as values. The record caller
 decodes both tagged keys of Bob's Kyber prekey record with `key_pair`, which calls
 `kem.Key.deserialize` and the extracted `key_length`, so the statements on Bob's step with prekey
