@@ -171,8 +171,10 @@ closures in `Protocols/Specs/PQXDH.lean`. Each closure is frozen against a named
 `exists_valid_clamped`, `deserializeClampedAxioms` for `deserialize_clamped`, `recordBobStepAxioms` for
 `bobStep_ok` and the two fixtures on Bob's step, and `recordCallerStepsAxioms` for the other seven
 statements of `CallerRecords.lean`. No closure has `sorryAx`. Compared with the statements on key pairs,
-the closures of the statements on records add `curve25519_dalek.scalar.clamp_integer`, which the
-decoders of the EC records call, and the two dictionary leaves below.
+the closures of the statements on records add the two dictionary leaves below. `bobStep_ok` and the two
+fixtures on Bob's step also add `curve25519_dalek.scalar.clamp_integer`, which the decoders of the EC
+records call; the closure of every other statement of `CallerRecords.lean` has it already, from the honest
+run on key pairs.
 
 The other statements on the honest correctness of the model with
 fallible primitives are proved in `Protocols/Models/PQXDHGen/Honest.lean`; those on the lift of a
@@ -323,7 +325,7 @@ results of the Rust function. `extraction-notes.md` ("Lean model choices") lists
 
 | Item | Kind | Describes | Status |
 | --- | --- | --- | --- |
-| `core::slice::{split_first, split_first_chunk}`, in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | `split_first`: `none` on an empty slice, else the first element and a slice of the rest. `split_first_chunk N`: `none` when the slice has fewer than `N` elements, else an array of the first `N` elements and a slice of the rest; for `N = 0`, an empty array and the whole slice. The only extracted caller is libsignal-core's `PublicKey::deserialize`, which the extracted code of Bob's step, the callers' steps and the session set-up reaches | checked against the results that the core library documents; `signedPreKeyRecord_key_pair_new` and `preKeyRecord_key_pair_new` (`rust/Libsignal/Proofs/Protocol/State/PreKeyRecords.lean`) unfold both |
+| `core::slice::{split_first, split_first_chunk}`, in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | `split_first`: `none` on an empty slice, else the first element and a slice of the rest. `split_first_chunk N`: `none` when the slice has fewer than `N` elements, else an array of the first `N` elements and a slice of the rest; for `N = 0`, an empty array and the whole slice. The only extracted caller is libsignal-core's `PublicKey::deserialize`, which the extracted code of Bob's step, the callers' steps and the session set-up reaches | checked against the results that the core library documents; `signedPreKeyRecord_key_pair_new` and `preKeyRecord_key_pair_new` (`rust/Libsignal/Proofs/Protocol/State/PreKeyRecords.lean`) and the fixture `bobStep_signed31` (`ProtocolsTest/PQXDH/RecordFixtures.lean`) unfold both |
 
 ## Modelling choices of the abstract model
 

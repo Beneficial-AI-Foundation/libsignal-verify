@@ -49,11 +49,6 @@ def kyberBadTag : state.kyber_prekey.KyberPreKeyRecord :=
   ⟨⟨0#u32, fillVec 1#usize 0#u8, fillVec 0#usize 0#u8,
     fillVec 0#usize 0#u8, 0#u64⟩⟩
 
-/-- A specification of a computation that holds gives the value that the computation returns. -/
-private theorem exists_ok_of_spec {α : Type} {m : Result α} {p : α → Prop} (h : WP.spec m p) :
-    ∃ v, m = .ok v ∧ p v := by
-  cases m <;> simp_all
-
 /-- The extracted decoder of an EC public key returns the Djb public key of the 32 bytes `v` that
 follow the type byte `5`. -/
 private theorem ecPublic_deserialize (s : Slice U8) (v : Array U8 32#usize)
