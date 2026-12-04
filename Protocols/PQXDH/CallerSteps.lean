@@ -841,6 +841,76 @@ theorem callerSteps_joint_ok (hC : CoreContracts) (hSV : SignVerify) (hG : Gener
   intro h
   exact congrArg _ (hkeq h)
 
+/-- **Alice's run in one honest run of the callers.** Under the contracts `AgreementDerived` and
+`KyberEncapsBackend`, the signature-completeness contract `SignVerify`, `GenerateTotal` and the HKDF
+contract for the MAC interface `H`, suppose that the curve25519 key pairs of Alice and Bob's
+identity, signed prekey and one-time prekey are valid, that Bob's Kyber key pair has the Kyber1024
+shape, that `σ₁` and `σ₂` come from the signing calls on the serialized keys, that the generator
+state `R` is in `Dom`, and that the account check returns on Alice's call. Then Alice's run
+`aliceSteps` returns a view on the answers of the honest run and the honest bundle. The statement
+takes no message version, no account check on Bob's call and no hypothesis on Bob's stores. -/
+theorem callerAliceSteps_ok (hAgree : AgreementDerived) (hEnc : KyberEncapsBackend)
+    (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand) (Dom : Rand → Prop)
+    (hRng : RngTotal crng.RngCoreInst Dom) (hSigRng : RngTotal rng.rand_core_1RngCoreInst Dom)
+    (c : CallerInputs) (pqpkB : PQKeyPair) (σ₁ σ₂ : Slice U8) (R : Rand)
+    -- honest data
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hpq : PQKeyPairShape pqpkB)
+    (hσ₁ : ∃ (s : Slice U8) (r r' : Rand),
+      libsignal_core.curve.PublicKey.serialize c.spkB.public_key = .ok s ∧
+        curve.PrivateKey.calculate_signature crng rng c.ikB.private_key s r = .ok (.Ok σ₁, r'))
+    (hσ₂ : ∃ (s : Slice U8) (r r' : Rand),
+      kem.Key.serialize kem.Public.Insts.Libsignal_protocolKemKeyKind pqpkB.public_key = .ok s ∧
+        curve.PrivateKey.calculate_signature crng rng c.ikB.private_key s r = .ok (.Ok σ₂, r'))
+    (hR : Dom R)
+    -- the account check returns
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b) :
+    ∃ a : AliceView Rand,
+      aliceSteps EntryPoints.extracted rng crng c.addrA c.addrB (.Ok true)
+          (.Ok (identityKeyPairOf c.ikA)) (.Ok none) (honestBundle c pqpkB σ₁ σ₂) R =
+        .ok (some a) := by
+  obtain ⟨s₁, q₁, q₁', hs₁, hsig₁⟩ := hσ₁
+  obtain ⟨s₂, q₂, q₂', hs₂, hsig₂⟩ := hσ₂
+  have hdv₁ : alloc.vec.Vec.deref (honestBundle c pqpkB σ₁ σ₂).ec_signed_pre_key.signature =
+      σ₁ := by
+    simp [honestBundle, alloc.vec.Vec.deref, alloc.vec.Vec.val]
+  have hdv₂ : alloc.vec.Vec.deref (honestBundle c pqpkB σ₁ σ₂).kyber_pre_key.signature =
+      σ₂ := by
+    simp [honestBundle, alloc.vec.Vec.deref, alloc.vec.Vec.val]
+  have hver : session_core.verify_bundle_signatures (honestBundle c pqpkB σ₁ σ₂).identity_key
+      (honestBundle c pqpkB σ₁ σ₂) = .ok (.Ok ()) := by
+    refine session_core.verify_bundle_signatures_ok _ _ s₁ s₂ hs₁ ?_ hs₂ ?_
+    · rw [hdv₁]
+      exact hSV crng rng c.ikB.private_key c.ikB.public_key s₁ σ₁ q₁ q₁' hikB hsig₁
+    · rw [hdv₂]
+      exact hSV crng rng c.ikB.private_key c.ikB.public_key s₂ σ₂ q₂ q₂' hikB hsig₂
+  obtain ⟨⟨ekA, r₁⟩, hgen, hekA, hr₁⟩ :=
+    exists_ok_of_spec (hG rng crng Dom hRng hSigRng R hR)
+  obtain ⟨ss, ct, r', hkA, henc, hinit0⟩ :=
+    honest_initiate_ok hAgree hEnc H hH rng crng Dom hRng c.ikA c.ikB c.spkB ekA c.opkB pqpkB r₁
+      hikA hikB hspkB hekA hopkB hpq hr₁
+  obtain ⟨bA, hbA⟩ := hAcctA
+  have hinit := (pqxdh.pqxdh_initiate_self_session rng crng
+    { our_identity_key_pair := identityKeyPairOf c.ikA, our_ephemeral_key_pair := ekA
+      their_identity_key := identityKeyOf c.ikB, their_signed_pre_key := c.spkB.public_key
+      their_one_time_pre_key := c.opkB.map (·.public_key)
+      their_ratchet_key := c.spkB.public_key, their_kyber_pre_key := pqpkB.public_key
+      self_session := false } bA r₁).trans hinit0
+  have hA := aliceStep_ok EntryPoints.extracted rng crng c.addrA c.addrB (identityKeyPairOf c.ikA)
+    (honestBundle c pqpkB σ₁ σ₂) R r₁ r' ekA bA ⟨hkA, ct⟩ hver hgen hbA hinit
+  obtain ⟨P, hP⟩ : ∃ P : pqxdh.InitiatorParameters,
+      aliceStep EntryPoints.extracted rng crng c.addrA c.addrB (.Ok true)
+        (.Ok (identityKeyPairOf c.ikA)) (.Ok none) (honestBundle c pqpkB σ₁ σ₂) R =
+        .ok (.ok ⟨ekA, r₁, P, ⟨hkA, ct⟩, r'⟩, r') := ⟨_, hA⟩
+  refine ⟨⟨ekA, r₁, P, ⟨hkA, ct⟩, r'⟩, ?_⟩
+  unfold aliceSteps
+  rw [hP]
+  simp [pure_tc_eq, Except.toOption]
+
 end
 
 end Protocols.PQXDH

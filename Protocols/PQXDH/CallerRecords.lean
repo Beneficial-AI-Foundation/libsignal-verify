@@ -40,11 +40,14 @@ is outside these statements.
 `callerFirstMessageRun` adds the first message to this honest run. After both views exist, Alice
 encrypts the plaintext `m` with `P.aead` under her key of `syntheticAeadRoles` on her joint key
 record, with the associated data of her identity key, Bob's identity key and Bob's Kyber prekey from
-her parameter record. Bob decrypts the ciphertext under his key of `syntheticAeadRoles` on his joint
-key record, with the associated data of Alice's identity key, his identity key and his Kyber prekey
-from his parameter record. `pqxdh_correct_extracted` says that, with a perfectly correct `P.aead`,
-Bob recovers `m`, the two joint key records agree and the chain index is `0` with probability at
-least `1 - δ`. Its proof is deferred.
+her parameter record. Bob decrypts the ciphertext under the initiator-message key
+`(syntheticAeadRoles (JointKeys.ofHandshakeKeys b.keys)).alice`, the chain key, of his own joint key
+record, with the associated data of Alice's identity key, his identity key and his Kyber prekey from
+his parameter record. `pqxdh_correct_extracted` says that, with a perfectly correct `P.aead`, Bob
+recovers `m`, the two joint key records agree and the chain index is `0` with probability at least
+`1 - δ`. `callerRun_ad` says that, whenever the honest run returns two views, the associated data of
+Alice and of Bob are the same triple, whose first two coordinates are the identity public keys of
+`c`.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -1317,11 +1320,12 @@ theorem pqxdh_keyAgreement_correct_extracted (P : Params Rand Msg C IdC IdK) (c 
 /-- The honest run `callerRun` followed by the first message. When both callers' runs returned
 views `a` and `b`, Alice encrypts `m` with `P.aead` under her key of `syntheticAeadRoles` on her
 joint key record, with the associated data of her identity key, Bob's identity key and Bob's Kyber
-prekey from her parameter record. Bob decrypts the ciphertext with `P.aead` under his key of
-`syntheticAeadRoles` on his joint key record, with the associated data of Alice's identity key, his
-identity key and his Kyber prekey from his parameter record. The result is `none` when the honest
-run returned `none`; Alice's view and `none` when decryption returned `none`; and Alice's view with
-Bob's view and the decrypted plaintext otherwise. -/
+prekey from her parameter record. Bob decrypts the ciphertext with `P.aead` under the
+initiator-message key `(syntheticAeadRoles (JointKeys.ofHandshakeKeys b.keys)).alice`, the chain
+key, of his own joint key record, with the associated data of Alice's identity key, his identity key
+and his Kyber prekey from his parameter record. The result is `none` when the honest run returned
+`none`; Alice's view and `none` when decryption returned `none`; and Alice's view with Bob's view
+and the decrypted plaintext otherwise. -/
 def callerFirstMessageRun (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand)
     (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg) :
     RustOracleComp unifSpec (Option (AliceView Rand × Option (BobView × Msg))) := do
@@ -1353,12 +1357,148 @@ def callerFirstMessageExp [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
         (JointKeys.ofHandshakeKeys b.keys).chainIndex = 0#u32)
     | _ => false
 
+/-- A value that the code can return is related, by the relation of the refinement, to a value
+that the model can return. -/
+private theorem refines_support_ok {α β : Type} {x : RustOracleComp unifSpec α}
+    {R : α → β → Prop} {y : ProbComp β} (h : Refines x R y) {a : α}
+    (ha : Except.ok a ∈ support x.run) : ∃ b ∈ support y, R a b := by
+  have hle := OracleComp.ProgramLogic.Relational.prEvent_le_of_relTriple h
+    (p := fun v => v = .ok a) (q := fun b => R a b) (by rintro v b hvb rfl; exact hvb)
+  have hpos : 0 < Pr{let v ← x.run}[v = .ok a] := (prEvent_pos_iff _ _).2 ⟨_, ha, rfl⟩
+  exact (prEvent_pos_iff _ _).1 (lt_of_lt_of_le hpos hle)
+
+/-- **The associated data of the honest run, with records in Bob's stores.** Suppose `P.pqKeygen`
+draws Kyber1024-shaped pairs and the private keys of Bob's signed prekey and of his one-time prekey
+are clamped. When the honest run `callerRun` on the extracted entry points returns the views `a` and
+`b`, the triple that Alice uses as associated data in `callerFirstMessageRun`, made of her identity
+public key, Bob's identity public key and Bob's Kyber prekey from her parameter record, is the
+triple that Bob uses, and its first two coordinates are the identity public keys of `c.ikA` and
+`c.ikB`. The statement takes no hypothesis on the keys of the two views: it holds even when they
+differ. The proof reads the returned pair of views in the model's run through `callerRun_refines`
+and applies `Protocols.Models.PQXDHGen.honestRun_ad`. -/
+theorem callerRun_ad (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (tsS tsK : timestamp.Timestamp) (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
+    {a : AliceView Rand} {b : BobView}
+    (h : Except.ok (some (a, b)) ∈ support (callerRun P EntryPoints.extracted c tsS tsK).run) :
+    (a.params.our_identity_key_pair.identity_key.public_key,
+        a.params.their_identity_key.public_key, a.params.their_kyber_pre_key) =
+      (b.params.their_identity_key.public_key,
+        b.params.our_identity_key_pair.identity_key.public_key,
+        b.params.our_kyber_pre_key_pair.public_key) ∧
+    (a.params.our_identity_key_pair.identity_key.public_key,
+        a.params.their_identity_key.public_key, a.params.their_kyber_pre_key) =
+      ((identityKeyOf c.ikA).public_key, (identityKeyOf c.ikB).public_key,
+        a.params.their_kyber_pre_key) := by
+  obtain ⟨w, hw, hrel⟩ := refines_support_ok (callerRun_refines P c tsS tsK hPQ hspkC hopkC) h
+  have hw' : some (aliceRep a, bobRep b) ∈
+      support (Protocols.Models.PQXDHGen.honestRun (codeOps P) (inputsRep c)) := by
+    rw [← hrel] at hw
+    exact hw
+  obtain ⟨h1, h2⟩ := Protocols.Models.PQXDHGen.honestRun_ad (codeOps P) (inputsRep c) hw'
+  exact ⟨h1, h2⟩
+
+/-- The delivery run of the first message refines the model's. After the honest run, whose views are
+related by `callerRun_refines`, Alice's encryption is the same draw on both sides, under the
+corresponding keys and associated data, and Bob's decryption is the same on both sides, so a
+decryption that returns `none` leaves Alice's view with `none` even when the keys differ. -/
+private theorem callerFirstMessageRun_refines (P : Params Rand Msg C IdC IdK)
+    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp) :
+    Refines (callerFirstMessageRun P EntryPoints.extracted c tsS tsK m)
+      (fun v w => v.map (fun x => (aliceRep x.1, x.2.map fun y => (bobRep y.1, y.2))) = w)
+      (Protocols.Models.PQXDHGen.honestFirstMessageRun (codeOps P) P.aead
+        Protocols.Models.PQXDHGen.Keys.chain (inputsRep c) m) := by
+  unfold callerFirstMessageRun Protocols.Models.PQXDHGen.honestFirstMessageRun
+  refine refines_bind _ _ _ _ _ _ (callerRun_refines P c tsS tsK hPQ hspkC hopkC) ?_
+  intro v w hvw
+  rcases v with _ | ⟨a, b⟩
+  · subst hvw
+    exact refines_pure _ _ _ rfl
+  · subst hvw
+    dsimp only [Option.map_some]
+    unfold Protocols.Models.PQXDHGen.firstMessage
+    simp only [map_bind, map_pure]
+    have h := refines_draw (P.aead.encrypt
+      (syntheticAeadRoles (JointKeys.ofHandshakeKeys a.agreement.keys)).alice
+      (a.params.our_identity_key_pair.identity_key.public_key,
+        a.params.their_identity_key.public_key, a.params.their_kyber_pre_key) m) id
+    rw [id_map] at h
+    refine refines_bind _ _ _ _ _ _ h ?_
+    intro body body' hb
+    subst hb
+    refine refines_pure _ _ _ ?_
+    simp only [Option.map_some, Option.map_map]
+    rfl
+
+/-- The delivery run of the first message does not fault under the hypotheses of
+`callerRun_noFault`: the honest run does not, and the encryption is a lifted draw. -/
+private theorem callerFirstMessageRun_noFault (P : Params Rand Msg C IdC IdK)
+    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
+    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
+    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b)
+    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
+      (identityKeyOf c.ikA) c.addrA = .ok b) :
+    letI : MeasurableSpace (Option (AliceView Rand × Option (BobView × Msg))) := ⊤
+    rustRuntime.prFail (callerFirstMessageRun P EntryPoints.extracted c tsS tsK m) = 0 := by
+  have hnoErr : ∀ e, Except.error e ∉
+      support (callerRun P EntryPoints.extracted c tsS tsK).run := by
+    have hF := callerRun_noFault P c tsS tsK hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins hikA
+      hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
+    let : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
+    change rustRuntime.prFail _ = 0 at hF
+    rw [probFailure_rustRuntime, prEvent_eq_zero_iff] at hF
+    intro e he
+    exact hF _ he (by simp [Except.toBool])
+  let : MeasurableSpace (Option (AliceView Rand × Option (BobView × Msg))) := ⊤
+  refine prFail_eq_zero_of_noError _ ?_
+  unfold callerFirstMessageRun
+  refine noError_bind _ _ hnoErr ?_
+  intro v _
+  rcases v with _ | ⟨a, b⟩
+  · exact noError_pure _
+  · refine noError_bind _ _ (noError_liftM _) ?_
+    intro body _
+    exact noError_pure _
+
+/-- The delivery event of the code and the model's `firstMessageDelivered` agree on related
+values of the run. -/
+private theorem callerFirstMessageRun_delivered_iff [DecidableEq Msg] (m : Msg)
+    (v : Option (AliceView Rand × Option (BobView × Msg))) :
+    (match v with
+      | some (a, some (b, m')) =>
+        decide (m' = m ∧
+          JointKeys.ofHandshakeKeys a.agreement.keys = JointKeys.ofHandshakeKeys b.keys ∧
+          (JointKeys.ofHandshakeKeys b.keys).chainIndex = 0#u32)
+      | _ => false) = true ↔
+    Protocols.Models.PQXDHGen.firstMessageDelivered m
+      (v.map (fun x => (aliceRep x.1, x.2.map fun y => (bobRep y.1, y.2)))) := by
+  rcases v with _ | ⟨a, _ | ⟨b, m'⟩⟩
+  · simp [Protocols.Models.PQXDHGen.firstMessageDelivered]
+  · simp [Protocols.Models.PQXDHGen.firstMessageDelivered]
+  · simp only [Option.map_some, Protocols.Models.PQXDHGen.firstMessageDelivered,
+      decide_eq_true_eq, aliceRep, bobRep, keyRep_eq_iff, keyRep_index_eq_zero_iff]
+
 /-- **Correctness of the first message of PQXDH on the extracted callers' steps, with records in
 Bob's stores.** The hypotheses are those of `pqxdh_keyAgreement_correct_extracted` in this
 namespace, with `P.aead` perfectly correct. Then, for all timestamps `tsS` and `tsK` of Bob's
 signed and Kyber prekey records and every plaintext `m`, in one honest run on the extracted entry
 points followed by the first message, Bob decrypts `m`, the two joint key records agree and the
-chain index is `0`, with probability at least `1 - δ`. The proof is deferred. -/
+chain index is `0`, with probability at least `1 - δ`. The proof couples the delivery run with the
+model's `honestFirstMessageRun` through `callerFirstMessageRun_refines`, shows that it does not
+fault by `callerRun_noFault`, and transfers `Protocols.Models.PQXDHGen.pqxdh_correct` at the
+requirements of `code_requirements`. -/
 theorem pqxdh_correct_extracted [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
     (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
@@ -1379,7 +1519,23 @@ theorem pqxdh_correct_extracted [DecidableEq Msg] (P : Params Rand Msg C IdC IdK
     (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
     1 - δ ≤ rustRuntime.evalDist
       (callerFirstMessageExp P EntryPoints.extracted c tsS tsK m) {true} := by
-  sorry
+  obtain ⟨hPQs, hDraw, hSign, hAgree, hCan, -, hDer, hFresh⟩ :=
+    code_requirements P hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
+  have hM := Protocols.Models.PQXDHGen.pqxdh_correct (codeOps P) (inputsRep c) _ _ _ _
+    hPQs hDraw hSign hAgree hCan hDer hFresh
+    (inputsRep_honest P c hikA hikB hspkB hopkB hv hAcctA hAcctB) P.aead hAead
+    Protocols.Models.PQXDHGen.Keys.chain m δ (code_same_delta P δ hδ)
+  have hF := callerFirstMessageRun_noFault P c tsS tsK m hC hST hSV hG H hH hPQ Dom hRng hSigRng
+    hCoins hikA hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
+  let : MeasurableSpace (Option (AliceView Rand × Option (BobView × Msg))) := ⊤
+  have hT := (refines_event _ _ _ (callerFirstMessageRun_refines P c tsS tsK m hPQ hspkC hopkC) _
+    (Protocols.Models.PQXDHGen.firstMessageDelivered m)
+    (by rintro v w rfl; exact callerFirstMessageRun_delivered_iff m v)).2
+  rw [hF, add_zero] at hT
+  rw [rustRuntime_evalDist_true]
+  unfold callerFirstMessageExp
+  rw [bind_pure_comp, prEvent_map]
+  exact hM.trans hT
 
 end
 

@@ -49,7 +49,9 @@ ciphertext, and `none` when signing returned an error or Alice's run returned `n
 part in it. `callerFirstMessageSent_extracted` says that on the extracted entry points this run
 returns a view and a ciphertext with probability `1`, under the hypotheses of Alice's path only:
 the contracts `AgreementDerived` and `KyberEncapsBackend` in place of `CoreContracts`, no message
-version, and the account check on Alice's call only. Its proof is deferred.
+version, and the account check on Alice's call only. Its proof couples the run with the model's
+`honestFirstMessageSendRun`, shows that the run does not fault, and applies the model's
+`honest_firstMessageSent`.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -1821,7 +1823,7 @@ theorem inputsRep_honest (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     simp [returnedOr, pure]
 
 /-- The model's keys of two handshakes are equal exactly when their joint key records are. -/
-private theorem keyRep_eq_iff (k₁ k₂ : HandshakeKeys) :
+theorem keyRep_eq_iff (k₁ k₂ : HandshakeKeys) :
     keyRep k₁ = keyRep k₂ ↔
       JointKeys.ofHandshakeKeys k₁ = JointKeys.ofHandshakeKeys k₂ := by
   constructor
@@ -1843,7 +1845,7 @@ private theorem keyRep_eq_iff (k₁ k₂ : HandshakeKeys) :
     simp only [keyRep, h]
 
 /-- The model's chain index of a handshake is `0` exactly when that of its joint key record is. -/
-private theorem keyRep_index_eq_zero_iff (k : HandshakeKeys) :
+theorem keyRep_index_eq_zero_iff (k : HandshakeKeys) :
     (keyRep k).index = 0 ↔ (JointKeys.ofHandshakeKeys k).chainIndex = 0#u32 := by
   simp only [keyRep]
   constructor
@@ -2029,6 +2031,125 @@ def callerFirstMessageSentExp (P : Params Rand Msg C IdC IdK) (E : EntryPoints R
 
 end
 
+/-- The sender's run on the extracted entry points refines the model's sender's run. The run
+repeats the honest run up to Alice's view, with both early exits, and encrypts the plaintext under
+Alice's key of `syntheticAeadRoles`, which is the chain key of `keyRep`, with her associated data,
+which is `aliceAD` of her view. The code's view and ciphertext are related to the model's by
+`aliceRep` on the view. -/
+private theorem callerFirstMessageSend_refines (P : Params Rand Msg C IdC IdK)
+    (c : CallerInputs) (m : Msg) :
+    Refines (callerFirstMessageSendRun P EntryPoints.extracted c m)
+      (fun v w => v.map (fun p => (aliceRep p.1, p.2)) = w)
+      (Protocols.Models.PQXDHGen.honestFirstMessageSendRun (codeOps P) P.aead
+        Protocols.Models.PQXDHGen.Keys.chain (inputsRep c) m) := by
+  unfold callerFirstMessageSendRun Protocols.Models.PQXDHGen.honestFirstMessageSendRun
+  simp only [encodeEC, signedKyberPrekey, encodeKEM, bind_assoc, pure_bind]
+  refine refines_liftResult_bind _ _ _ _ (fun spkBytes hspk => ?_)
+  have hEC : (codeOps P).encodeEC (inputsRep c).spk.1 = spkBytes := returnedOr_eq_of_ok hspk
+  rw [hEC]
+  refine refines_sign_bind P _ _ _ _ _ (fun res => ?_)
+  rcases res with σ₁ | e₁
+  swap
+  · exact refines_pure _ _ _ rfl
+  simp only [curveAnswer]
+  refine refines_bind _ _ _ _ _ _ (refines_draw P.pqKeygen pqRep) ?_
+  intro kp pq hpq
+  subst hpq
+  refine refines_liftResult_bind _ _ _ _ (fun kbytes hkb => ?_)
+  have hPQ : (codeOps P).encodePQ (pqRep kp).1 = kbytes := returnedOr_eq_of_ok hkb
+  rw [hPQ]
+  refine refines_sign_bind P _ _ _ _ _ (fun res => ?_)
+  rcases res with σ₂ | e₂
+  swap
+  · exact refines_pure _ _ _ rfl
+  simp only [curveAnswer]
+  rw [honest_bundleRep c kp σ₁ σ₂]
+  have hA := aliceSteps_refines_dist P c.addrA c.addrB (.Ok true) (.Ok (identityKeyPairOf c.ikA))
+    (.Ok none) (honestBundle c kp σ₁ σ₂)
+  rw [← bind_assoc]
+  refine refines_bind _ _ _ _ _ _ hA ?_
+  rintro ao w ⟨⟨v1, v2⟩, rfl, rfl, hek⟩
+  rcases v1 with e | a
+  · exact refines_pure _ _ _ rfl
+  dsimp only [Except.toOption, Except.map]
+  have h := refines_draw (P.aead.encrypt
+    (syntheticAeadRoles (JointKeys.ofHandshakeKeys a.agreement.keys)).alice
+    (a.params.our_identity_key_pair.identity_key.public_key,
+      a.params.their_identity_key.public_key, a.params.their_kyber_pre_key) m) id
+  rw [id_map] at h
+  refine refines_bind _ _ _ _ _ _ h ?_
+  intro body body' hb
+  subst hb
+  exact refines_pure _ _ _ rfl
+
+/-- **The sender's run does not fault.** Under the hypotheses of Alice's path, the sender's run
+on the extracted entry points neither panics nor fails to terminate. The proof follows the signing
+and serialization prefix of `callerRun_noFault` and takes Alice's view from
+`callerAliceSteps_ok`. -/
+private theorem callerFirstMessageSend_noFault (P : Params Rand Msg C IdC IdK)
+    (c : CallerInputs) (m : Msg)
+    (hAgree : AgreementDerived) (hEnc : KyberEncapsBackend)
+    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b) :
+    letI : MeasurableSpace (Option (AliceView Rand × C)) := ⊤
+    rustRuntime.prFail (callerFirstMessageSendRun P EntryPoints.extracted c m) = 0 := by
+  let : MeasurableSpace (Option (AliceView Rand × C)) := ⊤
+  refine prFail_eq_zero_of_noError _ ?_
+  unfold callerFirstMessageSendRun
+  simp only [signedKyberPrekey, bind_assoc, pure_bind]
+  obtain ⟨s₀, hs₀, -⟩ :=
+    exists_ok_of_spec (libsignal_core.curve.PublicKey.serialize_spec c.spkB.public_key)
+  refine noError_bind _ _ (noError_liftResult _ s₀ hs₀) ?_
+  intro spkBytes hspkBytes
+  have hser₁ : libsignal_core.curve.PublicKey.serialize c.spkB.public_key = .ok spkBytes :=
+    (mem_support_liftResult _ _).mp hspkBytes
+  refine noError_bind _ _ (signBytes_noError P hST Dom hRng hSigRng hCoins _ _) ?_
+  intro sig₁ hsig₁
+  cases sig₁ with
+  | Err e' => exact noError_pure _
+  | Ok σ₁ =>
+    obtain ⟨q₁, -, q₁', hcalc₁⟩ := signBytes_support P _ _ _ hsig₁
+    refine noError_bind _ _ (noError_liftM _) ?_
+    intro kp hkp
+    have hpq := hPQ kp (by simpa [ExceptT.support_liftM] using hkp)
+    have hlen : kp.public_key.key_data.data.length < Usize.max := by
+      obtain ⟨-, -, hl, -⟩ := hpq
+      rw [hl]
+      rcases Usize.bounds_eq with h | h <;> rw [h] <;> simp only [U32.max, U64.max] <;>
+        scalar_tac
+    obtain ⟨kbytes₀, hkb₀, -⟩ := exists_ok_of_spec
+      (kem.Key.serialize_spec kem.Public.Insts.Libsignal_protocolKemKeyKind kp.public_key hlen)
+    refine noError_bind _ _ (noError_liftResult _ kbytes₀ hkb₀) ?_
+    intro kbytes hkbytes
+    have hser₂ : kem.Key.serialize kem.Public.Insts.Libsignal_protocolKemKeyKind kp.public_key =
+        .ok kbytes := (mem_support_liftResult _ _).mp hkbytes
+    refine noError_bind _ _ (signBytes_noError P hST Dom hRng hSigRng hCoins _ _) ?_
+    intro sig₂ hsig₂
+    cases sig₂ with
+    | Err e' => exact noError_pure _
+    | Ok σ₂ =>
+      obtain ⟨q₂, -, q₂', hcalc₂⟩ := signBytes_support P _ _ _ hsig₂
+      refine noError_bind _ _ (noError_liftM _) ?_
+      intro R hR
+      have hRd : Dom R := hCoins R (by simpa [ExceptT.support_liftM] using hR)
+      obtain ⟨a, hAlice⟩ :=
+        callerAliceSteps_ok hAgree hEnc hSV hG H hH P.rngInst P.cryptoRngInst Dom hRng hSigRng c kp
+          σ₁ σ₂ R hikA hikB hspkB hopkB hpq ⟨spkBytes, q₁, q₁', hser₁, hcalc₁⟩
+          ⟨kbytes, q₂, q₂', hser₂, hcalc₂⟩ hRd hAcctA
+      rw [hAlice]
+      simp only [liftResult_ok, pure_bind]
+      refine noError_bind _ _ (noError_liftM _) ?_
+      intro body _
+      exact noError_pure _
+
 /-- **Alice sends the first message on the extracted entry points.** Assume the contracts
 `AgreementDerived` and `KyberEncapsBackend`, the HKDF contract for a MAC interface `H`, the signing
 and signature-completeness contracts, and `GenerateTotal` for Core's key generation. Suppose the
@@ -2037,7 +2158,11 @@ generator are total on a domain containing every state drawn from `P.coins`, and
 returns on Alice's call. Then, for every plaintext `m`, the sender's run
 `callerFirstMessageSendRun` on the extracted entry points returns Alice's view and a ciphertext with
 probability `1`. The statement takes no hypothesis on Bob's step: no message version, no account
-check on Bob's call and no decapsulation contract. The proof is deferred. -/
+check on Bob's call and no decapsulation contract. The proof couples the run with
+`Protocols.Models.PQXDHGen.honestFirstMessageSendRun` through `callerFirstMessageSend_refines`,
+shows by `callerAliceSteps_ok` that it does not fault, and transfers
+`Protocols.Models.PQXDHGen.honest_firstMessageSent` at the requirements of
+`code_alice_requirements`. -/
 theorem callerFirstMessageSent_extracted (P : Params Rand Msg C IdC IdK)
     (c : CallerInputs) (m : Msg)
     (hAgree : AgreementDerived) (hEnc : KyberEncapsBackend)
@@ -2052,6 +2177,32 @@ theorem callerFirstMessageSent_extracted (P : Params Rand Msg C IdC IdK)
     (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
       (identityKeyOf c.ikB) c.addrB = .ok b) :
     rustRuntime.evalDist (callerFirstMessageSentExp P EntryPoints.extracted c m) {true} = 1 := by
-  sorry
+  obtain ⟨hPQs, hDraw, hSign, hAgreeS, hDer⟩ :=
+    code_alice_requirements P hAgree hEnc hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
+  obtain ⟨b₁, h₁⟩ := hAcctA
+  have hM := Protocols.Models.PQXDHGen.honest_firstMessageSent (codeOps P) (inputsRep c) _ _ _ _
+    hPQs hDraw hSign hAgreeS hDer hikA hikB hspkB
+    (by
+      intro k hk
+      have hk' : c.opkB.map ecRep = some k := hk
+      obtain ⟨kp, hkp, hkeq⟩ := Option.map_eq_some_iff.mp hk'
+      subst hkeq
+      exact hopkB kp hkp)
+    ⟨b₁, by
+      change returnedOr (Except.ok <$> identity_key.IdentityKey.is_same_account
+        (identityKeyOf c.ikA) c.addrA (identityKeyOf c.ikB) c.addrB) _ = _
+      rw [h₁, show (Result.ok b₁ : Result Bool) = pure b₁ from rfl, map_pure]
+      simp [returnedOr, pure]⟩
+    P.aead Protocols.Models.PQXDHGen.Keys.chain m
+  have hF := callerFirstMessageSend_noFault P c m hAgree hEnc hST hSV hG H hH hPQ Dom hRng
+    hSigRng hCoins hikA hikB hspkB hopkB ⟨b₁, h₁⟩
+  let : MeasurableSpace (Option (AliceView Rand × C)) := ⊤
+  have hT := (refines_event _ _ _ (callerFirstMessageSend_refines P c m) (fun v => v.isSome = true)
+    (fun w => w.isSome = true) (by rintro v w rfl; cases v <;> simp)).2
+  rw [hM, hF, add_zero] at hT
+  rw [rustRuntime_evalDist_true]
+  unfold callerFirstMessageSentExp
+  rw [bind_pure_comp, prEvent_map]
+  exact le_antisymm (prEvent_le_one _) hT
 
 end Protocols.PQXDH
