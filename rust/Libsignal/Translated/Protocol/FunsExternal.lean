@@ -1498,20 +1498,8 @@ axiom
   kem.KeyMaterial kem.Secret → Slice Std.U8 → Result (core.result.Result
     (Slice Std.U8) kem.DecapsulateError)
 
-/-- [libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Public}::key_length]:
-    Source: 'rust/protocol/src/kem.rs', lines 261:4-263:5
-    Visibility: public -/
-axiom kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length
-  : kem.KeyType → Result Std.Usize
-
-/-- [libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Secret}::key_length]:
-    Source: 'rust/protocol/src/kem.rs', lines 269:4-271:5
-    Visibility: public -/
-axiom kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length
-  : kem.KeyType → Result Std.Usize
-
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::KeyPair}::generate]:
-    Source: 'rust/protocol/src/kem.rs', lines 470:4-482:5
+    Source: 'rust/protocol/src/kem.rs', lines 476:4-488:5
     Visibility: public -/
 axiom kem.KeyPair.generate
   {R : Type} (rand_1rngRngInst : rand_1.rng.Rng R) (rand_core_1CryptoRngInst :

@@ -110,8 +110,6 @@ info: 'libsignal_protocol.session_core.reuse_matching_session_new_fresh' depends
  bytes.buf.uninit_slice.UninitSlice,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- core.slice.Slice.split_first,
- core.slice.Slice.split_first_chunk,
  prost.message.Message.decode.external,
  prost.message.Message.encode.external,
  prost.message.Message.encode_to_vec.external,
@@ -247,8 +245,7 @@ info: 'libsignal_protocol.session_core.verify_bundle_signatures_ok' depends on a
  Quot.sound,
  curve.PublicKey.verify_signature_for_multipart_message,
  core.num.niche_types.NonZeroU8Inner,
- core.num.nonzero.NonZero,
- kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length]
+ core.num.nonzero.NonZero]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.session_core.verify_bundle_signatures_ok
@@ -340,7 +337,6 @@ info: 'libsignal_protocol.session_core.start_initiator_session_eq' depends on ax
  uuid.parser.Uuid.try_parse,
  x25519_dalek.x25519.PublicKey.as_bytes,
  x25519_dalek.x25519.StaticSecret.to_bytes,
- kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
  spqr.Error.Insts.CoreFmtDisplay.fmt,
  alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
  core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
@@ -405,7 +401,6 @@ info: 'libsignal_protocol.session_core.start_responder_session_eq' depends on ax
  core.str.Str.len,
  core.str.Str.split_at,
  uuid.parser.Uuid.try_parse,
- kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
  spqr.Error.Insts.CoreFmtDisplay.fmt,
  alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
  core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,

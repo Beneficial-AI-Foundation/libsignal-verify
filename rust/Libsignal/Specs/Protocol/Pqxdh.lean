@@ -93,7 +93,6 @@ info: 'libsignal_protocol.pqxdh.pqxdh_initiate_self_session' depends on axioms:
  curve.PrivateKey.calculate_agreement,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
  kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate]
 -/
 #guard_msgs (whitespace := lax) in
@@ -115,7 +114,6 @@ info: 'libsignal_protocol.pqxdh.pqxdh_accept_self_session' depends on axioms:
  Str.Insts.AllocBorrowToOwnedString.to_owned,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
  kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate]
 -/
 #guard_msgs (whitespace := lax) in
@@ -141,7 +139,6 @@ info: 'libsignal_protocol.pqxdh.pqxdh_initiate' depends on axioms:
  curve.PrivateKey.calculate_agreement,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length,
  kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate]
 -/
 #guard_msgs (whitespace := lax) in
@@ -158,7 +155,6 @@ info: 'libsignal_protocol.pqxdh.pqxdh_accept' depends on axioms:
  Str.Insts.AllocBorrowToOwnedString.to_owned,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length,
  kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate]
 -/
 #guard_msgs (whitespace := lax) in

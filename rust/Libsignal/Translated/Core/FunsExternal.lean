@@ -78,18 +78,34 @@ axiom core.result.Result.ok
     Source: '/rustc/library/core/src/slice/mod.rs', lines 200:4-200:57
     Name pattern: [core::slice::{[@T]}::split_first]
     Visibility: public -/
+-- The core library function: the first element and the rest of the slice,
+-- or `None` when the slice is empty.
 @[rust_fun "core::slice::{[@T]}::split_first"]
-axiom core.slice.Slice.split_first
-  {T : Type _} : Slice T → Result (Option (T × (Slice T)))
+def core.slice.Slice.split_first
+  {T : Type _} (s : Slice T) : Result (Option (T × (Slice T))) :=
+  match s.val with
+  | [] => ok none
+  | x :: _ =>
+    ok (some (x, Slice.from (s.val.drop 1)
+      (by have := s.property; simp only [List.length_drop]; omega)))
 
 /-- [core::slice::{[T]}::split_first_chunk]:
     Source: '/rustc/library/core/src/slice/mod.rs', lines 389:4-389:84
     Name pattern: [core::slice::{[@T]}::split_first_chunk]
     Visibility: public -/
+-- The core library function: the first `N` elements and the rest of the
+-- slice, or `None` when the slice is shorter.
 @[rust_fun "core::slice::{[@T]}::split_first_chunk"]
-axiom core.slice.Slice.split_first_chunk
-  {T : Type _} (N : Std.Usize) :
-  Slice T → Result (Option ((Array T N) × (Slice T)))
+def core.slice.Slice.split_first_chunk
+  {T : Type _} (N : Std.Usize) (s : Slice T) :
+  Result (Option ((Array T N) × (Slice T))) :=
+  if h : N.val ≤ s.length then
+    ok (some
+      (Array.from (s.val.take N.val)
+        (by simp only [List.length_take, Slice.length] at *; omega),
+       Slice.from (s.val.drop N.val)
+        (by have := s.property; simp only [List.length_drop]; omega)))
+  else ok none
 
 /-- [core::str::{str}::len]:
     Source: '/rustc/library/core/src/str/mod.rs', lines 155:4-155:36

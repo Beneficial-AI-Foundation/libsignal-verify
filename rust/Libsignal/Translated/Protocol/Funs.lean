@@ -3088,6 +3088,40 @@ def libsignal_core.curve.KeyPair.Insts.CoreConvertFromIdentityKeyPair :
     libsignal_core.curve.KeyPair.Insts.CoreConvertFromIdentityKeyPair.from
 }
 
+/-- [libsignal_protocol::kem::{impl libsignal_protocol::kem::ConstantLength for libcrux_ml_kem::types::MlKemPublicKey<N>}::LENGTH]
+    Source: 'rust/protocol/src/kem.rs', lines 186:4-186:28 -/
+@[global_simps, irreducible]
+def
+  libcrux_ml_kem.types.MlKemPublicKey.Insts.Libsignal_protocolKemConstantLength.LENGTH
+  (N : Std.Usize) : Std.Usize :=
+  N
+
+/-- [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::PUBLIC_KEY_LENGTH]
+    Source: 'rust/protocol/src/kem/kyber1024.rs', lines 18:4-18:64 -/
+@[global_simps, irreducible]
+def
+  kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.PUBLIC_KEY_LENGTH
+  : Std.Usize :=
+  libcrux_ml_kem.types.MlKemPublicKey.Insts.Libsignal_protocolKemConstantLength.LENGTH
+    1568#usize
+
+/-- [libsignal_protocol::kem::{impl libsignal_protocol::kem::ConstantLength for libcrux_ml_kem::types::MlKemPrivateKey<N>}::LENGTH]
+    Source: 'rust/protocol/src/kem.rs', lines 183:4-183:28 -/
+@[global_simps, irreducible]
+def
+  libcrux_ml_kem.types.MlKemPrivateKey.Insts.Libsignal_protocolKemConstantLength.LENGTH
+  (N : Std.Usize) : Std.Usize :=
+  N
+
+/-- [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::SECRET_KEY_LENGTH]
+    Source: 'rust/protocol/src/kem/kyber1024.rs', lines 19:4-19:65 -/
+@[global_simps, irreducible]
+def
+  kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.SECRET_KEY_LENGTH
+  : Std.Usize :=
+  libcrux_ml_kem.types.MlKemPrivateKey.Insts.Libsignal_protocolKemConstantLength.LENGTH
+    3168#usize
+
 /-- [libsignal_protocol::kem::{impl libsignal_protocol::kem::ConstantLength for libcrux_ml_kem::types::MlKemCiphertext<N>}::LENGTH]
     Source: 'rust/protocol/src/kem.rs', lines 189:4-189:28 -/
 @[global_simps, irreducible]
@@ -3146,22 +3180,38 @@ def kem.KeyType.Insts.CoreConvertTryFromU8SignalProtocolError.try_from
   | _ =>
     ok (core.result.Result.Err (error.SignalProtocolError.BadKEMKeyType x))
 
+/-- [libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Public}::key_length]:
+    Source: 'rust/protocol/src/kem.rs', lines 261:4-266:5
+    Visibility: public -/
+def kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length
+  (key_type : kem.KeyType) : Result Std.Usize := do
+  ok
+    kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.PUBLIC_KEY_LENGTH
+
 /-- Trait implementation: [libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Public}]
-    Source: 'rust/protocol/src/kem.rs', lines 260:0-264:1 -/
+    Source: 'rust/protocol/src/kem.rs', lines 260:0-267:1 -/
 @[reducible]
 def kem.Public.Insts.Libsignal_protocolKemKeyKind : kem.KeyKind kem.Public := {
   key_length := kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length
 }
 
+/-- [libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Secret}::key_length]:
+    Source: 'rust/protocol/src/kem.rs', lines 272:4-277:5
+    Visibility: public -/
+def kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length
+  (key_type : kem.KeyType) : Result Std.Usize := do
+  ok
+    kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.SECRET_KEY_LENGTH
+
 /-- Trait implementation: [libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Secret}]
-    Source: 'rust/protocol/src/kem.rs', lines 268:0-272:1 -/
+    Source: 'rust/protocol/src/kem.rs', lines 271:0-278:1 -/
 @[reducible]
 def kem.Secret.Insts.Libsignal_protocolKemKeyKind : kem.KeyKind kem.Secret := {
   key_length := kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length
 }
 
 /-- [libsignal_protocol::kem::{impl core::clone::Clone for libsignal_protocol::kem::KeyMaterial<T>}::clone]:
-    Source: 'rust/protocol/src/kem.rs', lines 275:0-275:22
+    Source: 'rust/protocol/src/kem.rs', lines 281:0-281:22
     Visibility: public -/
 def kem.KeyMaterial.Insts.CoreCloneClone.clone
   {T : Type _} (KeyKindInst : kem.KeyKind T) (self : kem.KeyMaterial T) :
@@ -3174,7 +3224,7 @@ def kem.KeyMaterial.Insts.CoreCloneClone.clone
   ok { data := s, kind := pd }
 
 /-- [libsignal_protocol::kem::{impl core::ops::deref::Deref<[u8]> for libsignal_protocol::kem::KeyMaterial<T>}::deref]:
-    Source: 'rust/protocol/src/kem.rs', lines 288:4-290:5
+    Source: 'rust/protocol/src/kem.rs', lines 294:4-296:5
     Visibility: public -/
 def kem.KeyMaterial.Insts.CoreOpsDerefDerefSliceU8.deref
   {T : Type _} (KeyKindInst : kem.KeyKind T) (self : kem.KeyMaterial T) :
@@ -3183,7 +3233,7 @@ def kem.KeyMaterial.Insts.CoreOpsDerefDerefSliceU8.deref
   ok self.data
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::KeyMaterial<T>}::new]:
-    Source: 'rust/protocol/src/kem.rs', lines 294:4-299:5 -/
+    Source: 'rust/protocol/src/kem.rs', lines 300:4-305:5 -/
 def kem.KeyMaterial.new
   {T : Type _} (KeyKindInst : kem.KeyKind T) (data : Slice Std.U8) :
   Result (kem.KeyMaterial T)
@@ -3191,7 +3241,7 @@ def kem.KeyMaterial.new
   ok { data, kind := () }
 
 /-- [libsignal_protocol::kem::{impl core::clone::Clone for libsignal_protocol::kem::Key<T>}::clone]:
-    Source: 'rust/protocol/src/kem.rs', lines 314:0-314:22
+    Source: 'rust/protocol/src/kem.rs', lines 320:0-320:22
     Visibility: public -/
 def kem.Key.Insts.CoreCloneClone.clone
   {T : Type _} (KeyKindInst : kem.KeyKind T) (self : kem.Key T) :
@@ -3203,7 +3253,7 @@ def kem.Key.Insts.CoreCloneClone.clone
   ok { key_type := kt, key_data := km }
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::Key<T>}::deserialize]:
-    Source: 'rust/protocol/src/kem.rs', lines 332:4-344:5
+    Source: 'rust/protocol/src/kem.rs', lines 338:4-350:5
     Visibility: public -/
 def kem.Key.deserialize
   {T : Type _} (KeyKindInst : kem.KeyKind T) (value : Slice Std.U8) :
@@ -3242,7 +3292,7 @@ def kem.Key.deserialize
         (kem.Key T) (core.convert.FromSame error.SignalProtocolError) residual
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::Key<T>}::serialize]:
-    Source: 'rust/protocol/src/kem.rs', lines 346:4-351:5
+    Source: 'rust/protocol/src/kem.rs', lines 352:4-357:5
     Visibility: public -/
 def kem.Key.serialize
   {T : Type _} (KeyKindInst : kem.KeyKind T) (self : kem.Key T) :
@@ -3260,7 +3310,7 @@ def kem.Key.serialize
   alloc.vec.FromBoxSliceVec.from result2
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::Ciphertext}::serialize]:
-    Source: 'rust/protocol/src/kem.rs', lines 543:4-548:5
+    Source: 'rust/protocol/src/kem.rs', lines 549:4-554:5
     Visibility: public -/
 def kem.Ciphertext.serialize
   (self : kem.Ciphertext) : Result (Slice Std.U8) := do
@@ -3274,7 +3324,7 @@ def kem.Ciphertext.serialize
   alloc.vec.FromBoxSliceVec.from result2
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Public>}::encapsulate::{impl core::ops::function::FnOnce<(libsignal_protocol::kem::BadKEMKeyLength,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Public>[libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Public}]}::encapsulate::{closure}<'_0, R>}::call_once]:
-    Source: 'rust/protocol/src/kem.rs', lines 373:21-375:13 -/
+    Source: 'rust/protocol/src/kem.rs', lines 379:21-381:13 -/
 def
   kem.KeyPublic.encapsulate.closure.Insts.CoreOpsFunctionFnOnceTupleBadKEMKeyLengthSignalProtocolError.call_once
   {R : Type _} (rand_core_1CryptoRngInst : rand_core_1.CryptoRng R)
@@ -3289,7 +3339,7 @@ def
   ok (error.SignalProtocolError.BadKEMKeyLength c.key_type i)
 
 /-- Trait implementation: [libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Public>}::encapsulate::{impl core::ops::function::FnOnce<(libsignal_protocol::kem::BadKEMKeyLength,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Public>[libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Public}]}::encapsulate::{closure}<'_0, R>}]
-    Source: 'rust/protocol/src/kem.rs', lines 373:21-375:13 -/
+    Source: 'rust/protocol/src/kem.rs', lines 379:21-381:13 -/
 @[reducible]
 def
   kem.KeyPublic.encapsulate.closure.Insts.CoreOpsFunctionFnOnceTupleBadKEMKeyLengthSignalProtocolError
@@ -3302,7 +3352,7 @@ def
 }
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Public>}::encapsulate]:
-    Source: 'rust/protocol/src/kem.rs', lines 363:4-385:5
+    Source: 'rust/protocol/src/kem.rs', lines 369:4-391:5
     Visibility: public -/
 def kem.KeyPublic.encapsulate
   {R : Type _} (rand_core_1CryptoRngInst : rand_core_1.CryptoRng R)
@@ -3332,7 +3382,7 @@ def kem.KeyPublic.encapsulate
     ok (r2, csprng1)
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::Ciphertext}::deserialize]:
-    Source: 'rust/protocol/src/kem.rs', lines 520:4-540:5
+    Source: 'rust/protocol/src/kem.rs', lines 526:4-546:5
     Visibility: public -/
 def kem.Ciphertext.deserialize
   (value : Slice Std.U8) :
@@ -3372,7 +3422,7 @@ def kem.Ciphertext.deserialize
         residual
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Secret>}::decapsulate::{impl core::ops::function::FnOnce<(libsignal_protocol::kem::DecapsulateError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Secret>[libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Secret}]}::decapsulate::{closure}<'_0, '_1>}::call_once]:
-    Source: 'rust/protocol/src/kem.rs', lines 406:21-413:13 -/
+    Source: 'rust/protocol/src/kem.rs', lines 412:21-419:13 -/
 def
   kem.KeySecret.decapsulate.closure.Insts.CoreOpsFunctionFnOnceTupleDecapsulateErrorSignalProtocolError.call_once
   (c : kem.KeySecret.decapsulate.closure) (tupled_args : kem.DecapsulateError)
@@ -3392,7 +3442,7 @@ def
     ok (error.SignalProtocolError.BadKEMCiphertextLength k.key_type i)
 
 /-- Trait implementation: [libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Secret>}::decapsulate::{impl core::ops::function::FnOnce<(libsignal_protocol::kem::DecapsulateError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Secret>[libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Secret}]}::decapsulate::{closure}<'_0, '_1>}]
-    Source: 'rust/protocol/src/kem.rs', lines 406:21-413:13 -/
+    Source: 'rust/protocol/src/kem.rs', lines 412:21-419:13 -/
 @[reducible]
 def
   kem.KeySecret.decapsulate.closure.Insts.CoreOpsFunctionFnOnceTupleDecapsulateErrorSignalProtocolError
@@ -3403,7 +3453,7 @@ def
 }
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Secret>}::decapsulate]:
-    Source: 'rust/protocol/src/kem.rs', lines 391:4-415:5
+    Source: 'rust/protocol/src/kem.rs', lines 397:4-421:5
     Visibility: public -/
 def kem.KeySecret.decapsulate
   (self : kem.Key kem.Secret) (ct_bytes : Slice Std.U8) :
@@ -3434,7 +3484,7 @@ def kem.KeySecret.decapsulate
       (Slice Std.U8) (core.convert.FromSame error.SignalProtocolError) residual
 
 /-- [libsignal_protocol::kem::{impl core::convert::TryFrom<&'_0 [u8], libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::kem::Key<libsignal_protocol::kem::Public>}::try_from]:
-    Source: 'rust/protocol/src/kem.rs', lines 421:4-423:5
+    Source: 'rust/protocol/src/kem.rs', lines 427:4-429:5
     Visibility: public -/
 def
   kem.KeyPublic.Insts.CoreConvertTryFromShared0SliceU8SignalProtocolError.try_from
@@ -3444,7 +3494,7 @@ def
   kem.Key.deserialize kem.Public.Insts.Libsignal_protocolKemKeyKind value
 
 /-- [libsignal_protocol::kem::{impl core::convert::TryFrom<&'_0 [u8], libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::kem::Key<libsignal_protocol::kem::Secret>}::try_from]:
-    Source: 'rust/protocol/src/kem.rs', lines 429:4-431:5
+    Source: 'rust/protocol/src/kem.rs', lines 435:4-437:5
     Visibility: public -/
 def
   kem.KeySecret.Insts.CoreConvertTryFromShared0SliceU8SignalProtocolError.try_from
@@ -3454,7 +3504,7 @@ def
   kem.Key.deserialize kem.Secret.Insts.Libsignal_protocolKemKeyKind value
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::KeyPair}::from_public_and_private]:
-    Source: 'rust/protocol/src/kem.rs', lines 494:4-508:5
+    Source: 'rust/protocol/src/kem.rs', lines 500:4-514:5
     Visibility: public -/
 def kem.KeyPair.from_public_and_private
   (public_key : Slice Std.U8) (secret_key : Slice Std.U8) :
