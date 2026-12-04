@@ -143,7 +143,9 @@ def aliceStepAxioms : AxiomSet :=
    `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
    `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 
-/-- The closure of Bob's step `bobStep_ok`. -/
+/-- The closure of Bob's step without the leaves that the prekey records add: `clamp_integer` and
+the two leaves that the extracted dictionaries of the prekey records reach. `recordBobStepAxioms`
+extends it and is the set of `bobStep_ok`; no statement is checked against this set. -/
 def bobStepAxioms : AxiomSet :=
   [`propext,
    `Classical.choice,
@@ -178,7 +180,10 @@ def bobStepAxioms : AxiomSet :=
    `proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
    `proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field]
 
-/-- The closure of the callers' run on any entry points (`callerRunWith_none`). -/
+/-- The closure of the callers' run on any entry points without the two leaves that the extracted
+dictionaries of the prekey records reach. `recordCallerRunAxioms` extends it and is the set of
+`callerRunWith_none` and of the other statements on the run; no statement is checked against this
+set. -/
 def callerRunAxioms : AxiomSet :=
   [`propext,
    `Classical.choice,
@@ -251,7 +256,10 @@ def callerSendRunAxioms : AxiomSet :=
    `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
    `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 
-/-- The closure of the honest run of the callers' steps (`callerSteps_joint_ok`). -/
+/-- The closure of the instance of the model on the extracted code and of the refinement of the
+steps (`code_requirements`, `aliceStep_refines` and `callerFirstMessageSent_extracted`), without the
+two leaves that the extracted dictionaries of the prekey records reach. `recordCallerStepsAxioms`
+extends it and is the set of `callerSteps_joint_ok` and of the statements on the honest run. -/
 def callerStepsAxioms : AxiomSet :=
   [`propext,
    `Classical.choice,
@@ -338,7 +346,9 @@ def callerAliceStepsAxioms : AxiomSet :=
    `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
    `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 
-/-- The closure of the start equations (`callerSteps_setup_eq`). -/
+/-- The closure of the start equations without the two leaves that the extracted dictionaries of the
+prekey records reach. `recordSetupEqAxioms` extends it and is the set of `callerSteps_setup_eq`; no
+statement is checked against this set. -/
 def setupEqAxioms : AxiomSet :=
   [`propext,
    `Classical.choice,
@@ -391,7 +401,9 @@ def setupEqAxioms : AxiomSet :=
    `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from,
    `core.num.error.TryFromIntError.Insts.CoreFmtDebug.fmt]
 
-/-- The closure of the session set-up (`sessionSetup_returnsSessions`). -/
+/-- The closure of the session set-up without the two leaves that the extracted dictionaries of the
+prekey records reach. `recordSessionSetupAxioms` extends it and is the set of
+`sessionSetup_returnsSessions`; no statement is checked against this set. -/
 def sessionSetupAxioms : AxiomSet :=
   [`propext,
    `Classical.choice,
