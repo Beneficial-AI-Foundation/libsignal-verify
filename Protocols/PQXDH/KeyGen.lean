@@ -134,9 +134,9 @@ theorem deserialize_clamped (hClamp : ClampIntegerContract)
   simp only [bind_eq_ok_iff] at h
   obtain ⟨r, hr, r1, hr1, cf, hcf, h⟩ := h
   rcases r with b | e
-  · simp [core.result.Result.map_err] at hr1
+  · simp only [core.result.Result.map_err, Result.ok.injEq] at hr1
     subst hr1
-    simp [core.result.Result.Insts.CoreOpsTry.branch] at hcf
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, Result.ok.injEq] at hcf
     subst hcf
     simp only [bind_eq_ok_iff] at h
     obtain ⟨c, hc, h⟩ := h
@@ -148,12 +148,14 @@ theorem deserialize_clamped (hClamp : ClampIntegerContract)
     subst hc'
     exact ⟨c, rfl, hcc'⟩
   · open libsignal_core.curve.PrivateKey.deserialize.closure in
-    simp [core.result.Result.map_err,
-      Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorCurveError.call_once] at hr1
+    simp only [core.result.Result.map_err,
+      Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorCurveError.call_once, bind_tc_ok,
+      Result.ok.injEq] at hr1
     subst hr1
-    simp [core.result.Result.Insts.CoreOpsTry.branch] at hcf
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, Result.ok.injEq] at hcf
     subst hcf
-    simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] at h
+    simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+      core.convert.FromSame.from, bind_tc_ok, Result.ok.injEq, reduceCtorEq] at h
 
 end Clamped
 
