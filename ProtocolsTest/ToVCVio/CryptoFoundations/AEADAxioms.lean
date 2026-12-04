@@ -12,10 +12,9 @@ This file freezes the axiom closures of twelve lemmas about the integrity games 
 `Protocols/ToVCVio/CryptoFoundations/AEAD.lean`. They are the four integrity lemmas, the two
 advantage equalities and the six query-bound lemmas of the reductions. It also freezes the closure
 of `perfectlyCorrect_iff`, which says that a scheme is perfectly correct if and only if decryption
-inverts every ciphertext that encryption returns. The proof of `perfectlyCorrect_iff` is deferred,
-so its closure has the axiom that a deferred proof leaves. Each lemma has a `#guard_msgs` check on
-`#print axioms`, and the build fails when a closure changes. The file does not restate the
-statements. No PQXDH theorem uses the twelve lemmas.
+inverts every ciphertext that encryption returns. All thirteen closures hold only the three
+standard axioms. Each lemma has a `#guard_msgs` check on `#print axioms`, and the build fails when a
+closure changes. The file does not restate the statements. No PQXDH theorem uses the twelve lemmas.
 -/
 
 /-! ## Integrity lemmas -/
@@ -137,7 +136,6 @@ info: 'AEAD.decToCtxt_encBound' depends on axioms:
 /--
 info: 'AEAD.perfectlyCorrect_iff' depends on axioms:
  [propext,
- sorryAx,
  Classical.choice,
  Quot.sound]
 -/
