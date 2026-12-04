@@ -356,6 +356,56 @@ theorem bobStep_ok (E : EntryPoints Rand) (addrA addrB : libsignal_core.address.
     CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hacc _),
     CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _), CallerM.run_pure]
 
+/-- A key pair whose private key holds the bytes `b` is its own update with the private bytes `b`. -/
+private theorem keyPair_update_eq (kp : ECKeyPair) (b : Array U8 32#usize)
+    (hb : kp.private_key.key = .DjbPrivateKey b) :
+    { kp with private_key := { key := .DjbPrivateKey b } } = kp := by
+  obtain ⟨pub, ⟨k⟩⟩ := kp
+  simp only at hb
+  subst hb
+  rfl
+
+/-- **The records of Bob's honest run.** For Bob's clamped signed prekey and one-time prekey and his
+Kyber key pair of the Kyber1024 shape, the extracted constructors return the signed prekey record
+`spr`, the Kyber prekey record `kpr` and the optional one-time prekey record `opr`, on every
+timestamp and signature, and the extracted `key_pair` of each record returns the pair that built
+it. The decoder of the signed and of the one-time record clamps the private bytes, which the
+clamped premises leave unchanged. -/
+private theorem honestRecordWitness (c : CallerInputs) (tsS tsK : timestamp.Timestamp)
+    (pqpkB : PQKeyPair) (σ₁ σ₂ : Slice U8)
+    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
+    (hpq : PQKeyPairShape pqpkB) :
+    ∃ (spr : state.signed_prekey.SignedPreKeyRecord) (kpr : state.kyber_prekey.KyberPreKeyRecord)
+      (opr : Option state.prekey.PreKeyRecord),
+      state.signed_prekey.GenericSignedPreKey.new.default signedRecordInst
+        c.signedPreKeyId tsS c.spkB σ₁ = .ok spr ∧
+      state.signed_prekey.GenericSignedPreKey.new.default kyberRecordInst
+        c.kyberPreKeyId tsK pqpkB σ₂ = .ok kpr ∧
+      (c.opkB.mapM fun k => state.prekey.PreKeyRecord.new c.preKeyId k) = .ok opr ∧
+      state.signed_prekey.GenericSignedPreKey.key_pair.default signedRecordInst spr =
+        .ok (.Ok c.spkB) ∧
+      state.signed_prekey.GenericSignedPreKey.key_pair.default kyberRecordInst kpr =
+        .ok (.Ok pqpkB) ∧
+      (match (generalizing := false) opr, c.opkB with
+        | none, none => True
+        | some rec, some pair => state.prekey.PreKeyRecord.key_pair rec = .ok (.Ok pair)
+        | _, _ => False) := by
+  obtain ⟨b, hb, hc⟩ := hspkC
+  obtain ⟨spr, hspr, hdspr⟩ := signedPreKeyRecord_key_pair_new c.signedPreKeyId tsS c.spkB σ₁ b b
+    hb hc
+  rw [keyPair_update_eq c.spkB b hb] at hdspr
+  obtain ⟨kpr, hkpr, hdkpr⟩ := kyberPreKeyRecord_key_pair_new c.kyberPreKeyId tsK pqpkB σ₂ hpq
+  cases hop : c.opkB with
+  | none =>
+    refine ⟨spr, kpr, none, hspr, hkpr, by simp [Option.mapM]; rfl, hdspr, hdkpr, ?_⟩
+    simp
+  | some k =>
+    obtain ⟨b', hb', hc'⟩ := hopkC k (by simp [hop])
+    obtain ⟨r, hr, hdr⟩ := preKeyRecord_key_pair_new c.preKeyId k b' b' hb' hc'
+    rw [keyPair_update_eq k b' hb'] at hdr
+    refine ⟨spr, kpr, some r, hspr, hkpr, by simp [Option.mapM, hr, Functor.map], hdspr, hdkpr, ?_⟩
+    simpa using hdr
+
 /-- **One honest run of the callers, with records in Bob's stores.** The hypotheses are those of
 `Protocols.PQXDH.callerSteps_joint_ok`, with the private keys of Bob's signed prekey and of his
 one-time prekey clamped. Then Alice's run returns an agreement `a`, Core's `generate` on `R`
@@ -412,7 +462,97 @@ theorem callerSteps_joint_ok (hC : CoreContracts) (hSV : SignVerify) (hG : Gener
       b.keys.chain_key.index = 0#u32 ∧
       (ss' = ss →
         JointKeys.ofHandshakeKeys a.agreement.keys = JointKeys.ofHandshakeKeys b.keys) := by
-  sorry
+  obtain ⟨spr, kpr, opr, hnewS, hnewK, hnewO, hDS, hDK, hDO⟩ :=
+    honestRecordWitness c tsS tsK pqpkB σ₁ σ₂ hspkC hopkC hpq
+  obtain ⟨s₁, q₁, q₁', hs₁, hsig₁⟩ := hσ₁
+  obtain ⟨s₂, q₂, q₂', hs₂, hsig₂⟩ := hσ₂
+  have hdv₁ : alloc.vec.Vec.deref (honestBundle c pqpkB σ₁ σ₂).ec_signed_pre_key.signature =
+      σ₁ := by
+    simp [honestBundle, alloc.vec.Vec.deref, alloc.vec.Vec.val]
+  have hdv₂ : alloc.vec.Vec.deref (honestBundle c pqpkB σ₁ σ₂).kyber_pre_key.signature =
+      σ₂ := by
+    simp [honestBundle, alloc.vec.Vec.deref, alloc.vec.Vec.val]
+  have hver : session_core.verify_bundle_signatures (honestBundle c pqpkB σ₁ σ₂).identity_key
+      (honestBundle c pqpkB σ₁ σ₂) = .ok (.Ok ()) := by
+    refine session_core.verify_bundle_signatures_ok _ _ s₁ s₂ hs₁ ?_ hs₂ ?_
+    · rw [hdv₁]
+      exact hSV crng rng c.ikB.private_key c.ikB.public_key s₁ σ₁ q₁ q₁' hikB hsig₁
+    · rw [hdv₂]
+      exact hSV crng rng c.ikB.private_key c.ikB.public_key s₂ σ₂ q₂ q₂' hikB hsig₂
+  obtain ⟨⟨ekA, r₁⟩, hgen, hekA, hr₁⟩ :=
+    exists_ok_of_spec (hG rng crng Dom hRng hSigRng R hR)
+  obtain ⟨ss, ct, ss', r', hkA, hkB, henc, hdec, hinit0, hacc0, hidx, hkeq⟩ :=
+    honest_run_ok hC H hH rng crng Dom hRng c.ikA c.ikB c.spkB ekA c.opkB pqpkB r₁
+      hikA hikB hspkB hekA hopkB hpq hr₁
+  obtain ⟨bA, hbA⟩ := hAcctA
+  obtain ⟨bB, hbB⟩ := hAcctB
+  have hinit := (pqxdh.pqxdh_initiate_self_session rng crng
+    { our_identity_key_pair := identityKeyPairOf c.ikA, our_ephemeral_key_pair := ekA
+      their_identity_key := identityKeyOf c.ikB, their_signed_pre_key := c.spkB.public_key
+      their_one_time_pre_key := c.opkB.map (·.public_key)
+      their_ratchet_key := c.spkB.public_key, their_kyber_pre_key := pqpkB.public_key
+      self_session := false } bA r₁).trans hinit0
+  have hA := aliceStep_ok EntryPoints.extracted rng crng c.addrA c.addrB (identityKeyPairOf c.ikA)
+    (honestBundle c pqpkB σ₁ σ₂) R r₁ r' ekA bA ⟨hkA, ct⟩ hver hgen hbA hinit
+  obtain ⟨P, hP⟩ : ∃ P : pqxdh.InitiatorParameters,
+      aliceStep EntryPoints.extracted rng crng c.addrA c.addrB (.Ok true)
+        (.Ok (identityKeyPairOf c.ikA)) (.Ok none) (honestBundle c pqpkB σ₁ σ₂) R =
+        .ok (.ok ⟨ekA, r₁, P, ⟨hkA, ct⟩, r'⟩, r') := ⟨_, hA⟩
+  have hAsteps : aliceSteps EntryPoints.extracted rng crng c.addrA c.addrB (.Ok true)
+      (.Ok (identityKeyPairOf c.ikA)) (.Ok none) (honestBundle c pqpkB σ₁ σ₂) R =
+      .ok (some ⟨ekA, r₁, P, ⟨hkA, ct⟩, r'⟩) := by
+    unfold aliceSteps
+    rw [hP]
+    simp [pure_tc_eq, Except.toOption]
+  obtain ⟨fresh, hfresh⟩ : ∃ fresh, state.session.SessionRecord.new_fresh = .ok fresh :=
+    ⟨_, rfl⟩
+  have hreuse := session_core.reuse_matching_session_new_fresh
+    (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct) fresh hfresh
+  have hs : ∃ s, Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq ciphertext") =
+      .ok s := hC.toOwnedTotal _
+  have hspk : (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr).signedPreKey
+      (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct).signed_pre_key_id = .Ok spr := by
+    simp [honestBobStores, honestMessage]
+  have hkp : (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr).kyberPreKey
+      (honestBundle c pqpkB σ₁ σ₂).kyber_pre_key.id = .Ok kpr := by
+    simp [honestBobStores]
+  have hopk : (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct).pre_key_id.mapM
+      (fun i => answerExcept
+        ((honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr).preKey i)) = .ok opr := by
+    rcases hop : c.opkB with _ | k
+    · rw [hop] at hDO
+      cases opr with
+      | none => simp [honestMessage, honestBundle, Option.mapM, hop]
+      | some r => exact absurd hDO (by simp)
+    · rw [hop] at hDO
+      cases opr with
+      | none => exact absurd hDO (by simp)
+      | some r => simp [honestMessage, honestBundle, honestBobStores, Option.mapM, answerExcept, hop]
+  have hacc := (pqxdh.pqxdh_accept_self_session
+    { our_identity_key_pair := identityKeyPairOf c.ikB, our_signed_pre_key_pair := c.spkB
+      our_one_time_pre_key_pair := c.opkB, our_kyber_pre_key_pair := pqpkB
+      their_identity_key := identityKeyOf c.ikA, their_ephemeral_key := ekA.public_key
+      their_kyber_ciphertext := ct, self_session := false } bB).trans hacc0
+  have hB := bobStep_ok (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB
+    (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr)
+    (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct) fresh (identityKeyPairOf c.ikB) c.spkB
+    pqpkB c.opkB spr kpr opr ⟨(honestBundle c pqpkB σ₁ σ₂).kyber_pre_key.id, ct⟩ bB hkB hreuse
+    hv hspk hDS rfl hkp hDK hs hopk hDO rfl hbB hacc
+  obtain ⟨Q, hQ⟩ : ∃ Q : pqxdh.RecipientParameters,
+      bobStep (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB (.Ok true)
+        (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr)
+        (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct) fresh =
+        .ok (.ok (some ⟨Q, hkB⟩), fresh) := ⟨_, hB⟩
+  have hBsteps : bobSteps (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB (.Ok true)
+      (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr)
+      (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct) fresh = .ok (some ⟨Q, hkB⟩) := by
+    unfold bobSteps
+    rw [hQ]
+    simp [pure_tc_eq, Except.toOption]
+  refine ⟨⟨ekA, r₁, P, ⟨hkA, ct⟩, r'⟩, fresh, ⟨Q, hkB⟩, ss, ss', spr, kpr, opr, hnewS, hnewK,
+    hnewO, hAsteps, hgen, henc, hdec, hfresh, hBsteps, hidx, ?_⟩
+  intro h
+  exact congrArg _ (hkeq h)
 
 /-- **Bob's step refines the model's step, on every input.** On the answers of his stores, which
 return records, Alice's message and his session record, whenever the code's step returns a value,
