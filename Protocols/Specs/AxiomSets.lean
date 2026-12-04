@@ -359,4 +359,70 @@ def sessionSetupAxioms : AxiomSet :=
    `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from,
    `core.num.error.TryFromIntError.Insts.CoreFmtDebug.fmt]
 
+/-- The closure of `generate_clamped` and of `exists_valid_clamped`: the standard axioms,
+curve25519-dalek's `clamp_integer`, and the x25519-dalek leaves of `StaticSecret` and of the
+public-key derivation. -/
+def generateClampedAxioms : AxiomSet :=
+  [`propext,
+   `Classical.choice,
+   `Quot.sound,
+   `curve25519_dalek.scalar.clamp_integer,
+   `x25519_dalek.x25519.PublicKey,
+   `x25519_dalek.x25519.StaticSecret,
+   `x25519_dalek.x25519.PublicKey.as_bytes,
+   `x25519_dalek.x25519.StaticSecret.to_bytes,
+   `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+   `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+
+/-- The closure of `deserialize_clamped`: the standard axioms and curve25519-dalek's
+`clamp_integer`. -/
+def deserializeClampedAxioms : AxiomSet :=
+  [`propext,
+   `Classical.choice,
+   `Quot.sound,
+   `curve25519_dalek.scalar.clamp_integer]
+
+/-- The closure of Bob's step with prekey records in his stores (`StagedRecords.bobStep_ok`). It is
+that of `bobStepAxioms`, with `clamp_integer` and the two leaves that the extracted dictionaries of
+the prekey records reach. `Shared0T.Insts.CoreConvertAsRef.as_ref` is reached through
+`GenericSignedPreKey.public_key.default`, and
+`state.signed_prekey.GenericSignedPreKey.deserialize.external` through
+`GenericSignedPreKey.deserialize.default`. Neither method is called by the step. -/
+def recordBobStepAxioms : AxiomSet :=
+  [`propext,
+   `Classical.choice,
+   `Quot.sound,
+   `curve25519_dalek.scalar.clamp_integer,
+   `prost.encoding.DecodeContext,
+   `prost.error.DecodeError,
+   `prost.error.EncodeError,
+   `uuid.error.Error,
+   `I32.Insts.SubtleConstantTimeEq.ct_eq,
+   `Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+   `Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+   `Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+   `Shared0T.Insts.CoreConvertAsRef.as_ref,
+   `Str.Insts.AllocBorrowToOwnedString.to_owned,
+   `alloc.vec.Vec.pop,
+   `alloc.vec.Vec.remove,
+   `bytes.buf.uninit_slice.UninitSlice,
+   `core.num.niche_types.NonZeroU8Inner,
+   `core.num.nonzero.NonZero,
+   `core.result.Result.ok,
+   `core.str.Str.as_bytes,
+   `core.str.Str.len,
+   `core.str.Str.split_at,
+   `uuid.parser.Uuid.try_parse,
+   `prost.message.Message.decode.external,
+   `prost.message.Message.encode.external,
+   `prost.message.Message.encode_to_vec.external,
+   `state.signed_prekey.GenericSignedPreKey.deserialize.external,
+   `alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+   `core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+   `core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+   `proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+   `proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+   `proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+   `proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field]
+
 end Protocols.AxiomSets

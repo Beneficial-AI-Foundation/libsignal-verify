@@ -45,9 +45,8 @@ Alice. No fixture shows that the contract premises hold, or that an extracted st
 The section "Prekey records in Bob's stores" recalls the two clamping invariants `generate_clamped`
 and `deserialize_clamped` and the statements of the callers' steps whose stores return prekey
 records, in the namespace
-`Protocols.PQXDH.StagedRecords` (`Protocols/PQXDH/CallerRecords.lean`). Their proofs are deferred,
-so their closures carry the stub marker; `Protocols/LEDGER.md` lists them. The fixtures of these
-steps are in `ProtocolsTest/PQXDH/RecordFixtures.lean`.
+`Protocols.PQXDH.StagedRecords` (`Protocols/PQXDH/CallerRecords.lean`). Their closures carry no
+stub marker. The fixtures of these steps are in `ProtocolsTest/PQXDH/RecordFixtures.lean`.
 
 The section "The first message on the extracted callers' steps" recalls
 `callerFirstMessageSent_extracted`, on the sender's run of the first message, and
@@ -2719,8 +2718,7 @@ statements of `Protocols/PQXDH/CallerRecords.lean`: the callers' steps and hones
 stores returning prekey records, which Bob's step decodes with the extracted `key_pair`. The
 statements on the honest run take the timestamps `tsS` and `tsK` of the signed and the Kyber prekey
 record, and the premises `hspkC` and `hopkC` that Bob's signed and one-time prekeys are clamped.
-The proofs of all the theorems of this section are deferred, and their closures carry the stub
-marker. -/
+The closures of the theorems of this section carry no stub marker. -/
 
 section PrekeyRecords
 
@@ -2737,38 +2735,14 @@ recall Protocols.PQXDH.generate_clamped (hClamp : ClampIntegerContract)
     (h : curve.KeyPair.generate rng crng r = .ok (kp, r')) :
     ECKeyPairClamped kp
 
-/--
-info: 'Protocols.PQXDH.generate_clamped' depends on axioms:
- [propext,
- sorryAx,
- Classical.choice,
- Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
- x25519_dalek.x25519.PublicKey,
- x25519_dalek.x25519.StaticSecret,
- x25519_dalek.x25519.PublicKey.as_bytes,
- x25519_dalek.x25519.StaticSecret.to_bytes,
- x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
- x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.generate_clamped
+guard_axioms Protocols.PQXDH.generate_clamped = generateClampedAxioms
 
 recall Protocols.PQXDH.deserialize_clamped (hClamp : ClampIntegerContract)
     (s : Slice U8) (k : ECPriv)
     (h : libsignal_core.curve.PrivateKey.deserialize s = .ok (.Ok k)) :
     ∃ b, k.key = .DjbPrivateKey b ∧ curve25519_dalek.scalar.clamp_integer b = .ok b
 
-/--
-info: 'Protocols.PQXDH.deserialize_clamped' depends on axioms:
- [propext,
- sorryAx,
- Classical.choice,
- Quot.sound,
- curve25519_dalek.scalar.clamp_integer]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.deserialize_clamped
+guard_axioms Protocols.PQXDH.deserialize_clamped = deserializeClampedAxioms
 
 recall Protocols.PQXDH.StagedRecords.bobStep_ok
     {Rand : Type} (E : EntryPoints Rand) (addrA addrB : libsignal_core.address.ProtocolAddress)
