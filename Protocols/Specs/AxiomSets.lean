@@ -425,4 +425,59 @@ def recordBobStepAxioms : AxiomSet :=
    `proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
    `proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field]
 
+/-- The closure of the honest run of the callers' steps with prekey records in Bob's stores
+(`StagedRecords.callerSteps_joint_ok`). It is that of `callerStepsAxioms`, with the two leaves that
+the extracted dictionaries of the prekey records reach and that no step calls:
+`Shared0T.Insts.CoreConvertAsRef.as_ref` and
+`state.signed_prekey.GenericSignedPreKey.deserialize.external`. -/
+def recordCallerStepsAxioms : AxiomSet :=
+  [`propext,
+   `Classical.choice,
+   `Quot.sound,
+   `crypto.hkdf_sha256,
+   `curve.PrivateKey.calculate_agreement,
+   `curve.PrivateKey.calculate_signature,
+   `curve.PublicKey.is_torsion_free,
+   `curve.PublicKey.verify_signature_for_multipart_message,
+   `curve25519_dalek.scalar.clamp_integer,
+   `prost.encoding.DecodeContext,
+   `prost.error.DecodeError,
+   `prost.error.EncodeError,
+   `uuid.error.Error,
+   `x25519_dalek.x25519.PublicKey,
+   `x25519_dalek.x25519.StaticSecret,
+   `I32.Insts.SubtleConstantTimeEq.ct_eq,
+   `Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+   `Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+   `Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+   `Str.Insts.AllocBorrowToOwnedString.to_owned,
+   `alloc.vec.Vec.pop,
+   `alloc.vec.Vec.remove,
+   `bytes.buf.uninit_slice.UninitSlice,
+   `core.num.niche_types.NonZeroU8Inner,
+   `core.num.nonzero.NonZero,
+   `core.result.Result.ok,
+   `core.str.Str.as_bytes,
+   `core.str.Str.len,
+   `core.str.Str.split_at,
+   `uuid.parser.Uuid.try_parse,
+   `x25519_dalek.x25519.PublicKey.as_bytes,
+   `x25519_dalek.x25519.StaticSecret.to_bytes,
+   `prost.message.Message.decode.external,
+   `prost.message.Message.encode.external,
+   `prost.message.Message.encode_to_vec.external,
+   `alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
+   `core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
+   `core.option.Option.Insts.CoreOpsTry_traitTry.branch,
+   `kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+   `kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+   `proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+   `proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+   `proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+   `proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+   `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+   `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from,
+   `Shared0T.Insts.CoreConvertAsRef.as_ref,
+   `state.signed_prekey.GenericSignedPreKey.deserialize.external]
+
 end Protocols.AxiomSets

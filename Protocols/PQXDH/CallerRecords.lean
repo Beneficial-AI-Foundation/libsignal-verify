@@ -35,8 +35,7 @@ prekeys, `hspkC` and `hopkC`: the private key of his signed prekey and of his on
 clamped (`ECKeyPairClamped`). By `signedPreKeyRecord_key_pair_new` and
 `preKeyRecord_key_pair_new`, decoding a record built from a clamped pair returns that pair. A stored
 record whose private bytes are not clamped, which libsignal accepts and clamps when it decodes it,
-is outside these statements. The proofs of the eight theorems are deferred; `Protocols/LEDGER.md`
-lists them.
+is outside these statements.
 
 `callerFirstMessageRun` adds the first message to this honest run. After both views exist, Alice
 encrypts the plaintext `m` with `P.aead` under her key of `syntheticAeadRoles` on her joint key
@@ -230,7 +229,7 @@ missing ciphertext, the lookup of the one-time prekey returns `opr` and `key_pai
 `opk` (both absent, or both present), his identity store returns `ikp`, the account check returns
 `b`, and the entry point on the parameter record that the step builds returns the keys `hk`. Then,
 on the trust answer `true`, the step returns the view with that parameter record and `hk`, and the
-same record. The proof is deferred. -/
+same record. -/
 theorem bobStep_ok (E : EntryPoints Rand) (addrA addrB : libsignal_core.address.ProtocolAddress)
     (S : BobStores) (m : protocol.PreKeySignalMessage) (record : state.session.SessionRecord)
     (ikp : IdKeyPair) (spk : ECKeyPair) (kp : PQKeyPair) (opk : Option ECKeyPair)
@@ -356,7 +355,8 @@ theorem bobStep_ok (E : EntryPoints Rand) (addrA addrB : libsignal_core.address.
     CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hacc _),
     CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftExcept_ok _ _), CallerM.run_pure]
 
-/-- A key pair whose private key holds the bytes `b` is its own update with the private bytes `b`. -/
+/-- A key pair whose private key holds the bytes `b` is its own update with the private bytes
+`b`. -/
 private theorem keyPair_update_eq (kp : ECKeyPair) (b : Array U8 32#usize)
     (hb : kp.private_key.key = .DjbPrivateKey b) :
     { kp with private_key := { key := .DjbPrivateKey b } } = kp := by
@@ -414,7 +414,7 @@ returns her base key pair and the state `a.r₁`, encapsulation and decapsulatio
 the timestamp `tsS`), the Kyber prekey record `kpr` (on the timestamp `tsK`) and the optional
 one-time prekey record `opr`. On the fresh session record, the message built from Alice's run and
 the honest stores that hold these records, Bob's run returns keys `b`, the chain index of his keys
-is `0`, and the two joint key records are equal when `ss' = ss`. The proof is deferred. -/
+is `0`, and the two joint key records are equal when `ss' = ss`. -/
 theorem callerSteps_joint_ok (hC : CoreContracts) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand) (Dom : Rand → Prop)
@@ -527,7 +527,8 @@ theorem callerSteps_joint_ok (hC : CoreContracts) (hSV : SignVerify) (hG : Gener
     · rw [hop] at hDO
       cases opr with
       | none => exact absurd hDO (by simp)
-      | some r => simp [honestMessage, honestBundle, honestBobStores, Option.mapM, answerExcept, hop]
+      | some r =>
+        simp [honestMessage, honestBundle, honestBobStores, Option.mapM, answerExcept, hop]
   have hacc := (pqxdh.pqxdh_accept_self_session
     { our_identity_key_pair := identityKeyPairOf c.ikB, our_signed_pre_key_pair := c.spkB
       our_one_time_pre_key_pair := c.opkB, our_kyber_pre_key_pair := pqpkB
@@ -676,8 +677,9 @@ private theorem oneStep_inv {σ β : Type} (S : BobStores) (m : protocol.PreKeyS
         rfl
       | Err e =>
         simp only [answerExcept] at h6
-        have h8 : ExceptT.run (liftExcept (Except.error e : Except error.SignalProtocolError ECKeyPair) :
-            CallerM σ ECKeyPair) s = .ok (.error e, s) := rfl
+        have h8 : ExceptT.run
+            (liftExcept (Except.error e : Except error.SignalProtocolError ECKeyPair) :
+              CallerM σ ECKeyPair) s = .ok (.error e, s) := rfl
         rw [h8] at h6
         simp only [Result.ok.injEq, Prod.mk.injEq] at h6
         obtain ⟨rfl, rfl⟩ := h6
@@ -692,7 +694,7 @@ private theorem oneStep_inv {σ β : Type} (S : BobStores) (m : protocol.PreKeyS
 return records, Alice's message and his session record, whenever the code's step returns a value,
 the model's step on the representations returns the related value: the error or the view, mapped
 by `bobRep`, with the same session record. The model's stores are `storesRep S`, which decode the
-records. The proof is deferred. -/
+records. -/
 theorem bobStep_refines (P : Params Rand Msg C IdC IdK)
     (addrA addrB : libsignal_core.address.ProtocolAddress) (trusted : Answer Bool)
     (S : BobStores) (m : protocol.PreKeySignalMessage)
@@ -831,7 +833,8 @@ theorem bobStep_refines (P : Params Rand Msg C IdC IdK)
   · have h9'' := callerM_bind_answer_err _ _ _ _ h9'
     subst h9''
     rw [Protocols.Models.PQXDHGen.bobStep_kyberErr (codeOps P) addrA addrB (storesRep S)
-      (wireRep m) record r' hR hpk _ hms _ _ hpay e (by rw [storesRep_kyber_of S _ kpr hkp _ hdk]; rfl)]
+      (wireRep m) record r' hR hpk _ hms _ _ hpay e
+      (by rw [storesRep_kyber_of S _ kpr hkp _ hdk]; rfl)]
     rfl
   have h9 := callerM_bind_answer_ok kpk _ _ _ h9'
   clear h9'
@@ -1025,8 +1028,7 @@ private theorem honest_storesRep_records (P : Params Rand Msg C IdC IdK) (c : Ca
 model.** Suppose `P.pqKeygen` draws Kyber1024-shaped pairs and the private keys of Bob's signed
 prekey and of his one-time prekey are clamped. On the extracted entry points, the timestamps `tsS`
 and `tsK`, and the representation of the inputs `c`, the run `callerRun` refines the model's
-`honestRun`, with its returned pair of views mapped by `aliceRep` and `bobRep`. The proof is
-deferred. -/
+`honestRun`, with its returned pair of views mapped by `aliceRep` and `bobRep`. -/
 theorem callerRun_refines (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp) (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp) :
@@ -1118,8 +1120,7 @@ theorem callerRun_refines (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
 /-- **The honest run of the callers, with records in Bob's stores, does not fault.** The
 hypotheses are those of `Protocols.PQXDH.callerRun_noFault`, with the private keys of Bob's signed
 prekey and of his one-time prekey clamped. Then, for all timestamps `tsS` and `tsK`, the run
-`callerRun` on the extracted entry points neither panics nor fails to terminate. The proof is
-deferred. -/
+`callerRun` on the extracted entry points neither panics nor fails to terminate. -/
 theorem callerRun_noFault (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
@@ -1199,8 +1200,7 @@ theorem callerRun_noFault (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
 /-- **Both callers return keys, with records in Bob's stores.** The hypotheses are those of
 `Protocols.PQXDH.callerReturnsKeys_extracted`, with the private keys of Bob's signed prekey and of
 his one-time prekey clamped. Then, for all timestamps `tsS` and `tsK`, in the honest run
-`callerRun` on the extracted entry points both callers' runs return keys with probability `1`.
-The proof is deferred. -/
+`callerRun` on the extracted entry points both callers' runs return keys with probability `1`. -/
 theorem callerReturnsKeys_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
@@ -1241,8 +1241,7 @@ theorem callerReturnsKeys_extracted (P : Params Rand Msg C IdC IdK) (c : CallerI
 hypotheses are those of `Protocols.PQXDH.callerJointKeyAgreement_extracted`, with the private keys
 of Bob's signed prekey and of his one-time prekey clamped. Then, for all timestamps `tsS` and
 `tsK`, in the honest run `callerRun` on the extracted entry points both callers' runs return keys,
-the two joint key records agree and the chain index is `0`, with probability at least `1 - δ`. The
-proof is deferred. -/
+the two joint key records agree and the chain index is `0`, with probability at least `1 - δ`. -/
 theorem callerJointKeyAgreement_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
@@ -1285,7 +1284,7 @@ hypotheses are those of `Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted`, 
 keys of Bob's signed prekey and of his one-time prekey clamped. Then, for all timestamps `tsS` and
 `tsK` of Bob's signed and Kyber prekey records, both callers return keys with probability `1` in
 one honest run on the extracted entry points, and with probability at least `1 - δ` their joint key
-records agree and the chain index is `0`. The proof is deferred. -/
+records agree and the chain index is `0`. -/
 theorem pqxdh_keyAgreement_correct_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)

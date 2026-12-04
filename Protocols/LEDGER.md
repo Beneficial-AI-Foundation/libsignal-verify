@@ -13,8 +13,8 @@ the admission counts of the State table. The command is at the end.
 | VCVio | 88efe971 |
 | Aeneas | nightly-2026.11.03-ab34bd2 |
 | curve25519-dalek fork | 19c37220 |
-| `sorry` or `sorryAx` under `Protocols/` | 22 |
-| `sorry` or `sorryAx` under `ProtocolsTest/` | 15 |
+| `sorry` or `sorryAx` under `Protocols/` | 12 |
+| `sorry` or `sorryAx` under `ProtocolsTest/` | 12 |
 | `axiom`, `native_decide`, `set_option` under `Protocols/` and `ProtocolsTest/` | 0 |
 
 ## Axiom closures
@@ -39,7 +39,8 @@ and `lake build` fails when one changes. The checks are in:
   `refines_bind` and `refines_event`), and `InitialStateContract`;
 - `Protocols/Specs/PQXDH.lean`, section "Prekey records in Bob's stores": the two clamping
   invariants `generate_clamped` and `deserialize_clamped` and the eight statements of
-  `Protocols.PQXDH.StagedRecords` on the callers' steps with prekey records;
+  `Protocols.PQXDH.StagedRecords` on the callers' steps with prekey records, each against a named
+  set of `Protocols/Specs/AxiomSets.lean`;
 - `Protocols/Specs/PQXDH.lean`, section "The first message on the extracted callers' steps": the two
   statements on the first message, `Protocols.PQXDH.callerFirstMessageSent_extracted` and
   `Protocols.PQXDH.StagedRecords.pqxdh_correct_extracted`, whose closures have `sorryAx` because
@@ -69,6 +70,9 @@ and `lake build` fails when one changes. The checks are in:
   errors of the two steps, `rngTotal_witness`, and the fixtures of the step statements, of the
   code's instance and of the set-up; and the four definitions `unitCore`, `constantMac`,
   `fixturePQ` and `drawFaultParams`. The file has no summary, and its checks are at its end;
+- `ProtocolsTest/PQXDH/RecordFixtures.lean`: the three fixtures on Bob's step with prekey records,
+  `bobStep_signed31`, `bobStep_kyberBadTag` and `exists_valid_clamped`. The file has no summary, and
+  its checks are at its end;
 - `ProtocolsTest/Models/PQXDHGen/Fixtures.lean`: every theorem of the file that is not private, the
   fixtures of the model with fallible primitives and of the lift of
   `Protocols/Realization/FaultRefinement.lean`. The file has no summary, and its checks are at its
@@ -79,17 +83,16 @@ and `lake build` fails when one changes. The checks are in:
 The `sorryAx` in the closures of the two security theorems of the abstract model comes from the four
 admitted hops below, which are the only admitted declarations these theorems depend on. The four AEAD
 lemmas that their imports reach are proved; see "AEAD lemmas" below. The `sorryAx` in the closures of the
-Full realization statements comes from the stubs under "Security placeholders". The `sorryAx` in the
-closures of the two clamping invariants and of the eight statements of `Protocols.PQXDH.StagedRecords`
-comes from their own deferred proofs, listed under "Deferred proofs of the caller statements". The
-`sorryAx` in the closures of `honest_firstMessageSent`, `pqxdh_correct`, `AEAD.perfectlyCorrect_iff`,
+Full realization statements comes from the stubs under "Security placeholders". The two clamping
+invariants and the eight statements of `Protocols.PQXDH.StagedRecords` on the callers' steps with
+prekey records are proved, and their closures have no `sorryAx`; see "Prekey records in Bob's stores"
+below. The `sorryAx` in the closures of `honest_firstMessageSent`, `pqxdh_correct`, `AEAD.perfectlyCorrect_iff`,
 `callerFirstMessageSent_extracted` and `StagedRecords.pqxdh_correct_extracted` comes from their own
 deferred proofs, listed under "Deferred proofs of the first-message statements". No fixture that an
-axiom check covers has `sorryAx` in its closure. The three fixtures of
-`ProtocolsTest/PQXDH/RecordFixtures.lean`, the eight fixtures of
+axiom check covers has `sorryAx` in its closure. The eight fixtures of
 `ProtocolsTest/Models/PQXDHGen/FirstMessageFixtures.lean` and the four fixtures of
 `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` have deferred proofs, so each has `sorryAx` in its
-closure, and none of these files has axiom checks.
+closure, and neither file has axiom checks.
 
 ## AEAD lemmas
 
@@ -152,30 +155,24 @@ Until the restatement, these statements differ from production in three ways.
   relates the two.
 - `PartialContracts` has no fault-or-value form of `generate`.
 
-## Deferred proofs of the caller statements
+## Prekey records in Bob's stores
 
-Each declaration below has one deferred proof. The first ten are recalled with their axiom closures in
-`Protocols/Specs/PQXDH.lean`. The statements on the callers' steps with prekey records are in the namespace
+The statements on the callers' steps with prekey records are in the namespace
 `Protocols.PQXDH.StagedRecords`, beside the proved statements of the callers' steps whose stores return key
 pairs. In them Bob's stores return his signed, Kyber and one-time prekey records, Bob's step decodes each
 record with the extracted `key_pair`, and the honest run builds the records with the extracted constructors,
 on the timestamps `tsS` and `tsK` of the two signed records.
 
-| Declaration | File | Statement |
-| --- | --- | --- |
-| `Protocols.PQXDH.generate_clamped` | `Protocols/PQXDH/KeyGen.lean` | a key pair that Core's `KeyPair::generate` returns has a clamped private key (`ECKeyPairClamped`), under `ClampIntegerContract` and `X25519SecretContract` |
-| `Protocols.PQXDH.deserialize_clamped` | `Protocols/PQXDH/KeyGen.lean` | a private key that Core's `PrivateKey::deserialize` returns is clamped, under `ClampIntegerContract` |
-| `Protocols.PQXDH.StagedRecords.bobStep_ok` | `Protocols/PQXDH/CallerRecords.lean` | Bob's step returns the view on honest answers whose records decode to the given key pairs |
-| `Protocols.PQXDH.StagedRecords.callerSteps_joint_ok` | `Protocols/PQXDH/CallerRecords.lean` | in one honest run with clamped prekeys, the three record constructors return, both callers return keys, Bob's chain index is `0`, and the two joint key records are equal when decapsulation returns the encapsulated secret |
-| `Protocols.PQXDH.StagedRecords.bobStep_refines` | `Protocols/PQXDH/CallerRecords.lean` | Bob's step refines the model's step on the stores of decoded records, on every input |
-| `Protocols.PQXDH.StagedRecords.callerRun_refines` | `Protocols/PQXDH/CallerRecords.lean` | the honest run refines the model's honest run, for Kyber1024-shaped pairs from `P.pqKeygen` and clamped prekeys |
-| `Protocols.PQXDH.StagedRecords.callerRun_noFault` | `Protocols/PQXDH/CallerRecords.lean` | the honest run neither panics nor fails to terminate |
-| `Protocols.PQXDH.StagedRecords.callerReturnsKeys_extracted` | `Protocols/PQXDH/CallerRecords.lean` | both callers return keys with probability `1` |
-| `Protocols.PQXDH.StagedRecords.callerJointKeyAgreement_extracted` | `Protocols/PQXDH/CallerRecords.lean` | the joint key records agree and the chain index is `0` with probability at least `1 - δ` |
-| `Protocols.PQXDH.StagedRecords.pqxdh_keyAgreement_correct_extracted` | `Protocols/PQXDH/CallerRecords.lean` | the conjunction of the two statements above |
-| `Protocols.PQXDH.StagedRecords.bobStep_signed31` | `ProtocolsTest/PQXDH/RecordFixtures.lean` | a signed prekey record with a 31-byte private key makes Bob's step return `BadKeyLength` |
-| `Protocols.PQXDH.StagedRecords.bobStep_kyberBadTag` | `ProtocolsTest/PQXDH/RecordFixtures.lean` | a Kyber prekey record with the type byte `0` makes Bob's step return `BadKEMKeyType 0` |
-| `Protocols.PQXDH.StagedRecords.exists_valid_clamped` | `ProtocolsTest/PQXDH/RecordFixtures.lean` | some curve25519 key pair is valid and clamped, under the two curve contracts |
+All of them are proved: the two clamping invariants `generate_clamped` and `deserialize_clamped`
+(`Protocols/PQXDH/KeyGen.lean`), the eight statements of `Protocols/PQXDH/CallerRecords.lean`, and the
+three fixtures of `ProtocolsTest/PQXDH/RecordFixtures.lean`. The first ten are recalled with their axiom
+closures in `Protocols/Specs/PQXDH.lean`. Each closure is frozen against a named set of
+`Protocols/Specs/AxiomSets.lean`: `generateClampedAxioms` for `generate_clamped` and
+`exists_valid_clamped`, `deserializeClampedAxioms` for `deserialize_clamped`, `recordBobStepAxioms` for
+`bobStep_ok` and the two fixtures on Bob's step, and `recordCallerStepsAxioms` for the other seven
+statements of `CallerRecords.lean`. No closure has `sorryAx`. Compared with the statements on key pairs,
+the closures of the statements on records add `curve25519_dalek.scalar.clamp_integer`, which the
+decoders of the EC records call, and the two dictionary leaves below.
 
 The other statements on the honest correctness of the model with
 fallible primitives are proved in `Protocols/Models/PQXDHGen/Honest.lean`; those on the lift of a
@@ -253,7 +250,7 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 | `SignTotal`, `SignVerify`, `VerifyTotal` | contract | XEdDSA signing and verification on the single identity key | curve25519-dalek-fork |
 | `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | contract | the Kyber1024 backend: length branches, backend panic freedom and termination (libcrux's unbounded sampling loop) | a model of libcrux |
 | `RngTotal` | contract | totality of the caller's generator on a domain containing the drawn states | the caller's choice of generator |
-| `ToOwnedTotal` | contract | `str::to_owned` terminates; `pqxdh_accept` calls it only to build the error message for a non-canonical ephemeral key | none: the Aeneas standard library models no way to build a `String` from a `str`, so no translation patch can route the call through a modelled one |
+| `ToOwnedTotal` | contract | `str::to_owned` terminates; `pqxdh_accept` calls it to build the error message for a non-canonical ephemeral key, and `session_core::required_kyber_ciphertext` calls it eagerly on every run, including a run on a message that carries a Kyber payload | none: the Aeneas standard library models no way to build a `String` from a `str`, so no translation patch can route the call through a modelled one |
 | `HkdfSha256RfcContract` | contract | `crypto.hkdf_sha256` computes RFC 5869 from the MAC interface `H`, for every optional salt and every output of at most 255 · 32 bytes, on input lengths that keep every SHA-256 input of the call below 2^61 bytes (`HkdfSha256Domain`) | a verified HMAC-SHA256 and HKDF, or an extraction of `hkdf`, `hmac` and `sha2`, with a proof that it meets the contract |
 | `HkdfSha256Contract` | contract | the case of `HkdfSha256RfcContract` with no salt and 96 bytes of output, on the same input lengths. Proved from `HkdfSha256RfcContract` (`hkdfSha256Contract_of_rfc`); the statements that take it still take it as a hypothesis | `HkdfSha256RfcContract` |
 | `GenerateTotal` | contract | Core's `KeyPair::generate`, the call that draws Alice's ephemeral key in `initiate`: on a state in the domain of a total generator it returns a valid pair and a state in the domain. Only the total form exists; `PartialContracts` has no fault-or-value form. `generate` is extracted with its body; the outside items that it calls have no body. Proved from `ClampIntegerContract` and `X25519SecretContract` (`generateTotal_of_contracts`), using its premise `RngTotal` of the `CryptoRng` view; the statements that take it still take it as a hypothesis | `ClampIntegerContract` and `X25519SecretContract` |
@@ -296,13 +293,27 @@ generated at build time by `prost-build` from `rust/protocol/src/proto/storage.p
 hypothesis speaks of them, so the statements assume nothing about what they return. They appear
 because extracted definitions that the statements mention pass the `prost::Message` instance that
 holds them as fields. The two `KeyKind::key_length` methods of `kem::Public` and `kem::Secret` have
-extracted definitions and are not in the closures. Only `kem.Key.deserialize` calls `key_length`,
-and Kyber keys enter these statements as values, not parsed from bytes. The four
-`SessionStructure` methods enter through Bob's session search. The
+extracted definitions and are not in the closures. Only `kem.Key.deserialize` calls `key_length`. The
+core entry points `pqxdh_initiate` and `pqxdh_accept` take Kyber keys as values. The record caller
+decodes both tagged keys of Bob's Kyber prekey record with `key_pair`, which calls
+`kem.Key.deserialize` and the extracted `key_length`, so the statements on Bob's step with prekey
+records cover that decoding. The four `SessionStructure` methods enter through Bob's session search. The
 honest run passes `SessionRecord::new_fresh`, and `reuse_matching_session_new_fresh` proves that
 the search returns `Ok false` on that fresh record without reaching the decoding or archiving
 branches. Details are in `Protocols/CONTRACTS.md` and `extraction-notes.md` ("Own code without a
 body").
+
+The closures of the statements on Bob's step with prekey records hold two leaves that no step calls.
+The extracted dictionaries `signedRecordInst` and `kyberRecordInst` of the trait
+`GenericSignedPreKey` carry every default method of the trait. The method
+`GenericSignedPreKey.public_key.default` reaches `Shared0T.Insts.CoreConvertAsRef.as_ref`, through
+the `AsRef<[u8]>` bound of the key decoder, and `GenericSignedPreKey.deserialize.default` reaches
+`state.signed_prekey.GenericSignedPreKey.deserialize.external`, which decodes a stored record from
+its protobuf bytes. Neither `bobStep` nor `callerRunWith` calls either method: Bob's step reads the
+records from his stores and decodes them with `key_pair`. The checks on the two dictionaries in
+`rust/Libsignal/Specs/Protocol/State.lean` freeze the same two leaves. The leaf
+`prost.message.Message.encode_to_vec.external` of the protobuf encoding is already in the closure of
+Bob's step. The statements assume nothing about these leaves.
 
 ## Hand models of Rust's core library
 
