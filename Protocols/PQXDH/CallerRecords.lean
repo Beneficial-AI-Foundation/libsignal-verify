@@ -554,6 +554,140 @@ theorem callerSteps_joint_ok (hC : CoreContracts) (hSV : SignVerify) (hG : Gener
   intro h
   exact congrArg _ (hkeq h)
 
+/-- A bind of `CallerM` that returns a value: what its first step returned. -/
+private theorem recordBind_inv {σ α β : Type} (x : CallerM σ α) (f : α → CallerM σ β) (s : σ)
+    (v : Except error.SignalProtocolError β × σ) (h : (ExceptT.run (x >>= f)) s = .ok v) :
+    ∃ r s₁, (ExceptT.run x) s = .ok (r, s₁) ∧
+      match r with
+      | .ok a => (ExceptT.run (f a)) s₁ = .ok v
+      | .error e => v = (.error e, s₁) := by
+  rw [ExceptT.run_bind] at h
+  change StateT.run (ExceptT.run x >>= _) s = _ at h
+  rw [StateT.run_bind] at h
+  simp only [bind_tc_eq, bind_eq_ok_iff] at h
+  obtain ⟨⟨r, s₁⟩, h1, h2⟩ := h
+  refine ⟨r, s₁, h1, ?_⟩
+  cases r with
+  | error e =>
+    simp [pure_tc_eq] at h2
+    exact h2.symm
+  | ok a => exact h2
+
+/-- The model's signed prekey for a stored record that `key_pair` decodes to the answer `a`. -/
+private theorem storesRep_signed_of (S : BobStores) (i : state.signed_prekey.SignedPreKeyId)
+    (spr : state.signed_prekey.SignedPreKeyRecord) (hi : S.signedPreKey i = .Ok spr)
+    (a : Answer ECKeyPair)
+    (h : state.signed_prekey.GenericSignedPreKey.key_pair.default signedRecordInst spr = .ok a) :
+    (storesRep S).signed i = (answerExcept a).map ecRep := by
+  simp only [storesRep, hi, answerExcept]
+  change Except.map _ (returnedOr (answerExcept <$> _) _) = _
+  erw [returnedOr_map_eq_of_ok answerExcept h]
+  rfl
+
+/-- The model's Kyber prekey for a stored record that `key_pair` decodes to the answer `a`. -/
+private theorem storesRep_kyber_of (S : BobStores) (i : state.kyber_prekey.KyberPreKeyId)
+    (kpr : state.kyber_prekey.KyberPreKeyRecord) (hi : S.kyberPreKey i = .Ok kpr)
+    (a : Answer PQKeyPair)
+    (h : state.signed_prekey.GenericSignedPreKey.key_pair.default kyberRecordInst kpr = .ok a) :
+    (storesRep S).kyber i = (answerExcept a).map pqRep := by
+  simp only [storesRep, hi, answerExcept]
+  change Except.map _ (returnedOr (answerExcept <$> _) _) = _
+  erw [returnedOr_map_eq_of_ok answerExcept h]
+  rfl
+
+/-- The model's one-time prekey for a stored record that `key_pair` decodes to the answer `a`. -/
+private theorem storesRep_one_of (S : BobStores) (i : state.prekey.PreKeyId)
+    (opr : state.prekey.PreKeyRecord) (hi : S.preKey i = .Ok opr) (a : Answer ECKeyPair)
+    (h : state.prekey.PreKeyRecord.key_pair opr = .ok a) :
+    (storesRep S).one i = (answerExcept a).map ecRep := by
+  simp only [storesRep, hi, answerExcept]
+  change Except.map _ (returnedOr (answerExcept <$> _) _) = _
+  erw [returnedOr_map_eq_of_ok answerExcept h]
+  rfl
+
+/-- The one-time prekey step of `bobStep`, on a run that returned: the model's lookup of the
+one-time prekey returns the corresponding error, or the corresponding decoded pair and the run
+continues on it. -/
+private theorem oneStep_inv {σ β : Type} (S : BobStores) (m : protocol.PreKeySignalMessage)
+    (f : Option ECKeyPair → CallerM σ β) (s : σ) (v : Except error.SignalProtocolError β × σ)
+    (h : ExceptT.run ((show CallerM σ (Option ECKeyPair) from
+        m.pre_key_id.mapM fun i => do
+          let opr ← liftExcept (answerExcept (S.preKey i))
+          let v ← liftM (state.prekey.PreKeyRecord.key_pair opr)
+          liftExcept (answerExcept v)) >>= f) s = .ok v) :
+    (∃ e, (wireRep m).oneId.mapM (storesRep S).one = .error e ∧ v = (.error e, s)) ∨
+    (∃ opk, (wireRep m).oneId.mapM (storesRep S).one = .ok (opk.map ecRep) ∧
+      ExceptT.run (f opk) s = .ok v) := by
+  cases hm : m.pre_key_id with
+  | none =>
+    right
+    refine ⟨none, ?_, ?_⟩
+    · change m.pre_key_id.mapM (storesRep S).one = _
+      rw [hm]
+      rfl
+    · rw [hm] at h
+      change ExceptT.run ((pure none : CallerM σ (Option ECKeyPair)) >>= f) s = .ok v at h
+      rwa [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_pure _ _)] at h
+  | some i =>
+    rw [hm] at h
+    change ExceptT.run (((do
+        let opr ← liftExcept (answerExcept (S.preKey i))
+        let v ← liftM (state.prekey.PreKeyRecord.key_pair opr)
+        liftExcept (answerExcept v)) >>= fun a => pure (some a) : CallerM σ (Option ECKeyPair))
+      >>= f) s = .ok v at h
+    obtain ⟨r, s₁, h1, h2⟩ := recordBind_inv _ _ _ _ h
+    obtain ⟨r', s₂, h3, h4⟩ := recordBind_inv _ _ _ _ h1
+    have hmo : (wireRep m).oneId.mapM (storesRep S).one =
+        (some <$> (storesRep S).one i : Except error.SignalProtocolError _) := by
+      change m.pre_key_id.mapM (storesRep S).one = _
+      rw [hm]
+      rfl
+    cases hi : S.preKey i with
+    | Err e =>
+      rw [hi] at h3
+      have h5 := callerM_bind_answer_err _ _ _ _ h3
+      simp only [Prod.mk.injEq] at h5
+      obtain ⟨rfl, rfl⟩ := h5
+      simp only at h4
+      simp only [Prod.mk.injEq] at h4
+      obtain ⟨rfl, rfl⟩ := h4
+      left
+      refine ⟨e, ?_, h2⟩
+      rw [hmo]
+      simp only [storesRep, hi, answerExcept]
+      rfl
+    | Ok rec =>
+      rw [hi] at h3
+      have h5 := callerM_bind_answer_ok _ _ _ _ h3
+      obtain ⟨a, hkey, h6⟩ := callerM_bind_liftM_inv _ _ _ _ h5
+      cases a with
+      | Ok pair =>
+        simp only [answerExcept] at h6
+        rw [CallerM.run_liftExcept_ok] at h6
+        simp only [Result.ok.injEq, Prod.mk.injEq] at h6
+        obtain ⟨rfl, rfl⟩ := h6
+        simp only at h4
+        have h7 := callerM_run_pure_inv _ _ _ h4
+        simp only [Prod.mk.injEq] at h7
+        obtain ⟨rfl, rfl⟩ := h7
+        right
+        refine ⟨some pair, ?_, h2⟩
+        rw [hmo, storesRep_one_of S i rec hi (.Ok pair) hkey]
+        rfl
+      | Err e =>
+        simp only [answerExcept] at h6
+        have h8 : ExceptT.run (liftExcept (Except.error e : Except error.SignalProtocolError ECKeyPair) :
+            CallerM σ ECKeyPair) s = .ok (.error e, s) := rfl
+        rw [h8] at h6
+        simp only [Result.ok.injEq, Prod.mk.injEq] at h6
+        obtain ⟨rfl, rfl⟩ := h6
+        simp only [Prod.mk.injEq] at h4
+        obtain ⟨rfl, rfl⟩ := h4
+        left
+        refine ⟨e, ?_, h2⟩
+        rw [hmo, storesRep_one_of S i rec hi (.Err e) hkey]
+        rfl
+
 /-- **Bob's step refines the model's step, on every input.** On the answers of his stores, which
 return records, Alice's message and his session record, whenever the code's step returns a value,
 the model's step on the representations returns the related value: the error or the view, mapped
@@ -568,7 +702,223 @@ theorem bobStep_refines (P : Params Rand Msg C IdC IdK)
       (fun v w => (v.1.map (Option.map bobRep), v.2) = w)
       (Protocols.Models.PQXDHGen.bobStep (codeOps P) addrA addrB (answerExcept trusted)
         (storesRep S) (wireRep m) record) := by
-  sorry
+  intro v hv
+  have hE := Protocols.Models.PQXDHGen.bobStep_eq (codeOps P) addrA addrB (answerExcept trusted)
+    (storesRep S) (wireRep m) record
+  unfold bobStep at hv
+  rcases trusted with tr | e
+  swap
+  · have h0 := callerM_bind_answer_err e _ _ _ hv
+    subst h0
+    rw [hE]
+    rfl
+  have h0 := callerM_bind_answer_ok tr _ _ _ hv
+  clear hv
+  cases tr
+  · obtain ⟨rt, hrt, h1⟩ := callerM_bind_liftM_inv _ _ _ _ h0
+    clear h0
+    simp only [session_core.require_trusted_identity, Bool.false_eq_true, ↓reduceIte,
+      bind_eq_ok_iff, Result.ok.injEq] at hrt
+    obtain ⟨pa, hpa, rfl⟩ := hrt
+    have h2 := callerM_bind_answer_err _ _ _ _ h1
+    subst h2
+    rw [hE]
+    simp only [answerExcept, codeOps_untrusted P addrA pa hpa]
+    rfl
+  clear hE
+  change _ = Protocols.Models.PQXDHGen.bobStep (codeOps P) addrA addrB (.ok true) (storesRep S)
+    (wireRep m) record
+  have h1 : session_core.require_trusted_identity true addrA = .ok (.Ok ()) := by
+    simp [session_core.require_trusted_identity]
+  rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ h1 _)] at h0
+  have h2 := callerM_bind_answer_ok () _ _ _ h0
+  clear h0
+  obtain ⟨res, r', hreuse, h3⟩ := callerM_bind_update_inv _ _ _ _ h2
+  clear h2
+  have hE := Protocols.Models.PQXDHGen.bobStep_eq (codeOps P) addrA addrB (.ok true)
+    (storesRep S) (wireRep m) record
+  rw [codeOps_reuse P m record r' res hreuse] at hE
+  rcases res with reused | e
+  swap
+  · subst h3
+    exact hE.symm
+  dsimp only at h3
+  cases reused
+  swap
+  · simp only [↓reduceIte] at h3
+    rw [callerM_run_pure_inv _ _ _ h3]
+    exact hE.symm
+  simp only [Bool.false_eq_true, ↓reduceIte] at h3
+  obtain ⟨rr, hrr, h4⟩ := callerM_bind_liftM_inv _ _ _ _ h3
+  clear h3
+  rcases reject_inv m rr hrr with ⟨hver, s, hs, rfl⟩ | ⟨hver, rfl⟩
+  · have h5 := callerM_bind_answer_err _ _ _ _ h4
+    subst h5
+    have hpk : (codeOps P).preKyber (wireRep m).version = true := by
+      simp [codeOps, wireRep, hver]
+    have hold : (codeOps P).oldVersion = .InvalidMessage protocol.CiphertextMessageType.PreKey s :=
+      invalidPreKeyMessage_eq _ _ hs
+    rw [hE]
+    simp only [answerExcept, hpk, ↓reduceIte, hold]
+    rfl
+  clear hE
+  have h5 := callerM_bind_answer_ok () _ _ _ h4
+  clear h4
+  have hpk : (codeOps P).preKyber (wireRep m).version = false := by
+    simp [codeOps, wireRep, hver]
+  have hR : (codeOps P).reuse (wireRep m) record = (.ok false, r') :=
+    codeOps_reuse P m record r' (.Ok false) hreuse
+  -- signed prekey record, then its decoder
+  rcases hsp : S.signedPreKey m.signed_pre_key_id with spr | e
+  swap
+  · rw [hsp] at h5
+    have h6 := callerM_bind_answer_err _ _ _ _ h5
+    subst h6
+    rw [Protocols.Models.PQXDHGen.bobStep_signedErr (codeOps P) addrA addrB (storesRep S)
+      (wireRep m) record r' hR hpk e (by simp only [storesRep, wireRep, hsp]; rfl)]
+    rfl
+  rw [hsp] at h5
+  have h6 := callerM_bind_answer_ok spr _ _ _ h5
+  clear h5
+  obtain ⟨ds, hds, h6'⟩ := callerM_bind_liftM_inv _ _ _ _ h6
+  clear h6
+  rcases ds with spk | e
+  swap
+  · have h6'' := callerM_bind_answer_err _ _ _ _ h6'
+    subst h6''
+    rw [Protocols.Models.PQXDHGen.bobStep_signedErr (codeOps P) addrA addrB (storesRep S)
+      (wireRep m) record r' hR hpk e
+      (by rw [show (wireRep m).signedId = m.signed_pre_key_id from rfl,
+        storesRep_signed_of S _ spr hsp _ hds]; rfl)]
+    rfl
+  have h6 := callerM_bind_answer_ok spk _ _ _ h6'
+  clear h6'
+  have hms : (storesRep S).signed (wireRep m).signedId = .ok (ecRep spk) := by
+    rw [show (wireRep m).signedId = m.signed_pre_key_id from rfl,
+      storesRep_signed_of S _ spr hsp _ hds]
+    rfl
+  -- Kyber prekey ID
+  obtain ⟨rk, hrk, h7⟩ := callerM_bind_liftM_inv _ _ _ _ h6
+  clear h6
+  rcases kyberId_inv m rk hrk with ⟨hp, s, hs, rfl⟩ | ⟨pl, hp, rfl⟩
+  · have h8 := callerM_bind_answer_err _ _ _ _ h7
+    subst h8
+    rw [Protocols.Models.PQXDHGen.bobStep_kidErr (codeOps P) addrA addrB (storesRep S)
+      (wireRep m) record r' hR hpk _ hms (by simp only [wireRep, hp]; rfl)]
+    change _ = (Except.error (invalidPreKeyMessage _), r')
+    rw [invalidPreKeyMessage_eq _ _ hs]
+    rfl
+  have h8 := callerM_bind_answer_ok _ _ _ _ h7
+  clear h7
+  have hpay : (wireRep m).payload = some (pl.pre_key_id, pl.ciphertext) := by
+    simp only [wireRep, hp]; rfl
+  -- Kyber prekey record, then its decoder
+  rcases hkp : S.kyberPreKey pl.pre_key_id with kpr | e
+  swap
+  · rw [hkp] at h8
+    have h9 := callerM_bind_answer_err _ _ _ _ h8
+    subst h9
+    rw [Protocols.Models.PQXDHGen.bobStep_kyberErr (codeOps P) addrA addrB (storesRep S)
+      (wireRep m) record r' hR hpk _ hms _ _ hpay e (by simp only [storesRep, hkp]; rfl)]
+    rfl
+  rw [hkp] at h8
+  have h9 := callerM_bind_answer_ok kpr _ _ _ h8
+  clear h8
+  obtain ⟨dk, hdk, h9'⟩ := callerM_bind_liftM_inv _ _ _ _ h9
+  clear h9
+  rcases dk with kpk | e
+  swap
+  · have h9'' := callerM_bind_answer_err _ _ _ _ h9'
+    subst h9''
+    rw [Protocols.Models.PQXDHGen.bobStep_kyberErr (codeOps P) addrA addrB (storesRep S)
+      (wireRep m) record r' hR hpk _ hms _ _ hpay e (by rw [storesRep_kyber_of S _ kpr hkp _ hdk]; rfl)]
+    rfl
+  have h9 := callerM_bind_answer_ok kpk _ _ _ h9'
+  clear h9'
+  have hmk : (storesRep S).kyber pl.pre_key_id = .ok (pqRep kpk) := by
+    rw [storesRep_kyber_of S _ kpr hkp _ hdk]
+    rfl
+  -- ciphertext
+  obtain ⟨rc, hrc, h10⟩ := callerM_bind_liftM_inv _ _ _ _ h9
+  clear h9
+  rw [ct_inv m pl hp rc hrc] at h10
+  have h11 := callerM_bind_answer_ok _ _ _ _ h10
+  clear h10
+  -- one-time prekey record, then its decoder
+  rcases oneStep_inv S m _ r' v h11 with ⟨e, hmo, h12⟩ | ⟨opk, hmo, h12⟩
+  · subst h12
+    rw [Protocols.Models.PQXDHGen.bobStep_oneErr (codeOps P) addrA addrB (storesRep S)
+      (wireRep m) record r' hR hpk _ hms _ _ hpay _ hmk e hmo]
+    rfl
+  clear h11
+  -- identity
+  rcases hik : S.identityKeyPair with ikp | e
+  swap
+  · rw [hik] at h12
+    have h13 := callerM_bind_answer_err _ _ _ _ h12
+    subst h13
+    rw [Protocols.Models.PQXDHGen.bobStep_identityErr (codeOps P) addrA addrB (storesRep S)
+      (wireRep m) record r' hR hpk _ hms _ _ hpay _ hmk _ hmo e
+      (by simp only [storesRep, hik]; rfl)]
+    rfl
+  rw [hik] at h12
+  have h13 := callerM_bind_answer_ok ikp _ _ _ h12
+  clear h12
+  have hmi : (storesRep S).identity = .ok (idRep ikp) := by simp only [storesRep, hik]; rfl
+  have hident : protocol.PreKeySignalMessage.impl.identity_key m = .ok m.identity_key := rfl
+  have hbase : protocol.PreKeySignalMessage.impl.base_key m = .ok m.base_key := rfl
+  have hclone := BoxSlice.Insts.CoreCloneClone.clone_u8 pl.ciphertext
+  have hikp : identity_key.IdentityKeyPair.impl.identity_key ikp = .ok ikp.identity_key := rfl
+  rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hident _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hbase _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hclone _),
+    CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hikp _)] at h13
+  obtain ⟨b, hb, h14⟩ := callerM_bind_liftM_inv _ _ _ _ h13
+  clear h13
+  have hpar : pqxdh.RecipientParameters.new ikp spk opk kpk m.identity_key m.base_key
+      pl.ciphertext b =
+      .ok { our_identity_key_pair := ikp, our_signed_pre_key_pair := spk
+            our_one_time_pre_key_pair := opk, our_kyber_pre_key_pair := kpk
+            their_identity_key := m.identity_key, their_ephemeral_key := m.base_key
+            their_kyber_ciphertext := pl.ciphertext, self_session := b } := rfl
+  rw [CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ hpar _)] at h14
+  obtain ⟨res, hacc, h15⟩ := callerM_bind_liftM_inv _ _ _ _ h14
+  clear h14
+  have ha : (codeOps P).account (idRep ikp).1 addrB (wireRep m).identity addrA = .ok b :=
+    returnedOr_map_eq_of_ok Except.ok hb
+  rw [Protocols.Models.PQXDHGen.bobStep_core (codeOps P) addrA addrB (storesRep S)
+    (wireRep m) record r' hR hpk _ hms _ _ hpay _ hmk _ hmo _ hmi b ha]
+  set bp : Protocols.Models.PQXDHGen.BParams codeTypes :=
+    ⟨idRep ikp, ecRep spk, opk.map ecRep, pqRep kpk, m.identity_key.public_key, m.base_key,
+      pl.ciphertext, b⟩ with hbp
+  have hcore0 := bobCore_of_accept P
+    { our_identity_key_pair := ikp, our_signed_pre_key_pair := spk
+      our_one_time_pre_key_pair := opk, our_kyber_pre_key_pair := kpk
+      their_identity_key := m.identity_key, their_ephemeral_key := m.base_key
+      their_kyber_ciphertext := pl.ciphertext, self_session := b } res hacc
+  have hcore : (answerExcept res).map keyRep =
+      (Protocols.Models.PQXDHGen.bobCore (codeOps P) bp).map Prod.fst := hcore0
+  change _ = ((Protocols.Models.PQXDHGen.bobCore (codeOps P) bp).map
+    (fun x => some (⟨bp, x.1⟩ : Protocols.Models.PQXDHGen.BView codeTypes)), r')
+  rcases hbc : Protocols.Models.PQXDHGen.bobCore (codeOps P) bp with e' | ⟨keys, km⟩
+  · rw [hbc] at hcore
+    rcases res with hk | e
+    · simp [answerExcept, Except.map] at hcore
+    · have h16 := callerM_bind_answer_err _ _ _ _ h15
+      subst h16
+      simp only [answerExcept, Except.map] at hcore
+      injection hcore with hcore
+      subst hcore
+      rfl
+  · rw [hbc] at hcore
+    rcases res with hk | e
+    · have h16 := callerM_bind_answer_ok hk _ _ _ h15
+      rw [callerM_run_pure_inv _ _ _ h16]
+      simp only [answerExcept, Except.map] at hcore
+      injection hcore with hcore
+      subst hcore
+      rfl
+    · simp [answerExcept, Except.map] at hcore
 
 /-- **The honest run of the callers, with records in Bob's stores, refines the honest run of the
 model.** Suppose `P.pqKeygen` draws Kyber1024-shaped pairs and the private keys of Bob's signed
