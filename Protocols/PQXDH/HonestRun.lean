@@ -204,4 +204,58 @@ theorem honest_run_ok (hC : CoreContracts) (H : crypto.HmacSha256)
     rw [hderA] at hderB
     simpa only [Result.ok.injEq] using hderB
 
+/-- Alice's half of one honest run of the extracted entry points. Suppose that the curve25519 key
+pairs are valid, that Bob's Kyber key pair has the Kyber1024 shape, and that the generator state `r`
+is in `Dom`. Under the contracts `AgreementDerived` and `KyberEncapsBackend` and the HKDF contract,
+the encapsulation to Bob's Kyber key returns a secret `ss`, a ciphertext `ct` and a state `r'`, and
+`pqxdh_initiate` returns its keys `hkA` with `ct` and `r'`. The statement takes neither the
+decapsulation contract nor a result of `pqxdh_accept`. -/
+theorem honest_initiate_ok (hAgree : AgreementDerived) (hEnc : KyberEncapsBackend)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H) {Rand : Type}
+    (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand) (Dom : Rand → Prop)
+    (hRng : RngTotal crng.RngCoreInst Dom) (ikA ikB spkB ekA : ECKeyPair)
+    (opkB : Option ECKeyPair) (pqpkB : PQKeyPair) (r : Rand)
+    (hikA : ECKeyPairValid ikA) (hikB : ECKeyPairValid ikB) (hspkB : ECKeyPairValid spkB)
+    (hekA : ECKeyPairValid ekA) (hopkB : ∀ kp ∈ opkB, ECKeyPairValid kp)
+    (hpq : PQKeyPairShape pqpkB) (hr : Dom r) :
+    ∃ (ss ct : Slice U8) (r' : Rand) (hkA : HandshakeKeys),
+      kem.KeyPublic.encapsulate crng pqpkB.public_key r = .ok (.Ok (ss, ct), r') ∧
+      pqxdh.pqxdh_initiate rng crng
+          { our_identity_key_pair := identityKeyPairOf ikA
+            our_ephemeral_key_pair := ekA
+            their_identity_key := identityKeyOf ikB
+            their_signed_pre_key := spkB.public_key
+            their_one_time_pre_key := opkB.map (·.public_key)
+            their_ratchet_key := spkB.public_key
+            their_kyber_pre_key := pqpkB.public_key
+            self_session := false } r =
+        .ok (.Ok { keys := hkA, kyber_ciphertext := ct }, r') := by
+  obtain ⟨-, -, hpkL, -⟩ := hpq
+  obtain ⟨d1, hd1l, hI1, -⟩ := agreement_of_valid hAgree hikA hspkB
+  obtain ⟨d2, hd2l, hI2, -⟩ := agreement_of_valid hAgree hekA hikB
+  obtain ⟨d3, hd3l, hI3, -⟩ := agreement_of_valid hAgree hekA hspkB
+  obtain ⟨d4, hd4l, hI4⟩ : ∃ d4 : Option (Slice U8), (∀ d ∈ d4, d.length = 32) ∧
+      (match opkB with
+        | none => d4 = none
+        | some opk => ∃ d, curve.PrivateKey.calculate_agreement ekA.private_key opk.public_key =
+            .ok (.Ok d) ∧ d4 = some d) := by
+    rcases opkB with _ | opk
+    · exact ⟨none, by simp, rfl⟩
+    · obtain ⟨s, hs, h1, -⟩ := agreement_of_valid hAgree hekA (hopkB opk rfl)
+      refine ⟨some s, ?_, ⟨s, h1, rfl⟩⟩
+      intro d hd
+      simp only [Option.mem_def, Option.some.injEq] at hd
+      subst hd
+      exact hs
+  obtain ⟨ss, ct0, ct, r', henc, hss, hct0, hct⟩ :=
+    encapsulate_ok hEnc crng Dom hRng pqpkB.public_key r hpkL hr
+  obtain ⟨kmA, hkA, hkmA, hderA, -⟩ :=
+    kdfInput_derive_ok H hH d1 d2 d3 ss d4 hd1l hd2l hd3l hd4l hss
+  refine ⟨ss, ct, r', hkA, henc, ?_⟩
+  refine initiate_ok_eq crng rng _ r r' d1 d2 d3 ss ct kmA d4 hkA ?_ henc hkmA hderA
+  refine ⟨hI1, hI2, hI3, ?_⟩
+  rcases opkB with _ | opk
+  · exact hI4
+  · exact hI4
+
 end Protocols.PQXDH

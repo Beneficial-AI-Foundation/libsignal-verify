@@ -30,8 +30,7 @@ which `GenerateTotal` assumes, and not the totality of its `rand::Rng` view.
 
 `generate_clamped` and `deserialize_clamped` state that the private key of a key pair that
 `generate` returns, and a private key that `PrivateKey::deserialize` returns, is clamped
-(`ECKeyPairClamped`, from `rust/Libsignal/Proofs/Protocol/State/PreKeyRecords.lean`). Their
-proofs are deferred; `Protocols/LEDGER.md` lists them.
+(`ECKeyPairClamped`, from `rust/Libsignal/Proofs/Protocol/State/PreKeyRecords.lean`).
 -/
 
 open Protocols.Realization
@@ -103,22 +102,60 @@ open libsignal_protocol.state
 /-- A key pair that Core's `KeyPair::generate` returns has a clamped private key
 (`ECKeyPairClamped`): its private key is curve25519 bytes on which `clamp_integer` returns the same
 bytes. The premises are the contracts `ClampIntegerContract` and `X25519SecretContract` on
-curve25519-dalek's `clamp_integer` and on x25519-dalek's `StaticSecret`. The proof is deferred. -/
+curve25519-dalek's `clamp_integer` and on x25519-dalek's `StaticSecret`. -/
 theorem generate_clamped (hClamp : ClampIntegerContract) (hX : X25519SecretContract)
     {R : Type} (rng : rand.rng.Rng R) (crng : rand_core_1.CryptoRng R)
     (r r' : R) (kp : ECKeyPair)
     (h : curve.KeyPair.generate rng crng r = .ok (kp, r')) :
     ECKeyPairClamped kp := by
-  sorry
+  have hgen : curve.KeyPair.generate rng crng r =
+      libsignal_core.curve.KeyPair.readClampDerive crng r :=
+    libsignal_core.curve.KeyPair.generate_eq_readClampDerive rng crng r
+  rw [hgen] at h
+  unfold libsignal_core.curve.KeyPair.readClampDerive at h
+  simp only [bind_eq_ok_iff] at h
+  obtain ⟨⟨r₁, s⟩, hfill, h⟩ := h
+  obtain ⟨c, hc, hcc⟩ := hClamp (Array.from_slice (Array.repeat 32#usize 0#u8) s)
+  obtain ⟨sec, hsec, hbytes⟩ := hX.1 c
+  obtain ⟨pk, a, hpk, ha⟩ := hX.2 sec
+  simp only [uncurry_apply_pair, bind_ok, hc, hsec, hpk, ha, hbytes, Result.ok.injEq,
+    Prod.mk.injEq] at h
+  obtain ⟨rfl, -⟩ := h
+  exact ⟨c, rfl, hcc⟩
 
 /-- A private key that Core's `PrivateKey::deserialize` returns is clamped: it is curve25519 bytes
 on which `clamp_integer` returns the same bytes. The premise is the contract
-`ClampIntegerContract` on curve25519-dalek's `clamp_integer`. The proof is deferred. -/
+`ClampIntegerContract` on curve25519-dalek's `clamp_integer`. -/
 theorem deserialize_clamped (hClamp : ClampIntegerContract)
     (s : Slice U8) (k : ECPriv)
     (h : libsignal_core.curve.PrivateKey.deserialize s = .ok (.Ok k)) :
     ∃ b, k.key = .DjbPrivateKey b ∧ curve25519_dalek.scalar.clamp_integer b = .ok b := by
-  sorry
+  unfold libsignal_core.curve.PrivateKey.deserialize at h
+  simp only [bind_eq_ok_iff] at h
+  obtain ⟨r, hr, r1, hr1, cf, hcf, h⟩ := h
+  rcases r with b | e
+  · simp only [core.result.Result.map_err, Result.ok.injEq] at hr1
+    subst hr1
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, Result.ok.injEq] at hcf
+    subst hcf
+    simp only [bind_eq_ok_iff] at h
+    obtain ⟨c, hc, h⟩ := h
+    simp only [Result.ok.injEq, core.result.Result.Ok.injEq] at h
+    subst h
+    obtain ⟨c', hc', hcc'⟩ := hClamp b
+    rw [hc] at hc'
+    simp only [Result.ok.injEq] at hc'
+    subst hc'
+    exact ⟨c, rfl, hcc'⟩
+  · open libsignal_core.curve.PrivateKey.deserialize.closure in
+    simp only [core.result.Result.map_err,
+      Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorCurveError.call_once, bind_tc_ok,
+      Result.ok.injEq] at hr1
+    subst hr1
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, Result.ok.injEq] at hcf
+    subst hcf
+    simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+      core.convert.FromSame.from, bind_tc_ok, Result.ok.injEq, reduceCtorEq] at h
 
 end Clamped
 

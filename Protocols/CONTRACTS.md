@@ -769,8 +769,13 @@ the three spec summaries named under "Scope and conventions". No other axiom of 
 reached in those closures. The closures of the callers' steps and the session set-up reach more
 extraction leaves, such as `prost.message.Message.decode.external` (under `bobStep_ok`) and
 `spqr.initial_state` (section 12). The named sets in `Protocols/Specs/AxiomSets.lean` (including
-`aliceStepAxioms`, `bobStepAxioms`, `callerStepsAxioms`, `setupEqAxioms` and `sessionSetupAxioms`)
-list those closures in full. Besides these declarations, those closures contain `propext`,
+`aliceStepAxioms`, `callerStepsAxioms`, `recordBobStepAxioms`, `recordCallerStepsAxioms`,
+`recordCallerRunAxioms`, `recordSetupEqAxioms` and `recordSessionSetupAxioms`) list those closures in
+full. Bob's stores return prekey records that his step decodes with `key_pair`, so these closures also
+hold the leaves that the extracted dictionaries of the prekey records reach and that no step or run
+calls: `Shared0T.Insts.CoreConvertAsRef.as_ref` and
+`state.signed_prekey.GenericSignedPreKey.deserialize.external`. No contract speaks of them, and the
+statements assume nothing about what they return. Besides these declarations, those closures contain `propext`,
 `Classical.choice` and `Quot.sound`. Among the Full realization statements, five closures in
 `Protocols/Specs/PQXDH.lean` also contain `sorryAx`: those of `uakeInitiator_secure_dh`,
 `uakeInitiator_secure_pq`, their two `_total` corollaries and `fullExp_noLostMass`. This `sorryAx`
@@ -848,9 +853,9 @@ generated at build time by `prost-build` from
 - The two `key_length` methods of `kem::Public` and `kem::Secret` have extracted definitions
   (`rust/Libsignal/Translated/Protocol/Funs.lean`) that depend on no axiom beyond `propext`,
   `Classical.choice` and `Quot.sound`. So they are not in the closures above. They are fields of
-  the `KeyKind` instances. The handshake entry points take Kyber keys as values. Bob's
-  record-backed caller loads a Kyber prekey record and runs `key_pair`. This decodes the public and
-  secret keys with `kem.Key.deserialize`. After reading the type byte, the decoder calls the
+  the `KeyKind` instances. The handshake entry points take Kyber keys as values. Bob's caller
+  (`bobStep`, and with it `callerRunWith` and the session set-up) loads a Kyber prekey record and runs
+  `key_pair`. This decodes the public and secret keys with `kem.Key.deserialize`. After reading the type byte, the decoder calls the
   corresponding `KeyKind.key_length` method and checks the length of the tagged key. For
   Kyber1024, the public key material has 1568 bytes and the secret key material has 3168 bytes.
   The two methods have extracted definitions.

@@ -16,10 +16,10 @@ and that its two views agree. The file also freezes the two statements that rela
 `KemDeltaCorrect` to the experiment `kemOK`. It also restates the two statements of
 `Protocols/Models/PQXDHGen/FirstMessage.lean` on the first message that Alice sends after the
 handshake: `honest_firstMessageSent` for the sender's run, and `pqxdh_correct` for its delivery to
-Bob. The proofs of these two statements are deferred. Each theorem is restated with `recall` and has
-a check on the axioms it depends on, a `#guard_msgs` check or a `guard_axioms` check. The checks of
-the two deferred statements are `#guard_msgs` checks that record the axiom that a deferred proof
-leaves in a closure, and no named set of `Protocols/Specs/AxiomSets.lean` has it.
+Bob. It also restates `honestRun_ad`, which pins the associated data of the two views of the honest
+run. Each theorem is restated with `recall` and has a check on the axioms it depends on, a
+`#guard_msgs` check or a `guard_axioms` check. The checks of the three statements on the first
+message are `guard_axioms` checks against `standardAxioms`.
 
 The theorems take the model's requirements as hypotheses.
 -/
@@ -119,13 +119,22 @@ guard_axioms Protocols.Models.PQXDHGen.kemOf_deltaCorrect_iff = standardAxioms
 
 /-! ## The first message
 
-Two statements on the first message of `Protocols/Models/PQXDHGen/FirstMessage.lean`, with deferred
-proofs. `honest_firstMessageSent` says that the sender's run returns Alice's view and a ciphertext
-with probability `1`, under the premises of Alice's path only. `pqxdh_correct` says that Bob
-decrypts the first message to the plaintext, with the same keys as Alice and the chain index `0`,
-with probability at least `1 - δ`. Each statement has a `#guard_msgs` check on `#print axioms`. The
-recorded closure has the axiom that a deferred proof leaves, and it has no other axiom beyond those
-of `standardAxioms`. -/
+Three statements of `Protocols/Models/PQXDHGen/FirstMessage.lean`. `honestRun_ad` says that, for
+every pair of views in the support of the honest run, the associated data of Alice and of Bob are
+equal, and are the triple of Alice's identity public key, Bob's identity public key and the Kyber
+key of Alice's view. `honest_firstMessageSent` says that the sender's run returns Alice's view and
+a ciphertext with probability `1`, under the premises of Alice's path only. `pqxdh_correct` says
+that Bob decrypts the first message to the plaintext, with the same keys as Alice and the chain
+index `0`, with probability at least `1 - δ`. Each statement has a `guard_axioms` check against
+`standardAxioms`. -/
+
+open OracleSpec OracleComp Protocols.Models.PQXDHGen in
+recall Protocols.Models.PQXDHGen.honestRun_ad
+    {t : Types} (o : Ops t) (c : Inputs t) {a : AView t} {b : BView t}
+    (h : some (a, b) ∈ support (honestRun o c)) :
+    aliceAD a = bobAD b ∧ aliceAD a = (c.ikA.1, c.ikB.1, a.params.kyber)
+
+guard_axioms Protocols.Models.PQXDHGen.honestRun_ad = standardAxioms
 
 open OracleSpec OracleComp Protocols.Models.PQXDHGen in
 recall Protocols.Models.PQXDHGen.honest_firstMessageSent
@@ -141,15 +150,7 @@ recall Protocols.Models.PQXDHGen.honest_firstMessageSent
     (key : Keys t → κ) (m : Msg) :
     Pr{let x ← honestFirstMessageSendRun o ae key c m}[x.isSome = true] = 1
 
-/--
-info: 'Protocols.Models.PQXDHGen.honest_firstMessageSent' depends on axioms:
- [propext,
- sorryAx,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Protocols.Models.PQXDHGen.honest_firstMessageSent
+guard_axioms Protocols.Models.PQXDHGen.honest_firstMessageSent = standardAxioms
 
 open OracleSpec OracleComp Protocols.Models.PQXDHGen in
 open scoped ENNReal in
@@ -165,12 +166,4 @@ recall Protocols.Models.PQXDHGen.pqxdh_correct
     (δ : ℝ≥0∞) (hδ : KemDeltaCorrect o δ) :
     1 - δ ≤ Pr{let x ← honestFirstMessageRun o ae key c m}[firstMessageDelivered m x]
 
-/--
-info: 'Protocols.Models.PQXDHGen.pqxdh_correct' depends on axioms:
- [propext,
- sorryAx,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Protocols.Models.PQXDHGen.pqxdh_correct
+guard_axioms Protocols.Models.PQXDHGen.pqxdh_correct = standardAxioms

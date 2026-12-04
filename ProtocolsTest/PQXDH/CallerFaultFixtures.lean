@@ -161,10 +161,10 @@ theorem aliceSteps_ne_some {E : EntryPoints Rand} (hE : E.NeverAgrees) (rng : ra
 /-- If the initiator's entry point never returns an agreement, the honest run of the callers
 followed by any continuation returns nothing. -/
 theorem callerRunWith_none {E : EntryPoints Rand} (hE : E.NeverAgrees)
-    (P : Params Rand Msg C IdC IdK) (c : CallerInputs) {α : Type}
+    (P : Params Rand Msg C IdC IdK) (c : CallerInputs) (tsS tsK : timestamp.Timestamp) {α : Type}
     (finish : state.bundle.PreKeyBundle → PQKeyPair → AliceView Rand → BobView →
       RustOracleComp unifSpec (Option α)) :
-    ∀ x ∈ support (callerRunWith P E c finish), x = none := by
+    ∀ x ∈ support (callerRunWith P E c tsS tsK finish), x = none := by
   intro x hx
   unfold callerRunWith at hx
   simp only [support_bind, Set.mem_iUnion, exists_prop] at hx
@@ -187,81 +187,85 @@ theorem callerRunWith_none {E : EntryPoints Rand} (hE : E.NeverAgrees)
 /-- If the initiator's entry point never returns an agreement, the honest run of the callers
 returns nothing. -/
 theorem callerRun_none {E : EntryPoints Rand} (hE : E.NeverAgrees)
-    (P : Params Rand Msg C IdC IdK) (c : CallerInputs) :
-    ∀ x ∈ support (callerRun P E c), x = none :=
-  callerRunWith_none hE P c _
+    (P : Params Rand Msg C IdC IdK) (c : CallerInputs) (tsS tsK : timestamp.Timestamp) :
+    ∀ x ∈ support (callerRun P E c tsS tsK), x = none :=
+  callerRunWith_none hE P c tsS tsK _
 
 /-- The event that both return keys has probability `0` when the initiator never returns an
 agreement. -/
 theorem callerReturnsKeysExp_eq_zero {E : EntryPoints Rand} (hE : E.NeverAgrees)
-    (P : Params Rand Msg C IdC IdK) (c : CallerInputs) :
-    rustRuntime.evalDist (callerReturnsKeysExp P E c) {true} = 0 := by
+    (P : Params Rand Msg C IdC IdK) (c : CallerInputs) (tsS tsK : timestamp.Timestamp) :
+    rustRuntime.evalDist (callerReturnsKeysExp P E c tsS tsK) {true} = 0 := by
   rw [probOutput_rustRuntime_eq_zero_iff]
   intro h
   simp only [callerReturnsKeysExp, support_bind, Set.mem_iUnion, exists_prop] at h
   obtain ⟨x, hx, h⟩ := h
-  rw [callerRun_none hE P c x hx] at h
+  rw [callerRun_none hE P c tsS tsK x hx] at h
   simp at h
 
 /-- The joint key-record event has probability `0` when the initiator never returns an
 agreement. -/
 theorem callerJointKeyExp_eq_zero {E : EntryPoints Rand} (hE : E.NeverAgrees)
-    (P : Params Rand Msg C IdC IdK) (c : CallerInputs) :
-    rustRuntime.evalDist (callerJointKeyExp P E c) {true} = 0 := by
+    (P : Params Rand Msg C IdC IdK) (c : CallerInputs) (tsS tsK : timestamp.Timestamp) :
+    rustRuntime.evalDist (callerJointKeyExp P E c tsS tsK) {true} = 0 := by
   rw [probOutput_rustRuntime_eq_zero_iff]
   intro h
   simp only [callerJointKeyExp, support_bind, Set.mem_iUnion, exists_prop] at h
   obtain ⟨x, hx, h⟩ := h
-  rw [callerRun_none hE P c x hx] at h
+  rw [callerRun_none hE P c tsS tsK x hx] at h
   simp at h
 
 /-- The set-up event has probability `0` when the initiator never returns an agreement. -/
 theorem setup_neverAgrees_zero (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
-    {E : EntryPoints Rand} (hE : E.NeverAgrees) :
-    rustRuntime.evalDist (sessionSetupExp P E c) {true} = 0 := by
+    (tsS tsK : timestamp.Timestamp) {E : EntryPoints Rand} (hE : E.NeverAgrees) :
+    rustRuntime.evalDist (sessionSetupExp P E c tsS tsK) {true} = 0 := by
   rw [probOutput_rustRuntime_eq_zero_iff]
   intro h
   simp only [sessionSetupExp, support_bind, Set.mem_iUnion, exists_prop] at h
   obtain ⟨x, hx, h⟩ := h
-  rw [callerRunWith_none hE P c _ x hx] at h
+  rw [callerRunWith_none hE P c tsS tsK _ x hx] at h
   simp at h
 
 /-- Entry points that never return an agreement fail both statements at the level of the
 callers: that both return keys does not hold with probability `1`, and for every `δ < 1` joint
 key-record agreement does not hold with probability at least `1 - δ`. -/
 theorem caller_fails_of_neverAgrees {E : EntryPoints Rand} (hE : E.NeverAgrees)
-    (P : Params Rand Msg C IdC IdK) (c : CallerInputs) {δ : ℝ≥0∞} (hδ : δ < 1) :
-    rustRuntime.evalDist (callerReturnsKeysExp P E c) {true} ≠ 1 ∧
-      ¬ 1 - δ ≤ rustRuntime.evalDist (callerJointKeyExp P E c) {true} := by
+    (P : Params Rand Msg C IdC IdK) (c : CallerInputs) (tsS tsK : timestamp.Timestamp)
+    {δ : ℝ≥0∞} (hδ : δ < 1) :
+    rustRuntime.evalDist (callerReturnsKeysExp P E c tsS tsK) {true} ≠ 1 ∧
+      ¬ 1 - δ ≤ rustRuntime.evalDist (callerJointKeyExp P E c tsS tsK) {true} := by
   refine ⟨?_, ?_⟩
-  · rw [callerReturnsKeysExp_eq_zero hE P c]
+  · rw [callerReturnsKeysExp_eq_zero hE P c tsS tsK]
     exact zero_ne_one
-  · rw [callerJointKeyExp_eq_zero hE P c]
+  · rw [callerJointKeyExp_eq_zero hE P c tsS tsK]
     exact not_one_sub_le_zero hδ
 
 /-- The always-panic fixture at the level of the callers. -/
-theorem caller_alwaysPanic_fails (P : Params Rand Msg C IdC IdK) (c : CallerInputs) {δ : ℝ≥0∞}
-    (hδ : δ < 1) :
-    rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.alwaysPanic c) {true} ≠ 1 ∧
-      ¬ 1 - δ ≤ rustRuntime.evalDist (callerJointKeyExp P EntryPoints.alwaysPanic c) {true} :=
-  caller_fails_of_neverAgrees EntryPoints.alwaysPanic_neverAgrees P c hδ
+theorem caller_alwaysPanic_fails (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (tsS tsK : timestamp.Timestamp) {δ : ℝ≥0∞} (hδ : δ < 1) :
+    rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.alwaysPanic c tsS tsK) {true} ≠ 1 ∧
+      ¬ 1 - δ ≤
+        rustRuntime.evalDist (callerJointKeyExp P EntryPoints.alwaysPanic c tsS tsK) {true} :=
+  caller_fails_of_neverAgrees EntryPoints.alwaysPanic_neverAgrees P c tsS tsK hδ
 
 /-- The always-error fixture at the level of the callers: entry points that always return the
 protocol error `e`. -/
 theorem caller_alwaysError_fails (e : error.SignalProtocolError) (P : Params Rand Msg C IdC IdK)
-    (c : CallerInputs) {δ : ℝ≥0∞} (hδ : δ < 1) :
-    rustRuntime.evalDist (callerReturnsKeysExp P (EntryPoints.alwaysError e) c) {true} ≠ 1 ∧
+    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) {δ : ℝ≥0∞} (hδ : δ < 1) :
+    rustRuntime.evalDist (callerReturnsKeysExp P (EntryPoints.alwaysError e) c tsS tsK) {true} ≠
+        1 ∧
       ¬ 1 - δ ≤
-        rustRuntime.evalDist (callerJointKeyExp P (EntryPoints.alwaysError e) c) {true} :=
-  caller_fails_of_neverAgrees (EntryPoints.alwaysError_neverAgrees e) P c hδ
+        rustRuntime.evalDist (callerJointKeyExp P (EntryPoints.alwaysError e) c tsS tsK) {true} :=
+  caller_fails_of_neverAgrees (EntryPoints.alwaysError_neverAgrees e) P c tsS tsK hδ
 
 /-- The always-diverge fixture at the level of the callers. -/
 theorem caller_alwaysDiverge_fails (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
-    {δ : ℝ≥0∞} (hδ : δ < 1) :
-    rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.alwaysDiverge c) {true} ≠ 1 ∧
+    (tsS tsK : timestamp.Timestamp) {δ : ℝ≥0∞} (hδ : δ < 1) :
+    rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.alwaysDiverge c tsS tsK) {true} ≠
+        1 ∧
       ¬ 1 - δ ≤
-        rustRuntime.evalDist (callerJointKeyExp P EntryPoints.alwaysDiverge c) {true} :=
-  caller_fails_of_neverAgrees EntryPoints.alwaysDiverge_neverAgrees P c hδ
+        rustRuntime.evalDist (callerJointKeyExp P EntryPoints.alwaysDiverge c tsS tsK) {true} :=
+  caller_fails_of_neverAgrees EntryPoints.alwaysDiverge_neverAgrees P c tsS tsK hδ
 
 /-- When Alice's trust answer is the error `e`, her step returns that error as an ordinary value,
 with the generator state `R` that she started with, whatever the other answers and the entry
@@ -507,11 +511,12 @@ returns is, mapped by `aliceRep` and `bobRep`, a pair that the model's run can r
 conclusion is a premise here; the fixture does not show that the code's run returns a pair, and it
 gives no wrong model that fails at this run. -/
 theorem callerRun_refines_content (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
-    (h : Refines (callerRun P EntryPoints.extracted c)
+    (tsS tsK : timestamp.Timestamp)
+    (h : Refines (callerRun P EntryPoints.extracted c tsS tsK)
       (fun v w => v.map (fun ab => (aliceRep ab.1, bobRep ab.2)) = w)
       (Protocols.Models.PQXDHGen.honestRun (codeOps P) (inputsRep c)))
     (a : AliceView Rand) (b : BobView)
-    (hab : Except.ok (some (a, b)) ∈ support (callerRun P EntryPoints.extracted c).run) :
+    (hab : Except.ok (some (a, b)) ∈ support (callerRun P EntryPoints.extracted c tsS tsK).run) :
     some (aliceRep a, bobRep b) ∈
       support (Protocols.Models.PQXDHGen.honestRun (codeOps P) (inputsRep c)) := by
   obtain ⟨w, hw, rfl⟩ := refines_support h hab
@@ -666,10 +671,10 @@ theorem initialState_domain_inhabited :
 /-- If the honest run of the callers followed by `finish` can return `some v`, then `finish` can
 return it on some bundle, Kyber key pair and pair of views. -/
 private theorem callerRunWith_some (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand)
-    (c : CallerInputs) {α : Type}
+    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) {α : Type}
     (finish : state.bundle.PreKeyBundle → PQKeyPair → AliceView Rand → BobView →
       RustOracleComp unifSpec (Option α)) (v : α)
-    (h : some v ∈ support (callerRunWith P E c finish)) :
+    (h : some v ∈ support (callerRunWith P E c tsS tsK finish)) :
     ∃ B pq a b, some v ∈ support (finish B pq a b) := by
   unfold callerRunWith at h
   simp only [support_bind, Set.mem_iUnion, exists_prop] at h
@@ -688,17 +693,21 @@ private theorem callerRunWith_some (P : Params Rand Msg C IdC IdK) (E : EntryPoi
   | none => simp at h
   | some a =>
   simp only [support_bind, Set.mem_iUnion, exists_prop] at h
-  obtain ⟨_, -, bl, -, h⟩ := h
+  obtain ⟨_, -, _, -, _, -, _, -, bl, -, h⟩ := h
   cases bl with
   | none => simp at h
   | some b => exact ⟨_, _, a, b, h⟩
 
 /-- If the set-up experiment can return `true`, then there are a bundle, a Kyber key pair and a
 view of Alice on which the start of the initiator returned a session and the start of the
-responder, on the honest message built from these values, returned a session. This does not show
-that the experiment can return `true`. -/
+responder, on the honest message built from these values, returned a session. The start of the
+responder runs on Bob's input pairs `c.spkB`, `c.opkB` and `pq`. These agree with the pairs that his
+step decoded from his records when the private keys of his signed and one-time prekeys are clamped
+and the Kyber pair has the Kyber1024 shape; the statement assumes neither condition. This does not
+show that the experiment can return `true`. -/
 theorem sessionSetupExp_sound (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand)
-    (c : CallerInputs) (h : true ∈ support (sessionSetupExp P E c)) :
+    (c : CallerInputs) (tsS tsK : timestamp.Timestamp)
+    (h : true ∈ support (sessionSetupExp P E c tsS tsK)) :
     ∃ (B : state.bundle.PreKeyBundle) (pq : PQKeyPair) (a : AliceView Rand) (sa : _) (s : Rand)
       (sb : _),
       session_core.start_initiator_session P.rngInst P.cryptoRngInst c.addrA c.addrB
@@ -713,7 +722,7 @@ theorem sessionSetupExp_sound (P : Params Rand Msg C IdC IdK) (E : EntryPoints R
   cases x with
   | none => simp at h
   | some u =>
-  obtain ⟨B, pq, a, -, hf⟩ := callerRunWith_some P E c _ u hx
+  obtain ⟨B, pq, a, -, hf⟩ := callerRunWith_some P E c tsS tsK _ u hx
   simp only [support_bind, Set.mem_iUnion, exists_prop] at hf
   obtain ⟨⟨va, s⟩, hva, hf⟩ := hf
   rw [mem_support_liftResult] at hva
@@ -741,26 +750,26 @@ set-up and of the code's instance mention. The fixtures assume nothing about the
 open Protocols.AxiomSets
 
 guard_axioms Protocols.PQXDH.aliceSteps_ne_some = aliceStepAxioms
-guard_axioms Protocols.PQXDH.callerRunWith_none = callerRunAxioms
-guard_axioms Protocols.PQXDH.callerRun_none = callerRunAxioms
-guard_axioms Protocols.PQXDH.callerReturnsKeysExp_eq_zero = callerRunAxioms
-guard_axioms Protocols.PQXDH.callerJointKeyExp_eq_zero = callerRunAxioms
-guard_axioms Protocols.PQXDH.setup_neverAgrees_zero = sessionSetupAxioms
-guard_axioms Protocols.PQXDH.caller_fails_of_neverAgrees = callerRunAxioms
-guard_axioms Protocols.PQXDH.caller_alwaysPanic_fails = callerRunAxioms
-guard_axioms Protocols.PQXDH.caller_alwaysError_fails = callerRunAxioms
-guard_axioms Protocols.PQXDH.caller_alwaysDiverge_fails = callerRunAxioms
+guard_axioms Protocols.PQXDH.callerRunWith_none = recordCallerRunAxioms
+guard_axioms Protocols.PQXDH.callerRun_none = recordCallerRunAxioms
+guard_axioms Protocols.PQXDH.callerReturnsKeysExp_eq_zero = recordCallerRunAxioms
+guard_axioms Protocols.PQXDH.callerJointKeyExp_eq_zero = recordCallerRunAxioms
+guard_axioms Protocols.PQXDH.setup_neverAgrees_zero = recordSessionSetupAxioms
+guard_axioms Protocols.PQXDH.caller_fails_of_neverAgrees = recordCallerRunAxioms
+guard_axioms Protocols.PQXDH.caller_alwaysPanic_fails = recordCallerRunAxioms
+guard_axioms Protocols.PQXDH.caller_alwaysError_fails = recordCallerRunAxioms
+guard_axioms Protocols.PQXDH.caller_alwaysDiverge_fails = recordCallerRunAxioms
 guard_axioms Protocols.PQXDH.alice_trust_error_observed = aliceStepAxioms
-guard_axioms Protocols.PQXDH.bob_trust_error_observed = bobStepAxioms
+guard_axioms Protocols.PQXDH.bob_trust_error_observed = recordBobStepAxioms
 guard_axioms Protocols.PQXDH.alice_wrong_error_fails = aliceStepAxioms
-guard_axioms Protocols.PQXDH.bob_wrong_error_fails = bobStepAxioms
+guard_axioms Protocols.PQXDH.bob_wrong_error_fails = recordBobStepAxioms
 guard_axioms Protocols.PQXDH.unitCore = standardAxioms
 guard_axioms Protocols.PQXDH.rngTotal_witness = standardAxioms
 guard_axioms Protocols.PQXDH.aliceStep_refines_trustError = callerStepsAxioms
-guard_axioms Protocols.PQXDH.bobStep_refines_trustError = callerStepsAxioms
+guard_axioms Protocols.PQXDH.bobStep_refines_trustError = recordCallerStepsAxioms
 guard_axioms Protocols.PQXDH.aliceStep_dist_trustError = callerStepsAxioms
 guard_axioms Protocols.PQXDH.aliceStep_dist_wrongError = callerStepsAxioms
-guard_axioms Protocols.PQXDH.callerRun_refines_content = callerStepsAxioms
+guard_axioms Protocols.PQXDH.callerRun_refines_content = recordCallerStepsAxioms
 guard_axioms Protocols.PQXDH.constantMac = propextOnly
 guard_axioms Protocols.PQXDH.code_derive_distinguishes_macs = callerStepsAxioms
 guard_axioms Protocols.PQXDH.fixturePQ = standardAxioms
@@ -768,4 +777,4 @@ guard_axioms Protocols.PQXDH.drawFaultParams = standardAxioms
 guard_axioms Protocols.PQXDH.draw_fault_breaks_validity = callerStepsAxioms
 guard_axioms Protocols.PQXDH.draw_fault_breaks_both_delta_bounds = callerStepsAxioms
 guard_axioms Protocols.PQXDH.initialState_domain_inhabited = standardAxioms
-guard_axioms Protocols.PQXDH.sessionSetupExp_sound = sessionSetupAxioms
+guard_axioms Protocols.PQXDH.sessionSetupExp_sound = recordSessionSetupAxioms

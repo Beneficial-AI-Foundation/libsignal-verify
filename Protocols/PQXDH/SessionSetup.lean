@@ -19,11 +19,16 @@ the values of an observed run of the callers, and that both return a session in 
 `Protocols/PQXDH/CallerSteps.lean`. Given Alice's view `a`, the fresh record and Bob's view `b`
 that the steps returned, each start
 step on the values of the run is the Double Ratchet set-up applied to the keys that the entry point
-returned. `callerSteps_setup_eq_all` states the same equation for every input of the two steps,
-with two independently quantified conjuncts. The first applies when Alice's step alone returns
-keys, and the second when Bob's step alone returns keys. The existential values are the lookups of
-the input: Alice's identity key pair is the one that her store answered, and Bob's keys are the
-ones that his stores returned under the IDs of the message.
+returned. Bob's stores return prekey records, which his step decodes with the extracted `key_pair`.
+The statement takes the three records `spr`, `kpr` and `opr` that his stores hold, and the three
+equations `hds`, `hdk` and `hdo` that say that the decoder returns his input pairs `c.spkB`,
+`pqpkB` and `c.opkB` from them. The start of the responder on these input pairs is then the Double
+Ratchet set-up on Bob's keys. `callerSteps_setup_eq_all` states the same equation for every input of
+the two steps, with two independently quantified conjuncts. The first applies when Alice's step
+alone returns keys, and the second when Bob's step alone returns keys. The existential values are
+the lookups of the input: Alice's identity key pair is the one that her store answered, and Bob's
+records are the ones that his stores returned under the IDs of the message, with the pairs that his
+decoder returned from them.
 
 `InitialStateContract` is an assumption on the extracted `spqr::initial_state`, which has no body
 in the extraction and which both set-up calls reach. It says that for every parameter record of
@@ -34,13 +39,18 @@ Both set-up calls pass the version `V1` and a 32-byte authentication key.
 
 `createChain_returns` says that `RootKey::create_chain` returns on two valid key pairs, under the
 agreement contract and the RFC 5869 contract for the MAC interface `H`. `sessionSetupExp` is the
-honest run of the callers followed by the two start steps on the values of the run: Alice's step
-on her actual view, and Bob's step on the message of her run. It returns whether both start steps
-returned a session. It draws no further initial state from `P.coins`. Alice's second key
-generation is the draw of the ratchet inside `initialize_initiator_session`, on the generator state
-that her entry point returned. `sessionSetup_returnsSessions` says that, under the contracts of the
-extracted code, honest inputs and `InitialStateContract`, the experiment returns `true` with
-probability `1`. The experiment ends before the `async` stores and Alice's later ID setters.
+honest run of the callers, with the timestamps `tsS` and `tsK` of Bob's signed and Kyber prekey
+records, followed by the two start steps on the values of the run: Alice's step on her actual view,
+and Bob's step on the message of her run. The responder's start runs on Bob's input pairs, his
+signed prekey pair `c.spkB`, his optional one-time prekey pair `c.opkB` and his Kyber pair. These
+agree with the pairs that his step decoded from his records when the private keys of his signed and
+one-time prekeys are clamped and the Kyber pair has the Kyber1024 shape. The experiment returns
+whether both start steps returned a session. It draws no further initial state from `P.coins`.
+Alice's second key generation is the draw of the ratchet inside `initialize_initiator_session`, on
+the generator state that her entry point returned. `sessionSetup_returnsSessions` says that, under
+the contracts of the extracted code, honest inputs with clamped signed and one-time prekeys, and
+`InitialStateContract`, the experiment returns `true` with probability `1`. The experiment ends
+before the `async` stores and Alice's later ID setters.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -49,6 +59,8 @@ open libsignal_protocol
 open Protocols.Realization
 
 namespace Protocols.PQXDH
+
+open libsignal_protocol.state
 
 noncomputable section
 
@@ -235,12 +247,21 @@ private theorem answerExcept_eq_ok {α ε : Type} {x : core.result.Result α ε}
     (h : answerExcept x = .ok a) : x = .Ok a := by
   cases x <;> simp_all [answerExcept]
 
-/-- A lookup of an optional ID through `liftExcept` that returns `op` left the state, and the same
-lookup in `Except` returns `op`. -/
-private theorem callerM_mapM_liftExcept_inv {σ α β : Type}
-    (f : α → Except error.SignalProtocolError β) (o : Option α) (s s₁ : σ) (op : Option β)
-    (h : (ExceptT.run (o.mapM fun i => (liftExcept (f i) : CallerM σ β))) s = .ok (.ok op, s₁)) :
-    o.mapM f = .ok op ∧ s₁ = s := by
+/-- Bob's optional lookup of a one-time prekey record followed by the decoder, run in `CallerM`,
+returned `op` and left the state. Then the lookups in `Except` returned an optional record `opr`,
+and `opr` and `op` are both absent, or both present with `key_pair` of the record returning the
+pair. -/
+private theorem callerM_mapM_liftExcept_inv {σ : Type} (S : BobStores)
+    (o : Option state.prekey.PreKeyId) (s s₁ : σ) (op : Option ECKeyPair)
+    (h : (ExceptT.run (o.mapM fun i => (show CallerM σ ECKeyPair from do
+        let opr ← liftExcept (answerExcept (S.preKey i))
+        let v ← liftM (state.prekey.PreKeyRecord.key_pair opr)
+        liftExcept (answerExcept v)))) s = .ok (.ok op, s₁)) :
+    ∃ opr, o.mapM (fun i => answerExcept (S.preKey i)) = .ok opr ∧
+      (match (generalizing := false) opr, op with
+        | none, none => True
+        | some rec, some pair => state.prekey.PreKeyRecord.key_pair rec = .ok (.Ok pair)
+        | _, _ => False) ∧ s₁ = s := by
   cases o with
   | none =>
     simp only [Option.mapM_none] at h ⊢
@@ -248,31 +269,47 @@ private theorem callerM_mapM_liftExcept_inv {σ α β : Type}
     have h' := Std.Result.ok_injective h
     simp only [Prod.mk.injEq, Except.ok.injEq] at h'
     obtain ⟨rfl, rfl⟩ := h'
-    exact ⟨rfl, rfl⟩
+    exact ⟨none, rfl, trivial, rfl⟩
   | some i =>
     simp only [Option.mapM_some] at h ⊢
     rw [map_eq_bind_pure_comp] at h
     obtain ⟨x, s₂, e1, k1⟩ := callerM_bind_inv _ _ _ _ _ h
-    obtain ⟨hx, rfl⟩ := callerM_liftExcept_inv _ _ _ _ e1
+    obtain ⟨opr, s₃, e2, k2⟩ := callerM_bind_inv _ _ _ _ _ e1
+    obtain ⟨hopr, rfl⟩ := callerM_liftExcept_inv _ _ _ _ e2
+    obtain ⟨v, s₄, e3, k3⟩ := callerM_bind_inv _ _ _ _ _ k2
+    obtain ⟨hv, rfl⟩ := callerM_liftM_inv _ _ _ _ e3
+    obtain ⟨hx, rfl⟩ := callerM_liftExcept_inv _ _ _ _ k3
     simp only [Function.comp_apply] at k1
     rw [CallerM.run_pure] at k1
     have h' := Std.Result.ok_injective k1
     simp only [Prod.mk.injEq, Except.ok.injEq] at h'
     obtain ⟨rfl, rfl⟩ := h'
-    simp [hx]
+    refine ⟨some opr, by simp [hopr], ?_, rfl⟩
+    change state.prekey.PreKeyRecord.key_pair opr = .ok (.Ok x)
+    rw [hv, answerExcept_eq_ok hx]
 
-/-- If Bob's step returned the view `b`, his stores returned the key pairs under the IDs of the
-message, the message has a Kyber payload, and the extracted `start_responder_session` on these
-values is the Double Ratchet set-up on the record and the keys of his entry point. -/
+/-- If Bob's step returned the view `b`, his stores returned the records `spr` and `kpr` under the
+IDs of the message and, when the message names one, the one-time record `opr`, the message has a
+Kyber payload, `key_pair` decoded each record to the pair that the step used, and the extracted
+`start_responder_session` on these pairs is the Double Ratchet set-up on the record and the keys of
+his entry point. -/
 private theorem bobStep_setup (addrA addrB : libsignal_core.address.ProtocolAddress)
     (trusted : Answer Bool) (S : BobStores) (m : protocol.PreKeySignalMessage)
     (record : state.session.SessionRecord) (b : BobView) (rec' : state.session.SessionRecord)
     (h : bobStep (EntryPoints.extracted : EntryPoints Rand) addrA addrB trusted S m record =
       .ok (.ok (some b), rec')) :
-    ∃ ik sp op kp payload,
-      S.identityKeyPair = .Ok ik ∧ S.signedPreKey m.signed_pre_key_id = .Ok sp ∧
-      m.kyber_payload = some payload ∧ S.kyberPreKey payload.pre_key_id = .Ok kp ∧
-      m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) = .ok op ∧
+    ∃ ik sp op kp payload spr kpr opr,
+      S.identityKeyPair = .Ok ik ∧ S.signedPreKey m.signed_pre_key_id = .Ok spr ∧
+      m.kyber_payload = some payload ∧ S.kyberPreKey payload.pre_key_id = .Ok kpr ∧
+      m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) = .ok opr ∧
+      state.signed_prekey.GenericSignedPreKey.key_pair.default signedRecordInst spr =
+        .ok (.Ok sp) ∧
+      state.signed_prekey.GenericSignedPreKey.key_pair.default kyberRecordInst kpr =
+        .ok (.Ok kp) ∧
+      (match (generalizing := false) opr, op with
+        | none, none => True
+        | some rec, some pair => state.prekey.PreKeyRecord.key_pair rec = .ok (.Ok pair)
+        | _, _ => False) ∧
       session_core.start_responder_session m addrA addrB ik sp op kp payload.ciphertext =
         ratchet.initialize_recipient_session b.params sp b.keys.root_key b.keys.chain_key
           b.keys.pqr_key := by
@@ -297,20 +334,28 @@ private theorem bobStep_setup (addrA addrB : libsignal_core.address.ProtocolAddr
   obtain ⟨-, rfl⟩ := callerM_liftM_inv _ _ _ _ e4
   obtain ⟨_, s5, e5, k5⟩ := callerM_bind_inv _ _ _ _ _ k4
   obtain ⟨-, rfl⟩ := callerM_liftExcept_inv _ _ _ _ e5
-  obtain ⟨spk, s6, e6, k6⟩ := callerM_bind_inv _ _ _ _ _ k5
-  obtain ⟨hspk, rfl⟩ := callerM_liftExcept_inv _ _ _ _ e6
-  obtain ⟨v7, s7, e7, k7⟩ := callerM_bind_inv _ _ _ _ _ k6
+  obtain ⟨spr, s6, e6, k6⟩ := callerM_bind_inv _ _ _ _ _ k5
+  obtain ⟨hspr, rfl⟩ := callerM_liftExcept_inv _ _ _ _ e6
+  obtain ⟨vs, s6a, e6a, k6a⟩ := callerM_bind_inv _ _ _ _ _ k6
+  obtain ⟨hdecS, rfl⟩ := callerM_liftM_inv _ _ _ _ e6a
+  obtain ⟨spk, s6b, e6b, k6b⟩ := callerM_bind_inv _ _ _ _ _ k6a
+  obtain ⟨hspk, rfl⟩ := callerM_liftExcept_inv _ _ _ _ e6b
+  obtain ⟨v7, s7, e7, k7⟩ := callerM_bind_inv _ _ _ _ _ k6b
   obtain ⟨hv7, rfl⟩ := callerM_liftM_inv _ _ _ _ e7
   obtain ⟨kid, s8, e8, k8⟩ := callerM_bind_inv _ _ _ _ _ k7
   obtain ⟨hkid, rfl⟩ := callerM_liftExcept_inv _ _ _ _ e8
-  obtain ⟨kpk, s9, e9, k9⟩ := callerM_bind_inv _ _ _ _ _ k8
+  obtain ⟨kpr, s8a, e8a, k8a⟩ := callerM_bind_inv _ _ _ _ _ k8
+  obtain ⟨hkpr, rfl⟩ := callerM_liftExcept_inv _ _ _ _ e8a
+  obtain ⟨vk, s8b, e8b, k8b⟩ := callerM_bind_inv _ _ _ _ _ k8a
+  obtain ⟨hdecK, rfl⟩ := callerM_liftM_inv _ _ _ _ e8b
+  obtain ⟨kpk, s9, e9, k9⟩ := callerM_bind_inv _ _ _ _ _ k8b
   obtain ⟨hkpk, rfl⟩ := callerM_liftExcept_inv _ _ _ _ e9
   obtain ⟨v10, s10, e10, k10⟩ := callerM_bind_inv _ _ _ _ _ k9
   obtain ⟨hv10, rfl⟩ := callerM_liftM_inv _ _ _ _ e10
   obtain ⟨ct, s11, e11, k11⟩ := callerM_bind_inv _ _ _ _ _ k10
   obtain ⟨hct, rfl⟩ := callerM_liftExcept_inv _ _ _ _ e11
   obtain ⟨opk, s12, e12, k12⟩ := callerM_bind_inv _ _ _ _ _ k11
-  obtain ⟨hopk, rfl⟩ := callerM_mapM_liftExcept_inv _ _ _ _ _ e12
+  obtain ⟨opr, hopr, hdecO, rfl⟩ := callerM_mapM_liftExcept_inv _ _ _ _ _ e12
   obtain ⟨ikp, s13, e13, k13⟩ := callerM_bind_inv _ _ _ _ _ k12
   obtain ⟨hikp, rfl⟩ := callerM_liftExcept_inv _ _ _ _ e13
   obtain ⟨ik, s14, e14, k14⟩ := callerM_bind_inv _ _ _ _ _ k13
@@ -366,8 +411,10 @@ private theorem bobStep_setup (addrA addrB : libsignal_core.address.ProtocolAddr
     have hct' := answerExcept_eq_ok hct
     simp only [core.result.Result.Ok.injEq] at hct'
     subst hct'
-    refine ⟨ikp, spk, opk, kpk, payload, answerExcept_eq_ok hikp, answerExcept_eq_ok hspk, rfl,
-      answerExcept_eq_ok hkpk, hopk, ?_⟩
+    refine ⟨ikp, spk, opk, kpk, payload, spr, kpr, opr, answerExcept_eq_ok hikp,
+      answerExcept_eq_ok hspr, rfl, answerExcept_eq_ok hkpr, hopr, ?_, ?_, hdecO, ?_⟩
+    · rw [hdecS, answerExcept_eq_ok hspk]
+    · rw [hdecK, answerExcept_eq_ok hkpk]
     rw [session_core.start_responder_session_eq]
     have hacc : pqxdh.pqxdh_accept _ = _ := hv20
     have hhk' := answerExcept_eq_ok hhk
@@ -385,11 +432,21 @@ entry point, and the extracted `start_responder_session` on the message is
 theorem callerSteps_setup_eq (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand)
     (c : CallerInputs) (pqpkB : PQKeyPair) (σ₁ σ₂ : Slice U8) (R : Rand)
     (a : AliceView Rand) (fresh : state.session.SessionRecord) (b : BobView)
+    (spr : state.signed_prekey.SignedPreKeyRecord) (kpr : state.kyber_prekey.KyberPreKeyRecord)
+    (opr : Option state.prekey.PreKeyRecord)
+    (hds : state.signed_prekey.GenericSignedPreKey.key_pair.default signedRecordInst spr =
+      .ok (.Ok c.spkB))
+    (hdk : state.signed_prekey.GenericSignedPreKey.key_pair.default kyberRecordInst kpr =
+      .ok (.Ok pqpkB))
+    (hdo : (match (generalizing := false) opr, c.opkB with
+      | none, none => True
+      | some rec, some pair => state.prekey.PreKeyRecord.key_pair rec = .ok (.Ok pair)
+      | _, _ => False))
     (ha : aliceSteps EntryPoints.extracted rng crng c.addrA c.addrB (.Ok true)
       (.Ok (identityKeyPairOf c.ikA)) (.Ok none) (honestBundle c pqpkB σ₁ σ₂) R = .ok (some a))
     (hf : state.session.SessionRecord.new_fresh = .ok fresh)
     (hb : bobSteps (EntryPoints.extracted : EntryPoints Rand) c.addrA c.addrB (.Ok true)
-      (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB)
+      (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr)
       (honestMessage c (honestBundle c pqpkB σ₁ σ₂) a.ekA a.agreement.kyber_ciphertext)
       fresh = .ok (some b)) :
     session_core.start_initiator_session rng crng c.addrA c.addrB (identityKeyOf c.ikB)
@@ -425,8 +482,8 @@ theorem callerSteps_setup_eq (rng : rand.rng.Rng Rand) (crng : rand_core_1.Crypt
   simp only [Except.toOption, Option.join, Option.bind_some, id, Option.some.injEq] at hb3
   subst hb3
   obtain ⟨ik, hik, hAeq⟩ := aliceStep_setup _ _ _ _ _ _ _ _ _ _ _ hA
-  obtain ⟨ikB, sp, op, kp, payload, hikB, hsp, hpl, hkp, hop, hBeq⟩ :=
-    bobStep_setup _ _ _ _ _ _ _ _ hB
+  obtain ⟨ikB, sp, op, kp, payload, spr', kpr', opr', hikB, hsp, hpl, hkp, hop, hds', hdk', hdo',
+    hBeq⟩ := bobStep_setup _ _ _ _ _ _ _ _ hB
   simp only [core.result.Result.Ok.injEq] at hik
   subst hik
   simp only [honestBobStores, core.result.Result.Ok.injEq] at hikB
@@ -436,26 +493,45 @@ theorem callerSteps_setup_eq (rng : rand.rng.Rng Rand) (crng : rand_core_1.Crypt
   simp only [honestBobStores, honestMessage, ite_true, core.result.Result.Ok.injEq] at hsp hkp
   subst hsp
   subst hkp
-  have hop' : (honestMessage c (honestBundle c pqpkB σ₁ σ₂) a'.ekA
-      a'.agreement.kyber_ciphertext).pre_key_id.mapM
-      (fun i => answerExcept ((honestBobStores c (honestBundle c pqpkB σ₁ σ₂) pqpkB).preKey i)) =
-      .ok c.opkB := by
-    rcases hc : c.opkB with _ | k
-    · simp [honestMessage, honestBundle, Option.mapM, hc]
-    · simp [honestMessage, honestBundle, honestBobStores, Option.mapM, answerExcept, hc]
-  rw [hop'] at hop
-  simp only [Except.ok.injEq] at hop
-  subst hop
-  exact ⟨hAeq, hBeq⟩
+  rw [hds] at hds'
+  rw [hdk] at hdk'
+  simp only [Result.ok.injEq, core.result.Result.Ok.injEq] at hds' hdk'
+  subst hds'
+  subst hdk'
+  rcases hc : c.opkB with _ | k
+  · simp only [honestMessage, honestBundle, hc, Option.map_none, Option.mapM_none] at hop
+    have h1 : (none : Option state.prekey.PreKeyRecord) = opr' := by injection hop
+    subst h1
+    cases op with
+    | some q => exact False.elim hdo'
+    | none => exact ⟨hAeq, hBeq⟩
+  · rw [hc] at hdo
+    cases opr with
+    | none => exact False.elim hdo
+    | some r =>
+      have hdo2 : state.prekey.PreKeyRecord.key_pair r = .ok (.Ok k) := hdo
+      have h1 : some r = opr' := by
+        simpa [honestMessage, honestBundle, honestBobStores, hc, Option.mapM_some, answerExcept]
+          using hop
+      subst h1
+      cases op with
+      | none => exact False.elim hdo'
+      | some q =>
+        have hdo3 : state.prekey.PreKeyRecord.key_pair r = .ok (.Ok q) := hdo'
+        rw [hdo2] at hdo3
+        simp only [Result.ok.injEq, core.result.Result.Ok.injEq] at hdo3
+        subst hdo3
+        exact ⟨hAeq, hBeq⟩
 
 /-- **The start steps on the values of any run.** For every input, if Alice's step returned the
 view `a` with the generator state `s`, then her identity-store answer is a key pair `ik`, and the
 extracted `start_initiator_session` on the values of her step is
 `ratchet::initialize_initiator_session` on the record and the agreement of her entry point. If
 Bob's step returned the view `b` with the
-record `rec'`, then his stores returned the key pairs under the IDs of the message, the message has
-a Kyber payload, and the extracted `start_responder_session` on these values is
-`ratchet::initialize_recipient_session` on the record and the keys of his entry point. The two
+record `rec'`, then his stores returned the records under the IDs of the message, `key_pair`
+decoded them to the pairs that the step used, the message has a Kyber payload, and the extracted
+`start_responder_session` on these pairs is `ratchet::initialize_recipient_session` on the record
+and the keys of his entry point. The two
 conjuncts are independent: each applies when its party alone returns keys. -/
 theorem callerSteps_setup_eq_all :
     (∀ (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand)
@@ -475,10 +551,18 @@ theorem callerSteps_setup_eq_all :
       (record : state.session.SessionRecord) (b : BobView) (rec' : state.session.SessionRecord),
       bobStep (EntryPoints.extracted : EntryPoints Rand) addrA addrB trusted S m record =
         .ok (.ok (some b), rec') →
-      ∃ ik sp op kp payload,
-        S.identityKeyPair = .Ok ik ∧ S.signedPreKey m.signed_pre_key_id = .Ok sp ∧
-        m.kyber_payload = some payload ∧ S.kyberPreKey payload.pre_key_id = .Ok kp ∧
-        m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) = .ok op ∧
+      ∃ ik sp op kp payload spr kpr opr,
+        S.identityKeyPair = .Ok ik ∧ S.signedPreKey m.signed_pre_key_id = .Ok spr ∧
+        m.kyber_payload = some payload ∧ S.kyberPreKey payload.pre_key_id = .Ok kpr ∧
+        m.pre_key_id.mapM (fun i => answerExcept (S.preKey i)) = .ok opr ∧
+        state.signed_prekey.GenericSignedPreKey.key_pair.default signedRecordInst spr =
+          .ok (.Ok sp) ∧
+        state.signed_prekey.GenericSignedPreKey.key_pair.default kyberRecordInst kpr =
+          .ok (.Ok kp) ∧
+        (match (generalizing := false) opr, op with
+          | none, none => True
+          | some rec, some pair => state.prekey.PreKeyRecord.key_pair rec = .ok (.Ok pair)
+          | _, _ => False) ∧
         session_core.start_responder_session m addrA addrB ik sp op kp payload.ciphertext =
           ratchet.initialize_recipient_session b.params sp b.keys.root_key b.keys.chain_key
             b.keys.pqr_key) :=
@@ -487,13 +571,17 @@ theorem callerSteps_setup_eq_all :
     fun addrA addrB trusted S m record b rec' h =>
       bobStep_setup addrA addrB trusted S m record b rec' h⟩
 
-/-- The honest run of the callers followed by the two start steps on the values of the run. The
-start of the initiator runs on Alice's actual base key pair and generator state, and the start of
-the responder runs on the message of her run and Bob's own keys. The result is `true` if both
-returned a session, and `false` if the run returned nothing or a start returned an error. -/
+/-- The honest run of the callers, with the timestamps `tsS` and `tsK` of Bob's signed and Kyber
+prekey records, followed by the two start steps on the values of the run. The start of the initiator
+runs on Alice's actual base key pair and generator state. The start of the responder runs on the
+message of her run and on Bob's input pairs: his signed prekey pair `c.spkB`, his optional one-time
+prekey pair `c.opkB` and his Kyber pair. These are the pairs that built his records, and they agree
+with the pairs that his step decoded from the records when the private keys of his signed and
+one-time prekeys are clamped and the Kyber pair has the Kyber1024 shape. The result is `true` if
+both returned a session, and `false` if the run returned nothing or a start returned an error. -/
 def sessionSetupExp (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand)
-    (c : CallerInputs) : RustOracleComp unifSpec Bool := do
-  let out ← callerRunWith P E c fun B pq a _ => do
+    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) : RustOracleComp unifSpec Bool := do
+  let out ← callerRunWith P E c tsS tsK fun B pq a _ => do
     let (va, _) ← liftResult (session_core.start_initiator_session P.rngInst P.cryptoRngInst
       c.addrA c.addrB (identityKeyOf c.ikB) (identityKeyPairOf c.ikA)
       a.ekA c.spkB.public_key pq.public_key B a.r₁)
@@ -576,6 +664,7 @@ Kyber1024-shaped pairs from `P.pqKeygen`, a message version other than the pre-K
 account check that returns on the two calls of the run, and the assumption `InitialStateContract`,
 `sessionSetupExp` returns `true` with probability `1`. -/
 theorem sessionSetup_returnsSessions (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+    (tsS tsK : timestamp.Timestamp)
     (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256RfcContract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
@@ -584,13 +673,14 @@ theorem sessionSetup_returnsSessions (P : Params Rand Msg C IdC IdK) (c : Caller
     (hCoins : ∀ r ∈ support P.coins, Dom r)
     (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
     (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
     (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
     (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
       (identityKeyOf c.ikB) c.addrB = .ok b)
     (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
       (identityKeyOf c.ikA) c.addrA = .ok b)
     (hInit : InitialStateContract) :
-    rustRuntime.evalDist (sessionSetupExp P EntryPoints.extracted c) {true} = 1 := by
+    rustRuntime.evalDist (sessionSetupExp P EntryPoints.extracted c tsS tsK) {true} = 1 := by
   have hH' := crypto.hkdfSha256Contract_of_rfc hH
   rw [rustRuntime_evalDist_true]
   refine le_antisymm (prEvent_le_one _) ?_
@@ -618,11 +708,12 @@ theorem sessionSetup_returnsSessions (P : Params Rand Msg C IdC IdK) (c : Caller
   refine le_prEvent_bind_of_forall_le_of_support _ (prEvent_true_liftM _) _ _ fun R hR => ?_
   rw [ExceptT.support_liftM] at hR
   have hRd : Dom R := hCoins R hR
-  obtain ⟨a, fresh, b, ss, ss', hAlice, hgen, henc, -, hfresh, hBob, -, -⟩ :=
-    callerSteps_joint_ok hC hSV hG H hH' P.rngInst P.cryptoRngInst Dom hRng hSigRng c kp σ₁ σ₂ R
-      hikA hikB hspkB hopkB hpq ⟨s₀, q₁, q₁', hs₀, hcalc₁⟩ ⟨kbytes, q₂, q₂', hkb, hcalc₂⟩ hv hRd
-      hAcctA hAcctB
-  simp only [hAlice, liftResult_ok, pure_bind, hfresh, hBob]
+  obtain ⟨a, fresh, b, ss, ss', spr, kpr, opr, hnewS, hnewK, hnewO, hAlice, hgen, henc, -, hfresh,
+      hBob, -, -⟩ :=
+    callerSteps_joint_ok hC hSV hG H hH' P.rngInst P.cryptoRngInst Dom hRng hSigRng c tsS tsK kp
+      σ₁ σ₂ R hikA hikB hspkB hopkB hspkC hopkC hpq ⟨s₀, q₁, q₁', hs₀, hcalc₁⟩
+      ⟨kbytes, q₂, q₂', hkb, hcalc₂⟩ hv hRd hAcctA hAcctB
+  simp only [hAlice, liftResult_ok, pure_bind, hnewS, hnewK, hnewO, hfresh, hBob]
   obtain ⟨hekA, hr₁⟩ : ECKeyPairValid a.ekA ∧ Dom a.r₁ := by
     have h := hG P.rngInst P.cryptoRngInst Dom hRng hSigRng R hRd
     rw [hgen] at h

@@ -595,7 +595,17 @@ decryption returns the message on every ciphertext that encryption can return. -
 theorem perfectlyCorrect_iff {aead : Scheme ProbComp Msg Key AD C} :
     PerfectlyCorrect aead ↔
       ∀ k ad m, ∀ c ∈ support (aead.encrypt k ad m), aead.decrypt k ad c = some m := by
-  sorry
+  refine ⟨fun h k ad m c hc => decrypt_eq_of_mem_support_encrypt h k ad m hc, fun h msg ad => ?_⟩
+  rw [OracleComp.prEvent_eq_one_iff]
+  intro b hb
+  unfold CorrectExp at hb
+  rw [mem_support_bind_iff] at hb
+  obtain ⟨k, -, hb⟩ := hb
+  rw [mem_support_bind_iff] at hb
+  obtain ⟨c, hc, hb⟩ := hb
+  rw [support_pure, Set.mem_singleton_iff] at hb
+  subst hb
+  simp [h k ad msg c hc]
 
 /-- The core bound: from a log `L` of valid pairs, the verification game's flag has
 probability at most the sum, over the next `n` verification-query indices, of the plain game's
