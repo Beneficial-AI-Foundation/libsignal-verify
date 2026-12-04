@@ -5,6 +5,7 @@ Authors: Alessandro D'Angelo
 -/
 import Libsignal.Proofs.Core.Curve.KeyPair
 import Libsignal.Proofs.Core.Curve.PrivateKey
+import Libsignal.Proofs.Protocol.State.PreKeyRecords
 import Protocols.PQXDH.BranchHelpers
 import Protocols.PQXDH.Contracts
 import Protocols.PQXDH.Params
@@ -26,6 +27,11 @@ encapsulation state to `P.coins`; each of these needs a separate result.
 `X25519SecretContract`, the contracts on curve25519-dalek's `clamp_integer` and on x25519-dalek's
 `StaticSecret` and public-key derivation. It uses the totality of the generator's `CryptoRng` view,
 which `GenerateTotal` assumes, and not the totality of its `rand::Rng` view.
+
+`generate_clamped` and `deserialize_clamped` state that the private key of a key pair that
+`generate` returns, and a private key that `PrivateKey::deserialize` returns, is clamped
+(`ECKeyPairClamped`, from `rust/Libsignal/Proofs/Protocol/State/PreKeyRecords.lean`). Their
+proofs are deferred; `Protocols/LEDGER.md` lists them.
 -/
 
 open Protocols.Realization
@@ -88,5 +94,32 @@ theorem generateTotal_of_contracts (hClamp : ClampIntegerContract)
   exact ⟨hpub, hr₁⟩
 
 end Total
+
+section Clamped
+
+open Aeneas Aeneas.Std Result
+open libsignal_protocol.state
+
+/-- A key pair that Core's `KeyPair::generate` returns has a clamped private key
+(`ECKeyPairClamped`): its private key is curve25519 bytes on which `clamp_integer` returns the same
+bytes. The premises are the contracts `ClampIntegerContract` and `X25519SecretContract` on
+curve25519-dalek's `clamp_integer` and on x25519-dalek's `StaticSecret`. The proof is deferred. -/
+theorem generate_clamped (hClamp : ClampIntegerContract) (hX : X25519SecretContract)
+    {R : Type} (rng : rand.rng.Rng R) (crng : rand_core_1.CryptoRng R)
+    (r r' : R) (kp : ECKeyPair)
+    (h : curve.KeyPair.generate rng crng r = .ok (kp, r')) :
+    ECKeyPairClamped kp := by
+  sorry
+
+/-- A private key that Core's `PrivateKey::deserialize` returns is clamped: it is curve25519 bytes
+on which `clamp_integer` returns the same bytes. The premise is the contract
+`ClampIntegerContract` on curve25519-dalek's `clamp_integer`. The proof is deferred. -/
+theorem deserialize_clamped (hClamp : ClampIntegerContract)
+    (s : Slice U8) (k : ECPriv)
+    (h : libsignal_core.curve.PrivateKey.deserialize s = .ok (.Ok k)) :
+    ∃ b, k.key = .DjbPrivateKey b ∧ curve25519_dalek.scalar.clamp_integer b = .ok b := by
+  sorry
+
+end Clamped
 
 end Protocols.PQXDH
