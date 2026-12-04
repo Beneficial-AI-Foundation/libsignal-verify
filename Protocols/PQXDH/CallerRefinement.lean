@@ -3,6 +3,7 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
+import Protocols.Models.PQXDHGen.FirstMessage
 import Protocols.PQXDH.CallerModel
 import Protocols.Realization.FaultRefinement
 
@@ -39,6 +40,16 @@ non-termination in any step before the observed calls counts as a failure. The p
 `callerRun_noFault`, `callerReturnsKeys_extracted`, `callerJointKeyAgreement_extracted` and
 `pqxdh_keyAgreement_correct_extracted` are complete. `pqxdh_keyAgreement_correct_extracted` combines
 `callerReturnsKeys_extracted` and `callerJointKeyAgreement_extracted`.
+
+`callerFirstMessageSendRun` is the sender's side of the first message on the extracted code. It runs
+the honest run of `callerRunWith` up to Alice's view, and then Alice encrypts the plaintext `m` with
+`P.aead` under her key of `syntheticAeadRoles` on her joint key record, with the associated data of
+her identity key, Bob's identity key and Bob's Kyber prekey. It returns her view and the
+ciphertext, and `none` when signing returned an error or Alice's run returned `none`. Bob takes no
+part in it. `callerFirstMessageSent_extracted` says that on the extracted entry points this run
+returns a view and a ciphertext with probability `1`, under the hypotheses of Alice's path only:
+the contracts `AgreementDerived` and `KyberEncapsBackend` in place of `CoreContracts`, no message
+version, and the account check on Alice's call only. Its proof is deferred.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -1977,5 +1988,70 @@ theorem pqxdh_keyAgreement_correct_extracted (P : Params Rand Msg C IdC IdK) (c 
       hopkB hv hAcctA hAcctB,
     callerJointKeyAgreement_extracted P c hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins hikA hikB
       hspkB hopkB hv hAcctA hAcctB δ hδ⟩
+
+/-! ## The first message sent by Alice -/
+
+noncomputable section
+
+/-- The sender's run of the first message on the entry points `E`. Up to Alice's view it is the
+honest run `callerRunWith`: Bob signs his signed prekey, draws his Kyber key pair from `P.pqKeygen`
+and signs it, and Alice draws her generator state from `P.coins` and runs `aliceSteps` on
+`honestBundle` with the trust answer `true`, her identity key pair and no stored session. Alice then
+encrypts `m` with `P.aead` under her key of `syntheticAeadRoles` on her joint key record, with the
+associated data of her identity key, Bob's identity key and Bob's Kyber prekey from her parameter
+record. The result is her view and the ciphertext, and `none` when signing returned an error or
+Alice's run returned `none`. -/
+def callerFirstMessageSendRun (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand)
+    (c : CallerInputs) (m : Msg) : RustOracleComp unifSpec (Option (AliceView Rand × C)) := do
+  let spkBytes ← encodeEC c.spkB.public_key
+  let sig₁ ← signBytes P c.ikB.private_key spkBytes
+  let .Ok σ₁ := sig₁ | return none
+  let (pqpkB, sig₂) ← signedKyberPrekey P c.ikB.private_key
+  let .Ok σ₂ := sig₂ | return none
+  let B := honestBundle c pqpkB σ₁ σ₂
+  let R ← (liftM P.coins : RustOracleComp unifSpec Rand)
+  let some a ← liftResult (aliceSteps E P.rngInst P.cryptoRngInst c.addrA c.addrB
+    (.Ok true) (.Ok (identityKeyPairOf c.ikA)) (.Ok none) B R) | return none
+  let adA : ECPub × ECPub × PQPub :=
+    (a.params.our_identity_key_pair.identity_key.public_key,
+     a.params.their_identity_key.public_key, a.params.their_kyber_pre_key)
+  let body ← (liftM (P.aead.encrypt
+    (syntheticAeadRoles (JointKeys.ofHandshakeKeys a.agreement.keys)).alice adA m) :
+    RustOracleComp unifSpec C)
+  return some (a, body)
+
+/-- The event that the sender's run of the first message returned Alice's view and a
+ciphertext. -/
+def callerFirstMessageSentExp (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand)
+    (c : CallerInputs) (m : Msg) : RustOracleComp unifSpec Bool := do
+  let x ← callerFirstMessageSendRun P E c m
+  return x.isSome
+
+end
+
+/-- **Alice sends the first message on the extracted entry points.** Assume the contracts
+`AgreementDerived` and `KyberEncapsBackend`, the HKDF contract for a MAC interface `H`, the signing
+and signature-completeness contracts, and `GenerateTotal` for Core's key generation. Suppose the
+curve25519 key pairs in `c` are valid, `P.pqKeygen` draws Kyber1024-shaped pairs, both views of the
+generator are total on a domain containing every state drawn from `P.coins`, and the account check
+returns on Alice's call. Then, for every plaintext `m`, the sender's run
+`callerFirstMessageSendRun` on the extracted entry points returns Alice's view and a ciphertext with
+probability `1`. The statement takes no hypothesis on Bob's step: no message version, no account
+check on Bob's call and no decapsulation contract. The proof is deferred. -/
+theorem callerFirstMessageSent_extracted (P : Params Rand Msg C IdC IdK)
+    (c : CallerInputs) (m : Msg)
+    (hAgree : AgreementDerived) (hEnc : KyberEncapsBackend)
+    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
+    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
+    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
+      (identityKeyOf c.ikB) c.addrB = .ok b) :
+    rustRuntime.evalDist (callerFirstMessageSentExp P EntryPoints.extracted c m) {true} = 1 := by
+  sorry
 
 end Protocols.PQXDH
