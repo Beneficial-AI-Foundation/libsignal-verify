@@ -3,18 +3,19 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Protocols.PQXDH.CallerRefinement
-import Protocols.PQXDH.CallerSteps
-import Protocols.PQXDH.SessionSetup
+import Protocols.PQXDH.Correctness
+import Protocols.PQXDH.Correctness.CallerSteps
+import Protocols.PQXDH.Correctness.Refinement
+import Protocols.PQXDH.Correctness.SessionSetup
 import Protocols.Specs.AxiomSets
 import ProtocolsTest.PQXDH.FaultFixtures
 
 /-!
 # Fault fixtures for the steps of the callers
 
-The statements of `Protocols/PQXDH/CallerRefinement.lean` say that the event that both callers
+The statements of `Protocols/PQXDH/Correctness.lean` say that the event that both callers
 return keys in the honest run has probability `1` and that the joint key-record event has
-probability at least `1 - δ`, and the statement of `Protocols/PQXDH/SessionSetup.lean` says that
+probability at least `1 - δ`, and `sessionSetup_returnsSessions` of the same file says that
 both session set-ups return sessions with probability `1`. These fixtures check that none of the
 events holds for broken entry points. They run the callers' steps on the three broken entry points
 of `ProtocolsTest/PQXDH/FaultFixtures.lean`, which always panic, always return an error or never

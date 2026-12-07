@@ -3,20 +3,21 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Protocols.Models.PQXDHGen.FirstMessage
-import Protocols.Models.PQXDHGen.Honest
+import Protocols.Models.PQXDHGen.Correctness
 import Protocols.Specs.AxiomSets
 
 /-!
 # Spec summary: the PQXDH model with fallible primitives
 
-This file freezes `pqxdh_keyAgreement_correct` and its two component statements in
-`Protocols/Models/PQXDHGen/Honest.lean`. The components state that the honest run returns both keys
-and that its two views agree. The file also freezes the two statements that relate the Kyber premise
-`KemDeltaCorrect` to the experiment `kemOK`. It also restates the two statements of
-`Protocols/Models/PQXDHGen/FirstMessage.lean` on the first message that Alice sends after the
-handshake: `honest_firstMessageSent` for the sender's run, and `pqxdh_correct` for its delivery to
-Bob. It also restates `honestRun_ad`, which pins the associated data of the two views of the honest
+This file freezes `pqxdh_keyAgreement_correct` of `Protocols/Models/PQXDHGen/Correctness.lean` and
+its two component statements in `Protocols/Models/PQXDHGen/Correctness/KeyAgreement.lean`. The
+components state that the honest run returns both keys and that its two views agree. The file also
+freezes the two statements that relate the Kyber premise `KemDeltaCorrect` to the experiment
+`kemOK`. It also restates the two statements of `Protocols/Models/PQXDHGen/Correctness.lean` on the
+first message that Alice sends after the handshake: `honest_firstMessageSent` for the sender's run,
+and `pqxdh_correct` for its delivery to Bob. It also restates `honestRun_ad` of
+`Protocols/Models/PQXDHGen/Correctness/FirstMessage.lean`, which pins the associated data of the two
+views of the honest
 run. Each theorem is restated with `recall` and has a check on the axioms it depends on, a
 `#guard_msgs` check or a `guard_axioms` check. The checks of the three statements on the first
 message are `guard_axioms` checks against `standardAxioms`.
@@ -119,7 +120,9 @@ guard_axioms Protocols.Models.PQXDHGen.kemOf_deltaCorrect_iff = standardAxioms
 
 /-! ## The first message
 
-Three statements of `Protocols/Models/PQXDHGen/FirstMessage.lean`. `honestRun_ad` says that, for
+Three statements on the first message: `honestRun_ad` of
+`Protocols/Models/PQXDHGen/Correctness/FirstMessage.lean`, and `honest_firstMessageSent` and
+`pqxdh_correct` of `Protocols/Models/PQXDHGen/Correctness.lean`. `honestRun_ad` says that, for
 every pair of views in the support of the honest run, the associated data of Alice and of Bob are
 equal, and are the triple of Alice's identity public key, Bob's identity public key and the Kyber
 key of Alice's view. `honest_firstMessageSent` says that the sender's run returns Alice's view and

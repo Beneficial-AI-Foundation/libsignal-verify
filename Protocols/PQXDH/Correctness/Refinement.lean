@@ -3,18 +3,19 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Protocols.Models.PQXDHGen.FirstMessage
-import Protocols.PQXDH.CallerModel
+import Protocols.Models.PQXDHGen.Correctness
+import Protocols.PQXDH.Correctness.CallerModel
 import Protocols.Realization.FaultRefinement
 
 /-!
 # The callers' steps refine the PQXDH model with fallible primitives
 
-`Protocols/PQXDH/CallerSteps.lean` runs the synchronous steps of the two callers on the extracted
-code, with the answers of the stores as data. Bob's stores return prekey records, which his step
-decodes with the extracted `key_pair`. `Protocols/PQXDH/CallerModel.lean` reads the extracted
-code as an instance `codeOps P` of the model of `Protocols/Models/PQXDHGen/`. This file states that
-the steps of the code refine the steps of the model, and draws the consequences for the honest run.
+`Protocols/PQXDH/Correctness/CallerSteps.lean` runs the synchronous steps of the two callers on the
+extracted code, with the answers of the stores as data. Bob's stores return prekey records, which
+his step decodes with the extracted `key_pair`. `Protocols/PQXDH/Correctness/CallerModel.lean` reads
+the extracted code as an instance `codeOps P` of the model of `Protocols/Models/PQXDHGen/`. This
+file states that the steps of the code refine the steps of the model, and draws the consequences for
+the honest run.
 
 `aliceStep_refines` and `bobStep_refines` are statements for every input: no premise says that a
 key pair, a message or an answer of a store is honest. In `aliceStep_refines`, the model's step
@@ -71,6 +72,11 @@ recovers `m`, the two joint key records agree and the chain index is `0` with pr
 `1 - δ`. `callerRun_ad` says that, whenever the honest run returns two views, the associated data of
 Alice and of Bob are the same triple, whose first two coordinates are the identity public keys of
 `c`.
+
+This file states the refinement lemmas, `callerFirstMessageSent_extracted` and `callerRun_ad`.
+`callerReturnsKeys_extracted`, `callerJointKeyAgreement_extracted`,
+`pqxdh_keyAgreement_correct_extracted` and `pqxdh_correct_extracted` are stated in
+`Protocols/PQXDH/Correctness.lean`, from `callerRun_refines` and `callerRun_noFault` of this file.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -2020,202 +2026,6 @@ theorem callerRun_noFault (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
       simp only [liftResult_ok, pure_bind]
       exact noError_pure _
 
-/-- The model's inputs for honest caller inputs are honest. -/
-private theorem inputsRep_honest (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
-    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
-    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
-    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b) :
-    Protocols.Models.PQXDHGen.Honest (codeOps P) (fun k => ECKeyPairValid ⟨k.1, k.2⟩)
-      (inputsRep c) := by
-  obtain ⟨b₁, h₁⟩ := hAcctA
-  obtain ⟨b₂, h₂⟩ := hAcctB
-  refine ⟨hikA, hikB, hspkB, ?_, ?_, ⟨b₁, ?_⟩, ⟨b₂, ?_⟩⟩
-  · intro k hk
-    have hk' : c.opkB.map ecRep = some k := hk
-    obtain ⟨kp, hkp, hkeq⟩ := Option.map_eq_some_iff.mp hk'
-    subst hkeq
-    exact hopkB kp hkp
-  · simpa [codeOps, inputsRep] using hv
-  · change returnedOr (Except.ok <$> identity_key.IdentityKey.is_same_account
-      (identityKeyOf c.ikA) c.addrA (identityKeyOf c.ikB) c.addrB) _ = _
-    rw [h₁, show (Result.ok b₁ : Result Bool) = pure b₁ from rfl, map_pure]
-    simp [returnedOr, pure]
-  · change returnedOr (Except.ok <$> identity_key.IdentityKey.is_same_account
-      (identityKeyOf c.ikB) c.addrB (identityKeyOf c.ikA) c.addrA) _ = _
-    rw [h₂, show (Result.ok b₂ : Result Bool) = pure b₂ from rfl, map_pure]
-    simp [returnedOr, pure]
-
-/-- The model's keys of two handshakes are equal exactly when their joint key records are. -/
-private theorem keyRep_eq_iff (k₁ k₂ : HandshakeKeys) :
-    keyRep k₁ = keyRep k₂ ↔
-      JointKeys.ofHandshakeKeys k₁ = JointKeys.ofHandshakeKeys k₂ := by
-  constructor
-  · intro h
-    have h1 := congrArg Protocols.Models.PQXDHGen.Keys.root h
-    have h2 := congrArg Protocols.Models.PQXDHGen.Keys.chain h
-    have h3 := congrArg Protocols.Models.PQXDHGen.Keys.index h
-    have h4 := congrArg Protocols.Models.PQXDHGen.Keys.pqr h
-    simp only [keyRep] at h1 h2 h3 h4
-    revert h1 h2 h3 h4
-    generalize JointKeys.ofHandshakeKeys k₁ = j₁
-    generalize JointKeys.ofHandshakeKeys k₂ = j₂
-    cases j₁
-    cases j₂
-    intro h1 h2 h3 h4
-    simp only at h1 h2 h3 h4
-    rw [h1, h2, h4, UScalar.eq_of_val_eq h3]
-  · intro h
-    simp only [keyRep, h]
-
-/-- The model's chain index of a handshake is `0` exactly when that of its joint key record is. -/
-private theorem keyRep_index_eq_zero_iff (k : HandshakeKeys) :
-    (keyRep k).index = 0 ↔ (JointKeys.ofHandshakeKeys k).chainIndex = 0#u32 := by
-  simp only [keyRep]
-  constructor
-  · intro h
-    exact UScalar.eq_of_val_eq (by simpa using h)
-  · intro h
-    rw [h]
-    rfl
-
-/-- The code's joint event and the model's `joint` agree on related values of the run. -/
-private theorem callerJoint_iff_joint (v : Option (AliceView Rand × BobView)) :
-    (match v with
-      | some (a, b) =>
-          decide (JointKeys.ofHandshakeKeys a.agreement.keys = JointKeys.ofHandshakeKeys b.keys ∧
-            (JointKeys.ofHandshakeKeys b.keys).chainIndex = 0#u32)
-      | none => false) = true ↔
-    Protocols.Models.PQXDHGen.joint (v.map fun ab => (aliceRep ab.1, bobRep ab.2)) := by
-  rcases v with _ | ⟨a, b⟩
-  · simp [Protocols.Models.PQXDHGen.joint]
-  · simp only [Option.map_some, Protocols.Models.PQXDHGen.joint, decide_eq_true_eq, aliceRep,
-      bobRep, keyRep_eq_iff, keyRep_index_eq_zero_iff]
-
-open libsignal_protocol.state in
-/-- **Both callers return keys, with records in Bob's stores.** In the honest run `callerRun` on the
-extracted entry points, both callers' runs return keys with probability `1`, for all timestamps
-`tsS` and `tsK`. The hypotheses are the core contracts, the HKDF contract for some MAC interface
-`H`, the signing and signature-completeness contracts, the contract `GenerateTotal` on Core's key
-generation, valid curve25519 key pairs in `c` whose signed and one-time prekeys have clamped private
-keys, Kyber1024-shaped pairs from `P.pqKeygen`, a message version other than the pre-Kyber one, both
-views of the generator total on a domain that contains every state drawn from `P.coins`, and that
-the account check returns on the two calls of the run. -/
-theorem callerReturnsKeys_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
-    (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
-    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    -- honest data
-    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
-    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
-    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
-    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    -- the account check returns
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b) :
-    rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.extracted c tsS tsK) {true} = 1 := by
-  obtain ⟨hPQs, hDraw, hSign, hAgree, hCan, hDec, hDer, hFresh⟩ :=
-    code_requirements P hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
-  have hM := Protocols.Models.PQXDHGen.honest_returnsKeys (codeOps P) (inputsRep c) _ _ _ _
-    hPQs hDraw hSign hAgree hCan hDer hFresh
-    (inputsRep_honest P c hikA hikB hspkB hopkB hv hAcctA hAcctB) hDec
-  have hF := callerRun_noFault P c tsS tsK hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins hikA
-    hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
-  let : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
-  have hT := (refines_event _ _ _ (callerRun_refines P c tsS tsK hPQ hspkC hopkC)
-    (fun v => v.isSome = true) (fun w => w.isSome = true)
-    (by rintro v w rfl; cases v <;> simp)).2
-  rw [hM, hF, add_zero] at hT
-  rw [rustRuntime_evalDist_true]
-  unfold callerReturnsKeysExp
-  rw [bind_pure_comp, prEvent_map]
-  exact le_antisymm (prEvent_le_one _) hT
-
-open libsignal_protocol.state in
-/-- **Joint key-record agreement at the level of the callers, with records in Bob's stores.** Under
-the hypotheses of `callerReturnsKeys_extracted` and the bound `δ` on the Kyber correctness error
-after key generation, for all timestamps `tsS` and `tsK`, in the honest run `callerRun` on the
-extracted entry points both callers' runs return keys, the two joint key records agree and the chain
-index is `0`, with probability at least `1 - δ`. -/
-theorem callerJointKeyAgreement_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
-    (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
-    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    -- honest data
-    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
-    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
-    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
-    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    -- the account check returns
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b)
-    (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
-    1 - δ ≤
-      rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c tsS tsK) {true} := by
-  obtain ⟨hPQs, hDraw, hSign, hAgree, hCan, -, hDer, hFresh⟩ :=
-    code_requirements P hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
-  have hM := Protocols.Models.PQXDHGen.honest_joint (codeOps P) (inputsRep c) _ _ _ _
-    hPQs hDraw hSign hAgree hCan hDer hFresh
-    (inputsRep_honest P c hikA hikB hspkB hopkB hv hAcctA hAcctB) δ (code_same_delta P δ hδ)
-  have hF := callerRun_noFault P c tsS tsK hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins hikA
-    hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
-  let : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
-  have hT := (refines_event _ _ _ (callerRun_refines P c tsS tsK hPQ hspkC hopkC) _
-    Protocols.Models.PQXDHGen.joint (by rintro v w rfl; exact callerJoint_iff_joint v)).2
-  rw [hF, add_zero] at hT
-  rw [rustRuntime_evalDist_true]
-  unfold callerJointKeyExp
-  rw [bind_pure_comp, prEvent_map]
-  exact hM.trans hT
-
-open libsignal_protocol.state in
-/-- **Key agreement of PQXDH on the extracted callers' steps, with records in Bob's stores.** Under
-the hypotheses of `callerJointKeyAgreement_extracted`, for all timestamps `tsS` and `tsK` of Bob's
-signed and Kyber prekey records, both callers return keys with probability `1` in one honest run on
-the extracted entry points, and with probability at least `1 - δ` their joint key records agree and
-the chain index is `0`. -/
-theorem pqxdh_keyAgreement_correct_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
-    (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
-    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    -- honest data
-    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
-    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
-    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
-    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    -- the account check returns
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b)
-    (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
-    rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.extracted c tsS tsK) {true} = 1 ∧
-      1 - δ ≤
-        rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c tsS tsK) {true} :=
-  ⟨callerReturnsKeys_extracted P c tsS tsK hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins hikA
-      hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB,
-    callerJointKeyAgreement_extracted P c tsS tsK hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
-      hikA hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB δ hδ⟩
-
 /-! ## The first message sent by Alice -/
 
 noncomputable section
@@ -2518,148 +2328,5 @@ theorem callerRun_ad (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     exact hw
   obtain ⟨h1, h2⟩ := Protocols.Models.PQXDHGen.honestRun_ad (codeOps P) (inputsRep c) hw'
   exact ⟨h1, h2⟩
-
-open libsignal_protocol.state in
-/-- The delivery run of the first message refines the model's. After the honest run, whose views are
-related by `callerRun_refines`, Alice's encryption is the same draw on both sides, under the
-corresponding keys and associated data, and Bob's decryption is the same on both sides, so a
-decryption that returns `none` leaves Alice's view with `none` even when the keys differ. -/
-private theorem callerFirstMessageRun_refines (P : Params Rand Msg C IdC IdK)
-    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp) :
-    Refines (callerFirstMessageRun P EntryPoints.extracted c tsS tsK m)
-      (fun v w => v.map (fun x => (aliceRep x.1, x.2.map fun y => (bobRep y.1, y.2))) = w)
-      (Protocols.Models.PQXDHGen.honestFirstMessageRun (codeOps P) P.aead
-        Protocols.Models.PQXDHGen.Keys.chain (inputsRep c) m) := by
-  unfold callerFirstMessageRun Protocols.Models.PQXDHGen.honestFirstMessageRun
-  refine refines_bind _ _ _ _ _ _ (callerRun_refines P c tsS tsK hPQ hspkC hopkC) ?_
-  intro v w hvw
-  rcases v with _ | ⟨a, b⟩
-  · subst hvw
-    exact refines_pure _ _ _ rfl
-  · subst hvw
-    dsimp only [Option.map_some]
-    unfold Protocols.Models.PQXDHGen.firstMessage
-    simp only [map_bind, map_pure]
-    have h := refines_draw (P.aead.encrypt
-      (syntheticAeadRoles (JointKeys.ofHandshakeKeys a.agreement.keys)).alice
-      (a.params.our_identity_key_pair.identity_key.public_key,
-        a.params.their_identity_key.public_key, a.params.their_kyber_pre_key) m) id
-    rw [id_map] at h
-    refine refines_bind _ _ _ _ _ _ h ?_
-    intro body body' hb
-    subst hb
-    refine refines_pure _ _ _ ?_
-    simp only [Option.map_some, Option.map_map]
-    rfl
-
-open libsignal_protocol.state in
-/-- The delivery run of the first message does not fault under the hypotheses of
-`callerRun_noFault`: the honest run does not, and the encryption is a lifted draw. -/
-private theorem callerFirstMessageRun_noFault (P : Params Rand Msg C IdC IdK)
-    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
-    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
-    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
-    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
-    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b) :
-    letI : MeasurableSpace (Option (AliceView Rand × Option (BobView × Msg))) := ⊤
-    rustRuntime.prFail (callerFirstMessageRun P EntryPoints.extracted c tsS tsK m) = 0 := by
-  have hnoErr : ∀ e, Except.error e ∉
-      support (callerRun P EntryPoints.extracted c tsS tsK).run := by
-    have hF := callerRun_noFault P c tsS tsK hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins hikA
-      hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
-    let : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
-    change rustRuntime.prFail _ = 0 at hF
-    rw [probFailure_rustRuntime, prEvent_eq_zero_iff] at hF
-    intro e he
-    exact hF _ he (by simp [Except.toBool])
-  let : MeasurableSpace (Option (AliceView Rand × Option (BobView × Msg))) := ⊤
-  refine prFail_eq_zero_of_noError _ ?_
-  unfold callerFirstMessageRun
-  refine noError_bind _ _ hnoErr ?_
-  intro v _
-  rcases v with _ | ⟨a, b⟩
-  · exact noError_pure _
-  · refine noError_bind _ _ (noError_liftM _) ?_
-    intro body _
-    exact noError_pure _
-
-open libsignal_protocol.state in
-/-- The delivery event of the code and the model's `firstMessageDelivered` agree on related
-values of the run. -/
-private theorem callerFirstMessageRun_delivered_iff [DecidableEq Msg] (m : Msg)
-    (v : Option (AliceView Rand × Option (BobView × Msg))) :
-    (match v with
-      | some (a, some (b, m')) =>
-        decide (m' = m ∧
-          JointKeys.ofHandshakeKeys a.agreement.keys = JointKeys.ofHandshakeKeys b.keys ∧
-          (JointKeys.ofHandshakeKeys b.keys).chainIndex = 0#u32)
-      | _ => false) = true ↔
-    Protocols.Models.PQXDHGen.firstMessageDelivered m
-      (v.map (fun x => (aliceRep x.1, x.2.map fun y => (bobRep y.1, y.2)))) := by
-  rcases v with _ | ⟨a, _ | ⟨b, m'⟩⟩
-  · simp [Protocols.Models.PQXDHGen.firstMessageDelivered]
-  · simp [Protocols.Models.PQXDHGen.firstMessageDelivered]
-  · simp only [Option.map_some, Protocols.Models.PQXDHGen.firstMessageDelivered,
-      decide_eq_true_eq, aliceRep, bobRep, keyRep_eq_iff, keyRep_index_eq_zero_iff]
-
-open libsignal_protocol.state in
-/-- **Correctness of the first message of PQXDH on the extracted callers' steps, with records in
-Bob's stores.** The hypotheses are those of `pqxdh_keyAgreement_correct_extracted`, with `P.aead`
-perfectly correct. Then, for all timestamps `tsS` and `tsK` of Bob's
-signed and Kyber prekey records and every plaintext `m`, in one honest run on the extracted entry
-points followed by the first message, Bob decrypts `m`, the two joint key records agree and the
-chain index is `0`, with probability at least `1 - δ`. The proof couples the delivery run with the
-model's `honestFirstMessageRun` through `callerFirstMessageRun_refines`, shows that it does not
-fault by `callerRun_noFault`, and transfers `Protocols.Models.PQXDHGen.pqxdh_correct` at the
-requirements of `code_requirements`. -/
-theorem pqxdh_correct_extracted [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
-    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
-    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
-    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
-    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
-    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b)
-    (hAead : AEAD.PerfectlyCorrect P.aead)
-    (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
-    1 - δ ≤ rustRuntime.evalDist
-      (callerFirstMessageExp P EntryPoints.extracted c tsS tsK m) {true} := by
-  obtain ⟨hPQs, hDraw, hSign, hAgree, hCan, -, hDer, hFresh⟩ :=
-    code_requirements P hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
-  have hM := Protocols.Models.PQXDHGen.pqxdh_correct (codeOps P) (inputsRep c) _ _ _ _
-    hPQs hDraw hSign hAgree hCan hDer hFresh
-    (inputsRep_honest P c hikA hikB hspkB hopkB hv hAcctA hAcctB) P.aead hAead
-    Protocols.Models.PQXDHGen.Keys.chain m δ (code_same_delta P δ hδ)
-  have hF := callerFirstMessageRun_noFault P c tsS tsK m hC hST hSV hG H hH hPQ Dom hRng hSigRng
-    hCoins hikA hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
-  let : MeasurableSpace (Option (AliceView Rand × Option (BobView × Msg))) := ⊤
-  have hT := (refines_event _ _ _ (callerFirstMessageRun_refines P c tsS tsK m hPQ hspkC hopkC) _
-    (Protocols.Models.PQXDHGen.firstMessageDelivered m)
-    (by rintro v w rfl; exact callerFirstMessageRun_delivered_iff m v)).2
-  rw [hF, add_zero] at hT
-  rw [rustRuntime_evalDist_true]
-  unfold callerFirstMessageExp
-  rw [bind_pure_comp, prEvent_map]
-  exact hM.trans hT
 
 end Protocols.PQXDH

@@ -5,11 +5,12 @@ Authors: Jin Xing Lim
 -/
 
 import Protocols.Models.PQXDH
-import Protocols.PQXDH.CallerRefinement
+import Protocols.Models.PQXDHGen.Correctness
 import Protocols.PQXDH.Correctness
+import Protocols.PQXDH.Correctness.Full
 import Protocols.PQXDH.Kdf
 import Protocols.PQXDH.Security
-import Protocols.PQXDH.SessionSetup
+import Protocols.PQXDH.Correctness.SessionSetup
 import Protocols.PQXDH.X25519
 import Protocols.Realization.RustOracleComp
 import Protocols.Specs.AxiomSets

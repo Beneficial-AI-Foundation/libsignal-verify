@@ -15,9 +15,9 @@ The file covers:
 - the contracts in `Protocols/PQXDH/Contracts.lean`, with their fault-or-value forms where they exist;
 - `HkdfSha256RfcContract` in `rust/Libsignal/Proofs/Protocol/Crypto/HkdfSha256.lean`, and
   `HkdfSha256Contract` in the same file, which is proved from it;
-- `KyberBridge` in `Protocols/PQXDH/SecurityDefs.lean`, and `KyberDeltaCorrect` and
+- `KyberBridge` in `Protocols/PQXDH/Security/Defs.lean`, and `KyberDeltaCorrect` and
   `KyberDeltaCorrectAfterGenerate` in `Protocols/PQXDH/Kem.lean`;
-- `InitialStateContract` in `Protocols/PQXDH/SessionSetup.lean`, the assumption on
+- `InitialStateContract` in `Protocols/PQXDH/Correctness/SessionSetup.lean`, the assumption on
   `spqr::initial_state` that the session set-up statement takes as a hypothesis;
 - the opaque declarations of the extraction that the PQXDH statements of the Full realization reach.
   These are the axioms of the extraction among those that the `#guard_msgs` checks of
@@ -488,7 +488,7 @@ Rust code, because array types fix both sizes.
 
 ## 5. `KyberBridge`
 
-**Statement.** `KyberBridge P K` in `Protocols/PQXDH/SecurityDefs.lean`. For an abstract KEM `K`:
+**Statement.** `KyberBridge P K` in `Protocols/PQXDH/Security/Defs.lean`. For an abstract KEM `K`:
 
 - `P.pqKeygen` is `K`'s key generation.
 - `K`'s encapsulation is a function `encDet` of the public key and of a generator state from
@@ -569,7 +569,7 @@ generator has drawn her ephemeral key.
   They differ only in encapsulation. `kyberKemAfterGenerate` first runs `generate` on the drawn state.
   If `generate` faults, encapsulation faults without running `kyberEncapsOn`. Otherwise it runs
   `kyberEncapsOn` on the state that `generate` returns. In the wrapper, `initiate`
-  (`Protocols/PQXDH/Scheme.lean`) runs the initiator's entry point on the state that `generate`
+  (`Protocols/PQXDH/Construction.lean`) runs the initiator's entry point on the state that `generate`
   returns, which is the state that `kyberKemAfterGenerate` uses.
 - Neither contract can be derived in Lean from the other. Both bound an average over the
   encapsulation state, and the two states can have different distributions. `GenerateTotal` says
@@ -708,7 +708,7 @@ no body in Lean (section 9). The contract stands for these lines:
 - `derive_public_key_bytes` and `private_key_bytes` (`curve25519.rs:161-167`).
 
 `process_prekey_bundle` calls it to draw Alice's ephemeral key (`rust/protocol/src/session.rs:237`).
-In the Full realization, `initiate` (`Protocols/PQXDH/Scheme.lean`) calls the extracted
+In the Full realization, `initiate` (`Protocols/PQXDH/Construction.lean`) calls the extracted
 `curve.KeyPair.generate` on Alice's generator state for the same purpose, and `kyberKemAfterGenerate`
 calls it before encapsulation (section 6).
 
@@ -750,7 +750,7 @@ not the one derived from its private half. `fullExp_noLostMass`, the two `_total
 `wrapperAgreement_*` take `GenerateTotal` as the hypothesis `hG`. If it fails, these statements say
 nothing about production. `coreReturnsKeys_extracted` and `jointKeyAgreement_extracted` do not take
 it: they draw the ephemeral key from `P.ecKeygen` (`coreHonestRun` in
-`Protocols/PQXDH/Correctness.lean`), and they do not run `generate`.
+`Protocols/PQXDH/Correctness/Full.lean`), and they do not run `generate`.
 
 **Discharge.** Proved: `generateTotal_of_contracts` derives `GenerateTotal` from
 `ClampIntegerContract` and `X25519SecretContract`. What remains is to discharge these two contracts
@@ -980,7 +980,7 @@ returns `x`.
 
 ## 12. `InitialStateContract`
 
-**Statement.** `InitialStateContract` in `Protocols/PQXDH/SessionSetup.lean`. For every `spqr.Params`
+**Statement.** `InitialStateContract` in `Protocols/PQXDH/Correctness/SessionSetup.lean`. For every `spqr.Params`
 record `p` with `p.version = .V1` and `p.auth_key.length + 32 ≤ Usize.max`, the call
 `spqr.initial_state p` returns, and its result is `.Ok v` for some byte vector `v`. An outer return
 with an inner `Err` does not satisfy it. It is a proposed assumption: a proposition that

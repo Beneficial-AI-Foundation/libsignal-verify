@@ -3,12 +3,12 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Protocols.Models.PQXDHGen.Core
+import Protocols.Models.PQXDHGen.Basic
 
 /-!
 # A PQXDH model with fallible primitives: the two callers
 
-The extracted code has two callers of the cores of `Protocols/Models/PQXDHGen/Core.lean`: Alice's
+The extracted code has two callers of the cores of `Protocols/Models/PQXDHGen/Basic.lean`: Alice's
 `process_prekey_bundle` and Bob's `process_prekey`. They are `async` and call the application's
 stores, so the extraction contains only their synchronous steps. This file models these steps with
 the answers of the stores as data. Each store call is an answer, so that an error of a store

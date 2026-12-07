@@ -3,10 +3,10 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Protocols.Models.PQXDHGen.Honest
-import Protocols.PQXDH.CallerSteps
+import Protocols.Models.PQXDHGen.Correctness.KeyAgreement
+import Protocols.PQXDH.Correctness.CallerSteps
 import Protocols.PQXDH.KeyGen
-import Protocols.PQXDH.SecurityDefs
+import Protocols.PQXDH.Security.Defs
 
 /-!
 # The extracted code as an instance of the PQXDH model with fallible primitives
@@ -17,7 +17,8 @@ function, read through a representation map. A returned `core.result.Result` bec
 the model (`answerExcept`). The map `returnedOr` reads a computation of `Result` as the value that
 it returns, with a fallback value for a panic or non-termination. The fallback is a placeholder in
 the instance, and no statement reads it as an error that the code emitted. The code experiments of
-`Protocols/PQXDH/CallerSteps.lean` run the extracted computations themselves and use no fallback.
+`Protocols/PQXDH/Correctness/CallerSteps.lean` run the extracted computations themselves and use no
+fallback.
 
 The operational content of two operations is in the instance and not in the model. The account
 check `Ops.account` is `IdentityKey::is_same_account`, and the check of an existing session

@@ -3,12 +3,13 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Protocols.PQXDH.CallerRefinement
 import Protocols.PQXDH.Correctness
+import Protocols.PQXDH.Correctness.Full
+import Protocols.PQXDH.Correctness.Refinement
 import Protocols.PQXDH.Kdf
 import Protocols.PQXDH.KeyGen
 import Protocols.PQXDH.Security
-import Protocols.PQXDH.SessionSetup
+import Protocols.PQXDH.Correctness.SessionSetup
 import Protocols.PQXDH.X25519
 import Protocols.Specs.AxiomSets
 import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.DistAdvantage

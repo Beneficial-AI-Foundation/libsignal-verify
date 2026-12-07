@@ -3,13 +3,14 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Protocols.Models.PQXDHGen.Caller
+import Protocols.Models.PQXDHGen.Construction
 import Protocols.ToVCVio.CryptoFoundations.KEMCorrectness
 
 /-!
 # A PQXDH model with fallible primitives: the honest run
 
-`honestRun` is one honest run of the two callers of `Protocols/Models/PQXDHGen/Caller.lean`.
+`honestRun` is one honest run of the two callers of
+`Protocols/Models/PQXDHGen/Construction.lean`.
 Bob signs his signed prekey with his identity key, draws a Kyber key pair and signs it, and
 publishes the bundle. Alice runs `aliceStepDraw` on the bundle, with the trust answer `true`, her
 identity key pair and no stored session. Bob receives Alice's message, built from the bundle and
@@ -40,7 +41,8 @@ Two more predicates are not premises of these statements. `DeriveSpec o enc spec
 derivation is the function `spec` on the values that `enc` encodes. `AliceDrawSplits o keyDist
 encDist` says that on every Kyber key pair that `o` draws, `aliceDraw` is the product of a
 distribution of the base key pair and a distribution of the encapsulation.
-`pqxdh_keyAgreement_correct` combines `honest_returnsKeys` and `honest_joint`.
+`pqxdh_keyAgreement_correct` combines `honest_returnsKeys` and `honest_joint`. It is stated in
+`Protocols/Models/PQXDHGen/Correctness.lean`.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -408,33 +410,6 @@ theorem honest_joint (o : Ops t) (c : Inputs t) (valid : EC t → Prop) (shape :
     1 - δ ≤ Pr{let x ← honestRun o c}[joint x] :=
   ((kemOf_deltaCorrect_iff o δ).mp hδ).trans
     (kemOK_le_joint o c valid shape good cipher hPQ hDraw hSign hAgree hCanonical hDerive hFresh hc)
-
-/-- **Key agreement of the PQXDH model with fallible primitives.** Assume the hypotheses of
-`honest_returnsKeys` on the primitives and the honest inputs, and suppose `KemDeltaCorrect o δ`
-holds. Under these hypotheses, the honest run `honestRun o c` returns both views with probability
-`1`. With probability at least `1 - δ`, where `δ` is the bound of `KemDeltaCorrect o δ`, it returns
-both views with the same keys and chain index `0`.
-This combines `honest_returnsKeys` and `honest_joint`.
-For the synchronous caller steps, `Protocols.PQXDH.callerReturnsKeys_extracted` and
-`Protocols.PQXDH.callerJointKeyAgreement_extracted` transfer `honest_returnsKeys` and
-`honest_joint` separately through `Protocols.Realization.refines_event`, from
-`Protocols.PQXDH.callerRun_refines`, `Protocols.PQXDH.callerRun_noFault`,
-`Protocols.PQXDH.code_requirements` and (for the joint bound) `Protocols.PQXDH.code_same_delta`.
-That transfer does not call this bundled theorem or `Protocols.PQXDH.code_derive_spec`, which
-stand beside it. -/
-theorem pqxdh_keyAgreement_correct (o : Ops t) (c : Inputs t) (valid : EC t → Prop)
-    (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (hPQ : PqKeysShape o shape) (hDraw : AliceDrawValid o valid shape good cipher)
-    (hSign : SignValid o valid) (hAgree : AgreeSymm o valid good)
-    (hCanonical : PubCanonical o valid) (hDerive : DeriveReturns o good)
-    (hFresh : FreshNoReuse o) (hc : Honest o valid c) (hDec : DecapsReturns o shape cipher good)
-    (δ : ℝ≥0∞) (hδ : KemDeltaCorrect o δ) :
-    Pr{let x ← honestRun o c}[x.isSome = true] = 1 ∧
-      1 - δ ≤ Pr{let x ← honestRun o c}[joint x] :=
-  ⟨honest_returnsKeys o c valid shape good cipher hPQ hDraw hSign hAgree hCanonical hDerive hFresh
-      hc hDec,
-    honest_joint o c valid shape good cipher hPQ hDraw hSign hAgree hCanonical hDerive hFresh hc
-      δ hδ⟩
 
 end
 

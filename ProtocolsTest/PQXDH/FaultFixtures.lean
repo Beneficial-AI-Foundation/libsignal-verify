@@ -3,7 +3,7 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Protocols.PQXDH.Correctness
+import Protocols.PQXDH.Correctness.Full
 
 /-!
 # Fault fixtures for the correctness statements of the Full realization

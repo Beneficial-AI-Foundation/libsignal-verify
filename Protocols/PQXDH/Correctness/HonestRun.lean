@@ -7,7 +7,7 @@ import Libsignal.Proofs.Protocol.Kem.Ciphertext
 import Protocols.PQXDH.AcceptBranches
 import Protocols.PQXDH.InitiateBranches
 import Protocols.PQXDH.Kdf
-import Protocols.PQXDH.Scheme
+import Protocols.PQXDH.Construction
 
 /-!
 # One honest run of the extracted entry points

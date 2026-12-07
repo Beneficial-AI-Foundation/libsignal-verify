@@ -7,7 +7,7 @@ Ported with changes from https://github.com/GaloisInc/libsignal-docs-and-models,
 Protocols/ATTRIBUTION.md.
 -/
 import Protocols.PQXDH.Contracts
-import Protocols.PQXDH.Witness
+import Protocols.PQXDH.Security.Witness
 import VCVio.CryptoFoundations.PRF
 
 /-!

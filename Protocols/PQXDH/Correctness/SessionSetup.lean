@@ -5,7 +5,7 @@ Authors: Alessandro D'Angelo
 -/
 import Libsignal.Proofs.Protocol.Ratchet.InitializeInitiatorSession
 import Libsignal.Proofs.Protocol.Ratchet.InitializeRecipientSession
-import Protocols.PQXDH.CallerSteps
+import Protocols.PQXDH.Correctness.CallerSteps
 
 /-!
 # The session set-up that follows the handshake
@@ -13,11 +13,13 @@ import Protocols.PQXDH.CallerSteps
 After the two entry points return keys, `start_initiator_session` and `start_responder_session` set
 up the Double Ratchet: `ratchet::initialize_initiator_session` on Alice's side and
 `ratchet::initialize_recipient_session` on Bob's. This file states what the two start steps are on
-the values of an observed run of the callers, and that both return a session in the honest run.
+the values of an observed run of the callers, and defines the experiment `sessionSetupExp` of the
+honest run. `sessionSetup_returnsSessions`, which says that both return a session in that run, is
+stated in `Protocols/PQXDH/Correctness.lean`.
 
 `callerSteps_setup_eq` is stated on the views of the honest run of
-`Protocols/PQXDH/CallerSteps.lean`. Given Alice's view `a`, the fresh record and Bob's view `b`
-that the steps returned, each start
+`Protocols/PQXDH/Correctness/CallerSteps.lean`. Given Alice's view `a`, the fresh record and Bob's
+view `b` that the steps returned, each start
 step on the values of the run is the Double Ratchet set-up applied to the keys that the entry point
 returned. Bob's stores return prekey records, which his step decodes with the extracted `key_pair`.
 The statement takes the three records `spr`, `kpr` and `opr` that his stores hold, and the three
@@ -50,7 +52,8 @@ Alice's second key generation is the draw of the ratchet inside `initialize_init
 the generator state that her entry point returned. `sessionSetup_returnsSessions` says that, under
 the contracts of the extracted code, honest inputs with clamped signed and one-time prekeys, and
 `InitialStateContract`, the experiment returns `true` with probability `1`. The experiment ends
-before the `async` stores and Alice's later ID setters.
+before the `async` stores and Alice's later ID setters. `sessionSetup_returnsSessions` is stated in
+`Protocols/PQXDH/Correctness.lean`.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -611,176 +614,6 @@ theorem createChain_returns (hA : AgreementDerived) (H : crypto.HmacSha256)
       .ok (.Ok (rk, ck)) := by
   obtain ⟨s, hs, hag, -⟩ := agreement_of_valid hA hx hy
   exact ratchet.keys.RootKey.create_chain_ok H hH root y.public_key x.private_key s hs hag
-
-/-- Encapsulation on a 1568-byte key from a state in `Dom` returns a state in `Dom`. -/
-private theorem encapsulate_dom (hE : KyberEncapsBackend) {R : Type}
-    (crng : rand_core_1.CryptoRng R) (Dom : R → Prop) (hRng : RngTotal crng.RngCoreInst Dom)
-    (pk : PQPub) (r r' : R)
-    (res : core.result.Result (Slice U8 × Slice U8) error.SignalProtocolError)
-    (hpk : pk.key_data.data.length = 1568) (hr : Dom r)
-    (h : kem.KeyPublic.encapsulate crng pk r = .ok (res, r')) : Dom r' := by
-  obtain ⟨⟨res0, r1⟩, hb, hpost⟩ := exists_ok_of_spec (hE crng Dom hRng pk.key_data r hpk hr)
-  simp only [WP.uncurry'] at hpost
-  obtain ⟨⟨ss, ct0, rfl, -, hct0⟩, hd⟩ := hpost
-  have hlt : ct0.length < Usize.max := by
-    rcases Usize.bounds_eq with h | h <;> rw [h] <;> simp only [U32.max, U64.max] <;> scalar_tac
-  obtain ⟨ct, hser, -⟩ :=
-    exists_ok_of_spec (kem.Ciphertext.serialize_spec { key_type := pk.key_type, data := ct0 } hlt)
-  unfold kem.KeyPublic.encapsulate at h
-  simp only [hb, core.result.Result.map_err, core.result.Result.Insts.CoreOpsTry.branch, bind_ok,
-    uncurry_apply_pair, hser, Result.ok.injEq, Prod.mk.injEq] at h
-  rw [← h.2]
-  exact hd
-
-/-- A signature through `signBytes` is an `Ok` value computed by the extracted
-`calculate_signature` on a state of `Dom`. If a bound `ε` holds after every such signature, it
-holds after `signBytes`. -/
-private theorem le_prEvent_signBytes_bind {γ : Type} (P : Params Rand Msg C IdC IdK)
-    (hST : SignTotal) (Dom : Rand → Prop)
-    (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r) (sk : ECPriv) (m : Slice U8)
-    (k : core.result.Result (Slice U8) libsignal_core.curve.CurveError →
-      RustOracleComp unifSpec γ)
-    (q : γ → Prop) (ε : ℝ≥0∞)
-    (h : ∀ σ r r', Dom r →
-      curve.PrivateKey.calculate_signature P.cryptoRngInst P.rngInst sk m r = .ok (.Ok σ, r') →
-        ε ≤ Pr{let y ← k (.Ok σ)}[q y]) :
-    ε ≤ Pr{let y ← signBytes P sk m >>= k}[q y] := by
-  unfold signBytes
-  simp only [bind_assoc]
-  refine le_prEvent_bind_of_forall_le_of_support _ (prEvent_true_liftM _) _ _ fun r hr => ?_
-  rw [ExceptT.support_liftM] at hr
-  obtain ⟨⟨res, r'⟩, hsig, hpost⟩ := exists_ok_of_spec
-    (hST P.cryptoRngInst P.rngInst Dom hRng hSigRng sk m r (hCoins r hr))
-  simp only [WP.uncurry'] at hpost
-  obtain ⟨⟨σ, rfl, -⟩, -⟩ := hpost
-  simp only [hsig, liftResult_ok, pure_bind]
-  exact h σ r r' (hCoins r hr) hsig
-
-/-- **Both session set-ups return sessions.** Under the contracts of the extracted code, with the
-RFC 5869 contract in place of the 96-byte HKDF contract, valid curve25519 key pairs in `c`,
-Kyber1024-shaped pairs from `P.pqKeygen`, a message version other than the pre-Kyber one, an
-account check that returns on the two calls of the run, and the assumption `InitialStateContract`,
-`sessionSetupExp` returns `true` with probability `1`. -/
-theorem sessionSetup_returnsSessions (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
-    (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
-    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256RfcContract H)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
-    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
-    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
-    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b)
-    (hInit : InitialStateContract) :
-    rustRuntime.evalDist (sessionSetupExp P EntryPoints.extracted c tsS tsK) {true} = 1 := by
-  have hH' := crypto.hkdfSha256Contract_of_rfc hH
-  rw [rustRuntime_evalDist_true]
-  refine le_antisymm (prEvent_le_one _) ?_
-  unfold sessionSetupExp callerRunWith
-  simp only [signedKyberPrekey, bind_assoc, pure_bind]
-  obtain ⟨s₀, hs₀, -⟩ :=
-    exists_ok_of_spec (libsignal_core.curve.PublicKey.serialize_spec c.spkB.public_key)
-  simp only [encodeEC, hs₀, liftResult_ok, pure_bind]
-  refine le_prEvent_signBytes_bind P hST Dom hRng hSigRng hCoins _ _ _ _ _
-    fun σ₁ q₁ q₁' hq₁ hcalc₁ => ?_
-  simp only [bind_assoc]
-  refine le_prEvent_bind_of_forall_le_of_support _ (prEvent_true_liftM _) _ _ fun kp hkp => ?_
-  rw [ExceptT.support_liftM] at hkp
-  have hpq := hPQ kp hkp
-  have hlen : kp.public_key.key_data.data.length < Usize.max := by
-    obtain ⟨-, -, hl, -⟩ := hpq
-    rw [hl]
-    rcases Usize.bounds_eq with h | h <;> rw [h] <;> simp only [U32.max, U64.max] <;> scalar_tac
-  obtain ⟨kbytes, hkb, -⟩ := exists_ok_of_spec
-    (kem.Key.serialize_spec kem.Public.Insts.Libsignal_protocolKemKeyKind kp.public_key hlen)
-  simp only [encodeKEM, hkb, liftResult_ok, pure_bind]
-  refine le_prEvent_signBytes_bind P hST Dom hRng hSigRng hCoins _ _ _ _ _
-    fun σ₂ q₂ q₂' hq₂ hcalc₂ => ?_
-  simp only [bind_assoc]
-  refine le_prEvent_bind_of_forall_le_of_support _ (prEvent_true_liftM _) _ _ fun R hR => ?_
-  rw [ExceptT.support_liftM] at hR
-  have hRd : Dom R := hCoins R hR
-  obtain ⟨a, fresh, b, ss, ss', spr, kpr, opr, hnewS, hnewK, hnewO, hAlice, hgen, henc, -, hfresh,
-      hBob, -, -⟩ :=
-    callerSteps_joint_ok hC hSV hG H hH' P.rngInst P.cryptoRngInst Dom hRng hSigRng c tsS tsK kp
-      σ₁ σ₂ R hikA hikB hspkB hopkB hspkC hopkC hpq ⟨s₀, q₁, q₁', hs₀, hcalc₁⟩
-      ⟨kbytes, q₂, q₂', hkb, hcalc₂⟩ hv hRd hAcctA hAcctB
-  simp only [hAlice, liftResult_ok, pure_bind, hnewS, hnewK, hnewO, hfresh, hBob]
-  obtain ⟨hekA, hr₁⟩ : ECKeyPairValid a.ekA ∧ Dom a.r₁ := by
-    have h := hG P.rngInst P.cryptoRngInst Dom hRng hSigRng R hRd
-    rw [hgen] at h
-    simpa [WP.uncurry'] using h
-  obtain ⟨ss2, ct2, ss2', r2, hkA, hkB, henc2, -, hinit0, hacc0, -, -⟩ :=
-    honest_run_ok hC H hH' P.rngInst P.cryptoRngInst Dom hRng c.ikA c.ikB c.spkB a.ekA c.opkB kp
-      a.r₁ hikA hikB hspkB hekA hopkB hpq hr₁
-  rw [henc] at henc2
-  simp only [Result.ok.injEq, Prod.mk.injEq, core.result.Result.Ok.injEq] at henc2
-  obtain ⟨⟨-, rfl⟩, rfl⟩ := henc2
-  have hr' : Dom a.r' :=
-    encapsulate_dom hC.kyberEncapsBackend P.cryptoRngInst Dom hRng kp.public_key a.r₁ a.r' _
-      hpq.2.2.1 hr₁ henc
-  obtain ⟨⟨kp2, r3⟩, hg2, hpost2⟩ :=
-    exists_ok_of_spec (hG P.rngInst P.cryptoRngInst Dom hRng hSigRng a.r' hr')
-  simp only [WP.uncurry'] at hpost2
-  obtain ⟨hkp2, -⟩ := hpost2
-  obtain ⟨sag, hsag, hag, -⟩ := hC.agreementDerived kp2.private_key c.spkB.private_key
-    kp2.public_key c.spkB.public_key hkp2 hspkB
-  obtain ⟨bA, hbA⟩ := hAcctA
-  obtain ⟨bB, hbB⟩ := hAcctB
-  have hinit := (pqxdh.pqxdh_initiate_self_session P.rngInst P.cryptoRngInst
-    { our_identity_key_pair := identityKeyPairOf c.ikA, our_ephemeral_key_pair := a.ekA
-      their_identity_key := identityKeyOf c.ikB, their_signed_pre_key := c.spkB.public_key
-      their_one_time_pre_key := c.opkB.map (·.public_key)
-      their_ratchet_key := c.spkB.public_key, their_kyber_pre_key := kp.public_key
-      self_session := false } bA a.r₁).trans hinit0
-  have hacc := (pqxdh.pqxdh_accept_self_session
-    { our_identity_key_pair := identityKeyPairOf c.ikB, our_signed_pre_key_pair := c.spkB
-      our_one_time_pre_key_pair := c.opkB, our_kyber_pre_key_pair := kp
-      their_identity_key := identityKeyOf c.ikA, their_ephemeral_key := a.ekA.public_key
-      their_kyber_ciphertext := a.agreement.kyber_ciphertext, self_session := false } bB).trans
-    hacc0
-  obtain ⟨st, hst⟩ := ratchet.initialize_initiator_session_ok P.rngInst P.cryptoRngInst H hH
-    (fun p h1 h2 => hInit p h1 h2)
-    { our_identity_key_pair := identityKeyPairOf c.ikA, our_ephemeral_key_pair := a.ekA
-      their_identity_key := identityKeyOf c.ikB, their_signed_pre_key := c.spkB.public_key
-      their_one_time_pre_key := c.opkB.map (·.public_key)
-      their_ratchet_key := c.spkB.public_key, their_kyber_pre_key := kp.public_key
-      self_session := bA } hkA.root_key hkA.chain_key hkA.pqr_key a.agreement.kyber_ciphertext
-    a.r' r3 kp2 sag hg2 hag hsag
-  obtain ⟨st', hst'⟩ := ratchet.initialize_recipient_session_ok (fun p h1 h2 => hInit p h1 h2)
-    { our_identity_key_pair := identityKeyPairOf c.ikB, our_signed_pre_key_pair := c.spkB
-      our_one_time_pre_key_pair := c.opkB, our_kyber_pre_key_pair := kp
-      their_identity_key := identityKeyOf c.ikA, their_ephemeral_key := a.ekA.public_key
-      their_kyber_ciphertext := a.agreement.kyber_ciphertext, self_session := bB }
-    c.spkB hkB.root_key hkB.chain_key hkB.pqr_key
-  have hstartA : session_core.start_initiator_session P.rngInst P.cryptoRngInst c.addrA c.addrB
-      (identityKeyOf c.ikB) (identityKeyPairOf c.ikA) a.ekA c.spkB.public_key kp.public_key
-      (honestBundle c kp σ₁ σ₂) a.r₁ = .ok (.Ok st, r3) := by
-    rw [session_core.start_initiator_session_eq]
-    have hbA' : identity_key.IdentityKey.is_same_account (identityKeyPairOf c.ikA).identity_key
-        c.addrA (identityKeyOf c.ikB) c.addrB = .ok bA := hbA
-    dsimp only at hinit
-    simp only [hbA', bind_ok, honestBundle, hinit]
-    simpa using hst
-  have hstartB : session_core.start_responder_session
-      (honestMessage c (honestBundle c kp σ₁ σ₂) a.ekA a.agreement.kyber_ciphertext) c.addrA
-      c.addrB (identityKeyPairOf c.ikB) c.spkB c.opkB kp a.agreement.kyber_ciphertext =
-      .ok (.Ok st') := by
-    rw [session_core.start_responder_session_eq]
-    have hbB' : identity_key.IdentityKey.is_same_account (identityKeyPairOf c.ikB).identity_key
-        c.addrB (identityKeyOf c.ikA) c.addrA = .ok bB := hbB
-    dsimp only at hacc
-    simp only [honestMessage, hbB', bind_ok, hacc]
-    simpa using hst'
-  simp [hstartA, hstartB, liftResult_ok]
 
 end
 

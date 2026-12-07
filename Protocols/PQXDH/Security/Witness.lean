@@ -9,7 +9,7 @@ Protocols/ATTRIBUTION.md.
 import Protocols.PQXDH.AcceptBranches
 import Protocols.PQXDH.InitiateBranches
 import Protocols.PQXDH.Kdf
-import Protocols.PQXDH.Scheme
+import Protocols.PQXDH.Construction
 import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.Partnering
 
 /-!

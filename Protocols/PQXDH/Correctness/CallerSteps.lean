@@ -15,7 +15,7 @@ import Libsignal.Proofs.Protocol.SessionCore.StartInitiatorSession
 import Libsignal.Proofs.Protocol.SessionCore.StartResponderSession
 import Libsignal.Proofs.Protocol.SessionCore.VerifyBundleSignatures
 import Libsignal.Proofs.Protocol.State.PreKeyRecords
-import Protocols.PQXDH.Correctness
+import Protocols.PQXDH.Correctness.Full
 
 /-!
 # The synchronous steps of the callers of the PQXDH handshake
@@ -78,9 +78,9 @@ the domain, every step before each entry point returns, both entry points return
 index is `0`, and the two joint key records are equal when decapsulation returns the encapsulated
 secret. The statements over the honest draws, that both callers return keys in `callerRun` with
 probability `1` and the agreement of the joint key records with probability at least `1 - δ`, are in
-`Protocols/PQXDH/CallerRefinement.lean`, and the equations of the two start steps on the values of a
-run are in `Protocols/PQXDH/SessionSetup.lean`. The statements stop at the joint key records, before
-the Double Ratchet set-up.
+`Protocols/PQXDH/Correctness.lean`, and the equations of the two start steps on the values of a run
+are in `Protocols/PQXDH/Correctness/SessionSetup.lean`. The statements stop at the joint key
+records, before the Double Ratchet set-up.
 
 The statements take the contracts that `wrapperAgreement_uakeRecipient` takes, without the
 synthetic AEAD, and one more hypothesis: that the account check returns on the two calls of the
@@ -124,7 +124,7 @@ rust/protocol/src/session.rs, of the work copy that Aeneas reads.
 - The statements of this file stop at the two calls of the entry points. They do not say that
   `start_initiator_session` or `start_responder_session` returns a session: the Double Ratchet
   set-up after the handshake calls `spqr::initial_state`, which has no body.
-  `Protocols/PQXDH/SessionSetup.lean` states that both calls return, with an assumption on
+  `Protocols/PQXDH/Correctness.lean` states that both calls return, with an assumption on
   `spqr::initial_state`. Alice's prekey-ID setters, which run on the session that the set-up
   returns, are outside the statements.
 - The steps do not depend on the kind of Bob's Kyber prekey, so the statements cover the one-time

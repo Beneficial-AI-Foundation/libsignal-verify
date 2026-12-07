@@ -6,7 +6,7 @@ Authors: Ben Hamlin, Alessandro D'Angelo
 Ported with changes from https://github.com/GaloisInc/libsignal-docs-and-models, see
 Protocols/ATTRIBUTION.md.
 -/
-import Protocols.PQXDH.SecurityDefs
+import Protocols.PQXDH.Security.Defs
 
 /-!
 # Security of the Full realization
@@ -18,7 +18,7 @@ values and key derivation. `uakeInitiator_secure_pq` is a KEM-based bound agains
 adversaries, from the security of Kyber and with no Diffie-Hellman premise; it keeps the joint
 signature premise. Leaving out the Diffie-Hellman premise is not the same as an experiment that
 gives the adversary a Diffie-Hellman break: the statement does not model an adversary that
-breaks Diffie-Hellman, and it makes no claim about quantum adversaries. `SecurityDefs.lean`
+breaks Diffie-Hellman, and it makes no claim about quantum adversaries. `Security/Defs.lean`
 defines the premise games.
 
 The experiment `fullExp` is the UAKE experiment of Dodis and Fiore over original-key partnering
@@ -70,7 +70,7 @@ Until then, the statements differ from production in three ways:
   binding or collision premise on the key derivation or with a mismatch event that has its own
   proved bound. By the first limit, the statement is not false today.
 * The wrapper (bundle as a message from Bob, synthetic AEAD, Bob's confirmation) is not extracted
-  code (see `Scheme.lean`).
+  code (see `Construction.lean`).
 
 The proofs of the two statements and of `fullExp_noLostMass` are stubs. `Protocols/LEDGER.md`
 lists them as security placeholders, apart from the admitted hops.
