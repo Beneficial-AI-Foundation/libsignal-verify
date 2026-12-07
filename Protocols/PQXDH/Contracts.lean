@@ -233,9 +233,12 @@ end Kyber
 
 section Std
 
-/-- Allocating an owned string from a string literal terminates. `pqxdh_accept` does this only
-to build the message of its error for a non-canonical ephemeral key (`rust/protocol/src/pqxdh.rs:
-339-344`).
+/-- Allocating an owned string from a string literal terminates. `pqxdh_accept` does this to build
+the message of its error for a non-canonical ephemeral key (`rust/protocol/src/pqxdh.rs:339-344`).
+`session_core::required_kyber_ciphertext` calls `str::to_owned` on the text of its error eagerly,
+on every run, including a run on a message that carries a Kyber payload
+(`rust/protocol/src/session_core.rs:194-205`). So Bob's step needs this contract on every honest
+run, and not only on a run that returns an error.
 
 The Aeneas standard library models no way to build a `String` from a `str`,
 and `String::from`, `to_string` and `format!` are not modelled either, so no translation patch can

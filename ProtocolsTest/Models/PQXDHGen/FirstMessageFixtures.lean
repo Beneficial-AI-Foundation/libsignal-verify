@@ -13,7 +13,7 @@ The statements in `Protocols/Models/PQXDHGen/FirstMessage.lean` take the correct
 scheme and the primitive requirements of the model as hypotheses. These fixtures run the first
 message on the toy operations of `ProtocolsTest/Models/PQXDHGen/Fixtures.lean`. They show that the
 correctness of the scheme is needed, that the delivery event can hold and can fail, and that the
-sender's run does not depend on Bob's step. The proofs of these eight fixtures are deferred.
+sender's run does not depend on Bob's step.
 
 `toyMessageAE read` is a scheme on `Bool` plaintexts. Its encryption returns the plaintext as the
 ciphertext, and its decryption applies `read` to the ciphertext. With `read = some` the scheme is
@@ -68,14 +68,23 @@ def failKem : Ops toyTypes := { toyOps with decaps := fun _ _ => .error false }
 /-- The scheme `toyMessageAE some` is perfectly correct. -/
 theorem toyMessage_correct :
     AEAD.PerfectlyCorrect (toyMessageAE some) := by
-  sorry
+  rw [AEAD.perfectlyCorrect_iff]
+  intro k ad m c hc
+  rw [toyMessageAE, support_pure, Set.mem_singleton_iff] at hc
+  subst hc
+  rfl
 
 /-- On the toy operations and the scheme `toyMessageAE some`, the first message is delivered with
 probability `1`. -/
 theorem toyMessage_success (m : Bool) :
     Pr{let x ← honestFirstMessageRun toyOps (toyMessageAE some) Keys.chain toyInputs m}[
       firstMessageDelivered m x] = 1 := by
-  sorry
+  rw [honestFirstMessageRun, honestRun_toy, prEvent_eq_one_iff]
+  intro x hx
+  simp only [pure_bind, firstMessage, toyMessageAE, bind_pure_comp, support_map, support_pure,
+    Set.mem_singleton_iff, Set.image_singleton] at hx
+  subst hx
+  exact ⟨rfl, rfl, rfl⟩
 
 /-- A scheme whose decryption always returns `none` is not perfectly correct, and the delivery of
 `true` has probability `0`. -/
@@ -83,7 +92,16 @@ theorem abortMessage_fails :
     ¬ AEAD.PerfectlyCorrect (toyMessageAE (fun _ => none)) ∧
     Pr{let x ← honestFirstMessageRun toyOps (toyMessageAE (fun _ => none)) Keys.chain
         toyInputs true}[firstMessageDelivered true x] = 0 := by
-  sorry
+  refine ⟨fun h => ?_, ?_⟩
+  · rw [AEAD.perfectlyCorrect_iff] at h
+    have h1 := h false (false, false, ()) true true (by simp [toyMessageAE])
+    simp [toyMessageAE] at h1
+  · rw [honestFirstMessageRun, honestRun_toy, prEvent_eq_zero_iff]
+    intro x hx
+    simp only [pure_bind, firstMessage, toyMessageAE, bind_pure_comp, support_map, support_pure,
+      Set.mem_singleton_iff, Set.image_singleton] at hx
+    subst hx
+    exact fun h => h
 
 /-- A scheme whose decryption always returns `some false` is not perfectly correct, and the
 delivery of `true` has probability `0`. -/
@@ -91,14 +109,28 @@ theorem wrongMessage_fails :
     ¬ AEAD.PerfectlyCorrect (toyMessageAE (fun _ => some false)) ∧
     Pr{let x ← honestFirstMessageRun toyOps (toyMessageAE (fun _ => some false)) Keys.chain
         toyInputs true}[firstMessageDelivered true x] = 0 := by
-  sorry
+  refine ⟨fun h => ?_, ?_⟩
+  · rw [AEAD.perfectlyCorrect_iff] at h
+    have h1 := h false (false, false, ()) true true (by simp [toyMessageAE])
+    simp [toyMessageAE] at h1
+  · rw [honestFirstMessageRun, honestRun_toy, prEvent_eq_zero_iff]
+    intro x hx
+    simp only [pure_bind, firstMessage, toyMessageAE, bind_pure_comp, support_map, support_pure,
+      Set.mem_singleton_iff, Set.image_singleton] at hx
+    subst hx
+    exact fun h => absurd h.1 (by simp)
 
 /-- On `badKem` and the scheme `keyedAE`, every result of the run is a pair of Alice's view and
 `none`: Bob's decryption with his own key returns no message. -/
 theorem badKem_ownKey (m : Bool) :
     ∀ x ∈ support (honestFirstMessageRun badKem keyedAE Keys.chain toyInputs m),
       ∃ a, x = some (a, none) := by
-  sorry
+  intro x hx
+  rw [honestFirstMessageRun, honestRun_badKem] at hx
+  simp only [pure_bind, firstMessage, keyedAE, bind_pure_comp, support_map, support_pure,
+    Set.mem_singleton_iff, Set.image_singleton] at hx
+  simp only [Bool.false_eq_true, false_and, ite_false, Option.map_none] at hx
+  exact ⟨_, hx⟩
 
 /-- On two views that hold the same keys and whose first components of associated data differ, the
 scheme `keyedAE` returns Alice's view and no message from Bob. -/
@@ -111,22 +143,64 @@ theorem firstMessage_ownAD (m : Bool) :
         ⟨false, false, 0, false⟩⟩
     a.keys = b.keys ∧ aliceAD a ≠ bobAD b ∧
       firstMessage keyedAE Keys.chain m a b = pure (a, none) := by
-  sorry
+  intro a b
+  refine ⟨rfl, ?_, ?_⟩
+  · exact Classical.byContradiction fun h => h (by simp [aliceAD, bobAD, a, b])
+  · simp [firstMessage, keyedAE, aliceAD, bobAD, a, b]
 
 /-- With a decapsulation that returns an error, the sender's run returns a view and a ciphertext
 with probability `1`, while the honest run returns `none`. -/
 theorem firstMessageSent_failKem (m : Bool) :
     Pr{let x ← honestFirstMessageSendRun failKem keyedAE Keys.chain toyInputs m}[
       x.isSome = true] = 1 ∧ honestRun failKem toyInputs = pure none := by
-  sorry
+  refine ⟨?_, ?_⟩
+  · have hrun : ∃ y, honestFirstMessageSendRun failKem keyedAE Keys.chain toyInputs m =
+        pure (some y) := by
+      unfold honestFirstMessageSendRun aliceStepDraw
+      simp only [failKem, toyOps, keyedAE, pure_bind]
+      exact ⟨_, rfl⟩
+    obtain ⟨y, hy⟩ := hrun
+    rw [hy, prEvent_eq_one_iff]
+    intro x hx
+    rw [support_pure, Set.mem_singleton_iff] at hx
+    subst hx
+    rfl
+  · unfold honestRun
+    simp only [failKem, toyOps, pure_bind]
+    rw [stores_toy _ rfl rfl rfl]
+    rfl
 
 /-- With an agreement that always returns an error, the sender's run returns a view and a
 ciphertext with probability `0`. -/
 theorem firstMessageSent_badAgreement (m : Bool) :
     Pr{let x ← honestFirstMessageSendRun badAgreement keyedAE Keys.chain toyInputs m}[
       x.isSome = true] = 0 := by
-  sorry
+  have hrun : honestFirstMessageSendRun badAgreement keyedAE Keys.chain toyInputs m =
+      pure none := by
+    unfold honestFirstMessageSendRun aliceStepDraw
+    simp only [badAgreement, toyOps, pure_bind]
+    rfl
+  rw [hrun, prEvent_eq_zero_iff]
+  intro x hx
+  rw [support_pure, Set.mem_singleton_iff] at hx
+  subst hx
+  simp
 
 end
 
 end Protocols.Models.PQXDHGen.Fixtures
+
+/-! ## Dependencies of the fixtures
+
+The closures of the eight fixtures are the standard logical constants only. -/
+
+open Protocols.AxiomSets
+
+guard_axioms Protocols.Models.PQXDHGen.Fixtures.toyMessage_correct = standardAxioms
+guard_axioms Protocols.Models.PQXDHGen.Fixtures.toyMessage_success = standardAxioms
+guard_axioms Protocols.Models.PQXDHGen.Fixtures.abortMessage_fails = standardAxioms
+guard_axioms Protocols.Models.PQXDHGen.Fixtures.wrongMessage_fails = standardAxioms
+guard_axioms Protocols.Models.PQXDHGen.Fixtures.badKem_ownKey = standardAxioms
+guard_axioms Protocols.Models.PQXDHGen.Fixtures.firstMessage_ownAD = standardAxioms
+guard_axioms Protocols.Models.PQXDHGen.Fixtures.firstMessageSent_failKem = standardAxioms
+guard_axioms Protocols.Models.PQXDHGen.Fixtures.firstMessageSent_badAgreement = standardAxioms

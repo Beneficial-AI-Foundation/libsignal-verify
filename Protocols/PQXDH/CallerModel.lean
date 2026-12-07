@@ -114,13 +114,6 @@ def inputsRep (c : CallerInputs) : Protocols.Models.PQXDHGen.Inputs codeTypes :=
    c.addrA, c.addrB, c.signedPreKeyId, c.kyberPreKeyId, c.preKeyId,
    c.messageVersion, c.registrationIdA, c.signalMessage, c.serialized⟩
 
-/-- The model's stores for Bob's stores: each answer of a store becomes an answer of the model. -/
-def storesRep (s : BobStores) : Protocols.Models.PQXDHGen.Stores codeTypes where
-  identity := (answerExcept s.identityKeyPair).map idRep
-  signed i := (answerExcept (s.signedPreKey i)).map ecRep
-  kyber i := (answerExcept (s.kyberPreKey i)).map pqRep
-  one i := (answerExcept (s.preKey i)).map ecRep
-
 /-- The model's view for Alice's view. The generator states of the view are not part of the model's
 view. -/
 def aliceRep (a : AliceView Rand) : Protocols.Models.PQXDHGen.AView codeTypes :=
@@ -145,6 +138,24 @@ def returnedOr {α : Type} (x : Result α) (fallback : α) : α :=
   | .ok a => a
   | .vis (.fail _) _ => fallback
   | .div => fallback
+
+open libsignal_protocol.state in
+/-- The model's stores for Bob's stores. The identity answer is mapped by `idRep`. A prekey answer
+is the record's decoded key pair: the error of the store, the error that `key_pair` returned, or
+the pair. When `key_pair` panics or does not terminate, the model's answer is the error
+`InvalidKeyAgreement`; this fallback belongs to the representation only, since `bobStep` runs the
+decoder and keeps its fault. -/
+def storesRep (s : BobStores) : Protocols.Models.PQXDHGen.Stores codeTypes where
+  identity := (answerExcept s.identityKeyPair).map idRep
+  signed i := (answerExcept (s.signedPreKey i) >>= fun r =>
+    returnedOr (answerExcept <$> state.signed_prekey.GenericSignedPreKey.key_pair.default
+      signedRecordInst r) (.error .InvalidKeyAgreement)).map ecRep
+  kyber i := (answerExcept (s.kyberPreKey i) >>= fun r =>
+    returnedOr (answerExcept <$> state.signed_prekey.GenericSignedPreKey.key_pair.default
+      kyberRecordInst r) (.error .InvalidKeyAgreement)).map pqRep
+  one i := (answerExcept (s.preKey i) >>= fun r =>
+    returnedOr (answerExcept <$> state.prekey.PreKeyRecord.key_pair r)
+      (.error .InvalidKeyAgreement)).map ecRep
 
 /-- The error that the extracted conversion from a curve error returns, or `InvalidKeyAgreement` if
 the conversion panics or does not terminate. -/
@@ -279,13 +290,13 @@ private theorem code_pqKeysShape (P : Params Rand Msg C IdC IdK)
   obtain ⟨kp, hkp, rfl⟩ := hk
   exact hPQ kp hkp
 
-/-- Under `CoreContracts`, among them the contract on the Kyber encapsulation backend, and
-`GenerateTotal`, when both views of the generator are total on `Dom` and the states that `P.coins`
-can draw are in `Dom`: on a Kyber1024-shaped key pair, every draw of Alice's base key pair and
-encapsulation to its public key returns a valid key pair, a 32-byte secret and a ciphertext made of
-the byte `8` and 1568 bytes. -/
-private theorem code_aliceDrawValid (P : Params Rand Msg C IdC IdK)
-    (hC : CoreContracts) (hG : GenerateTotal)
+/-- Under the contract `KyberEncapsBackend` on the Kyber encapsulation backend and `GenerateTotal`,
+when both views of the generator are total on `Dom` and the states that `P.coins` can draw are in
+`Dom`: on a Kyber1024-shaped key pair, every draw of Alice's base key pair and encapsulation to its
+public key returns a valid key pair, a 32-byte secret and a ciphertext made of the byte `8` and 1568
+bytes. -/
+private theorem code_aliceDrawValid_of_encaps (P : Params Rand Msg C IdC IdK)
+    (hEnc : KyberEncapsBackend) (hG : GenerateTotal)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
     (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
     (hCoins : ∀ r ∈ support P.coins, Dom r) :
@@ -301,7 +312,7 @@ private theorem code_aliceDrawValid (P : Params Rand Msg C IdC IdK)
   simp only [WP.uncurry'] at hpost
   obtain ⟨hkp, hs⟩ := hpost
   obtain ⟨ss, ct0, ct, r', henc, hss, hct0, hct⟩ :=
-    encapsulate_ok hC.kyberEncapsBackend P.cryptoRngInst Dom hRng k.1 s hk.2.2.1 hs
+    encapsulate_ok hEnc P.cryptoRngInst Dom hRng k.1 s hk.2.2.1 hs
   refine ⟨ecRep kp, ss, ct, ?_, hkp, hss, ct0, hct0, hct⟩
   have hg : codeGenerate P.rngInst P.cryptoRngInst r = (.ok (ecRep kp), s) :=
     returnedOr_of_eq_ok (by simp [hgen]; rfl)
@@ -309,6 +320,20 @@ private theorem code_aliceDrawValid (P : Params Rand Msg C IdC IdK)
     returnedOr_of_eq_ok (by simp [henc, answerExcept]; rfl)
   simp only [codeAliceDraw, hg, he]
   rfl
+
+/-- Under `CoreContracts` and `GenerateTotal`, when both views of the generator are total on `Dom`
+and the states that `P.coins` can draw are in `Dom`: on a Kyber1024-shaped key pair, every draw of
+Alice's base key pair and encapsulation to its public key returns a valid key pair, a 32-byte
+secret and a ciphertext made of the byte `8` and 1568 bytes. -/
+private theorem code_aliceDrawValid (P : Params Rand Msg C IdC IdK)
+    (hC : CoreContracts) (hG : GenerateTotal)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r) :
+    Protocols.Models.PQXDHGen.AliceDrawValid (codeOps P) (fun k => ECKeyPairValid ⟨k.1, k.2⟩)
+      (fun k => PQKeyPairShape ⟨k.1, k.2⟩) (fun s => s.length = 32)
+      (fun ct => ∃ raw : Slice U8, raw.length = 1568 ∧ ct.val = 8#u8 :: raw.val) :=
+  code_aliceDrawValid_of_encaps P hC.kyberEncapsBackend hG Dom hRng hSigRng hCoins
 
 /-- On a valid key pair, every draw of the signature returns a signature that verifies. -/
 private theorem code_signValid (P : Params Rand Msg C IdC IdK)
@@ -330,13 +355,21 @@ private theorem code_signValid (P : Params Rand Msg C IdC IdK)
   · exact returnedOr_of_eq_ok (by simp [hsig, curveAnswer]; rfl)
   · exact returnedOr_of_eq_ok hv
 
-/-- On two valid key pairs, the two agreements of the instance return the same 32 bytes. -/
-private theorem code_agreeSymm (P : Params Rand Msg C IdC IdK) (hC : CoreContracts) :
+/-- Under the contract `AgreementDerived`, on two valid key pairs, the two agreements of the
+instance return the same 32 bytes. -/
+private theorem code_agreeSymm_of_agreement (P : Params Rand Msg C IdC IdK)
+    (hAgree : AgreementDerived) :
     Protocols.Models.PQXDHGen.AgreeSymm (codeOps P) (fun k => ECKeyPairValid ⟨k.1, k.2⟩)
       (fun s => s.length = 32) := by
   intro x y hx hy
-  obtain ⟨s, hs, h1, h2⟩ := hC.agreementDerived x.2 y.2 x.1 y.1 hx hy
+  obtain ⟨s, hs, h1, h2⟩ := hAgree x.2 y.2 x.1 y.1 hx hy
   exact ⟨s, hs, returnedOr_map_of_eq_ok curveAnswer h1, returnedOr_map_of_eq_ok curveAnswer h2⟩
+
+/-- On two valid key pairs, the two agreements of the instance return the same 32 bytes. -/
+private theorem code_agreeSymm (P : Params Rand Msg C IdC IdK) (hC : CoreContracts) :
+    Protocols.Models.PQXDHGen.AgreeSymm (codeOps P) (fun k => ECKeyPairValid ⟨k.1, k.2⟩)
+      (fun s => s.length = 32) :=
+  code_agreeSymm_of_agreement P hC.agreementDerived
 
 /-- The public key of a valid key pair is canonical for the instance. -/
 private theorem code_pubCanonical (P : Params Rand Msg C IdC IdK) (hC : CoreContracts) :
@@ -443,6 +476,35 @@ theorem code_requirements (P : Params Rand Msg C IdC IdK)
     code_signValid P hST hSV Dom hRng hSigRng hCoins, code_agreeSymm P hC,
     code_pubCanonical P hC, code_decapsReturns P hC, code_deriveReturns P H hH,
     code_freshNoReuse P⟩
+
+/-- **What Alice's path requires of the instance.** Under the contracts `AgreementDerived` and
+`KyberEncapsBackend`, the HKDF contract for the MAC interface `H`, the signing and
+signature-completeness contracts and `GenerateTotal`, when `P.pqKeygen` draws Kyber1024-shaped pairs
+and both views of the generator are total on `Dom`, which contains every state that `P.coins` can
+draw: `codeOps P` has the shape of the Kyber key pairs that `P.pqKeygen` draws, valid draws of
+`aliceDraw`, signatures that verify, symmetric agreement and key derivation that returns keys with
+chain index `0`. These are the first four and the seventh requirement of `code_requirements`, and
+the statement takes no contract on decapsulation. -/
+theorem code_alice_requirements (P : Params Rand Msg C IdC IdK)
+    (hAgree : AgreementDerived) (hEnc : KyberEncapsBackend)
+    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r) :
+    let o := codeOps P
+    Protocols.Models.PQXDHGen.PqKeysShape o (fun k => PQKeyPairShape ⟨k.1, k.2⟩) ∧
+    Protocols.Models.PQXDHGen.AliceDrawValid o (fun k => ECKeyPairValid ⟨k.1, k.2⟩)
+      (fun k => PQKeyPairShape ⟨k.1, k.2⟩) (fun s => s.length = 32)
+      (fun ct => ∃ raw : Slice U8, raw.length = 1568 ∧ ct.val = 8#u8 :: raw.val) ∧
+    Protocols.Models.PQXDHGen.SignValid o (fun k => ECKeyPairValid ⟨k.1, k.2⟩) ∧
+    Protocols.Models.PQXDHGen.AgreeSymm o (fun k => ECKeyPairValid ⟨k.1, k.2⟩)
+      (fun s => s.length = 32) ∧
+    Protocols.Models.PQXDHGen.DeriveReturns o (fun s => s.length = 32) :=
+  ⟨code_pqKeysShape P hPQ, code_aliceDrawValid_of_encaps P hEnc hG Dom hRng hSigRng hCoins,
+    code_signValid P hST hSV Dom hRng hSigRng hCoins, code_agreeSymm_of_agreement P hAgree,
+    code_deriveReturns P H hH⟩
 
 /-- **The key derivation of the instance.** Under the HKDF contract for the MAC interface `H`, the
 key derivation of `codeOps P` is `kdfSpec H` on the keys that `Array.to_slice` encodes, with chain

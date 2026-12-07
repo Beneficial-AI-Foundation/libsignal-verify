@@ -769,8 +769,13 @@ the three spec summaries named under "Scope and conventions". No other axiom of 
 reached in those closures. The closures of the callers' steps and the session set-up reach more
 extraction leaves, such as `prost.message.Message.decode.external` (under `bobStep_ok`) and
 `spqr.initial_state` (section 12). The named sets in `Protocols/Specs/AxiomSets.lean` (including
-`aliceStepAxioms`, `bobStepAxioms`, `callerStepsAxioms`, `setupEqAxioms` and `sessionSetupAxioms`)
-list those closures in full. Besides these declarations, those closures contain `propext`,
+`aliceStepAxioms`, `callerStepsAxioms`, `recordBobStepAxioms`, `recordCallerStepsAxioms`,
+`recordCallerRunAxioms`, `recordSetupEqAxioms` and `recordSessionSetupAxioms`) list those closures in
+full. Bob's stores return prekey records that his step decodes with `key_pair`, so these closures also
+hold the leaves that the extracted dictionaries of the prekey records reach and that no step or run
+calls: `Shared0T.Insts.CoreConvertAsRef.as_ref` and
+`state.signed_prekey.GenericSignedPreKey.deserialize.external`. No contract speaks of them, and the
+statements assume nothing about what they return. Besides these declarations, those closures contain `propext`,
 `Classical.choice` and `Quot.sound`. Among the Full realization statements, five closures in
 `Protocols/Specs/PQXDH.lean` also contain `sorryAx`: those of `uakeInitiator_secure_dh`,
 `uakeInitiator_secure_pq`, their two `_total` corollaries and `fullExp_noLostMass`. This `sorryAx`
@@ -792,7 +797,7 @@ not from the extraction.
 | `x25519_dalek.x25519.StaticSecret.to_bytes` | `X25519SecretContract` (section 11); the body of `generate` calls it, see below |
 | `core.num.niche_types.NonZeroU8Inner`, `core.num.nonzero.NonZero` | none needed, see below |
 
-Eleven of the opaque functions in these closures and in the closures of the callers' steps and
+Twelve of the opaque functions in these closures and in the closures of the callers' steps and
 session set-up are libsignal's own code without a Lean body, not functions of outside libraries
 (`extraction-notes.md`, "Own code without a body"). The honest run calls seven of them, and the
 contracts in this file constrain each one: the helper `crypto::hkdf_sha256` that a translation
@@ -801,11 +806,12 @@ patch adds (one call to the `hkdf` crate), `PrivateKey::calculate_agreement`,
 `PublicKey::verify_signature_for_multipart_message` of libsignal-core, and `encapsulate` and
 `decapsulate` of `kem::kyber1024::Parameters`. In particular, `PrivateKey::calculate_signature` and
 `PublicKey::verify_signature_for_multipart_message` call libsignal's own XEdDSA algorithm in
-`rust/core/src/curve/curve25519.rs`, not a thin wrapper around a library call. Four have no
+`rust/core/src/curve/curve25519.rs`, not a thin wrapper around a library call. Five have no
 contract and no hypothesis speaks of them: the `prost::Message` methods of
 `proto::storage::SessionStructure` (`clear`, `encode_raw`, `encoded_len` and `merge_field`),
-generated at build time by `prost-build` from
-`rust/protocol/src/proto/storage.proto`.
+generated at build time by `prost-build` from `rust/protocol/src/proto/storage.proto`, and the
+default trait method `GenericSignedPreKey::deserialize` of libsignal-protocol, which only the
+dictionaries of the prekey records reach and which no step or run calls.
 
 **Checked here.**
 
@@ -848,9 +854,9 @@ generated at build time by `prost-build` from
 - The two `key_length` methods of `kem::Public` and `kem::Secret` have extracted definitions
   (`rust/Libsignal/Translated/Protocol/Funs.lean`) that depend on no axiom beyond `propext`,
   `Classical.choice` and `Quot.sound`. So they are not in the closures above. They are fields of
-  the `KeyKind` instances. The handshake entry points take Kyber keys as values. Bob's
-  record-backed caller loads a Kyber prekey record and runs `key_pair`. This decodes the public and
-  secret keys with `kem.Key.deserialize`. After reading the type byte, the decoder calls the
+  the `KeyKind` instances. The handshake entry points take Kyber keys as values. Bob's caller
+  (`bobStep`, and with it `callerRunWith` and the session set-up) loads a Kyber prekey record and runs
+  `key_pair`. This decodes the public and secret keys with `kem.Key.deserialize`. After reading the type byte, the decoder calls the
   corresponding `KeyKind.key_length` method and checks the length of the tagged key. For
   Kyber1024, the public key material has 1568 bytes and the secret key material has 3168 bytes.
   The two methods have extracted definitions.
