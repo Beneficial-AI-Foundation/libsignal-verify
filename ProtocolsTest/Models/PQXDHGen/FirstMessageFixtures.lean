@@ -3,17 +3,18 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Protocols.Models.PQXDHGen.FirstMessage
+import Protocols.Models.PQXDHGen.Correctness.FirstMessage
 import ProtocolsTest.Models.PQXDHGen.Fixtures
 
 /-!
 # Fixtures for the first message of the PQXDH model with fallible primitives
 
-The statements in `Protocols/Models/PQXDHGen/FirstMessage.lean` take the correctness of an AEAD
-scheme and the primitive requirements of the model as hypotheses. These fixtures run the first
-message on the toy operations of `ProtocolsTest/Models/PQXDHGen/Fixtures.lean`. They show that the
-correctness of the scheme is needed, that the delivery event can hold and can fail, and that the
-sender's run does not depend on Bob's step.
+The delivery theorem `pqxdh_correct` of `Protocols/Models/PQXDHGen/Correctness.lean` takes the
+correctness of an AEAD scheme and the primitive requirements of the model as hypotheses. These
+fixtures run the first message on the toy operations of
+`ProtocolsTest/Models/PQXDHGen/Fixtures.lean`. They show that the correctness of the scheme is
+needed, that the delivery event can hold and can fail, and that the sender's run does not depend on
+Bob's step.
 
 `toyMessageAE read` is a scheme on `Bool` plaintexts. Its encryption returns the plaintext as the
 ciphertext, and its decryption applies `read` to the ciphertext. With `read = some` the scheme is

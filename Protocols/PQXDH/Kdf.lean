@@ -73,7 +73,7 @@ def kdfInput (dh1 dh2 dh3 : Aeneas.Std.Slice Aeneas.Std.U8)
 
 /-- The bytes that `kdfInput` assembles: 32 bytes of `0xFF`, then `dh1`, `dh2` and `dh3`, then
 `dh4` when there is one, then the KEM secret `ss`. This is the slice form of `kdfInputBytes` in
-`SecurityDefs.lean`, which takes 32-byte keys. -/
+`Security/Defs.lean`, which takes 32-byte keys. -/
 def kdfInputSliceBytes (dh1 dh2 dh3 : Slice U8) (dh4 : Option (Slice U8)) (ss : Slice U8) :
     List U8 :=
   let dh4Bytes := match dh4 with

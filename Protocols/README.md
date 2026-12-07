@@ -20,6 +20,17 @@ The `Protocols` library keeps the theory of a protocol apart from its realisatio
 | `Protocols/ToVCVio/`, `Protocols/ToMathlib.lean` | as in VCVio and Mathlib | the shared foundation: definitions and lemmas staged for VCVio and Mathlib |
 | `Protocols/Specs/` | | spec summaries that freeze the headline statements with `recall` and dependency checks; `Protocols/Specs/<P>.lean` covers `Protocols/<P>/`, and `Protocols/Specs/Models/<P>.lean` the endpoint theorems of `Protocols/Models/<P>/` |
 
+Inside `Protocols/Models/<P>/` and `Protocols/<P>/`, files follow the roles of the Secure Messaging library:
+
+| File | Content |
+| --- | --- |
+| `Basic.lean`, `Defs.lean` | the data, primitives and shared definitions of the protocol |
+| `Construction.lean` | the construction: the steps of the parties and the packaged scheme |
+| `Correctness.lean`, `Correctness/` | the headline correctness statements in `Correctness.lean`; the runs, refinements and lemmas that they use in `Correctness/` |
+| `Security.lean`, `Security/` | the headline security statements in `Security.lean`; the games, premises and lemmas that they use in `Security/` |
+
+Files that hold no single role, such as `Params.lean`, `Contracts.lean` or the file of one primitive, stay at the top of the folder. For PQXDH the models library holds two models side by side. `Protocols/Models/PQXDH/` is the abstract model over generic primitives, ported from Galois, and keeps its own layout. `Protocols/Models/PQXDHGen/` is the model with fallible primitives, close to the extracted code, which the callers' steps in `Protocols/PQXDH/` refine.
+
 Files outside these folders:
 
 | Path | Content |

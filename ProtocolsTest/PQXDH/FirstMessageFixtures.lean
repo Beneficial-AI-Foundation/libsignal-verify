@@ -3,7 +3,7 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Protocols.PQXDH.CallerRefinement
+import Protocols.PQXDH.Correctness
 import Protocols.Specs.AxiomSets
 import ProtocolsTest.PQXDH.CallerFaultFixtures
 

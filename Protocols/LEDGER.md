@@ -176,14 +176,15 @@ Until the restatement, these statements differ from production in three ways.
 The callers' steps and the honest run in `Protocols.PQXDH` take Bob's stores as prekey records. Bob's
 stores return his signed, Kyber and one-time prekey records (`BobStores`), Bob's step decodes each record
 with the extracted `key_pair`, and the honest run builds the records with the extracted constructors, on
-the timestamps `tsS` and `tsK` of the two signed records. The records are in `Protocols/PQXDH/CallerSteps.lean`
+the timestamps `tsS` and `tsK` of the two signed records. The records are in
+`Protocols/PQXDH/Correctness/CallerSteps.lean`
 (`BobStores`, `honestBobStores`, `bobStep`, `bobSteps`, `callerRunWith`, `callerRun`,
 `callerReturnsKeysExp`, `callerJointKeyExp`, `bobStep_ok`, `honestRecordWitness` and
-`callerSteps_joint_ok`), `Protocols/PQXDH/CallerModel.lean` (`storesRep`) and
-`Protocols/PQXDH/CallerRefinement.lean` (`bobStep_refines`, `callerRun_refines`, `callerRun_noFault`,
-`callerReturnsKeys_extracted`, `callerJointKeyAgreement_extracted` and
-`pqxdh_keyAgreement_correct_extracted`). The set-up of `Protocols/PQXDH/SessionSetup.lean` runs on the same
-callers. The statements on the honest run take the timestamps and the two clamping premises below. The
+`callerSteps_joint_ok`), `Protocols/PQXDH/Correctness/CallerModel.lean` (`storesRep`),
+`Protocols/PQXDH/Correctness/Refinement.lean` (`bobStep_refines`, `callerRun_refines` and
+`callerRun_noFault`) and `Protocols/PQXDH/Correctness.lean` (`callerReturnsKeys_extracted`,
+`callerJointKeyAgreement_extracted` and `pqxdh_keyAgreement_correct_extracted`). The set-up of
+`Protocols/PQXDH/Correctness/SessionSetup.lean` runs on the same callers. The statements on the honest run take the timestamps and the two clamping premises below. The
 responder's start in `sessionSetupExp` runs on Bob's input pairs, which agree with the pairs that his step
 decoded from his records when the private keys of his signed and one-time prekeys are clamped and his Kyber
 pair has the Kyber1024 shape; `callerSteps_setup_eq` takes the three records and the three decoder
@@ -205,14 +206,17 @@ Bob's step also add `curve25519_dalek.scalar.clamp_integer`, which the decoders 
 closure of every other statement has it already, from the honest run.
 
 The other statements on the honest correctness of the model with
-fallible primitives are proved in `Protocols/Models/PQXDHGen/Honest.lean`; those on the lift of a
+fallible primitives are proved in `Protocols/Models/PQXDHGen/Correctness/KeyAgreement.lean` and
+`Protocols/Models/PQXDHGen/Correctness.lean`; those on the lift of a
 computation of extracted code that may fault to a model, in
 `Protocols/Realization/FaultRefinement.lean`; the one on the honest run of the callers' steps, in
-`Protocols/PQXDH/CallerSteps.lean`; those on the instance of the model on the extracted code, in
-`Protocols/PQXDH/CallerModel.lean`; those on the refinement of the model by the steps and by the
-honest run of the two callers, and on that run's absence of faults, its return of keys and its joint
-key-record agreement, in `Protocols/PQXDH/CallerRefinement.lean`; those on the session set-up that
-follows the handshake, in `Protocols/PQXDH/SessionSetup.lean`; and the two equations on the start
+`Protocols/PQXDH/Correctness/CallerSteps.lean`; those on the instance of the model on the extracted
+code, in `Protocols/PQXDH/Correctness/CallerModel.lean`; those on the refinement of the model by the
+steps and by the honest run of the two callers, and on that run's absence of faults, in
+`Protocols/PQXDH/Correctness/Refinement.lean`; those on that run's return of keys and its joint
+key-record agreement, in `Protocols/PQXDH/Correctness.lean`; those on the session set-up that
+follows the handshake, in `Protocols/PQXDH/Correctness/SessionSetup.lean` and
+`Protocols/PQXDH/Correctness.lean`; and the two equations on the start
 steps, in `rust/Libsignal/Proofs/Protocol/SessionCore/StartInitiatorSession.lean` and
 `StartResponderSession.lean`.
 
@@ -233,7 +237,8 @@ message with probability at least `1 - δ`, and the eight fixtures in the namesp
 four fixtures below, and the statement `Protocols.PQXDH.callerRun_ad` on the associated
 data of the honest run.
 
-`Protocols.PQXDH.callerFirstMessageSendRun` runs the honest run of `Protocols/PQXDH/CallerSteps.lean`
+`Protocols.PQXDH.callerFirstMessageSendRun` runs the honest run of
+`Protocols/PQXDH/Correctness/CallerSteps.lean`
 up to Alice's view and then encrypts the first message with `P.aead` under Alice's key of
 `syntheticAeadRoles` and her associated data.
 `Protocols.PQXDH.callerFirstMessageRun` runs the honest run with prekey records in
@@ -245,9 +250,9 @@ fixtures are in `ProtocolsTest/PQXDH/FirstMessageFixtures.lean`.
 
 | Statement | File | Content | Closure |
 | --- | --- | --- | --- |
-| `Protocols.PQXDH.callerFirstMessageSent_extracted` | `Protocols/PQXDH/CallerRefinement.lean` | on the extracted entry points, under the premises of Alice's path, the sender's run returns Alice's view and a ciphertext with probability `1` | `callerStepsAxioms` |
-| `Protocols.PQXDH.pqxdh_correct_extracted` | `Protocols/PQXDH/CallerRefinement.lean` | on the extracted entry points with prekey records in Bob's stores, with a perfectly correct `P.aead`, Bob decrypts the first message to the plaintext, the two joint key records agree and the chain index is `0`, with probability at least `1 - δ` | `recordCallerStepsAxioms` |
-| `Protocols.PQXDH.callerRun_ad` | `Protocols/PQXDH/CallerRefinement.lean` | on every pair of views that the honest run with prekey records returns, Alice's associated data and Bob's are the same triple, and its first two coordinates are the identity public keys of `c.ikA` and `c.ikB` | `recordCallerStepsAxioms` |
+| `Protocols.PQXDH.callerFirstMessageSent_extracted` | `Protocols/PQXDH/Correctness/Refinement.lean` | on the extracted entry points, under the premises of Alice's path, the sender's run returns Alice's view and a ciphertext with probability `1` | `callerStepsAxioms` |
+| `Protocols.PQXDH.pqxdh_correct_extracted` | `Protocols/PQXDH/Correctness.lean` | on the extracted entry points with prekey records in Bob's stores, with a perfectly correct `P.aead`, Bob decrypts the first message to the plaintext, the two joint key records agree and the chain index is `0`, with probability at least `1 - δ` | `recordCallerStepsAxioms` |
+| `Protocols.PQXDH.callerRun_ad` | `Protocols/PQXDH/Correctness/Refinement.lean` | on every pair of views that the honest run with prekey records returns, Alice's associated data and Bob's are the same triple, and its first two coordinates are the identity public keys of `c.ikA` and `c.ikB` | `recordCallerStepsAxioms` |
 | `Protocols.PQXDH.callerFirstMessage_abort` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | with a decryption that always returns `none`, delivery has probability `0` | `recordCallerRunAxioms` |
 | `Protocols.PQXDH.callerFirstMessage_neverAgrees` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | with entry points whose initiator never returns an agreement, delivery has probability `0` | `recordCallerRunAxioms` |
 | `Protocols.PQXDH.callerFirstMessageSent_acceptDiv` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | a responder entry point that does not terminate leaves the sender's run unchanged | `callerSendRunAxioms` |
@@ -274,7 +279,7 @@ even when the two joint key records differ.
 ## Temporary stubs
 
 None remain. The two wrapper agreement statements, `Protocols.PQXDH.wrapperAgreement_uakeInitiator`
-and `Protocols.PQXDH.wrapperAgreement_uakeRecipient`, are proved in `Correctness.lean`.
+and `Protocols.PQXDH.wrapperAgreement_uakeRecipient`, are proved in `Protocols/PQXDH/Correctness/Full.lean`.
 
 ## Contracts, policies and modelling choices of the Full realization
 
@@ -296,7 +301,7 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 | `GenerateTotal` | contract | Core's `KeyPair::generate`, the call that draws Alice's ephemeral key in `initiate`: on a state in the domain of a total generator it returns a valid pair and a state in the domain. Only the total form exists; `PartialContracts` has no fault-or-value form. `generate` is extracted with its body; the outside items that it calls have no body. Proved from `ClampIntegerContract` and `X25519SecretContract` (`generateTotal_of_contracts`), using its premise `RngTotal` of the `CryptoRng` view; the statements that take it still take it as a hypothesis | `ClampIntegerContract` and `X25519SecretContract` |
 | `ClampIntegerContract` | contract | curve25519-dalek's `clamp_integer`, which `KeyPair::generate` and `PrivateKey::public_key` call: it returns on every 32-byte array, and returns its own output unchanged | curve25519-dalek-fork (`clamp_integer_spec`), with clamp idempotence on numbers and the link from our constant to the fork's function |
 | `X25519SecretContract` | contract | x25519-dalek's `StaticSecret` returns the bytes it was built from, and `PublicKey::from(&StaticSecret)` and `PublicKey::as_bytes` return | an extraction or a verification of x25519-dalek, which the curve25519-dalek fork does not translate to Lean |
-| `InitialStateContract` | proposed assumption | `spqr::initial_state`, which has no body in the extraction and which both set-up calls reach: for every parameter record of version `V1` whose authentication key has at most `Usize.max − 32` bytes, the call returns, and its result is an `Ok`. An outer return with an inner `Err` does not satisfy it. It is a hypothesis of `sessionSetup_returnsSessions`, defined in `Protocols/PQXDH/SessionSetup.lean`, and no axiom states it | SPQR-verify's theorem `initial_state_spec_v1` (#102), with the source, types and toolchain of the extraction matched to it |
+| `InitialStateContract` | proposed assumption | `spqr::initial_state`, which has no body in the extraction and which both set-up calls reach: for every parameter record of version `V1` whose authentication key has at most `Usize.max − 32` bytes, the call returns, and its result is an `Ok`. An outer return with an inner `Err` does not satisfy it. It is defined in `Protocols/PQXDH/Correctness/SessionSetup.lean` and is a hypothesis of `sessionSetup_returnsSessions` in `Protocols/PQXDH/Correctness.lean`, and no axiom states it | SPQR-verify's theorem `initial_state_spec_v1` (#102), with the source, types and toolchain of the extraction matched to it |
 | `KyberBridge` | contract | extracted Kyber calls fault or return the outputs of an abstract KEM `K` | a model of libcrux |
 | `KyberDeltaCorrect` | contract | correctness error of the extracted Kyber operations at most `δ`, with encapsulation on a state from `P.coins` (core statement) | published Kyber analysis with a model of libcrux |
 | `KyberDeltaCorrectAfterGenerate` | contract | the same bound with encapsulation on the state that Alice's `generate` returns, as in the wrapper; faults of `generate` count as failures; assumes no distribution of that state beyond the distribution of `P.coins` (wrapper statements) | published Kyber analysis with a model of libcrux |

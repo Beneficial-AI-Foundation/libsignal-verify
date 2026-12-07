@@ -3,7 +3,7 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Protocols.Models.PQXDHGen.Honest
+import Protocols.Models.PQXDHGen.Correctness.KeyAgreement
 import Protocols.Realization.FaultRefinement
 import Protocols.Specs.AxiomSets
 
