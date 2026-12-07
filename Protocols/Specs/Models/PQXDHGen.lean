@@ -13,14 +13,16 @@ This file freezes `pqxdh_keyAgreement_correct` of `Protocols/Models/PQXDHGen/Cor
 its two component statements in `Protocols/Models/PQXDHGen/Correctness/KeyAgreement.lean`. The
 components state that the honest run returns both keys and that its two views agree. The file also
 freezes the two statements that relate the Kyber premise `KemDeltaCorrect` to the experiment
-`kemOK`. It also restates the two statements of `Protocols/Models/PQXDHGen/Correctness.lean` on the
-first message that Alice sends after the handshake: `honest_firstMessageSent` for the sender's run,
-and `pqxdh_correct` for its delivery to Bob. It also restates `honestRun_ad` of
-`Protocols/Models/PQXDHGen/Correctness/FirstMessage.lean`, which pins the associated data of the two
-views of the honest
-run. Each theorem is restated with `recall` and has a check on the axioms it depends on, a
-`#guard_msgs` check or a `guard_axioms` check. The checks of the three statements on the first
-message are `guard_axioms` checks against `standardAxioms`.
+`kemOK`. On the first message that Alice sends after the handshake, it restates
+`honest_firstMessageSent` of `Protocols/Models/PQXDHGen/Correctness.lean`, for the sender's run, and
+`honestRun_ad` of `Protocols/Models/PQXDHGen/Correctness/FirstMessage.lean`, which pins the
+associated data of the two views of the honest run. Each theorem is restated with `recall` and has
+a check on the axioms it depends on, a `#guard_msgs` check or a `guard_axioms` check. The checks of
+the two statements on the first message are `guard_axioms` checks against `standardAxioms`.
+
+`pqxdh_correct`, the delivery of the first message to Bob, is in
+`Protocols/Specs/Models/PQXDHGen/Correctness.lean`, with the experiment and the event that it
+states and a list of its hypotheses.
 
 The theorems take the model's requirements as hypotheses.
 -/
@@ -120,16 +122,16 @@ guard_axioms Protocols.Models.PQXDHGen.kemOf_deltaCorrect_iff = standardAxioms
 
 /-! ## The first message
 
-Three statements on the first message: `honestRun_ad` of
-`Protocols/Models/PQXDHGen/Correctness/FirstMessage.lean`, and `honest_firstMessageSent` and
-`pqxdh_correct` of `Protocols/Models/PQXDHGen/Correctness.lean`. `honestRun_ad` says that, for
-every pair of views in the support of the honest run, the associated data of Alice and of Bob are
-equal, and are the triple of Alice's identity public key, Bob's identity public key and the Kyber
-key of Alice's view. `honest_firstMessageSent` says that the sender's run returns Alice's view and
-a ciphertext with probability `1`, under the premises of Alice's path only. `pqxdh_correct` says
-that Bob decrypts the first message to the plaintext, with the same keys as Alice and the chain
-index `0`, with probability at least `1 - δ`. Each statement has a `guard_axioms` check against
-`standardAxioms`. -/
+Two statements on the first message: `honestRun_ad` of
+`Protocols/Models/PQXDHGen/Correctness/FirstMessage.lean`, and `honest_firstMessageSent` of
+`Protocols/Models/PQXDHGen/Correctness.lean`. `honestRun_ad` says that, for every pair of views in
+the support of the honest run, the associated data of Alice and of Bob are equal, and are the
+triple of Alice's identity public key, Bob's identity public key and the Kyber key of Alice's view.
+`honest_firstMessageSent` says that the sender's run returns Alice's view and a ciphertext with
+probability `1`, under the premises of Alice's path only. Each statement has a `guard_axioms` check
+against `standardAxioms`. `pqxdh_correct`, which says that Bob decrypts the first message to the
+plaintext, with the same keys as Alice and the chain index `0`, with probability at least `1 - δ`,
+is in `Protocols/Specs/Models/PQXDHGen/Correctness.lean`. -/
 
 open OracleSpec OracleComp Protocols.Models.PQXDHGen in
 recall Protocols.Models.PQXDHGen.honestRun_ad
@@ -154,19 +156,3 @@ recall Protocols.Models.PQXDHGen.honest_firstMessageSent
     Pr{let x ← honestFirstMessageSendRun o ae key c m}[x.isSome = true] = 1
 
 guard_axioms Protocols.Models.PQXDHGen.honest_firstMessageSent = standardAxioms
-
-open OracleSpec OracleComp Protocols.Models.PQXDHGen in
-open scoped ENNReal in
-recall Protocols.Models.PQXDHGen.pqxdh_correct
-    {t : Types} {Msg κ C : Type} [DecidableEq Msg] [SampleableType κ] (o : Ops t) (c : Inputs t)
-    (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (hPQ : PqKeysShape o shape) (hDraw : AliceDrawValid o valid shape good cipher)
-    (hSign : SignValid o valid) (hAgree : AgreeSymm o valid good)
-    (hCanonical : PubCanonical o valid) (hDerive : DeriveReturns o good)
-    (hFresh : FreshNoReuse o) (hc : Honest o valid c)
-    (ae : AEAD.Scheme ProbComp Msg κ (t.Pub × t.Pub × t.PK) C)
-    (hAead : AEAD.PerfectlyCorrect ae) (key : Keys t → κ) (m : Msg)
-    (δ : ℝ≥0∞) (hδ : KemDeltaCorrect o δ) :
-    1 - δ ≤ Pr{let x ← honestFirstMessageRun o ae key c m}[firstMessageDelivered m x]
-
-guard_axioms Protocols.Models.PQXDHGen.pqxdh_correct = standardAxioms
