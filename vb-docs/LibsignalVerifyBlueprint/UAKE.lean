@@ -787,7 +787,7 @@ $`m` is a pair $`(E, D)` of
 In Lean, $`\mathsf{rej}` is `none`. Decryption is a function, so it is deterministic. All
 games below take $`m` to be the monad of probabilistic computations.
 
-::::definition "aead_perfectly_correct" (lean := "AEAD.PerfectlyCorrect") (uses := "aead_scheme, eval_dist")
+::::definition "aead_perfectly_correct" (lean := "AEAD.PerfectlyCorrect") (uses := "aead_scheme, eval_dist, aead_correct_exp")
 :::LibsignalVerifyBlueprint.pair AEAD.PerfectlyCorrect -docstrings
 Let $`(E, D)` be an AEAD scheme over probabilistic computations, with $`\mathcal{K}`
 finite and nonempty. We call $`(E, D)` _perfectly correct_ if for every
@@ -1306,6 +1306,8 @@ Günther and Janson derives mmPRF-ODH security from a Diffie-Hellman assumption 
 random-oracle model. It does not cover this game, and the repository has no reduction from
 a standard assumption to it.
 
-A later chapter on the Rust-facing statements gives the Lean statement of this premise
-([issue #79](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/79)). The
+In Lean, this premise appears as `hodh : ∀ D : PqxdhODHAdversary, pqxdhODHAdvantage H P D ≤ εodh`
+in the placeholder security theorem `Protocols.PQXDH.uakeInitiator_secure_dh`
+(`Protocols/PQXDH/Security.lean`,
+[issue #79](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/79)). The
 remark on unbounded adversaries at the start of this chapter applies to it as well.

@@ -18,7 +18,7 @@ def defaultSourceRevision : String := "264b746ee3883a85466b73ffdc6081a005a00794"
 
 /-- Stands for the commit in the stored link to a declaration of this repository. The renderer
 replaces it with `sourceRevision`, so the commit is read when the site is rendered and not when
-the book is compiled: a compiled book never names a stale commit. -/
+the book is compiled: the "Source file" link of a code card never names a stale commit. -/
 def revisionPlaceholder : String := "{revision}"
 
 /-- Source links for this repository's declarations. The commit comes from `sourceRevision`. -/
@@ -55,6 +55,8 @@ def moduleSource (modName : String) : Option (String × String) :=
     some (".lake/packages/cslib/" ++ modulePath, cslibSourceUrl ++ modulePath)
   else if modName.startsWith "Protocols." then
     some ("../" ++ modulePath, repositorySourceUrl ++ modulePath)
+  else if modName.startsWith "Libsignal." then
+    some ("../rust/" ++ modulePath, repositorySourceUrl ++ "rust/" ++ modulePath)
   else if modName.startsWith "LibsignalVerifyBlueprint." then
     some (modulePath, repositorySourceUrl ++ "vb-docs/" ++ modulePath)
   else none
@@ -472,10 +474,26 @@ def declaration : CodeBlockExpanderOf DeclarationConfig
     let modName := env.header.moduleNames[idx.toNat]!
     let items ← loadModuleContent (Syntax.mkStrLit ".") modName.toString
     let hits := items.filter (·.defines.contains cfg.name)
+    -- Unnamed declarations such as anonymous `instance` commands carry no syntax identifier,
+    -- so SubVerso leaves their `defines` array empty. Fall back to matching the command whose
+    -- source range encloses Lean's recorded declaration range for `cfg.name`.
+    let hits ← if hits.isEmpty then do
+      let posLe (a b : Lean.Position) : Bool :=
+        a.line < b.line || (a.line == b.line && a.column ≤ b.column)
+      match ← Lean.findDeclarationRanges? cfg.name with
+      | some dr =>
+        pure <| items.filter fun item =>
+          item.defines.isEmpty &&
+          match item.range with
+          | some (first, last) =>
+            posLe first dr.selectionRange.pos && posLe dr.selectionRange.endPos last
+          | none => false
+      | none => pure hits
+    else pure hits
     unless hits.size == 1 do
       throwError "Expected one highlighted command for {cfg.name} in {modName}, found {hits.size}"
     let some (originalPath, sourcePath) := moduleSource modName.toString
-      | throwError "{cfg.name}: only VCVio, cslib, Protocols and book declarations have source links"
+      | throwError "{cfg.name}: only VCVio, cslib, Protocols, Libsignal and book declarations have source links"
     let original ← IO.FS.readFile (System.FilePath.mk originalPath)
     let normalized := hits[0]!.code.toString
     let code ← if (original.splitOn normalized.trimAscii.toString).length > 1 then
