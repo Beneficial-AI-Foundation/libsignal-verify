@@ -50,13 +50,16 @@ on them and the witness of the records that the honest run builds. Their closure
 marker. The fixtures of these steps are in `ProtocolsTest/PQXDH/RecordFixtures.lean`.
 
 The section "The first message on the extracted callers' steps" recalls
-`callerFirstMessageSent_extracted`, on the sender's run of the first message,
-`pqxdh_correct_extracted`, on its delivery after the honest run with prekey records
-in Bob's stores, and `callerRun_ad`, on the associated data of that honest run. Their
-closures carry no stub marker. The helpers `honest_initiate_ok`, `callerAliceSteps_ok` and
+`callerFirstMessageSent_extracted`, on the sender's run of the first message, and `callerRun_ad`,
+on the associated data of the honest run with prekey records in Bob's stores. Their closures carry
+no stub marker. The helpers `honest_initiate_ok`, `callerAliceSteps_ok` and
 `code_alice_requirements`, which the sender's proof takes from Alice's path, are recalled with the
 honest run, the callers' steps and the requirements of the instance. The fixtures of the two runs
-are in `ProtocolsTest/PQXDH/FirstMessageFixtures.lean`.
+of the first message are in `ProtocolsTest/PQXDH/FirstMessageFixtures.lean`.
+
+`pqxdh_correct_extracted`, on the delivery of the first message after that honest run, is in
+`Protocols/Specs/PQXDH/Correctness.lean`, with its delivery run `callerFirstMessageRun`, its event
+`callerFirstMessageExp` and a list of its hypotheses.
 -/
 
 open Protocols.PQXDH Protocols.Realization
@@ -3014,14 +3017,15 @@ end PrekeyRecords
 
 /-! ## The first message on the extracted callers' steps
 
-The two statements on the first message that Alice encrypts with `P.aead` after the handshake.
+Two statements on the first message that Alice encrypts with `P.aead` after the handshake.
 `callerFirstMessageSent_extracted` is on the sender's run `callerFirstMessageSendRun`, which runs
 the honest run up to Alice's view and encrypts the plaintext; it takes the hypotheses of Alice's
-path only. `pqxdh_correct_extracted` is on the delivery run
-`callerFirstMessageRun`, which runs the honest run with prekey records in Bob's
-stores, encrypts the plaintext and has Bob decrypt it. `callerRun_ad` says that the
-associated data of Alice and of Bob in that run are one triple, on every pair of views that the
-honest run returns. The closures of the three statements carry no stub marker. -/
+path only. `callerRun_ad` says that the associated data of Alice and of Bob in the honest run with
+prekey records in Bob's stores are one triple, on every pair of views that the honest run returns.
+The closures of the two statements carry no stub marker. `pqxdh_correct_extracted`, on the
+delivery run `callerFirstMessageRun`, which runs that honest run, encrypts the plaintext and has
+Bob decrypt it, is in `Protocols/Specs/PQXDH/Correctness.lean` with the run and its event
+`callerFirstMessageExp`. -/
 
 section FirstMessage
 
@@ -3048,43 +3052,6 @@ recall Protocols.PQXDH.callerFirstMessageSent_extracted
     rustRuntime.evalDist (callerFirstMessageSentExp P EntryPoints.extracted c m) {true} = 1
 
 guard_axioms Protocols.PQXDH.callerFirstMessageSent_extracted = callerStepsAxioms
-
-recall Protocols.PQXDH.callerFirstMessageRun {Rand Msg C IdC IdK : Type}
-    (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand) (c : CallerInputs)
-    (tsS tsK : timestamp.Timestamp) (m : Msg) :
-    RustOracleComp unifSpec (Option (AliceView Rand × Option (BobView × Msg)))
-
-guard_axioms Protocols.PQXDH.callerFirstMessageRun = recordCallerRunAxioms
-
-recall Protocols.PQXDH.callerFirstMessageExp {Rand Msg C IdC IdK : Type} [DecidableEq Msg]
-    (P : Params Rand Msg C IdC IdK) (E : EntryPoints Rand) (c : CallerInputs)
-    (tsS tsK : timestamp.Timestamp) (m : Msg) : RustOracleComp unifSpec Bool
-
-guard_axioms Protocols.PQXDH.callerFirstMessageExp = recordCallerRunAxioms
-
-recall Protocols.PQXDH.pqxdh_correct_extracted
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
-    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
-    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
-    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
-    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
-    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b)
-    (hAead : AEAD.PerfectlyCorrect P.aead)
-    (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
-    1 - δ ≤ rustRuntime.evalDist
-      (callerFirstMessageExp P EntryPoints.extracted c tsS tsK m) {true}
-
-guard_axioms Protocols.PQXDH.pqxdh_correct_extracted = recordCallerStepsAxioms
 
 recall Protocols.PQXDH.callerRun_ad
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)

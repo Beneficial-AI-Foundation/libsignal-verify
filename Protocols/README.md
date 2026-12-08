@@ -18,7 +18,7 @@ The `Protocols` library keeps the theory of a protocol apart from its realisatio
 | `Protocols/<P>/` | `Protocols.<P>` | the realisation of `<P>` on the extracted code: its scheme, contracts, and correctness and security statements |
 | `Protocols/Realization/` | `Protocols.Realization` | infrastructure that the realisations of several protocols share, such as `RustOracleComp` |
 | `Protocols/ToVCVio/`, `Protocols/ToMathlib.lean` | as in VCVio and Mathlib | the shared foundation: definitions and lemmas staged for VCVio and Mathlib |
-| `Protocols/Specs/` | | spec summaries that freeze the headline statements with `recall` and dependency checks; `Protocols/Specs/<P>.lean` covers `Protocols/<P>/`, and `Protocols/Specs/Models/<P>.lean` the endpoint theorems of `Protocols/Models/<P>/` |
+| `Protocols/Specs/` | | spec summaries that freeze the headline statements with `recall` and dependency checks; the full summary `Protocols/Specs/<P>.lean` covers `Protocols/<P>/`, and `Protocols/Specs/Models/<P>.lean` the endpoint theorems of `Protocols/Models/<P>/`; the focused summaries `Protocols/Specs/<P>/Correctness.lean` and `Protocols/Specs/Models/<M>/Correctness.lean`, for a model `<M>` of `<P>` (for PQXDH, `Protocols/Specs/PQXDH/Correctness.lean` and `Protocols/Specs/Models/PQXDHGen/Correctness.lean`), each freeze the main correctness statement, with the bodies of its experiment and event and a list of its hypotheses, and the full summary points to them |
 
 Inside `Protocols/Models/<P>/` and `Protocols/<P>/`, files follow the roles of the Secure Messaging library:
 

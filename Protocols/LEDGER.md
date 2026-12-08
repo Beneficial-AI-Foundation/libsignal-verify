@@ -26,9 +26,13 @@ and `lake build` fails when one changes. The checks are in:
 - `Protocols/Specs/Models/PQXDH.lean`: the six endpoint theorems of the abstract model and its
   security hops;
 - `Protocols/Specs/Models/PQXDHGen.lean`: `pqxdh_keyAgreement_correct` for the model with fallible
-  primitives and its components `honest_returnsKeys` and `honest_joint`, and the three statements
-  on the first message, `honestRun_ad`, `honest_firstMessageSent` and `pqxdh_correct`, each of whose
-  closures is `standardAxioms`;
+  primitives and its components `honest_returnsKeys` and `honest_joint`, and two statements on the
+  first message, `honestRun_ad` and `honest_firstMessageSent`, each of whose closures is
+  `standardAxioms`;
+- `Protocols/Specs/Models/PQXDHGen/Correctness.lean`: the third statement on the first message,
+  `pqxdh_correct`, whose closure is `standardAxioms`, and the definitions that it states, `honestRun`,
+  `aliceAD`, `bobAD`, `firstMessage`, `honestFirstMessageRun` and `firstMessageDelivered`, each
+  recalled with its body and checked against a named set of `Protocols/Specs/AxiomSets.lean`;
 - `Protocols/Specs/PQXDH.lean`: the equal distributions of `KeyPair::generate` on `P.coins` and
   `readClampDerive`, the contracts on curve25519-dalek and x25519-dalek and the proof of
   `GenerateTotal` from them, the key-derivation mirror, the branch equations of the two entry
@@ -45,14 +49,18 @@ and `lake build` fails when one changes. The checks are in:
   `callerJointKeyExp`) and `honestRecordWitness`, each against a named set of
   `Protocols/Specs/AxiomSets.lean`, except `storesRep` and `honestRecordWitness`, whose common
   closure of nine leaves has a `#guard_msgs` check;
-- `Protocols/Specs/PQXDH.lean`, section "The first message on the extracted callers' steps": the two
-  statements on the first message, `Protocols.PQXDH.callerFirstMessageSent_extracted` and
-  `Protocols.PQXDH.pqxdh_correct_extracted`, and the statement on the associated data of the honest
-  run, `Protocols.PQXDH.callerRun_ad`, and the delivery run `callerFirstMessageRun` and its event
-  `callerFirstMessageExp`, each against a named set of `Protocols/Specs/AxiomSets.lean`. The three helpers of the sender's proof,
+- `Protocols/Specs/PQXDH.lean`, section "The first message on the extracted callers' steps": the
+  statement on the sender's run of the first message,
+  `Protocols.PQXDH.callerFirstMessageSent_extracted`, and the statement on the associated data of the
+  honest run, `Protocols.PQXDH.callerRun_ad`, each against a named set of
+  `Protocols/Specs/AxiomSets.lean`. The three helpers of the sender's proof,
   `Protocols.PQXDH.honest_initiate_ok`, `Protocols.PQXDH.callerAliceSteps_ok` and
-  `Protocols.PQXDH.code_alice_requirements`, are checked in the sections on the honest run, on the
-  callers' steps and on the requirements of the instance;
+  `Protocols.PQXDH.code_alice_requirements`, are checked in two sections: the first in "Honest
+  run", and the other two in "The callers' steps and the session set-up";
+- `Protocols/Specs/PQXDH/Correctness.lean`: the statement on the delivery of the first message,
+  `Protocols.PQXDH.pqxdh_correct_extracted`, with the delivery run `callerFirstMessageRun`, its event
+  `callerFirstMessageExp`, `JointKeys.ofHandshakeKeys` and `syntheticAeadRoles`, each recalled with
+  its body and checked against a named set of `Protocols/Specs/AxiomSets.lean`;
 - `rust/Libsignal/Specs/Core/Curve.lean`: the serialization of a curve25519 public key, the equation
   on `PrivateKey::public_key`, and the equation on `KeyPair::generate` with its right-hand side
   `readClampDerive`;
@@ -244,8 +252,11 @@ up to Alice's view and then encrypts the first message with `P.aead` under Alice
 `Protocols.PQXDH.callerFirstMessageRun` runs the honest run with prekey records in
 Bob's stores, encrypts the first message in the same way, and decrypts it under the initiator-message
 chain key `(syntheticAeadRoles (JointKeys.ofHandshakeKeys b.keys)).alice` of Bob's own joint key
-record and his associated data. The closures of the statements on these runs are recalled in
-`Protocols/Specs/PQXDH.lean`, each against a named set of `Protocols/Specs/AxiomSets.lean`. The four
+record and his associated data. The closures of the sender's statement
+`callerFirstMessageSent_extracted` and of `callerRun_ad` are checked in `Protocols/Specs/PQXDH.lean`.
+The closures of the delivery statement `pqxdh_correct_extracted`, of its run and of its event are
+checked in `Protocols/Specs/PQXDH/Correctness.lean`. Each check is against a named set of
+`Protocols/Specs/AxiomSets.lean`. The four
 fixtures are in `ProtocolsTest/PQXDH/FirstMessageFixtures.lean`.
 
 | Statement | File | Content | Closure |
