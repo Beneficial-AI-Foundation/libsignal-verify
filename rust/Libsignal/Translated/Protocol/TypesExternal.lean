@@ -59,6 +59,27 @@ axiom alloc.collections.vec_deque.VecDeque (T : Type) (A : Type) : Type
 @[rust_type "bytes::buf::uninit_slice::UninitSlice"]
 axiom bytes.buf.uninit_slice.UninitSlice : Type
 
+/-- [libcrux_ml_kem::types::MlKemPublicKey]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libcrux-ml-kem-0.0.10/src/types.rs', lines 5:8-7:9; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libcrux-ml-kem-0.0.10/src/types.rs', lines 140:0-140:60
+    Name pattern: [libcrux_ml_kem::types::MlKemPublicKey]
+    Visibility: public -/
+@[rust_type "libcrux_ml_kem::types::MlKemPublicKey"]
+axiom libcrux_ml_kem.types.MlKemPublicKey (SIZE : Std.Usize) : Type
+
+/-- [libcrux_ml_kem::types::MlKemCiphertext]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libcrux-ml-kem-0.0.10/src/types.rs', lines 5:8-7:9; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libcrux-ml-kem-0.0.10/src/types.rs', lines 138:0-138:61
+    Name pattern: [libcrux_ml_kem::types::MlKemCiphertext]
+    Visibility: public -/
+@[rust_type "libcrux_ml_kem::types::MlKemCiphertext"]
+axiom libcrux_ml_kem.types.MlKemCiphertext (SIZE : Std.Usize) : Type
+
+/-- [libcrux_ml_kem::types::MlKemPrivateKey]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libcrux-ml-kem-0.0.10/src/types.rs', lines 5:8-7:9; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libcrux-ml-kem-0.0.10/src/types.rs', lines 139:0-139:62
+    Name pattern: [libcrux_ml_kem::types::MlKemPrivateKey]
+    Visibility: public -/
+@[rust_type "libcrux_ml_kem::types::MlKemPrivateKey"]
+axiom libcrux_ml_kem.types.MlKemPrivateKey (SIZE : Std.Usize) : Type
+
 -- (dropped axiom libsignal_core.address.SpecificServiceId; provided by an imported sibling lib)
 
 -- (dropped axiom libsignal_core.address.DeviceId; provided by an imported sibling lib)

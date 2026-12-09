@@ -719,6 +719,12 @@ structure kem.KeyMaterial (T : Type _) where
   data : Slice Std.U8
   kind : core.marker.PhantomData T
 
+/-- Trait declaration: [libsignal_protocol::kem::KeyKind]
+    Source: 'rust/protocol/src/kem.rs', lines 254:0-256:1
+    Visibility: public -/
+structure kem.KeyKind (Self : Type _) where
+  key_length : kem.KeyType → Result Std.Usize
+
 /-- [libsignal_protocol::kem::Public]
     Source: 'rust/protocol/src/kem.rs', lines 258:0-258:18
     Visibility: public -/
@@ -728,6 +734,11 @@ inductive kem.Public where
     Source: 'rust/protocol/src/kem.rs', lines 193:0-193:23 -/
 @[reducible]
 def kem.BadKEMKeyLength := Unit
+
+/-- [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::encapsulate::{closure}]
+    Source: 'rust/protocol/src/kem/kyber1024.rs', lines 38:61-38:80 -/
+@[reducible]
+def kem.kyber1024.ParametersParameters.encapsulate.closure (R : Type _) := Unit
 
 /-- [libsignal_protocol::kem::Secret]
     Source: 'rust/protocol/src/kem.rs', lines 269:0-269:18
@@ -741,11 +752,15 @@ inductive kem.DecapsulateError where
 | BadKeyLength : kem.DecapsulateError
 | BadCiphertext : kem.DecapsulateError
 
-/-- Trait declaration: [libsignal_protocol::kem::KeyKind]
-    Source: 'rust/protocol/src/kem.rs', lines 254:0-256:1
-    Visibility: public -/
-structure kem.KeyKind (Self : Type _) where
-  key_length : kem.KeyType → Result Std.Usize
+/-- [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{closure#1}]
+    Source: 'rust/protocol/src/kem/kyber1024.rs', lines 59:21-59:56 -/
+@[reducible]
+def kem.kyber1024.ParametersParameters.decapsulate.closure_1 := Unit
+
+/-- [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{closure}]
+    Source: 'rust/protocol/src/kem/kyber1024.rs', lines 57:21-57:55 -/
+@[reducible]
+def kem.kyber1024.ParametersParameters.decapsulate.closure := Unit
 
 /-- [libsignal_protocol::kem::Key]
     Source: 'rust/protocol/src/kem.rs', lines 321:0-324:1

@@ -328,12 +328,14 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 
 ## Own code without a Lean body
 
-The honest run calls seven functions of libsignal's own Rust that have no Lean body: the helper
+The honest run calls five functions of libsignal's own Rust that have no Lean body: the helper
 `crypto::hkdf_sha256` that a translation patch adds (one call to the `hkdf` crate),
 `PrivateKey::calculate_agreement`, `PublicKey::is_torsion_free`, `PrivateKey::calculate_signature`
-and `PublicKey::verify_signature_for_multipart_message` of libsignal-core, and `encapsulate` and
-`decapsulate` of `kem::kyber1024::Parameters`. The contracts above state everything that the
-statements assume about these seven functions, and no proof covers their bodies. A proof of a
+and `PublicKey::verify_signature_for_multipart_message` of libsignal-core. `encapsulate` and
+`decapsulate` of `kem::kyber1024::Parameters` have extracted bodies. These call the `libcrux-ml-kem`
+primitive, whose three types and six functions are axioms in the closures. The contracts above state
+everything that the statements assume about these five functions and the two Kyber wrappers, and no
+proof covers the bodies of the five or of the `libcrux-ml-kem` functions. A proof of a
 contract on one of them that rests on no other contract needs a Lean body for that function first.
 In particular, the XEdDSA signer and verifier in `rust/core/src/curve/curve25519.rs` (called from
 `rust/core/src/curve.rs`) are libsignal's own algorithm, not thin wrappers around a library call.

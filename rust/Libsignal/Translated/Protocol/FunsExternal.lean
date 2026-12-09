@@ -668,6 +668,74 @@ axiom hex.encode
   Std.U8)) :
   T → Result String
 
+/-- [libcrux_ml_kem::mlkem1024::kyber::encapsulate]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libcrux-ml-kem-0.0.10/src/mlkem1024.rs', lines 646:4-649:49
+    Name pattern: [libcrux_ml_kem::mlkem1024::kyber::encapsulate]
+    Visibility: public -/
+@[rust_fun "libcrux_ml_kem::mlkem1024::kyber::encapsulate"]
+axiom libcrux_ml_kem.mlkem1024.kyber.encapsulate
+  :
+  libcrux_ml_kem.types.MlKemPublicKey 1568#usize → Array Std.U8 32#usize →
+    Result ((libcrux_ml_kem.types.MlKemCiphertext 1568#usize) × (Array Std.U8
+    32#usize))
+
+/-- [libcrux_ml_kem::mlkem1024::kyber::decapsulate]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libcrux-ml-kem-0.0.10/src/mlkem1024.rs', lines 672:4-675:26
+    Name pattern: [libcrux_ml_kem::mlkem1024::kyber::decapsulate]
+    Visibility: public -/
+@[rust_fun "libcrux_ml_kem::mlkem1024::kyber::decapsulate"]
+axiom libcrux_ml_kem.mlkem1024.kyber.decapsulate
+  :
+  libcrux_ml_kem.types.MlKemPrivateKey 3168#usize →
+    libcrux_ml_kem.types.MlKemCiphertext 1568#usize → Result (Array Std.U8
+    32#usize)
+
+/-- [libcrux_ml_kem::types::{impl core::convert::AsRef<[u8]> for libcrux_ml_kem::types::MlKemCiphertext<SIZE>}::as_ref]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libcrux-ml-kem-0.0.10/src/types.rs', lines 18:12-18:37; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libcrux-ml-kem-0.0.10/src/types.rs', lines 138:0-138:61
+    Name pattern: [libcrux_ml_kem::types::{core::convert::AsRef<libcrux_ml_kem::types::MlKemCiphertext<@SIZE>, [u8]>}::as_ref]
+    Visibility: public -/
+@[rust_fun
+  "libcrux_ml_kem::types::{core::convert::AsRef<libcrux_ml_kem::types::MlKemCiphertext<@SIZE>, [u8]>}::as_ref"]
+axiom libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref
+  {SIZE : Std.Usize} :
+  libcrux_ml_kem.types.MlKemCiphertext SIZE → Result (Slice Std.U8)
+
+/-- [libcrux_ml_kem::types::{impl core::convert::TryFrom<&'_0 [u8], core::array::TryFromSliceError> for libcrux_ml_kem::types::MlKemCiphertext<SIZE>}::try_from]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libcrux-ml-kem-0.0.10/src/types.rs', lines 48:12-48:66; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libcrux-ml-kem-0.0.10/src/types.rs', lines 138:0-138:61
+    Name pattern: [libcrux_ml_kem::types::{core::convert::TryFrom<libcrux_ml_kem::types::MlKemCiphertext<@SIZE>, &'0 [u8], core::array::TryFromSliceError>}::try_from]
+    Visibility: public -/
+@[rust_fun
+  "libcrux_ml_kem::types::{core::convert::TryFrom<libcrux_ml_kem::types::MlKemCiphertext<@SIZE>, &'0 [u8], core::array::TryFromSliceError>}::try_from"]
+axiom
+  libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from
+  (SIZE : Std.Usize) :
+  Slice Std.U8 → Result (core.result.Result
+    (libcrux_ml_kem.types.MlKemCiphertext SIZE) core.array.TryFromSliceError)
+
+/-- [libcrux_ml_kem::types::{impl core::convert::TryFrom<&'_0 [u8], core::array::TryFromSliceError> for libcrux_ml_kem::types::MlKemPrivateKey<SIZE>}::try_from]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libcrux-ml-kem-0.0.10/src/types.rs', lines 48:12-48:66; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libcrux-ml-kem-0.0.10/src/types.rs', lines 139:0-139:62
+    Name pattern: [libcrux_ml_kem::types::{core::convert::TryFrom<libcrux_ml_kem::types::MlKemPrivateKey<@SIZE>, &'0 [u8], core::array::TryFromSliceError>}::try_from]
+    Visibility: public -/
+@[rust_fun
+  "libcrux_ml_kem::types::{core::convert::TryFrom<libcrux_ml_kem::types::MlKemPrivateKey<@SIZE>, &'0 [u8], core::array::TryFromSliceError>}::try_from"]
+axiom
+  libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from
+  (SIZE : Std.Usize) :
+  Slice Std.U8 → Result (core.result.Result
+    (libcrux_ml_kem.types.MlKemPrivateKey SIZE) core.array.TryFromSliceError)
+
+/-- [libcrux_ml_kem::types::{impl core::convert::TryFrom<&'_0 [u8], core::array::TryFromSliceError> for libcrux_ml_kem::types::MlKemPublicKey<SIZE>}::try_from]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libcrux-ml-kem-0.0.10/src/types.rs', lines 48:12-48:66; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/libcrux-ml-kem-0.0.10/src/types.rs', lines 140:0-140:60
+    Name pattern: [libcrux_ml_kem::types::{core::convert::TryFrom<libcrux_ml_kem::types::MlKemPublicKey<@SIZE>, &'0 [u8], core::array::TryFromSliceError>}::try_from]
+    Visibility: public -/
+@[rust_fun
+  "libcrux_ml_kem::types::{core::convert::TryFrom<libcrux_ml_kem::types::MlKemPublicKey<@SIZE>, &'0 [u8], core::array::TryFromSliceError>}::try_from"]
+axiom
+  libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from
+  (SIZE : Std.Usize) :
+  Slice Std.U8 → Result (core.result.Result
+    (libcrux_ml_kem.types.MlKemPublicKey SIZE) core.array.TryFromSliceError)
+
 -- (dropped axiom libsignal_core.address.ServiceId.Insts.CoreCmpPartialEqServiceId.eq; provided by an imported sibling lib)
 
 -- (dropped axiom libsignal_core.address.ServiceId.service_id_fixed_width_binary; provided by an imported sibling lib)
@@ -1481,22 +1549,6 @@ axiom fingerprint.Fingerprint.display_string
   :
   fingerprint.Fingerprint → Result (core.result.Result String
     fingerprint.Error)
-
-/-- [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::encapsulate]:
-    Source: 'rust/protocol/src/kem/kyber1024.rs', lines 31:4-40:5 -/
-axiom
-  kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate
-  {R : Type} (rand_core_1CryptoRngInst : rand_core_1.CryptoRng R) :
-  kem.KeyMaterial kem.Public → R → Result ((core.result.Result ((Slice
-    Std.U8) × (Slice Std.U8)) kem.BadKEMKeyLength) × R)
-
-/-- [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate]:
-    Source: 'rust/protocol/src/kem/kyber1024.rs', lines 42:4-54:5 -/
-axiom
-  kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate
-  :
-  kem.KeyMaterial kem.Secret → Slice Std.U8 → Result (core.result.Result
-    (Slice Std.U8) kem.DecapsulateError)
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::KeyPair}::generate]:
     Source: 'rust/protocol/src/kem.rs', lines 476:4-488:5
