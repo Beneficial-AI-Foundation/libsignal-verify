@@ -51,43 +51,139 @@ dependency lists, the leaf table of the extracted statements, and the axiom chec
 
 # First-message correctness for the model with fallible primitives
 
-We start with the abstract model whose primitives can return protocol errors. After one honest
-handshake, Alice encrypts a plaintext $`m` with an AEAD scheme $`\mathrm{ae}` under a key
-taken from her handshake keys, and Bob decrypts the ciphertext under the matching key from his
-own handshake keys.
+We start with the abstract PQXDH model whose primitives return either a value or a protocol error,
+whereas the model of chapter 3 uses total primitives. A collection $`\mathcal{T}` of _carrier
+types_ ({bpref "pqxdhgen_types"}[]) fixes the sets of the model: curve25519 public and private
+keys ($`\mathrm{Pub}`, $`\mathrm{Priv}`), Kyber public and secret keys ($`\mathrm{PK}`,
+$`\mathrm{SK}`), byte strings ($`\mathrm{Bytes}`, for key serializations, Diffie-Hellman outputs,
+and Kyber shared secrets), Kyber ciphertexts ($`\mathrm{CT}`), signatures, derived keys, protocol
+errors, party addresses, prekey identifiers, message versions, session records, and remaining
+message fields. We write $`\mathrm{EC} := \mathrm{Pub} \times \mathrm{Priv}` for curve25519 key
+pairs and $`\mathrm{PQ} := \mathrm{PK} \times \mathrm{SK}` for Kyber key pairs. A handshake
+outputs a record in $`\mathrm{Keys}` ({bpref "pqxdhgen_records"}[]) that holds a root key, a
+chain key with its natural-number index, and a post-quantum ratchet key.
+
+In one honest handshake ({bpref "pqxdhgen_honest_run"}[]) on primitives $`o`
+({bpref "pqxdhgen_ops"}[]) and fixed non-random inputs $`I` ({bpref "pqxdhgen_inputs"}[]), Bob
+signs his signed prekey, draws a Kyber key pair from `o.pqKeys`, signs it, and publishes his
+bundle. Alice runs her step on that bundle with trust `true`, her identity key pair, and no
+stored session, and Bob runs his step on her message with trust `true`, his honest stores, and
+the fresh session record. If the handshake returns both views $`(a, b)`, Alice encrypts a
+plaintext $`m` with an AEAD scheme $`(E, D)` (over key space $`\mathcal{K}`) under the key
+$`\varphi(a.\mathrm{keys})` chosen by a map $`\varphi : \mathrm{Keys} \to \mathcal{K}`, and Bob
+decrypts the ciphertext under $`\varphi(b.\mathrm{keys})`
+({bpref "pqxdhgen_honest_first_message_run"}[]). Each party uses as
+associated data Alice's identity public key, Bob's identity public key, and Bob's Kyber public
+key, as recorded in that party's view. We write $`\mathsf{Run}_{\mathrm{FM}}` for this
+probabilistic experiment and $`\mathsf{Deliv}_m` ({bpref "pqxdhgen_first_message_delivered"}[])
+for the delivery event that both views are returned, Bob decrypts $`m`, both views hold the same
+handshake keys, and the chain index is $`0`.
+
+Recall from {bpref "aead_perfectly_correct"}[] (chapter 2) that an AEAD scheme $`(E, D)` over
+probabilistic computations is _perfectly correct_ (`AEAD.PerfectlyCorrect`) if, for every
+plaintext and associated data, the one-shot experiment that draws a key uniformly from
+$`\mathcal{K}`, encrypts the plaintext, and decrypts the ciphertext recovers the plaintext with
+probability $`1`. Because that experiment draws the key uniformly from $`\mathcal{K}` and
+compares plaintexts, the theorem below asks for uniform sampling on $`\mathcal{K}` and decidable
+equality on the plaintext space $`\mathcal{M}`.
+
+Recall from {bpref "kem_delta_correct"}[] (chapter 2) that a KEM is _$`\delta`-correct_ under a
+runtime if its correctness error is at most $`\delta`, that is, if and only if key generation,
+encapsulation, and decapsulation recover the encapsulated secret with probability at least
+$`1 - \delta`. From primitives $`o`, the model forms a KEM $`\Lambda(o)` over probabilistic
+computations ({bpref "pqxdhgen_kem_of"}[]) whose key generation is `o.pqKeys`, whose
+encapsulation runs Alice's combined draw (`o.aliceDraw`) of her ephemeral base key pair and
+Kyber encapsulation, and whose decapsulation is `o.decaps`. An error in either half of
+`o.aliceDraw` or in `o.decaps` counts as a failure of $`\Lambda(o)`. The Kyber operations of
+$`o` are _$`\delta`-correct_ (`KemDeltaCorrect`, {bpref "pqxdhgen_kem_delta_correct"}[]) if
+$`\Lambda(o)` is $`\delta`-correct under the `ProbComp` runtime.
 
 ::::theorem "pqxdhgen_correct" (lean := "Protocols.Models.PQXDHGen.pqxdh_correct") (uses := "pqxdhgen_types, pqxdhgen_ops, pqxdhgen_inputs, pqxdhgen_records, pqxdhgen_pq_keys_shape, pqxdhgen_alice_draw_valid, pqxdhgen_sign_valid, pqxdhgen_agree_symm, pqxdhgen_pub_canonical, pqxdhgen_derive_returns, pqxdhgen_fresh_no_reuse, pqxdhgen_honest, pqxdhgen_kem_delta_correct, aead_scheme, aead_perfectly_correct, aead_correct_exp, pqxdhgen_honest_first_message_run, pqxdhgen_first_message_delivered, prob_comp")
 :::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.pqxdh_correct (part := "signature") -docstrings -comments
-Let $`t` be carrier types, let $`\mathrm{Msg}` (with decidable equality), $`\kappa` (with
-uniform sampling), and $`C` be types, let $`o : \mathrm{Ops}(t)` be fallible primitives, and
-let $`c : \mathrm{Inputs}(t)` be fixed inputs. Let `valid`, `shape`, `good`, and `cipher` be
-predicates on $`\mathrm{EC}(t)`, $`\mathrm{PQ}(t)`, $`t.\mathrm{Bytes}`, and $`t.\mathrm{CT}`.
-Let $`\mathrm{ae}` be an AEAD scheme over $`\mathrm{ProbComp}` with plaintexts $`\mathrm{Msg}`,
-keys $`\kappa`, associated data $`t.\mathrm{Pub} \times t.\mathrm{Pub} \times t.\mathrm{PK}`,
-and ciphertexts $`C`. Let $`\mathrm{key} : \mathrm{Keys}(t) \to \kappa`, let
-$`m \in \mathrm{Msg}`, and let $`\delta \in [0, \infty]`. Suppose:
+Let $`\mathcal{T}` be a collection of model carrier types, let $`o` be fallible primitives over
+$`\mathcal{T}`, and let $`I` be fixed non-random inputs for one honest run (Alice's and Bob's
+identity key pairs, Bob's signed prekey pair and optional one-time prekey pair, both party
+addresses, Bob's three prekey identifiers, the message version, and remaining message fields).
+Let $`\mathcal{M}` be a plaintext space with decidable equality, let $`\mathcal{K}` be an AEAD
+key space with uniform sampling, and let $`\mathcal{C}` be an AEAD ciphertext space (distinct
+from Kyber ciphertexts $`\mathrm{CT}`). Let $`(E, D)` be an AEAD scheme over probabilistic
+computations with plaintexts $`\mathcal{M}`, keys $`\mathcal{K}`, associated data
+$`\mathrm{Pub} \times \mathrm{Pub} \times \mathrm{PK}` (two curve25519 public keys and a Kyber
+public key), and ciphertexts $`\mathcal{C}`. Let $`\varphi : \mathrm{Keys} \to \mathcal{K}` be
+a map that selects an AEAD key from the handshake keys, let $`m \in \mathcal{M}` be the plaintext
+of Alice's first message, and let $`\delta \in [0, \infty]` be an error bound.
 
-* Primitive laws: `PqKeysShape`, `AliceDrawValid`, `SignValid`, `AgreeSymm`, `PubCanonical`,
-  `DeriveReturns`, and `FreshNoReuse` hold for $`o` and the predicates above.
-* Honest inputs: `Honest` holds for $`o`, `valid`, and $`c`.
-* First-message AEAD: `AEAD.PerfectlyCorrect ae` holds.
-* Kyber error: `KemDeltaCorrect o δ` holds.
+Let `valid`, `shape`, `good`, and `cipher` be arbitrary predicates on curve25519 key pairs
+$`\mathrm{EC}`, Kyber key pairs $`\mathrm{PQ}`, byte strings $`\mathrm{Bytes}`, and Kyber
+ciphertexts $`\mathrm{CT}`. The theorem holds for every choice that satisfies the requirements
+below: `valid` marks the curve25519 key pairs in $`I` and in Alice's base-key draw on which
+signing, agreement, and canonicality hold; `shape` marks the Kyber key pairs that Bob draws;
+`good` marks the byte strings that agreement and encapsulation return and on which key derivation
+succeeds; and `cipher` marks the Kyber ciphertexts that Alice's draw returns. Suppose the
+following requirements hold.
 
-Then
-$$`1 - \delta \le \Pr[x \leftarrow \mathrm{honestFirstMessageRun}(o, \mathrm{ae}, \mathrm{key}, c, m) : \mathrm{firstMessageDelivered}(m, x)].`
+Requirements on the primitives:
+
+1. Every Kyber key pair in the support of Bob's Kyber key draw (`o.pqKeys`) satisfies `shape`
+   (`PqKeysShape`).
+2. For every Kyber key pair that satisfies `shape`, every outcome in the support of Alice's draw
+   (`o.aliceDraw` on its public key) returns without error both a curve25519 base key pair that
+   satisfies `valid` and a Kyber encapsulation whose shared secret satisfies `good` and whose
+   ciphertext satisfies `cipher` (`AliceDrawValid`).
+3. For every curve25519 key pair that satisfies `valid` and every byte string, every outcome in
+   the support of `o.sign` on the private key and that byte string returns a signature without
+   error, and that signature passes `o.verify` under the public key and that byte string
+   (`SignValid`).
+4. For any two curve25519 key pairs that satisfy `valid`, Diffie-Hellman agreement (`o.agree`) in
+   both directions returns without error the same byte string, and that byte string satisfies
+   `good` (`AgreeSymm`).
+5. The public key of every curve25519 key pair that satisfies `valid` passes the canonicality
+   test `o.canonical` (`PubCanonical`).
+6. Whenever the three mandatory Diffie-Hellman outputs, the optional fourth output (if present),
+   and the Kyber shared secret all satisfy `good`, key derivation (`o.derive`) returns handshake
+   keys without error, with chain index $`0` (`DeriveReturns`).
+7. The session-reuse check (`o.reuse`) on any wire message against the fresh session record
+   (`o.fresh`) returns `false` without error and leaves the fresh record unchanged
+   (`FreshNoReuse`).
+
+Requirements on the inputs, the AEAD scheme, and the Kyber operations:
+
+* Requirements on the inputs: the fixed inputs $`I` are honest (`Honest`), meaning that Alice's
+  and Bob's identity key pairs, Bob's signed prekey pair, and Bob's one-time prekey pair (if
+  present) all satisfy `valid`, the message version is not the pre-Kyber version (`o.preKyber`
+  returns `false`), and both same-account checks (`o.account` in Alice-to-Bob and Bob-to-Alice
+  order) return a Boolean without error.
+* Correctness of the AEAD scheme: $`(E, D)` is perfectly correct (`AEAD.PerfectlyCorrect`).
+* $`\delta`-correctness of the Kyber operations: the KEM $`\Lambda(o)` formed from the Kyber
+  operations of $`o` is $`\delta`-correct under the `ProbComp` runtime (`KemDeltaCorrect`).
+
+Then, for the honest first-message experiment $`\mathsf{Run}_{\mathrm{FM}}` on
+$`(o, (E, D), \varphi, I, m)` and the delivery event $`\mathsf{Deliv}_m`,
+$$`1 - \delta \le \Pr[x \leftarrow \mathsf{Run}_{\mathrm{FM}} : \mathsf{Deliv}_m(x)].`
 :::
 ::::
 
-The experiment `honestFirstMessageRun` executes `honestRun` and then `firstMessage`. A
-rejection or primitive error during the handshake yields `none`, and a failed decryption yields
-Alice's view paired with `none`. The event `firstMessageDelivered m` is `False` on both
-outcomes, so rejections and errors never count as success.
+In Lean, the carrier collection $`\mathcal{T}` is `t : Types` (with sets `t.Pub`, `t.PK`,
+`t.Bytes`, `t.CT`, key pairs `EC t` and `PQ t`, and handshake keys `Keys t`), the fixed inputs
+$`I` are `c : Inputs t`, and the AEAD scheme $`(E, D)` is `ae` over plaintexts `Msg`, keys `κ`,
+and ciphertexts `C`. The key-selection map $`\varphi` is `key`, the KEM $`\Lambda(o)` is
+`kemOf o`, the experiment $`\mathsf{Run}_{\mathrm{FM}}` is `honestFirstMessageRun o ae key c m`,
+and the delivery event $`\mathsf{Deliv}_m` is `firstMessageDelivered m`.
 
-Unlike `pqxdh_keyAgreement_correct` below, `pqxdh_correct` does not assume `DecapsReturns`:
-`KemDeltaCorrect` already bounds how often decapsulation fails or returns a different secret on
-draws of the KEM experiment. The predicate `cipher` occurs only in `AliceDrawValid`. This
-theorem covers one honest run on fixed inputs $`c`, assumes every primitive property as a
-hypothesis, and says nothing about the extracted code, repeated sessions, or an adversary.
+The delivery experiment (`honestFirstMessageRun`) runs the honest handshake (`honestRun`) and
+then the first-message exchange (`firstMessage`). A rejection or primitive error during the
+handshake stops the run with `none`, and a failed decryption returns Alice's view paired with
+`none`. The delivery event (`firstMessageDelivered m`) is false on both outcomes, so rejections
+and primitive errors never count as success.
+
+Unlike the key-agreement theorem below (`pqxdh_keyAgreement_correct`), this theorem does not
+require decapsulation to return a byte string that satisfies `good` on every shaped Kyber key
+pair and ciphertext (`DecapsReturns`). The $`\delta`-correctness requirement on the Kyber
+operations (`KemDeltaCorrect`) already bounds how often decapsulation fails or returns a
+different secret on draws of the KEM experiment (`kemOK`). The predicate `cipher` appears here
+only in the requirement on Alice's draw (`AliceDrawValid`). This theorem covers one honest run on
+fixed inputs, assumes every primitive requirement as a hypothesis, and says nothing about the
+extracted code, repeated sessions, or an adversary.
 
 To collect the repository definitions behind `pqxdh_correct`, Lean walks the constants reached
 from the theorem's type, unfolding definition values and inductive constructors for constants
@@ -479,66 +575,181 @@ and extended non-negative reals (Mathlib) come from external libraries.
 
 # First-message correctness for the extracted caller steps
 
-We now turn to the extracted Rust code of libsignal. The headline theorem transfers
-`pqxdh_correct` to the extracted synchronous caller steps, with Bob's prekey records built by
-the extracted constructors and a synthetic AEAD wrapper for the first message.
+We now turn to the extracted Rust code of libsignal and transfer the model theorem above
+({bpref "pqxdhgen_correct"}[]) to the extracted synchronous caller steps. Extracted Rust
+functions live in Aeneas's `Result` monad, where a call returns a value (which may itself be a
+protocol error), panics, or diverges. Lifting these functions into probabilistic computations
+with faults (`RustOracleComp`, {bpref "rust_runtime"}[]) gives them an output distribution under
+the Rust runtime $`R_{\mathrm{rust}}` (`rustRuntime`), where panics and divergence contribute
+missing probability mass.
+
+In one honest run of the callers (`callerRun`, {bpref "pqxdh_caller_run_with"}[]) on external
+parameters $`P` ({bpref "pqxdh_code_params"}[]), fixed caller inputs $`I`
+({bpref "pqxdh_caller_inputs"}[]), and prekey timestamps $`\mathrm{ts}_S` and $`\mathrm{ts}_K`,
+Bob signs his signed prekey and a Kyber key pair drawn from `P.pqKeygen`, publishes his bundle,
+and, after Alice's steps, builds his prekey records with the extracted constructors.
+Alice runs her synchronous steps (`aliceSteps`) on that bundle with trust `true`, her identity
+key pair, and no stored session, and Bob runs his synchronous steps (`bobSteps`) on her message
+with trust `true`, his honest stores, and a fresh session record (`SessionRecord.new_fresh`).
+Both callers invoke the extracted handshake entry points `pqxdh_initiate` and `pqxdh_accept`
+(`EntryPoints.extracted`, {bpref "pqxdh_entry_points_extracted"}[]).
+
+A synthetic wrapper (`callerFirstMessageRun`, {bpref "pqxdh_caller_first_message_run"}[]) then
+encrypts Alice's plaintext $`m` with the supplied AEAD scheme `P.aead` under her derived chain
+key (`syntheticAeadRoles`, {bpref "pqxdh_synthetic_aead_roles"}[]) and decrypts the ciphertext on
+Bob's side under his derived chain key. As in the model, each party uses as associated data
+Alice's identity public key, Bob's identity public key, and Bob's Kyber public key from that
+party's parameter record. We write $`\mathsf{Exp}_{\mathrm{ext}}` for the Boolean delivery
+experiment (`callerFirstMessageExp`, {bpref "pqxdh_caller_first_message_exp"}[]), which returns
+`true` only when Bob decrypts $`m`, both derived key records (`JointKeys`) are equal, and the
+chain index is $`0` (`0#u32`).
+
+Perfect correctness of `P.aead` is the notion of {bpref "aead_perfectly_correct"}[] (chapter 2)
+recalled above, using the uniform sampling instance on the 32-byte key type `Key`
+({bpref "pqxdh_sampleable_key_bytes"}[]) and decidable equality on the plaintext space
+$`\mathcal{M}`. For the Kyber error bound, the development packages Bob's Kyber key draw
+(`P.pqKeygen`), Alice's draw of a generator state from `P.coins` followed by Core's extracted
+`curve.KeyPair.generate` and extracted Kyber-1024 encapsulation on the returned state, and
+extracted Kyber-1024 decapsulation into a KEM $`\Lambda_{\mathrm{ext}}(P)` over `RustOracleComp`
+(`kyberKemAfterGenerate P`, {bpref "pqxdh_kyber_kem"}[]). The extracted Kyber operations after
+key generation are _$`\delta`-correct_ (`KyberDeltaCorrectAfterGenerate`,
+{bpref "pqxdh_kyber_delta_correct_after_generate"}[]) if $`\Lambda_{\mathrm{ext}}(P)` is
+$`\delta`-correct under $`R_{\mathrm{rust}}` ({bpref "kem_delta_correct"}[], chapter 2), where
+panics, divergence, and protocol errors count as failures.
 
 ::::theorem "pqxdh_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_first_message_exp, pqxdh_core_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_honest_data_builders, aead_perfectly_correct, aead_correct_exp, pqxdh_sampleable_key_bytes, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_correct_extracted (part := "signature") -docstrings -comments
-Let `Rand`, `Msg` (with decidable equality), `C`, `IdC`, and `IdK` be types, let
-$`P : \mathrm{Params}\ \mathrm{Rand}\ \mathrm{Msg}\ C\ \mathrm{IdC}\ \mathrm{IdK}` be
-parameters, let $`c` be caller inputs, let `tsS` and `tsK` be timestamps of Bob's signed and
-Kyber prekey records, let $`m \in \mathrm{Msg}` be a plaintext, let $`H` be a MAC interface,
-let $`\mathrm{Dom} : \mathrm{Rand} \to \mathrm{Prop}` be a predicate on generator states, and
-let $`\delta \in [0, \infty]`. Suppose:
+Let $`\mathrm{Rand}` be a set of states of the caller's random-number generator, let
+$`\mathcal{M}` be a plaintext space with decidable equality, let $`\mathcal{C}` be a ciphertext
+space for the synthetic AEAD wrapper (distinct from serialized Kyber ciphertexts), and let
+$`\mathrm{Id}_{\mathrm{EC}}` and $`\mathrm{Id}_{\mathrm{KEM}}` be sets of curve25519 and Kyber
+prekey identifiers. Let $`P` be a parameter record supplying the data outside the extracted code:
+the caller's generator instances (`P.rngInst` as `rand::Rng` and `P.cryptoRngInst` as
+`rand_core::CryptoRng`), the distribution of initial generator states (`P.coins`), ideal
+curve25519 and Kyber key-pair generators (`P.ecKeygen`, `P.pqKeygen`), a synthetic AEAD scheme
+(`P.aead`) over probabilistic computations with 32-byte keys (`Key`), plaintexts $`\mathcal{M}`,
+associated data of two curve25519 public keys and a Kyber public key, and ciphertexts
+$`\mathcal{C}`, and prekey identifier maps (`P.idEC` into $`\mathrm{Id}_{\mathrm{EC}}` and
+`P.idKEM` into $`\mathrm{Id}_{\mathrm{KEM}}`). Let $`I` be fixed caller
+inputs for one honest run (curve25519 key pairs for Alice's and Bob's identities, Bob's signed
+prekey pair and optional one-time prekey pair, both protocol addresses, both registration
+identifiers and Bob's device identifier, Bob's three prekey identifiers, Alice's message version,
+and the embedded message and serialized bytes that the caller steps do not read). Let
+$`\mathrm{ts}_S` and $`\mathrm{ts}_K` be the timestamps of Bob's signed and Kyber prekey
+records, let $`m \in \mathcal{M}` be the plaintext of Alice's first message, and let
+$`\delta \in [0, \infty]` be an error bound. Let $`H` be an arbitrary MAC interface that maps
+pairs of byte strings to 32-byte tags, and let $`\mathrm{Dom}` be an arbitrary predicate on
+$`\mathrm{Rand}`. The theorem holds for every choice of $`H` and $`\mathrm{Dom}` that satisfies
+the requirements below, where $`\mathrm{Dom}` marks the generator states drawn from `P.coins` and
+preserved by both generator views. Suppose the following hold.
 
-* Contracts: `CoreContracts`, `SignTotal`, `SignVerify`, `GenerateTotal`, and
-  `HkdfSha256Contract H` hold, and both `RngCore` views of `P.cryptoRngInst` and `P.rngInst`
-  satisfy `RngTotal` on `Dom`.
-* Experiment premises: every key pair in the support of `P.pqKeygen` satisfies
-  `PQKeyPairShape`, and every state in the support of `P.coins` lies in `Dom`.
-* Honest data: `ECKeyPairValid` holds for `c.ikA`, `c.ikB`, `c.spkB`, and the key pair in
-  `c.opkB` if present; `ECKeyPairClamped` holds for `c.spkB` and the key pair in `c.opkB` if
-  present; and `c.messageVersion ≠ 3` (the pre-Kyber version
-  `CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION`).
-* Account checks: each of the two calls
-  `IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA (identityKeyOf c.ikB) c.addrB`
-  and
-  `IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB (identityKeyOf c.ikA) c.addrA`
-  returns `.ok` of some Boolean (where `identityKeyOf` wraps the public key of a curve25519
-  pair).
-* First-message AEAD: `AEAD.PerfectlyCorrect P.aead` holds (with the supplied uniform sampling
-  instance on the 32-byte key type `Key`).
-* Kyber error: `KyberDeltaCorrectAfterGenerate P δ` holds.
+Contracts on the caller's generator, opaque leaves and extracted helpers:
 
-Then, with $`E_{\mathrm{ext}} := \mathrm{EntryPoints.extracted}`,
-$$`1 - \delta \le \mathrm{rustRuntime.evalDist}(\mathrm{callerFirstMessageExp}(P, E_{\mathrm{ext}}, c, \mathrm{tsS}, \mathrm{tsK}, m))(\{\mathrm{true}\}).`
+1. Both `RngCore` views of the caller's generator (`P.cryptoRngInst` and `P.rngInst`) are total
+   on $`\mathrm{Dom}` (`RngTotal`): from every state in $`\mathrm{Dom}`, `next_u32`, `next_u64`,
+   and `fill_bytes` terminate without panicking and return a state in $`\mathrm{Dom}`, and
+   `fill_bytes` keeps the length of its buffer.
+2. The eight core contracts (`CoreContracts`) hold on the opaque leaves of the handshake entry
+   points, each terminating without panicking: curve25519 agreement returns the same 32 bytes in
+   both directions on derived key pairs (`AgreementDerived`) and returns 32 bytes or
+   `InvalidKeyAgreement` on every input (`AgreementTotal`); the torsion check returns a Boolean
+   (`TorsionFreeTotal`) and every derived public key passes the canonicality check `is_canonical`
+   (`DerivedCanonical`); Kyber-1024 encapsulation rejects keys whose length is not 1568 bytes
+   without changing the generator state (`KyberEncapsBadLength`) and, under a total generator
+   from a state in its domain, returns 32 secret bytes, 1568 ciphertext bytes, and a state in
+   that domain on 1568-byte keys (`KyberEncapsBackend`); Kyber-1024 decapsulation returns
+   `BadKeyLength` if the secret key does not have 3168 bytes, `BadCiphertext` if the secret key
+   has 3168 bytes and the ciphertext does not have 1568 bytes, and otherwise returns 32 secret
+   bytes (`KyberDecaps`); and string allocation (`to_owned`) succeeds on every string slice
+   (`ToOwnedTotal`).
+3. For any generator whose two `RngCore` views are total on a domain, signing any message slice
+   with any curve25519 private key (`calculate_signature`) from a state in that domain terminates
+   without panicking and returns a 64-byte signature and a state in that domain (`SignTotal`).
+4. Every signature returned by `calculate_signature` on a message slice with a curve25519
+   private key verifies without panicking (`verify_signature` returns `true` on that message
+   slice) under the public key derived from that private key (`SignVerify`).
+5. For any generator whose two `RngCore` views are total on a domain, Core's extracted key
+   generator (`curve.KeyPair.generate`) from a state in that domain terminates without panicking
+   and returns a state in that domain together with a valid curve25519 key pair, meaning that
+   `PrivateKey::public_key` derives its public half from its private half (`GenerateTotal`,
+   `ECKeyPairValid`).
+6. On every 96-byte output buffer and every input keying material and info within the SHA-256
+   length bounds (`HkdfSha256Domain`, where `ikm` length plus 64 and `info` length plus 97 are
+   below $`2^{61}`), calling `crypto.hkdf_sha256` with no salt terminates without panicking,
+   returns `Ok ()`, and fills the 96-byte buffer with the RFC 5869 three-block output computed
+   from $`H` (`HkdfSha256Contract H`).
+
+Requirements on the supplied distributions:
+
+* Every Kyber key pair in the support of Bob's Kyber key generator (`P.pqKeygen`) has the
+  Kyber-1024 shape (`PQKeyPairShape`): both halves carry type `Kyber1024`, the public key has
+  1568 bytes, and the secret key has 3168 bytes.
+* Every generator state in the support of `P.coins` lies in $`\mathrm{Dom}`.
+
+Requirements on the fixed caller inputs:
+
+* Alice's and Bob's identity key pairs, Bob's signed prekey pair, and Bob's one-time prekey pair
+  (if present) are valid curve25519 key pairs (`ECKeyPairValid`).
+* Bob's signed prekey pair and his one-time prekey pair (if present) have clamped private keys
+  (`ECKeyPairClamped`), meaning that each private half holds a 32-byte curve25519 scalar
+  (`DjbPrivateKey`) that `clamp_integer` returns unchanged without panicking.
+* The message version in $`I` is not $`3`, the pre-Kyber message version
+  (`CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION`).
+* Both calls to the extracted same-account check (`IdentityKey.is_same_account`), in Alice-to-Bob
+  and Bob-to-Alice order on the identity public keys wrapped from $`I` by `identityKeyOf` and the
+  addresses of $`I`, terminate without panicking and return a Boolean.
+
+Correctness of the synthetic AEAD scheme and extracted Kyber operations:
+
+* The synthetic AEAD scheme `P.aead` is perfectly correct (`AEAD.PerfectlyCorrect`), using the
+  supplied uniform sampling on the 32-byte key type `Key`.
+* The KEM $`\Lambda_{\mathrm{ext}}(P)` formed from the extracted Kyber operations after Alice's
+  key generation is $`\delta`-correct under $`R_{\mathrm{rust}}`
+  (`KyberDeltaCorrectAfterGenerate`).
+
+Then, for the extracted delivery experiment $`\mathsf{Exp}_{\mathrm{ext}}` on
+$`(P, I, \mathrm{ts}_S, \mathrm{ts}_K, m)`,
+$$`1 - \delta \le \Pr_{R_{\mathrm{rust}}}[\mathsf{Exp}_{\mathrm{ext}} = \mathrm{true}].`
 :::
 ::::
 
-The experiment `callerFirstMessageRun` runs `callerRun` on Alice's `aliceSteps` and Bob's
-`bobSteps` over `EntryPoints.extracted`, with Bob's prekey records built by the extracted
-constructors on timestamps `tsS` and `tsK` and `SessionRecord.new_fresh`. It then encrypts $`m`
-on Alice's side and decrypts it on Bob's side with `P.aead`, using the chain key
-`(syntheticAeadRoles (JointKeys.ofHandshakeKeys _)).alice` on both sides (`syntheticAeadRoles.bob`,
-the post-quantum ratchet key, is unused by the delivery run). Both `P.aead` and
-`syntheticAeadRoles` are a synthetic wrapper, not extracted code: production has no such
-ciphertext and encrypts Alice's first message later under Double Ratchet and SPQR keys.
+In Lean, the plaintext and ciphertext spaces $`\mathcal{M}` and $`\mathcal{C}` are `Msg` and
+`C`, the identifier types $`\mathrm{Id}_{\mathrm{EC}}` and $`\mathrm{Id}_{\mathrm{KEM}}` are
+`IdC` and `IdK`, the parameter record $`P` has type `Params Rand Msg C IdC IdK`, and the fixed
+caller inputs $`I` are `c : CallerInputs`. The timestamps $`\mathrm{ts}_S` and $`\mathrm{ts}_K`
+are `tsS` and `tsK`, the KEM $`\Lambda_{\mathrm{ext}}(P)` is `kyberKemAfterGenerate P`, the
+runtime $`R_{\mathrm{rust}}` is `rustRuntime`, and
+$`\Pr_{R_{\mathrm{rust}}}[\mathsf{Exp}_{\mathrm{ext}} = \mathrm{true}]` is
+`rustRuntime.evalDist (callerFirstMessageExp P EntryPoints.extracted c tsS tsK m) {true}`. From
+$`P`, this experiment uses only the generator instances, `P.coins`, `P.pqKeygen`, and `P.aead`,
+and does not use `P.ecKeygen`, `P.idEC`, or `P.idKEM`.
 
-The event `callerFirstMessageExp` returns `true` only when Bob decrypts $`m`, both `JointKeys`
-records are equal, and both chain indices equal `0#u32`. Any signature error, `none` step, or
-failed decryption returns `false`. Under `rustRuntime`, any Rust panic or divergence
-contributes missing probability mass and adds nothing to the probability of `true`, so the
-theorem gives a lower bound only.
+The delivery run (`callerFirstMessageRun`) executes the honest caller run (`callerRun`) on
+Alice's and Bob's synchronous steps (`aliceSteps` and `bobSteps`) over the extracted entry points
+(`EntryPoints.extracted`), where Bob builds his prekey records on timestamps $`\mathrm{ts}_S`
+and $`\mathrm{ts}_K` with the extracted constructors and starts from a fresh session record
+(`SessionRecord.new_fresh`). It then applies the synthetic AEAD wrapper, so Alice encrypts $`m`
+and Bob decrypts the ciphertext with `P.aead`. Both sides take the derived chain key as the AEAD key
+(`(syntheticAeadRoles (JointKeys.ofHandshakeKeys _)).alice`), and the post-quantum ratchet key
+(`syntheticAeadRoles.bob`) is unused. Both `P.aead` and `syntheticAeadRoles` form a synthetic
+wrapper outside the extracted code. Production has no such ciphertext and encrypts Alice's first
+message later under keys derived by the Double Ratchet and SPQR.
 
-The experiment covers first contact only: both identity-trust answers are fixed to `true`,
-Alice's stored session is `none`, and Bob starts from `SessionRecord.new_fresh`, while each
-account-check Boolean may take either value. Because `callerRun` draws Bob's Kyber key pair
-afresh from `P.pqKeygen`, the $`1 - \delta` bound averages over that draw and does not give a
-per-key bound for one fixed or reused last-resort Kyber key. Because the `async` callers in
-`rust/protocol/src/session.rs` are not extracted, the theorem also does not cover their call
-order, message delivery, store persistence, prekey consumption, or the later replay check of a
-last-resort Kyber prekey.
+The delivery experiment (`callerFirstMessageExp`) returns `true` only when Bob decrypts $`m`,
+both derived key records (`JointKeys`) are equal, and both chain indices equal $`0` (`0#u32`).
+Any signature error, failed or rejected caller step (which returns `none`), or failed decryption
+returns `false`. Under the Rust runtime (`rustRuntime`), any Rust panic or divergence contributes
+missing probability mass and adds nothing to the probability of `true`, so the theorem gives a
+lower bound only.
+
+The experiment covers first contact only: both identity-trust answers are fixed to `true`, Alice
+holds no stored session (`none`), and Bob starts from a fresh session record
+(`SessionRecord.new_fresh`), while each same-account check may return either Boolean. Because the
+honest caller run (`callerRun`) draws Bob's Kyber key pair afresh from `P.pqKeygen`, the
+$`1 - \delta` bound averages over that draw and gives no per-key bound for a single fixed or
+reused last-resort Kyber prekey. Because the `async` callers in `rust/protocol/src/session.rs`
+are not extracted, the theorem also does not cover their call order, message delivery, store
+persistence, prekey consumption, or the later replay check of a last-resort Kyber prekey.
 
 Walking the constants reached from the statement of `pqxdh_correct_extracted` under the same
 defining-module rule visits 188 in-scope constants in `Protocols.*` and `Libsignal.Proofs.*`
