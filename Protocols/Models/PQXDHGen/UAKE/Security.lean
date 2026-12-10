@@ -34,8 +34,9 @@ the KEM's outputs. `uakeInitiator_secure_pq` assumes no hardness of Diffie-Hellm
   confirmation message, and production's Alice accepts when she sends.
 - **Prekey kinds.** Each theorem fixes `kind`. Runs that mix one-time and last-resort Kyber
   prekeys are not modelled.
-- **Efficiency.** Lean proves the inequality for every adversary. It does not prove that a named
-  reduction is efficient when the adversary is.
+- **Efficiency.** Both inequalities quantify over the adversaries that satisfy the budget, under
+  the listed requirements. The statements give no efficiency guarantee: they do not say that a
+  named reduction is efficient when the adversary is. The proofs of both are deferred.
 - **Proof status.** The proofs of both theorems are not yet written.
 
 The statements in this file are AI-written.

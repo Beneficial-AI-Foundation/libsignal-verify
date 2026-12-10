@@ -253,7 +253,11 @@ structure RedState (t : Types) where
   table : List (GIn t × Keys t)
   /-- The inputs queried to the derivation oracle. -/
   queried : List (GIn t)
-  /-- Secrets of sessions with the guessed Kyber key off the challenge ciphertext. -/
+  /-- The secrets that Bob's decapsulation under the slot public key returns, in steps of Bob that
+  are not matched to the key and ciphertext of Alice's target attempt. These are every step
+  before that attempt, every step of a run without one, and the later steps with another key or
+  ciphertext. A secret is recorded when the decapsulation succeeds, even if the rest of Bob's
+  step then rejects. -/
   hits : List t.Bytes
   /-- The opening chosen by a guessing reduction has published the slot key, and no earlier
   opening published it. For a last-resort key it holds from the start. -/
@@ -838,7 +842,10 @@ def prfRed₆ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidab
 open Classical in
 /-- The `GenPRF` hit reduction, with a guessed opening. It runs as `prfRed₆`. On a gated run it
 queries the derivation oracle on `freshIn` of the queried inputs, and outputs whether some secret
-of a session with the slot key off Alice's ciphertext derives the answer. -/
+in `hits` derives the answer. The secrets in `hits` are the successful decapsulation results under
+the slot public key, in steps of Bob that are not matched to the key and ciphertext of Alice's
+target attempt. They include every step before that attempt, and a result is recorded even if the
+rest of Bob's step then rejects. -/
 def prfHitRed [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
     [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
     (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)

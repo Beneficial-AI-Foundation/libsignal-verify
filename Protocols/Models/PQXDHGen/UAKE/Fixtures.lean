@@ -28,7 +28,10 @@ explicit fresh-input function.
 
 **Accepting instance.** At `toyOps true` with the cipher `toyAE`, the challenge session of
 `honestA` outputs a key with probability `1` (`toy_challenge_completes`).
-`toy_honest_requirements` collects the further hypotheses that `honest_joint` takes.
+`toy_honest_requirements` proves the additional key-agreement requirements of `honest_joint`:
+valid signatures, canonical public keys, and the version and account parts of `Honest`. It also
+proves, separately, that `toyAE` is perfectly correct. `honest_joint` takes no cipher
+assumption.
 
 **No-accept instance.** At `toyOps false` with the cipher `nullAE`, every primitive advantage of
 the Diffie-Hellman bound is `0` for every adversary, and its right-hand side is less than `1/2`
@@ -303,9 +306,10 @@ theorem toy_premises (v : Bool) (β : AKE.UAKE.Budget) :
     have := List.le_sum_of_mem (List.mem_map_of_mem (f := Prod.fst) h)
     simp [toyFreshIn] at this
 
-/-- At the accepting instance, the further hypotheses of `honest_joint` hold: signatures
-verify, public keys are canonical, the version is not the pre-Kyber version, both account
-checks return, and `toyAE` is perfectly correct. -/
+/-- At the accepting instance, the additional key-agreement requirements of `honest_joint` hold:
+signatures verify, public keys are canonical, the version is not the pre-Kyber version, and both
+account checks return. Separately, the wrapper cipher `toyAE` is perfectly correct.
+`honest_joint` takes no such cipher assumption. -/
 theorem toy_honest_requirements :
     SignValid (toyOps true) toyValid ∧ PubCanonical (toyOps true) toyValid ∧
     (toyOps true).preKyber toyPrm.version = false ∧
