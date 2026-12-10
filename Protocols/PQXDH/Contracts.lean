@@ -415,10 +415,10 @@ def LibcruxCiphertextTryFrom : Prop :=
 returns `&self.value`, the inner `[u8; 1568]` (`src/types.rs:15-21`, instantiated at `:138`), so it
 terminates without a panic.
 
-The contract states the length only. It does not state that `try_from` on the returned slice
-recovers the same ciphertext, although this holds in the Rust source. The correctness statements
-need no such round trip. The only link between the secret from Alice's encapsulation and the secret
-from Bob's decapsulation is `KyberDeltaCorrectAfterGenerate`. That contract is stated over
+The contract states the length only. The round trip with `try_from` is the separate contract
+`LibcruxCiphertextRoundTrip`, which the correctness statements do not take. The only link between
+the secret from Alice's encapsulation and the secret from Bob's decapsulation is
+`KyberDeltaCorrectAfterGenerate`. That contract is stated over
 libsignal's `kem::Key` encapsulation and decapsulation (`Protocols/PQXDH/Kem.lean`). Those two
 functions call the extracted wrappers, so the bound already covers the conversions between the two
 libcrux calls, `as_ref` and `try_from` included. -/
@@ -426,6 +426,23 @@ def LibcruxCiphertextAsRef : Prop :=
   ∀ ct : MlKemCiphertext 1568#usize, ∃ s : Slice U8,
     MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref ct = .ok s ∧
       s.length = 1568
+
+/-- `MlKemCiphertext::<1568>::try_from` and `as_ref` are inverse to each other: `try_from` on a
+slice `s` returns the ciphertext `ct` exactly when `as_ref` on `ct` returns `s`. In
+`libcrux-ml-kem` 0.0.10 the ciphertext is a struct with the single field `value: [u8; 1568]`
+(`src/types.rs:5-7`, instantiated at `:138`). `try_from` copies the slice into `value`
+(`:45-54`), and `as_ref` returns `&self.value` (`:15-21`). The direction from `try_from` to
+`as_ref` says that converting bytes to a ciphertext and back gives the same bytes. The other
+direction says that the bytes determine the ciphertext.
+
+The correctness statements do not take this contract. `decapsulate_of_exported`
+(`Protocols/PQXDH/Correctness/Reduced.lean`) uses it to show that libsignal's extracted
+`decapsulate` passes to libcrux the ciphertext whose bytes it receives. -/
+def LibcruxCiphertextRoundTrip : Prop :=
+  ∀ (s : Slice U8) (ct : MlKemCiphertext 1568#usize),
+    MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from
+        1568#usize s = .ok (.Ok ct) ↔
+      MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref ct = .ok s
 
 /-- `kyber1024::encapsulate` returns a ciphertext and a 32-byte shared secret for every public key
 and every 32 bytes of randomness (`libcrux-ml-kem` 0.0.10, `src/mlkem1024.rs:646-665`). Its Rust

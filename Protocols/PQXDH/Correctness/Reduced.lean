@@ -40,6 +40,9 @@ The section `Fixtures` proves properties of the new definitions and the extracte
 * For the Kyber wrappers, the fixtures establish the order of the checks, the branches of
   decapsulation, and the method, count, order and truncation of the 32 randomness draws. The
   wrapper statements `KyberEncapsBackend` and `KyberDecaps` follow from the six libcrux contracts.
+  With the round trip `LibcruxCiphertextRoundTrip`, which the three theorems do not take,
+  `decapsulate_of_exported` shows that decapsulation hands libcrux the ciphertext whose bytes it
+  receives.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -499,6 +502,31 @@ theorem kyberDecaps_of_libcrux (hSkFrom : LibcruxPrivateKeyTryFrom)
       core.result.Result.map_err, core.result.Result.Insts.CoreOpsTry.branch,
       closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorDecapsulateError.call_once,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, hs]
+
+open libcrux_ml_kem.types in
+/-- On the bytes `s` that `as_ref` exports from a libcrux ciphertext `ctv`, and on a secret key
+whose bytes `try_from` accepts as `skv`, decapsulation returns the 32 bytes that libcrux's
+`kyber1024::decapsulate` returns on `skv` and `ctv`. So the extracted wrapper
+(`rust/protocol/src/kem/kyber1024.rs:42-54` in the committed tree) passes the ciphertext to libcrux
+unchanged. The proof uses the direction from `as_ref` to `try_from` of
+`LibcruxCiphertextRoundTrip`. -/
+theorem decapsulate_of_exported (hRT : LibcruxCiphertextRoundTrip)
+    (sk : kem.KeyMaterial kem.Secret) (skv : MlKemPrivateKey 3168#usize)
+    (hsk : MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from
+      3168#usize sk.data = .ok (.Ok skv))
+    (ctv : MlKemCiphertext 1568#usize) (s : Slice U8)
+    (hs : MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref ctv = .ok s)
+    (ss : Array U8 32#usize)
+    (hdec : libcrux_ml_kem.mlkem1024.kyber.decapsulate skv ctv = .ok ss) :
+    ∃ out : Slice U8,
+      kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate sk s =
+        .ok (.Ok out) ∧ out.val = ss.val := by
+  have hct := (hRT s ctv).mpr hs
+  unfold kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate
+  simp [kem.KeyMaterial.Insts.CoreOpsDerefDerefSliceU8.deref, hsk, hct, hdec,
+    core.result.Result.map_err, core.result.Result.Insts.CoreOpsTry.branch,
+    Array.Insts.CoreConvertAsRefSlice.as_ref, to_vec_u8,
+    alloc.vec.FromBoxSliceVec.from]
 
 end Fixtures
 

@@ -116,6 +116,7 @@ numbers in that patched copy. This file cites the committed tree unless it says 
 | `KyberBridge` | libcrux Kyber-1024 as the abstract KEM of the PQ statement | a model of libcrux, with the Full-side security experiment for the coins; libsignal's `encapsulate` and `decapsulate` have extracted bodies (section 13) |
 | `KyberDeltaCorrect`, `KyberDeltaCorrectAfterGenerate` | the decryption-failure probability of Kyber-1024, with encapsulation on a state from `P.coins` or on the state that `generate` returns | a proof that the failure mass on the ideal draws is at most δ, from the published analysis and a model of libcrux, over libsignal's extracted `encapsulate` and `decapsulate` (section 13); for the second, also a description of the state that `generate` returns |
 | `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal` (reduced statements only) | `TryFrom<&[u8]>` for the three key and ciphertext types, `AsRef<[u8]>` for the ciphertext, and `kyber1024::{encapsulate, decapsulate}` of `libcrux-ml-kem` 0.0.10 | a model or an extraction of the three conversions and `as_ref`; for the two functions, a model of libcrux's Kyber-1024 with a proof of termination (section 4) |
+| `LibcruxCiphertextRoundTrip` (`decapsulate_of_exported` only) | `TryFrom<&[u8]>` and `AsRef<[u8]>` of `MlKemCiphertext::<1568>` as inverse conversions, `libcrux-ml-kem` 0.0.10 | a model or an extraction of the two conversions (section 13) |
 | `UuidTryParseTotal` (reduced statements only) | `Uuid::try_parse` of `uuid` 1.23.4 | an extraction of `uuid`'s parser, or a model of it with a proof that it returns |
 | `AgreementDerived`, `AgreementTotal`, `TorsionFreeTotal`, `DerivedCanonical`, `SignTotal`, `SignVerify`, `VerifyTotal` | X25519 and XEdDSA in `rust/core/src/curve.rs` | Lean bodies for libsignal's `calculate_agreement`, `is_torsion_free`, `calculate_signature` and `verify_signature_for_multipart_message` first, then #76 from the curve25519-dalek specifications |
 | `GenerateTotal` | `KeyPair::generate` of libsignal-core (`rust/core/src/curve.rs`), extracted with its body, which calls items of curve25519-dalek and x25519-dalek that have no body | proved from `ClampIntegerContract` and `X25519SecretContract` (`generateTotal_of_contracts`); `RngTotal` is a premise inside `GenerateTotal` |
@@ -1059,6 +1060,10 @@ protobuf, HKDF and HMAC. This file copies no SPQR text.
 - `LibcruxKyberDecapsTotal`: on every private key and every ciphertext, `kyber1024::decapsulate`
   returns a 32-byte shared secret.
 
+A seventh contract in the same section of `Contracts.lean`, `LibcruxCiphertextRoundTrip`, states
+that `MlKemCiphertext::<1568>::try_from` and `as_ref` are inverse to each other. No correctness
+statement takes it; see "The round trip" below.
+
 Each says that the call terminates without a panic. None says which key, ciphertext or secret is
 returned. The reduced correctness statements in `Protocols/PQXDH/Correctness/Reduced.lean` take all
 six as hypotheses. The statements of `Protocols/PQXDH/Correctness.lean` do not: they take
@@ -1125,20 +1130,42 @@ in `Cargo.lock`.
 the public matrix has an unbounded loop (`src/sampling.rs:75-105`, marked
 `verification_status(lax)` at `:74`).
 
-**Why `LibcruxCiphertextAsRef` states no round trip.** In the source, `try_from` on the slice that
-`as_ref` returns recovers the same ciphertext. The statements need no such clause. The only link
-between the secret from Alice's encapsulation and the secret from Bob's decapsulation is
-`KyberDeltaCorrectAfterGenerate` (section 6). That contract is stated over libsignal's `kem::Key`
-encapsulation and decapsulation, which call the extracted wrappers, so it already covers the whole
-chain from libcrux's `encapsulate` through `as_ref`, serialization, deserialization and `try_from`
-to libcrux's `decapsulate`. A round-trip clause would be needed only if
-`KyberDeltaCorrectAfterGenerate` were restated over libcrux's own functions.
+**The round trip.** `LibcruxCiphertextRoundTrip` states, for every slice `s` and every
+ciphertext `ct`, that `try_from` on `s` returns `ct` exactly when `as_ref` on `ct` returns `s`. In
+the source the ciphertext is the struct with the single field `value: [u8; 1568]`
+(`src/types.rs:5-7`, instantiated at `:138`): `try_from` copies the slice into `value`
+(`:45-54`), and `as_ref` returns `&self.value` (`:15-21`). So both directions hold. The direction
+from `try_from` to `as_ref` says that converting bytes to a ciphertext and back gives the same
+bytes. The other direction says that the bytes determine the ciphertext, a claim about an opaque
+type. With `LibcruxCiphertextTryFrom` and `LibcruxCiphertextAsRef`, it makes the slices of 1568
+bytes and the ciphertexts correspond one to one.
+
+The three statements of `Reduced.lean` do not take it. The only link between the secret from
+Alice's encapsulation and the secret from Bob's decapsulation is `KyberDeltaCorrectAfterGenerate`
+(section 6). That contract is stated over libsignal's `kem::Key` encapsulation and decapsulation,
+which call the extracted wrappers, so it already covers the whole chain from libcrux's
+`encapsulate` through `as_ref`, serialization, deserialization and `try_from` to libcrux's
+`decapsulate`. The round trip has one user, `decapsulate_of_exported` in `Reduced.lean`: on the
+bytes that `as_ref` exports from a ciphertext, the extracted `decapsulate` returns the bytes of
+libcrux's `kyber1024::decapsulate` on that same ciphertext. It uses only the direction from
+`as_ref` to `try_from`. A restatement of `KyberDeltaCorrectAfterGenerate` over libcrux's own
+functions would need this step. On libsignal's side, the round trip of `kem::Ciphertext` needs no
+contract: `kem.Ciphertext.deserialize_serialize`
+(`rust/Libsignal/Proofs/Protocol/Kem/Ciphertext.lean`) proves it from the extracted code.
+
+`MlKemPublicKey::<1568>` and `MlKemPrivateKey::<3168>` have `try_from` in the closures but no
+`as_ref`, because the wrappers never export a key. For them the source gives only that `try_from` is
+injective on slices of the right length, since each type also wraps its bytes in a single field
+`value` (`src/types.rs:5-7`, instantiated at `:139` and `:140`). No proof uses this, so no Lean
+contract states it.
 
 **The six contracts can hold together.** The six contracts are jointly consistent. Consider a model
 in which the three types are byte arrays of the stated sizes, each `try_from` tests the length and
 copies the bytes, `as_ref` returns the bytes of the ciphertext, and `encapsulate` and `decapsulate`
 are total functions of the required types (for example, constant functions). Every one of the six
-contracts holds in this model. Because Lean cannot check this model against declarations without a
+contracts holds in this model, and so does `LibcruxCiphertextRoundTrip`: `try_from s` returns the
+array with the bytes of `s`, and `as_ref` returns those bytes, so each side of the equivalence says
+that the bytes of `ct` are those of `s`. Because Lean cannot check this model against declarations without a
 body, this consistency argument remains prose.
 
 **Gaps.** The contracts say nothing about the values returned, so they give no correctness of
