@@ -5,6 +5,7 @@ Authors: Alessandro D'Angelo
 -/
 import Libsignal.Proofs.Std.Alloc.Str.ToOwned
 import Protocols.PQXDH.Correctness.KyberWrappers
+import Protocols.Specs.AxiomSets
 
 /-!
 # Fixtures for the premises of the correctness theorems on the extracted code
@@ -262,3 +263,64 @@ theorem decapsulate_badCiphertext_fixture (hSkFrom : LibcruxPrivateKeyTryFrom)
   decapsulate_badCiphertext hSkFrom hCtFrom _ _ (by simp) (by simp)
 
 end Protocols.PQXDH
+
+/-! ## Axioms of the fixtures
+
+The fixtures on address names reach the two opaque types behind `NonZero<u8>` through `DeviceId`.
+The randomness-loop fixture and the two generators use no leaf of the extraction. The two
+decapsulation fixtures reach the libcrux leaves of the extracted `decapsulate`. -/
+
+open Protocols.AxiomSets
+
+/--
+info: 'Protocols.PQXDH.addressFitsInMemory_of_le_u32' depends on axioms:
+ [propext,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.addressFitsInMemory_of_le_u32
+
+/--
+info: 'Protocols.PQXDH.exists_not_addressFitsInMemory' depends on axioms:
+ [propext,
+ Quot.sound,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.exists_not_addressFitsInMemory
+
+guard_axioms Protocols.PQXDH.exists_name_within_char_bound_not_addressFitsInMemory =
+  standardNonZeroAxioms
+guard_axioms Protocols.PQXDH.divergingRng = propextQuotSound
+guard_axioms Protocols.PQXDH.counterRng = propextQuotSound
+guard_axioms Protocols.PQXDH.encapsulate_loop_trace_fixture = standardAxioms
+
+/--
+info: 'Protocols.PQXDH.decapsulate_badKeyLength_before_badCiphertext' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.decapsulate_badKeyLength_before_badCiphertext
+
+/--
+info: 'Protocols.PQXDH.decapsulate_badCiphertext_fixture' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.decapsulate_badCiphertext_fixture

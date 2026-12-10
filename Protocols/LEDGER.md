@@ -7,7 +7,7 @@ the admission counts of the State table. The command is at the end.
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-03 |
+| Date | 2026-12-10 |
 | Lean | v4.35.0 |
 | Mathlib | 56a00585 (v4.35.0) |
 | VCVio | 88efe971 |
@@ -42,6 +42,11 @@ and `lake build` fails when one changes. The checks are in:
   stores as prekey records, and of the session set-up with their four lift theorems
   (`Protocols.Realization.refines_step`, `refines_draw`, `refines_bind` and `refines_event`), and
   `InitialStateContract`;
+- `Protocols/Specs/PQXDH.lean`, section "The Kyber1024 wrappers and the account check from contracts
+  on their dependencies": the proofs of `KyberEncapsBadLength`, `KyberEncapsBackend` and
+  `KyberDecaps` from the contracts on `libcrux-ml-kem` (`kyberEncapsBadLength_of_libcrux`,
+  `kyberEncapsBackend_of_libcrux`, `kyberDecaps_of_libcrux`), the invariant rule
+  `encapsulate_loop_inv`, `decapsulate_of_exported` and `isSameAccount_returns`;
 - `Protocols/Specs/PQXDH.lean`, section "Prekey records in Bob's stores": the two clamping
   invariants `generate_clamped` and `deserialize_clamped`, the typed API of the records of Bob's
   stores (`BobStores` with its constructor and four projections, `honestBobStores`, `storesRep`,
@@ -100,7 +105,11 @@ and `lake build` fails when one changes. The checks are in:
 - `ProtocolsTest/PQXDH/FirstMessageFixtures.lean`: the four fixtures of the first message on the
   extracted callers' steps, `callerFirstMessage_abort`, `callerFirstMessage_neverAgrees`,
   `callerFirstMessageSent_acceptDiv` and `callerFirstMessageSent_neverAgrees`. The file has no
-  summary, and its checks are at its end.
+  summary, and its checks are at its end;
+- `ProtocolsTest/PQXDH/PremiseFixtures.lean`: every theorem and definition of the file that is not
+  private, the fixtures of `AddressFitsInMemory` and of the extracted Kyber1024 wrappers and the
+  generators `divergingRng` and `counterRng`. Its examples on `str::to_owned` and on address names
+  have no names and no checks. The file has no summary, and its checks are at its end.
 
 The `sorryAx` in the closures of the two security theorems of the abstract model comes from the four
 admitted hops below, which are the only admitted declarations these theorems depend on. The four AEAD
@@ -229,7 +238,16 @@ steps, in `rust/Libsignal/Proofs/Protocol/SessionCore/StartInitiatorSession.lean
 `StartResponderSession.lean`.
 
 The statements of the callers' steps take their hypotheses on the extracted code from the contracts
-below. `sessionSetup_returnsSessions` also takes `InitialStateContract`. The statements on the honest run
+below: `AgreementDerived`, `DerivedCanonical`, `KyberEncapsBackend` and `KyberDecaps` as separate
+premises, not the bundle `CoreContracts`, and the premise that the account check returns on the two
+calls of the run. The three statements `pqxdh_keyAgreement_correct_extracted`,
+`pqxdh_correct_extracted` and `sessionSetup_returnsSessions` take, in place of `KyberEncapsBackend`,
+`KyberDecaps` and the account-check premise, the six contracts on `libcrux-ml-kem`,
+`UuidTryParseTotal` and `AddressFitsInMemory` for both addresses. Their proofs derive the replaced
+premises with `kyberEncapsBackend_of_libcrux` and `kyberDecaps_of_libcrux`
+(`Protocols/PQXDH/Correctness/KyberWrappers.lean`) and `isSameAccount_returns`
+(`Protocols/PQXDH/Correctness/AccountCheck.lean`), and their closures are unchanged.
+`sessionSetup_returnsSessions` also takes `InitialStateContract`. The statements on the honest run
 with prekey records also take `hspkC` and `hopkC`: the private keys of Bob's signed prekey and of his
 one-time prekey are clamped. A stored record whose private bytes are not clamped, which libsignal accepts and
 clamps when it decodes it, is outside these statements.
@@ -305,7 +323,10 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 | `AgreementDerived`, `AgreementTotal` | contract | `calculate_agreement`: commutation and success on derived keys; 32 bytes or `InvalidKeyAgreement` | curve25519-dalek-fork |
 | `TorsionFreeTotal`, `DerivedCanonical` | contract | `is_torsion_free`; derived keys pass `is_canonical` | curve25519-dalek-fork |
 | `SignTotal`, `SignVerify`, `VerifyTotal` | contract | XEdDSA signing and verification on the single identity key | curve25519-dalek-fork |
-| `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | contract | the Kyber1024 backend: length branches, backend panic freedom and termination (libcrux's unbounded sampling loop) | a model of libcrux |
+| `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | contract | libsignal's Kyber1024 wrappers `encapsulate` and `decapsulate`, which have extracted bodies: length branches, backend panic freedom and termination (libcrux's unbounded sampling loop). Proved from the six contracts on `libcrux-ml-kem` (`kyberEncapsBadLength_of_libcrux`, `kyberEncapsBackend_of_libcrux`, `kyberDecaps_of_libcrux`, `Protocols/PQXDH/Correctness/KyberWrappers.lean`); the statements of the Full realization still take them as fields of `CoreContracts` | the contracts on `libcrux-ml-kem` |
+| `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal` | contract | `libcrux-ml-kem` 0.0.10: the three `try_from` conversions return a value exactly on inputs of the right length and the error `TryFromSliceError` otherwise, `as_ref` of a ciphertext returns 1568 bytes, and `kyber1024::encapsulate` and `decapsulate` return. Hypotheses of `pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted` and `sessionSetup_returnsSessions` | a model or an extraction of the conversions; for the two functions, a model of libcrux's Kyber-1024 with a proof of termination |
+| `LibcruxCiphertextRoundTrip` | contract | `try_from` and `as_ref` of `MlKemCiphertext::<1568>` are inverse to each other. Only `decapsulate_of_exported` takes it; no correctness statement does | a model or an extraction of the two conversions |
+| `UuidTryParseTotal` | contract | `Uuid::try_parse` of `uuid` 1.23.4 returns, with a UUID or an error, on every string. Hypothesis of the three statements above; with `AddressFitsInMemory`, `isSameAccount_returns` proves that the account check returns | an extraction of `uuid`'s parser, or a model of it with a proof that it returns |
 | `RngTotal` | contract | totality of the caller's generator on a domain containing the drawn states | the caller's choice of generator |
 | `HkdfSha256RfcContract` | contract | `crypto.hkdf_sha256` computes RFC 5869 from the MAC interface `H`, for every optional salt and every output of at most 255 · 32 bytes, on input lengths that keep every SHA-256 input of the call below 2^61 bytes (`HkdfSha256Domain`) | a verified HMAC-SHA256 and HKDF, or an extraction of `hkdf`, `hmac` and `sha2`, with a proof that it meets the contract |
 | `HkdfSha256Contract` | contract | the case of `HkdfSha256RfcContract` with no salt and 96 bytes of output, on the same input lengths. Proved from `HkdfSha256RfcContract` (`hkdfSha256Contract_of_rfc`); the statements that take it still take it as a hypothesis | `HkdfSha256RfcContract` |
@@ -318,6 +339,7 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 | `KyberDeltaCorrectAfterGenerate` | contract | the same bound with encapsulation on the state that Alice's `generate` returns, as in the wrapper; faults of `generate` count as failures; assumes no distribution of that state beyond the distribution of `P.coins` (wrapper statements) | published Kyber analysis with a model of libcrux |
 | `ECKeyPairValid` on `P.ecKeygen` | policy | key pairs from the ideal generator have derived public halves | a correspondence with production key generation |
 | `PQKeyPairShape` on `P.pqKeygen` | policy | Kyber pairs have the Kyber1024 type and lengths | a correspondence with production key generation |
+| `AddressFitsInMemory` on `c.addrA` and `c.addrB` | policy | the name of each protocol address has at most `Usize.max` UTF-8 bytes, which every Rust `String` satisfies (`Protocols/PQXDH/Defs.lean`). Hypothesis of the three statements above | none needed |
 | `Adversary.SendsFittingMessages` | policy | no message carries a Kyber key of `usize::MAX` bytes, which Rust cannot allocate | none needed |
 | `P.coins` | modelling choice | an ideal draw of the generator state. Alice draws her initial generator state from it once per session. Each call to `signBytes` draws again: `setup` draws twice, for the signed prekey and for the last-resort Kyber prekey, unless an earlier step faults; a one-time session of Bob draws once more to sign its Kyber prekey when the signed-prekey signature is `Ok` and encoding the Kyber key does not fault; a last-resort session draws nothing for signing. The correctness statements hold for every distribution `P.coins`. The Kyber bound is stated for a state drawn from it independently of Bob's keys. So the statements cover one session of that kind. They say nothing about a generator that lives across sessions, or about several sessions together. libsignal's language bridge builds a new `OsRng` in each call (`rust/bridge/shared/src/protocol.rs:1011`). `OsRng` has no state in Rust and reads the operating system's generator. A Rust caller of `process_prekey_bundle` can instead pass a generator that lives across calls. No statement relates the draws from `P.coins` to either | a correspondence with a caller's generator across sessions, in the Full-side security experiment (#84) |
 | `P.ecKeygen`, `P.pqKeygen` | modelling choice | ideal key draws in place of `KeyPair::generate` on the caller's generator; their distribution is related neither to production's clamped generation nor to the abstract uniform exponent (see "Full EC key generation and abstract-generator relation" below). Alice's ephemeral key in `initiate` is the exception: it comes from Core's `generate` on her generator state, and the core statements still draw it from `P.ecKeygen` | a correspondence with production key generation |
