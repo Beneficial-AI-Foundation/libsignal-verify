@@ -58,10 +58,10 @@ her identity key, Bob's identity key and Bob's Kyber prekey. It returns her view
 ciphertext, and `none` when signing returned an error or Alice's run returned `none`. Bob takes no
 part in it. `callerFirstMessageSent_extracted` says that on the extracted entry points this run
 returns a view and a ciphertext with probability `1`, under the hypotheses of Alice's path only:
-the contracts `AgreementDerived` and `KyberEncapsBackend` in place of `CoreContracts`, no message
-version, and the account check on Alice's call only. Its proof couples the run with the model's
-`honestFirstMessageSendRun`, shows that the run does not fault, and applies the model's
-`honest_firstMessageSent`.
+the contracts `AgreementDerived` and `KyberEncapsBackend` without `DerivedCanonical` and
+`KyberDecaps`, no message version, and the account check on Alice's call only. Its proof couples
+the run with the model's `honestFirstMessageSendRun`, shows that the run does not fault, and
+applies the model's `honest_firstMessageSent`.
 
 `callerFirstMessageRun` is the delivery side. After the honest run `callerRun`, Alice encrypts the
 plaintext `m` as above, and Bob decrypts the ciphertext under the initiator-message key
