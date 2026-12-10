@@ -361,8 +361,9 @@ would allow a body.
 **Fault-or-value form.** None. `PartialContracts` does not include `ToOwnedTotal`.
 
 **A model.** `strToOwnedUtf8` (`Protocols/PQXDH/Correctness/Reduced.lean`) is a hand-written body
-for `to_owned` that decodes the bytes as UTF-8. It refutes `ToOwnedTotal`, so it is stated beside
-the declaration without a body, not in its place. Section 15 reviews it.
+for `to_owned` that decodes the bytes as UTF-8. Installed as the body, it would refute
+`ToOwnedTotal`, so it is stated beside the declaration without a body, not in its place. Section 15
+reviews it.
 
 ## 3. `RngTotal`
 
@@ -809,8 +810,8 @@ not from the extraction.
 | --- | --- |
 | `crypto.hkdf_sha256` | `HkdfSha256RfcContract`, and `HkdfSha256Contract`, which is proved from it (section 1) |
 | `Str.Insts.AllocBorrowToOwnedString.to_owned` | `ToOwnedTotal` (section 2) |
-| `libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from` | `LibcruxPublicKeyTryFrom` (section 13), in the reduced statements; for the statements of `Protocols/PQXDH/Correctness.lean`, through the extracted `encapsulate`, `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberBridge`, `KyberDeltaCorrect`, `KyberDeltaCorrectAfterGenerate` (sections 4 to 6) |
-| `libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from`, `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from` | `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom` (section 13), in the reduced statements; otherwise, through the extracted `decapsulate`, `KyberDecaps`, `KyberBridge`, `KyberDeltaCorrect`, `KyberDeltaCorrectAfterGenerate` (sections 4 to 6) |
+| `libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from` | `LibcruxPublicKeyTryFrom` (section 13), in the reduced statements; otherwise, through the extracted `encapsulate`. The three statements of `Protocols/PQXDH/Correctness.lean` take `CoreContracts`, whose fields include `KyberEncapsBadLength` and `KyberEncapsBackend` (section 4), and `KyberDeltaCorrectAfterGenerate` (section 6) for key agreement and for the first message; session set-up takes no agreement bound. The other KEM and security statements take `KyberBridge` (section 5) and `KyberDeltaCorrect` (section 6) |
+| `libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from`, `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from` | `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom` (section 13), in the reduced statements; otherwise, through the extracted `decapsulate`, as for the public-key `try_from`, with `KyberDecaps` (section 4) in place of `KyberEncapsBadLength` and `KyberEncapsBackend` |
 | `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref`, `libcrux_ml_kem.mlkem1024.kyber.encapsulate` | `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal` (section 13), in the reduced statements; otherwise, through the extracted `encapsulate`, as for its `try_from` |
 | `libcrux_ml_kem.mlkem1024.kyber.decapsulate` | `LibcruxKyberDecapsTotal` (section 13), in the reduced statements; otherwise, through the extracted `decapsulate`, as for its `try_from` |
 | `libcrux_ml_kem.types.MlKemPublicKey`, `libcrux_ml_kem.types.MlKemPrivateKey`, `libcrux_ml_kem.types.MlKemCiphertext` | none needed: an axiom that declares a type claims only that the type exists |
@@ -1131,10 +1132,16 @@ program: `Rng::random` is `StandardUniform.sample(self)` (`src/rng.rs:94-100`), 
 `[T; N]` is `array::from_fn(|_| rng.random())` (`src/distr/other.rs:295-303`), which fills the array
 in ascending index order (`core/src/array/mod.rs:99-100` of the `nightly-2026-09-17` library
 source), and the sample of a `u8` is `rng.next_u32() as u8` (`src/distr/integer.rs:28-33`).
-`encapsulate_loop_trace_fixture` proves the order on the extracted loop: with a counting generator
-it makes exactly 32 calls of `next_u32`, in index order, and keeps the low byte of each. The
-equivalence quotes crate internals, so a change of the `rand` version can break it without any build
-error. It must be checked again whenever `rand` changes in `Cargo.lock`.
+In Lean, the order of the writes comes from the traversal of the range `0..32` and the per-step
+invariant `encapsulate_loop_inv`. `encapsulate_loop_trace_fixture` runs the extracted loop on a
+counting generator, whose `next_u32` returns `256 + n` in state `n` and whose `next_u64` and
+`fill_bytes` diverge, from an array of `0xFF` bytes. It ends in state `32` with the bytes
+`0, 1, …, 31`. So the fixture distinguishes `next_u32` from `next_u64` and `fill_bytes`, because
+a call of either has no result. It detects any skipped write, index `0` included, because `0xFF`
+is not one of `0, …, 31`. It confirms the low-byte truncation of the draws `256, …, 287` and the
+final state `32`, which is 32 draws. The equivalence quotes crate internals, so a change of the
+`rand` version can break it without any build error. It must be checked again whenever `rand`
+changes in `Cargo.lock`.
 
 **From the source.** Termination of the two Kyber functions, as section 4 describes: the sampling of
 the public matrix has an unbounded loop (`src/sampling.rs:75-105`, marked
@@ -1160,8 +1167,11 @@ Kyber; that is `KyberDeltaCorrectAfterGenerate`. Termination is trusted (section
 of each `try_from` contract are stated; the honest run uses only the success direction, and the
 error direction gives the rejection branches of `KyberEncapsBadLength` and `KyberDecaps`.
 
-**If false.** The wrapper statements of section 4 lose their proof, and the reduced correctness
-statements say nothing about runs on which a conversion or a Kyber call faults.
+**If false.** Each of the six contracts is quantified over all inputs of its function. One
+counterexample falsifies the premise as a whole, so a reduced correctness statement that takes it
+as a hypothesis can no longer be applied. This holds not only for the run that reaches the
+counterexample, which faults, but also for runs on other inputs, which would not. The wrapper
+statements of section 4 lose their proof from these contracts in the same way.
 
 **Discharge.** A model or an extraction of the three conversions and of `as_ref`, which are short
 and have no loop. For `kyber1024::encapsulate` and `decapsulate`, a model of libcrux's Kyber-1024
@@ -1193,12 +1203,14 @@ which strips an optional prefix `PNI:` and calls `Uuid::try_parse` of `uuid` 1.2
 
 - `Uuid::try_parse` calls `try_parse_ascii` on the bytes of its input (`src/parser.rs:110-112`),
   which maps every error of the private `try_parse` to `Error(ErrorKind::ParseOther)` (`:137-144`).
-  The private `try_parse` matches on the length with slice patterns: 32 bytes go to `parse_simple`,
-  36, 38 (in braces) and 45 (after `urn:uuid:`) to `parse_hyphenated`, and every other length
-  returns an error (`:147-163`). Both parsers check the length again, run loops of 16 and 8 steps,
-  index the input only below that length, and index two tables of 256 entries with a byte
-  (`:188-283`, tables at `:285` and `:305`). So `try_parse` returns on every byte slice, valid UTF-8
-  or not. The contract is stated for every `Str`, not only for 36 bytes; the 36-byte form would
+  The private `try_parse` matches on the length with slice patterns: 32 bytes go to `parse_simple`
+  and 36 bytes to `parse_hyphenated`. Length 38 enters `parse_hyphenated` only when the input is
+  wrapped in braces, and length 45 only when it starts with the lowercase prefix `urn:uuid:`. Every
+  other input returns an error (`:147-163`). Both parsers check the length again, run bounded loops
+  of at most 16 and 8 steps, which return early on an invalid hex digit or hyphen (`:208-225`,
+  `:253-275`), index the input only below that length, and index two tables of 256 entries with a
+  byte (`:188-283`, tables at `:285` and `:305`). So `try_parse` returns on every byte slice, valid
+  UTF-8 or not. The contract is stated for every `Str`, not only for 36 bytes; the 36-byte form would
   change no proof.
 - In the extraction a `&str` is a `Slice U8`, and a slice holds at most `Usize.max` elements
   (`Aeneas/Std/SliceDef.lean:15-18`). The conversion of the name from `String` to `&str`
@@ -1206,23 +1218,36 @@ which strips an optional prefix `PNI:` and calls `Uuid::try_parse` of `uuid` 1.2
   the name's bytes, and a Lean `String` has no length bound, so it needs `AddressFitsInMemory`. The
   bound is on bytes, not on characters (`String.length`), and it is `≤`, not `<`, because nothing
   adds one to the length. Every Rust `String` satisfies it.
-- The fixtures in `Protocols/PQXDH/Correctness/Reduced.lean` show that the premise holds for a
-  36-byte UUID name, for a 40-byte `PNI:` name and for the one-character, two-byte name `"é"`, that
-  `a.name.utf8ByteSize ≤ U32.max` suffices on every target, and that it fails for a string of
-  `Usize.max + 1` letters (`exists_not_addressFitsInMemory`), so it is not `True`.
+- The fixtures in `Protocols/PQXDH/Correctness/Reduced.lean` are stated for every supplied device
+  identifier `d : DeviceId`. The type `DeviceId` wraps an opaque `NonZero`, so the file builds no
+  address. They show that the premise holds for a 36-byte UUID name, for a 40-byte `PNI:` name and
+  for the one-character, two-byte name `"é"`, that `a.name.utf8ByteSize ≤ U32.max` suffices on every
+  target, and that it fails for a string of `Usize.max + 1` letters
+  (`exists_not_addressFitsInMemory`), so it is not `True`. The premise counts bytes:
+  `exists_name_within_char_bound_not_addressFitsInMemory` gives a name of `Usize.max / 2 + 1`
+  letters `é`, with at most `Usize.max` characters and `2 * (Usize.max / 2 + 1)` bytes, for which
+  the premise fails with every `d`. A premise on the number of characters would accept this name.
 
 **From the source.** The UUID that `try_parse` returns is not needed: `is_same_account` compares the
 two service ids, and its Boolean result passes through the run as the flag `self_session`.
 
-**Gaps.** The account check also calls eight items of the standard library and of `subtle`
-(`String::deref`, `str::{len, as_bytes, split_at}`, `Result::ok`, `Option`'s `Try::branch` and
-`FromResidual::from_residual`, and `i32::ct_eq`). They are declared without a body, and no premise
-of the reduced statements speaks of them, so these two premises alone do not yet show that the
-account check returns.
+**Gaps.** The static dependencies of the account check include eight items of the standard library
+and of `subtle`: `String::deref`, `str::{len, as_bytes, split_at}`, `Result::ok`, `Option`'s
+`Try::branch` and `FromResidual::from_residual`, and `i32::ct_eq`. They are declared without a
+body, and no premise of the reduced statements speaks of them. The three premises that replace the
+two account-return premises are `UuidTryParseTotal`, and `AddressFitsInMemory` for each of the two
+addresses, `c.addrA` and `c.addrB`. Alone they do not yet show that the account check returns.
+
+One of the eight, `i32::ct_eq`, sits on a dead branch. The call is guarded by unequal key types
+(`rust/Libsignal/Translated/Core/Funs.lean:897-907`), and there `key_type` always returns `Djb` and
+the key-type equality always returns `true` (`:802-804` and `:682-684`). So a Lean body for
+`i32::ct_eq` removes an axiom name from the closure, and the statements need no premise for it.
 
 **If false.** If `try_parse` faulted, the account check would fault and the callers would return no
-session. `AddressFitsInMemory` is a premise on inputs: on a name too long for memory, the statements
-say nothing.
+session. `UuidTryParseTotal` is quantified over every `Str`, so a fault on any one input falsifies
+the premise, and the reduced statements then cannot be applied to any run, not only to the run that
+reaches that input. `AddressFitsInMemory` is a premise on inputs: on a name too long for memory, the
+statements say nothing.
 
 **Discharge.** For `UuidTryParseTotal`, an extraction of the `uuid` parser or a model of it with a
 proof that it returns. `AddressFitsInMemory` is not discharged; it describes honest inputs.
@@ -1246,10 +1271,13 @@ otherwise. It is a model, not a contract: a definition with a body.
 **Stands for.** `<str as ToOwned>::to_owned`, which copies the bytes of a `&str` into a new `String`
 (`library/alloc/src/str.rs:251-254` of the `nightly-2026-09-17` library source, whose body is
 `String::from_utf8_unchecked(self.as_bytes().to_owned())`; the production toolchain 1.98.1 has no
-library source here). The honest run calls it on two literals: `"missing pq ciphertext"` in
-`session_core::required_kyber_ciphertext` (patched `rust/protocol/src/session_core.rs:194-205`) and
+library source here). The honest run evaluates it once, on the literal `"missing pq ciphertext"` in
+`session_core::required_kyber_ciphertext` (patched `rust/protocol/src/session_core.rs:194-205`),
+because `ok_or` evaluates its argument eagerly
+(`translation-patches/protocol-session_core-prekey_steps.patch`). The literal
 `"incoming base key is invalid"` in `pqxdh_accept` (`rust/protocol/src/pqxdh.rs:331`; patched
-`:342`).
+`:342`) is a second call, in the rejection branch of the `is_canonical` guard. Honest runs do not
+evaluate it, because derived keys pass `is_canonical`. The model has a fixture for each literal.
 
 **Checked here.**
 
@@ -1258,23 +1286,29 @@ library source here). The honest run calls it on two literals: `"missing pq ciph
   valid UTF-8 (`Init/Prelude.lean:3681-3687` of Lean 4.35.0), and `String.fromUTF8?` returns `some`
   exactly on valid UTF-8 (`Init/Data/String/Basic.lean:185-186`).
 - A Rust `&str` is valid UTF-8. So on every input that Rust can produce, the model returns the
-  string with the same bytes, as `to_owned` does; on the other byte slices it panics, which lets
-  nothing be proved about them.
+  string with the same bytes, as `to_owned` does. A byte slice that is not valid UTF-8 has no
+  successful string result: the model panics on it, as `strToOwnedUtf8_invalid` proves.
 - Lean proves `strToOwnedUtf8_toStr`: on the `Str` of every string literal the model returns that
-  literal; with examples for the two literals of the honest run and for the non-ASCII `"héllo ∀"`.
-  It proves `strToOwnedUtf8_invalid` (the one byte `0xFF` panics) and `not_strToOwnedUtf8_total`.
+  literal; with examples for the two literals above and for the non-ASCII `"héllo ∀"`. It proves
+  `strToOwnedUtf8_invalid` (the one byte `0xFF` panics) and `not_strToOwnedUtf8_total`.
 
 **`ToOwnedTotal` and this model.** `ToOwnedTotal` (section 2) says that `to_owned` returns on every
-`Str`. With `strToOwnedUtf8` as the body of `to_owned`, `ToOwnedTotal` is false
-(`not_strToOwnedUtf8_total`). It is a field of `CoreContracts`, so `CoreContracts` would be false
-too, and every statement that takes it would hold vacuously: the statements of
+`Str`. The live function `Str.Insts.AllocBorrowToOwnedString.to_owned` is still an axiom
+(`rust/Libsignal/Translated/Protocol/FunsExternal.lean:537`), and `not_strToOwnedUtf8_total` is a
+statement about the model, a separate function. If the model were the body of `to_owned`, the same
+argument would refute `ToOwnedTotal`.
+
+That would not make Lean inconsistent. A false proposition can be defined, can be a field of a
+structure and can be a hypothesis of a theorem. But `ToOwnedTotal` is a field of `CoreContracts`, so
+`CoreContracts` would become provably false: no proof of it could exist. Every statement that takes
+it would then hold vacuously, with the build still green: the statements of
 `Protocols/PQXDH/Correctness.lean`, `coreReturnsKeys_extracted`, the wrapper statements of
-`Protocols/PQXDH/Correctness/Full.lean` and `fullExp_noLostMass`, with the build still green. So the
-model is stated beside the declaration `Str.Insts.AllocBorrowToOwnedString.to_owned`, which keeps
-no body, and not in its place. Installing it as the body is consistent only together with the
-removal of `ToOwnedTotal` from `CoreContracts`; what the honest run needs of `to_owned` is then
-`strToOwnedUtf8_toStr` on the two literals. The reduced statements take no premise on `to_owned`, so at this point they cannot be
-proved as stated.
+`Protocols/PQXDH/Correctness/Full.lean` and `fullExp_noLostMass`. So the model is stated beside the
+declaration `Str.Insts.AllocBorrowToOwnedString.to_owned`, which keeps no body, and not in its
+place. To install the model as the body and keep those statements meaningful, the removal of
+`ToOwnedTotal` from `CoreContracts` has to land in the same change. What the honest run needs of
+`to_owned` is then `strToOwnedUtf8_toStr` on the literal `"missing pq ciphertext"`. The reduced
+statements take no premise on `to_owned`, so at this point they cannot be proved as stated.
 
 **Gaps.** The model does not represent running out of memory, like the rest of the extraction.
 

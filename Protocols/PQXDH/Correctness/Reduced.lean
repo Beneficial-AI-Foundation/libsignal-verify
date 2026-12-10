@@ -35,8 +35,17 @@ The UTF-8 model `strToOwnedUtf8` is stated here and not installed: the extractio
 of the theorems of `Protocols/PQXDH/Correctness.lean` and `Protocols/PQXDH/Security.lean`.
 
 The section `Fixtures` proves facts about the new definitions and about the extracted Kyber
-wrappers. They show that each new premise on a function with a Lean body holds on concrete inputs
-and fails where it should, so that no premise is vacuous.
+wrappers.
+
+* The UTF-8 model returns the string on every string literal and panics on a byte slice that is not
+  valid UTF-8.
+* The premise `AddressFitsInMemory` accepts names of 36, 40 and 2 bytes and rejects names of more
+  than `Usize.max` bytes, including one name with at most `Usize.max` characters. The type
+  `DeviceId` wraps an opaque `NonZero` and this file builds no address, so each address fixture is
+  stated for every supplied `d : DeviceId`.
+* For the Kyber wrappers, the fixtures show the order of the checks, the method, the count, the
+  order and the truncation of the 32 randomness draws, and the branches of decapsulation. The
+  wrapper statements `KyberEncapsBackend` and `KyberDecaps` follow from the six contracts.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -57,13 +66,15 @@ running out of memory (`alloc/src/str.rs:251-254` of the `nightly-2026-09-17` li
 Aeneas library `Str` is `Slice U8` with no UTF-8 invariant (`Aeneas/Std/StringDef.lean:8`), while a
 Lean `String` is a byte array together with a proof that the bytes are valid UTF-8
 (`Init/Prelude.lean:3681-3687` of Lean 4.35.0). So on every input that a Rust `&str` can hold, the
-model returns the string with the same bytes, and on the other byte slices it fails, which lets
-nothing be proved about them.
+model returns the string with the same bytes. A byte slice that is not valid UTF-8 has no
+successful string result: the model panics on it, as `strToOwnedUtf8_invalid` proves.
 
-The honest run calls `to_owned` on two literals, `"missing pq ciphertext"` in
+The honest run evaluates `to_owned` once, on `"missing pq ciphertext"` in
 `session_core::required_kyber_ciphertext` (`rust/protocol/src/session_core.rs:194-205` in the
-patched copy) and `"incoming base key is invalid"` in `pqxdh_accept`
-(`rust/protocol/src/pqxdh.rs:331` in the committed tree, `:342` in the patched copy).
+patched copy), because `ok_or` evaluates its argument eagerly. The literal
+`"incoming base key is invalid"` in `pqxdh_accept` (`rust/protocol/src/pqxdh.rs:331` in the
+committed tree, `:342` in the patched copy) is a second literal that only the rejection branch
+evaluates. Honest runs do not take that branch, because derived keys pass `is_canonical`.
 `strToOwnedUtf8_toStr` gives the result on every literal. -/
 def strToOwnedUtf8 (s : Str) : Result String :=
   match String.fromUTF8? (ByteArray.mk (s.val.map (·.val.toUInt8)).toArray) with
@@ -250,6 +261,10 @@ theorem not_strToOwnedUtf8_total : ¬ ∀ s : Str, ∃ t, strToOwnedUtf8 s = .ok
 
 /-! ### Address names that fit in memory -/
 
+/-! The type `DeviceId` of the device identifier of an address wraps an opaque `NonZero`, so this
+file builds no address. Each fixture below is stated for every supplied `d : DeviceId`: it says
+which names the premise `AddressFitsInMemory` accepts or rejects, whatever the device identifier. -/
+
 /-- A string of `n` letters `a` has `n` bytes. -/
 private theorem utf8ByteSize_replicate_a (n : Nat) :
     (String.ofList (List.replicate n 'a')).utf8ByteSize = n := by
@@ -259,6 +274,22 @@ private theorem utf8ByteSize_replicate_a (n : Nat) :
     rw [List.replicate_succ', String.ofList_append, String.utf8ByteSize_append, ih]
     have h : (String.ofList ['a']).utf8ByteSize = 1 := by decide
     rw [h]
+
+/-- A string of `n` letters `é` has `n` characters. -/
+private theorem length_replicate_e (n : Nat) :
+    (String.ofList (List.replicate n 'é')).length = n := by
+  simp
+
+/-- A string of `n` letters `é` has `2 * n` bytes. -/
+private theorem utf8ByteSize_replicate_e (n : Nat) :
+    (String.ofList (List.replicate n 'é')).utf8ByteSize = 2 * n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.replicate_succ', String.ofList_append, String.utf8ByteSize_append, ih]
+    have h : (String.ofList ['é']).utf8ByteSize = 2 := by decide
+    rw [h]
+    omega
 
 /-- An address whose name is a hyphenated UUID, 36 bytes, fits in memory. -/
 example (d : libsignal_core.address.DeviceId) :
@@ -277,7 +308,8 @@ example (d : libsignal_core.address.DeviceId) :
   rw [h]
   rcases Usize.bounds_eq with h | h <;> rw [h] <;> simp only [U32.max, U64.max] <;> scalar_tac
 
-/-- The premise counts bytes, not characters: `"é"` is one character of two bytes. -/
+/-- The number of bytes and the number of characters of a string can differ: `"é"` is one character
+of two bytes. The next fixtures use this to show that the premise counts bytes. -/
 example : ("é" : String).utf8ByteSize = 2 ∧ ("é" : String).length = 1 := by decide
 
 example (d : libsignal_core.address.DeviceId) : AddressFitsInMemory ⟨"é", d⟩ := by
@@ -302,6 +334,25 @@ theorem exists_not_addressFitsInMemory (d : libsignal_core.address.DeviceId) :
     unfold AddressFitsInMemory
     simp only [utf8ByteSize_replicate_a]
     omega⟩
+
+/-- The premise counts bytes, not characters. The name of `Usize.max / 2 + 1` letters `é` has at
+most `Usize.max` characters and `2 * (Usize.max / 2 + 1)` bytes, more than `Usize.max`. So a premise
+that bounded the number of characters by `Usize.max` would hold for this name, while
+`AddressFitsInMemory` fails for it with every device identifier. -/
+theorem exists_name_within_char_bound_not_addressFitsInMemory :
+    ∃ s : String, s.length = Usize.max / 2 + 1 ∧ s.length ≤ Usize.max ∧
+      s.utf8ByteSize = 2 * (Usize.max / 2 + 1) ∧ Usize.max < s.utf8ByteSize ∧
+      ∀ d : libsignal_core.address.DeviceId, ¬ AddressFitsInMemory ⟨s, d⟩ := by
+  have hpos : 1 ≤ Usize.max := by
+    rcases Usize.bounds_eq with h | h <;> rw [h] <;> simp only [U32.max, U64.max] <;> scalar_tac
+  refine ⟨String.ofList (List.replicate (Usize.max / 2 + 1) 'é'), length_replicate_e _, ?_,
+    utf8ByteSize_replicate_e _, ?_, ?_⟩
+  · rw [length_replicate_e]; omega
+  · rw [utf8ByteSize_replicate_e]; omega
+  · intro d
+    unfold AddressFitsInMemory
+    simp only [utf8ByteSize_replicate_e]
+    omega
 
 /-! ### The extracted Kyber1024 wrappers -/
 
@@ -385,34 +436,41 @@ theorem encapsulate_loop_inv {R : Type} (crng : rand_core_1.CryptoRng R) (e : Us
   · exact ⟨rfl, hs, hI⟩
 
 /-- A deterministic generator on `Nat`: on state `n`, `next_u32` returns `256 + n` and the state
-`n + 1`. -/
+`n + 1`. The methods `next_u64` and `fill_bytes` diverge, so a run that calls either of them has no
+result. -/
 def counterRng : rand_core_1.CryptoRng Nat where
   RngCoreInst :=
     { next_u32 := fun n => .ok (⟨BitVec.ofNat 32 (256 + n)⟩, n + 1)
-      next_u64 := fun n => .ok (⟨BitVec.ofNat 64 n⟩, n + 1)
-      fill_bytes := fun n buf => .ok (n, buf) }
+      next_u64 := fun _ => .div
+      fill_bytes := fun _ _ => .div }
 
-/-- Writing `k` at index `k` of `[0, …, k - 1, 0, …, 0]` gives `[0, …, k, 0, …, 0]`. -/
-private theorem trace_list (k : Nat) (hk : k < 32) :
-    (List.range k ++ List.replicate (32 - k) 0).set k k =
-      List.range (k + 1) ++ List.replicate (32 - (k + 1)) 0 := by
+/-- Writing `k` at index `k` of `[0, …, k - 1, f, …, f]` gives `[0, …, k, f, …, f]`. -/
+private theorem trace_list (f k : Nat) (hk : k < 32) :
+    (List.range k ++ List.replicate (32 - k) f).set k k =
+      List.range (k + 1) ++ List.replicate (32 - (k + 1)) f := by
   obtain ⟨m, hm⟩ : ∃ m, 32 - k = m + 1 := ⟨31 - k, by omega⟩
   rw [hm, List.replicate_succ, List.set_append_right _ _ (by simp), List.length_range,
     Nat.sub_self, List.set_cons_zero, List.range_succ, List.append_assoc,
     show 32 - (k + 1) = m by omega]
   rfl
 
-/-- With `counterRng` from state `0`, the randomness loop of encapsulation calls `next_u32`
-exactly 32 times, writes the bytes in ascending index order, and keeps the low byte of each draw:
-it ends in state `32` with the bytes `0, 1, …, 31`, the low bytes of the draws `256, …, 287`. This
-is the order of `rand` 0.9.4, whose `random::<[u8; 32]>()` fills the array in index order with
-`next_u32() as u8`. -/
+/-- The randomness loop of encapsulation, run with `counterRng` from state `0` on an array of
+`0xFF` bytes, ends in state `32` with the bytes `0, 1, …, 31`, the low bytes of the draws
+`256, …, 287`. The order of the writes comes from the traversal of the range `0..32` and the
+invariant of `encapsulate_loop_inv`. This fixture adds four checks on the extracted loop:
+
+* it draws with `next_u32`, because a call of `next_u64` or `fill_bytes` has no result;
+* it makes exactly 32 draws, because the final state is `32`;
+* it writes every index, index `0` included, because `0xFF` is not one of `0, …, 31`;
+* it keeps the low byte of each draw, so the draw `256 + i` gives the byte `i`.
+
+For `rand` 0.9.4, `random::<[u8; 32]>()` fills the array in index order with `next_u32() as u8`. -/
 theorem encapsulate_loop_trace_fixture :
     ∃ rnd, kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate_loop
-        counterRng { start := 0#usize, «end» := 32#usize } 0 (Array.repeat 32#usize 0#u8) =
+        counterRng { start := 0#usize, «end» := 32#usize } 0 (Array.repeat 32#usize 0xFF#u8) =
       .ok (32, rnd) ∧ rnd.val.map (·.val) = List.range 32 := by
   have h := encapsulate_loop_inv counterRng 32#usize (by simp)
-    (fun k r a => r = k ∧ a.val.map (·.val) = List.range k ++ List.replicate (32 - k) 0)
+    (fun k r a => r = k ∧ a.val.map (·.val) = List.range k ++ List.replicate (32 - k) 255)
     (by
       rintro i r a hi ⟨rfl, ha⟩
       simp only [counterRng, WP.spec_ok, WP.uncurry'_pair]
@@ -424,8 +482,8 @@ theorem encapsulate_loop_trace_fixture :
         change (BitVec.ofNat 32 (256 + i.val)).toNat % 2 ^ 8 = i.val
         rw [BitVec.toNat_ofNat]
         omega
-      rw [hb, trace_list _ hi'])
-    0#usize 0 (Array.repeat 32#usize 0#u8) (by simp) (by simp)
+      rw [hb, trace_list _ _ hi'])
+    0#usize 0 (Array.repeat 32#usize 0xFF#u8) (by simp) (by simp)
   obtain ⟨⟨r, rnd⟩, heq, hr, hrnd⟩ := exists_ok_of_spec h
   refine ⟨rnd, ?_, ?_⟩
   · have hr' : r = 32 := by simpa using hr
