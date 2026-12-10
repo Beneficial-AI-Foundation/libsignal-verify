@@ -1164,10 +1164,13 @@ contract: `kem.Ciphertext.deserialize_serialize`
 (`rust/Libsignal/Proofs/Protocol/Kem/Ciphertext.lean`) proves it from the extracted code.
 
 `MlKemPublicKey::<1568>` and `MlKemPrivateKey::<3168>` have `try_from` in the closures but no
-`as_ref`, because the wrappers never export a key. For them the source gives only that `try_from` is
-injective on slices of the right length, since each type also wraps its bytes in a single field
-`value` (`src/types.rs:5-7`, instantiated at `:139` and `:140`). No proof uses this, so no Lean
-contract states it.
+`as_ref`, because the wrappers never export a key. The source defines both conversions for all three
+types with one macro: a single field `value` (`src/types.rs:5-7`), `as_ref` returning it
+(`:15-21`), `try_from` on a slice of the right length storing its bytes in `value` (`:45-54`), and
+the three instantiations (`:138-140`). So for the keys too, the bytes that `try_from` accepts are
+the bytes that `as_ref` returns. The extracted interface says less: it has no `as_ref` on a key, so
+over its key names only the injectivity of `try_from` on slices of the right length can be stated.
+No proof uses this, so no Lean contract states it.
 
 **The six contracts can hold together.** The six contracts are jointly consistent. Consider a model
 in which the three types are byte arrays of the stated sizes, each `try_from` tests the length and
@@ -1265,6 +1268,18 @@ One of the eight, `i32::ct_eq`, sits on a dead branch. The call is guarded by un
 (`rust/Libsignal/Translated/Core/Funs.lean:897-907`), and there `key_type` always returns `Djb` and
 the key-type equality always returns `true` (`:802-804` and `:682-684`). Its Lean body removes an
 axiom name from the closure, and the statements need no premise for it.
+
+Another of the eight, `Result::ok`, has a model with no step for a destructor: it returns `none` on
+`Err e` for every `e`. The Rust call drops `e`, and a destructor can have side effects, fail to
+terminate or panic (`E: [const] Destruct` at `library/core/src/result.rs:712`;
+`library/core/src/ops/drop.rs:223-231`). The account check reaches it at one call site,
+`Uuid::try_parse(input).ok()` (`rust/core/src/address.rs:270`, extracted at
+`rust/Libsignal/Translated/Core/Funs.lean:463-464`), which runs for each of the two address names
+and has `e : uuid::Error`. In `uuid` 1.23.4 that type is a struct around an enum of scalars, unit
+variants and, with the `std` feature, a `&'static str` (`src/error.rs:5-38`), and the crate has no
+`Drop` implementation. So the drop terminates and has no observable effect, and the model agrees
+with Rust at this call. The fidelity of `Result::ok` is established for this error type only: a use
+at another error type needs the same check for that type.
 
 **If false.** If `try_parse` faulted, the account check would fault and the callers would return no
 session. `UuidTryParseTotal` is quantified over every `Str`, so a fault on any one input falsifies

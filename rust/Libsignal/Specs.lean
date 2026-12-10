@@ -17,7 +17,7 @@ import Libsignal.Specs.Std.Core.Array
 import Libsignal.Specs.Std.Core.Option
 import Libsignal.Specs.Std.Core.Result
 import Libsignal.Specs.Std.Core.Str
-import Libsignal.Specs.Std.Subtle
+import Libsignal.Specs.Subtle
 
 /-!
 # Spec summaries of the functional-correctness specifications

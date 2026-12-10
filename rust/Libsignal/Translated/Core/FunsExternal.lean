@@ -73,7 +73,20 @@ axiom core.num.nonzero.NonZero.get
     (`library/core/src/result.rs`, lines 709-718, rustc 1.100.0-nightly (923c95cdf 2026-09-16)).
     The body is the one of SPQR-verify (`SrcTranslated/FunsExternal.lean`, lines 1060-1064,
     commit `77e3634640e9b56069817973232dc0b50233fd90`); `Protocols/ATTRIBUTION.md` records the
-    source. -/
+    source.
+
+    Scope of the model: `ok` takes `self` by value, and the bound `E: [const] Destruct` (line 712)
+    means that the `Err` branch runs the destructor of the error. The Lean body has no step for it
+    and returns `none` for every `E`. A destructor is arbitrary code: it can have side effects or
+    not terminate, and the documentation of `Drop::drop` allows it to panic
+    (`library/core/src/ops/drop.rs`, lines 223-231). So the body describes the Rust call only when
+    dropping the error terminates and has no observable effect. That holds for `uuid::Error`, the
+    error of the call `Uuid::try_parse(input).ok()` in `ServiceId::parse_from_service_id_string`
+    (`rust/core/src/address.rs`, line 270), the only call of `ok` that the account check reaches:
+    in `uuid` 1.23.4 (`src/error.rs`, lines 5-38) it is a struct around an enum whose variants hold
+    only `char`, `usize` and, with the `std` feature, a `&'static str`, and `uuid` defines no `Drop`
+    implementation, so dropping it runs no code. Any other use of `ok` must establish the same for
+    its own error type. -/
 @[rust_fun "core::result::{core::result::Result<@T, @E>}::ok"]
 def core.result.Result.ok {T E : Type} (r : core.result.Result T E) :
     Result (Option T) :=

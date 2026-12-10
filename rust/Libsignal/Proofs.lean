@@ -50,4 +50,4 @@ import Libsignal.Proofs.Std.Core.Option.Try
 import Libsignal.Proofs.Std.Core.Result.Ok
 import Libsignal.Proofs.Std.Core.Str.Len
 import Libsignal.Proofs.Std.Core.Str.SplitAt
-import Libsignal.Proofs.Std.Subtle.ConstantTimeEq
+import Libsignal.Proofs.Subtle.ConstantTimeEq

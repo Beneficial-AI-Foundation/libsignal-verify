@@ -1,6 +1,6 @@
 /-
 Copyright 2026 The Beneficial AI Foundation. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
+Released under Apache 2.0 license as described in the file LICENSES/Apache-2.0.txt.
 Authors: Alessandro D'Angelo
 -/
 import Libsignal.Proofs.Core.Address.StripPniPrefix
