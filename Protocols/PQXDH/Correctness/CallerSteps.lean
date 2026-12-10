@@ -86,9 +86,9 @@ records, before the Double Ratchet set-up.
 The statements take the contracts that `wrapperAgreement_uakeRecipient` takes, without the
 synthetic AEAD, and one more hypothesis: that the account check returns on the two calls of the
 run. When the two identity keys differ, the check returns `false` by code that has a Lean body.
-When they are equal, as for two devices of one account, it parses the two addresses through
-`String::deref`, which is outside libsignal and has no body. No statement assumes that the two
-identity keys differ.
+When they are equal, as for two devices of one account, it parses the two addresses as service ids,
+which calls `uuid::Uuid::try_parse`, outside libsignal and without a body. No statement assumes
+that the two identity keys differ.
 
 **Source**: rust/protocol/src/session_core.rs, lines 26:0-36:1 (`require_trusted_identity`),
 39:0-57:1 (`verify_bundle_signatures`), 62:0-77:1 (`choose_initiator_keys`), 82:0-111:1

@@ -147,9 +147,9 @@ and parses it as a service id with `ServiceId::parse_from_service_id_string`. In
 (`ProtocolAddress`) and `:263-280` (`parse_from_service_id_string`) in the committed tree, and at
 `:808-810`, `:777-780` and `:267-284` in the patched copy. In the extraction a `&str` is a
 `Slice U8` of the string's bytes, and a slice holds at most `Usize.max` elements
-(`Aeneas/Std/SliceDef.lean:15-18`). Any Lean body of the `String`-to-`&str` conversion
-(`String::deref`, still declared without a body) must return a slice of the name's bytes, which
-requires this bound. A Lean `String` has no such bound.
+(`Aeneas/Std/SliceDef.lean:15-18`). The Lean model of the `String`-to-`&str` conversion
+(`String::deref`, `rust/Libsignal/Translated/Core/FunsExternal.lean`) returns the slice of the
+name's bytes when this bound holds and panics otherwise. A Lean `String` has no such bound.
 
 The bound counts UTF-8 bytes (`String.utf8ByteSize`), not characters (`String.length`), because a
 character takes one to four bytes. The bound is `≤ Usize.max`, not `< Usize.max`, because only the

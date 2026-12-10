@@ -10,8 +10,13 @@ import Libsignal.Specs.Protocol.State
 import Libsignal.Specs.Protocol.State.Session
 import Libsignal.Specs.Std.Alloc.Boxed
 import Libsignal.Specs.Std.Alloc.Str
+import Libsignal.Specs.Std.Alloc.String
 import Libsignal.Specs.Std.Alloc.Vec
 import Libsignal.Specs.Std.Core.Array
+import Libsignal.Specs.Std.Core.Option
+import Libsignal.Specs.Std.Core.Result
+import Libsignal.Specs.Std.Core.Str
+import Libsignal.Specs.Std.Subtle
 
 /-!
 # Spec summaries of the functional-correctness specifications

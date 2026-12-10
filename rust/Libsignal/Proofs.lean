@@ -38,5 +38,11 @@ import Libsignal.Proofs.Std.Alloc.Boxed.AsRef
 import Libsignal.Proofs.Std.Alloc.Boxed.Clone
 import Libsignal.Proofs.Std.Alloc.Boxed.Convert
 import Libsignal.Proofs.Std.Alloc.Str.ToOwned
+import Libsignal.Proofs.Std.Alloc.String.Deref
 import Libsignal.Proofs.Std.Alloc.Vec.ExtendFromSlice
 import Libsignal.Proofs.Std.Core.Array.Equality
+import Libsignal.Proofs.Std.Core.Option.Try
+import Libsignal.Proofs.Std.Core.Result.Ok
+import Libsignal.Proofs.Std.Core.Str.Len
+import Libsignal.Proofs.Std.Core.Str.SplitAt
+import Libsignal.Proofs.Std.Subtle.ConstantTimeEq

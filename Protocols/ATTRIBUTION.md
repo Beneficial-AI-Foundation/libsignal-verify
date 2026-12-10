@@ -96,9 +96,10 @@ project root. The files listed here were ported from other projects and keep the
 - Copyright (c) 2026 The Beneficial AI Foundation.
 - Licence: Apache License 2.0, text in `LICENSES/Apache-2.0.txt`. That repository releases its
   hand-written Lean code under Apache 2.0 and its Aeneas translation of SPQR (`SrcTranslated/Types.lean`
-  and `SrcTranslated/Funs.lean`) under AGPL-3.0-only; the body below comes from the hand-written
+  and `SrcTranslated/Funs.lean`) under AGPL-3.0-only; the bodies below come from the hand-written
   `SrcTranslated/FunsExternal.lean`.
 
 | File here | File there | Changes made here |
 | --- | --- | --- |
 | `rust/Libsignal/Translated/Protocol/FunsExternal.lean` (`Str.Insts.AllocBorrowToOwnedString.to_owned`) | `SrcTranslated/FunsExternal.lean` (`Str.Insts.AllocBorrowToOwnedString.to_owned`, lines 1526-1529) | the body copied unchanged; docstring rewritten, citing the Rust source of the pinned toolchain |
+| `rust/Libsignal/Translated/Core/FunsExternal.lean` (`core.result.Result.ok`) | `SrcTranslated/FunsExternal.lean` (`core.result.Result.ok`, lines 1060-1064) | the definition copied unchanged; docstring extended, citing the Rust source of the pinned toolchain |

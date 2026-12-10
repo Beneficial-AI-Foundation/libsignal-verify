@@ -25,9 +25,9 @@ The step takes the remote address before the local one. The account check compar
 key and address with the message's identity key and the remote address.
 
 The equation keeps the account check and the set-up as calls, and says nothing about whether they
-return. When the two identity keys are equal, the account check calls `String::deref`, which is
-outside libsignal and has no body in Lean. The set-up calls `spqr::initial_state`, which has no
-body either.
+return. When the two identity keys are equal, the account check calls `uuid::Uuid::try_parse`,
+which is outside libsignal and has no body in Lean. The set-up calls `spqr::initial_state`, which
+has no body either.
 
 **Source**: rust/protocol/src/session_core.rs, lines 210:0-237:1 (`start_responder_session`), and
 rust/protocol/src/ratchet.rs, lines 120:0-137:1 (`initialize_bob_session`), of the work copy that
