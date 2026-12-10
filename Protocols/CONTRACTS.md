@@ -1220,9 +1220,9 @@ That function strips an optional `PNI:` prefix and calls `Uuid::try_parse` from 
   for 36 bytes. Restricting it to 36 bytes would change no proof.
 - In the extraction a `&str` is a `Slice U8`, and a slice holds at most `Usize.max` elements
   (`Aeneas/Std/SliceDef.lean:15-18`). The conversion of the name from `String` to `&str`
-  (`String::deref`) is still declared without a body. Any Lean body for it must return a slice of
-  the name's bytes, which requires `AddressFitsInMemory` because a Lean `String` has no length
-  bound. The bound counts bytes rather than characters (`String.length`), and it is `≤` rather than
+  (`String::deref`) has a Lean model in `rust/Libsignal/Translated/Core/FunsExternal.lean`. It
+  returns the slice of the name's bytes exactly when `AddressFitsInMemory` holds and panics
+  otherwise, because a Lean `String` has no length bound. The bound counts bytes rather than characters (`String.length`), and it is `≤` rather than
   `<` because nothing adds one to the length. Every Rust `String` satisfies this bound.
 - The fixtures in `Protocols/PQXDH/Correctness/Reduced.lean` are stated for every supplied device
   identifier `d : DeviceId`, because `DeviceId` wraps an opaque `NonZero` and the file constructs
@@ -1238,18 +1238,23 @@ That function strips an optional `PNI:` prefix and calls `Uuid::try_parse` from 
 **From the source.** The UUID that `try_parse` returns is not needed: `is_same_account` compares
 the two service ids, and its Boolean result passes through the run as the flag `self_session`.
 
-**Gaps.** The static dependencies of the account check include eight items of the standard library
-and of `subtle`: `String::deref`, `str::{len, as_bytes, split_at}`, `Result::ok`, `Option`'s
-`Try::branch` and `FromResidual::from_residual`, and `i32::ct_eq`. They are declared without a
-body, and no premise of the reduced statements speaks of them. The three premises that replace the
-two account-return premises are `UuidTryParseTotal` together with `AddressFitsInMemory` for each of
-the two addresses, `c.addrA` and `c.addrB`. Alone they do not yet show that the account check
-returns.
+**Gaps.** None for the account check itself. Its static dependencies include eight items of the
+standard library and of `subtle`: `String::deref`, `str::{len, as_bytes, split_at}`, `Result::ok`,
+`Option`'s `Try::branch` and `FromResidual::from_residual`, and `i32::ct_eq`. Each has a hand model
+in `rust/Libsignal/Translated/Core/FunsExternal.lean` or `rust/Libsignal/Translated/Shared/Core.lean`
+(`Protocols/LEDGER.md`, "Hand models of Rust's standard library and `subtle`"). From these models,
+`is_same_account_returns` (`rust/Libsignal/Proofs/Protocol/IdentityKey/IsSameAccount.lean`) proves
+that the account check returns when `Uuid::try_parse` returns on every string and both names have at
+most `Usize.max` bytes. `isSameAccount_returns` (`Protocols/PQXDH/Correctness/AccountCheck.lean`)
+states the same with `UuidTryParseTotal` and `AddressFitsInMemory`, the three premises that replace
+the two account-return premises in the reduced statements. The model of `str::split_at` panics when
+its index is not a character boundary. The proof shows that index 4, after the ASCII bytes `PNI:`,
+is one, because the bytes of a Lean `String` are valid UTF-8.
 
 One of the eight, `i32::ct_eq`, sits on a dead branch. The call is guarded by unequal key types
 (`rust/Libsignal/Translated/Core/Funs.lean:897-907`), and there `key_type` always returns `Djb` and
-the key-type equality always returns `true` (`:802-804` and `:682-684`). So a Lean body for
-`i32::ct_eq` removes an axiom name from the closure, and the statements need no premise for it.
+the key-type equality always returns `true` (`:802-804` and `:682-684`). Its Lean body removes an
+axiom name from the closure, and the statements need no premise for it.
 
 **If false.** If `try_parse` faulted, the account check would fault and the callers would return no
 session. `UuidTryParseTotal` is quantified over every `Str`, so a fault on any one input falsifies
