@@ -279,7 +279,8 @@ Bob's session search, because the instance `codeOps P` that the proof passes to 
 check of an existing session and the fresh record among its fields. The sender's run calls no step
 of Bob. The closures of `honest_initiate_ok` and `callerAliceSteps_ok` are their own sets,
 `honestInitiateAxioms` and `callerAliceStepsAxioms`, and each is the closure of its statement. The
-leaf of the Kyber1024 decapsulation is in the second one, through `EntryPoints.extracted`, whose
+leaves of the Kyber1024 decapsulation (libcrux's `decapsulate` and the conversions of the private
+key and the ciphertext) are in the second one only, through `EntryPoints.extracted`, whose
 responder entry point is `pqxdh_accept`, and Alice's run does not call it.
 
 The delivery statement takes the hypotheses of `pqxdh_keyAgreement_correct_extracted` and a perfectly
