@@ -17,8 +17,6 @@ This file states, for any scheme over `ProbComp`:
   strictly before the clock. `Env.sessionsStarted_set_extend` and
   `Env.sessionsStarted_clock_mono` show that extending a session's transcript and advancing the
   clock keep it.
-
-The lemma statements and proofs in this file are AI-written.
 -/
 
 open OracleSpec OracleComp

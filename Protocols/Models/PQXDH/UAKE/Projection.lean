@@ -21,8 +21,7 @@ parties when each retained context is replaced by its key. By the transport theo
 `Transport.lean`, every adversary of `uakeInitiator` has the same DF'17 advantage against both
 (`uakeInitiator_advantage_eq_keyOnly`).
 
-The key-only parties copy the text of Galois's `initiator` and `recipient`. The other definitions
-and the proofs in this file are AI-written.
+The key-only parties copy the text of Galois's `initiator` and `recipient`.
 -/
 
 open OracleSpec OracleComp AKE AKE.UAKE

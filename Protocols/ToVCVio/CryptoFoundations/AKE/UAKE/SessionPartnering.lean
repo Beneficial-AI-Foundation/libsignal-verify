@@ -18,8 +18,6 @@ instances of it. `Partnering.toSession` embeds a state-level partnering, with th
 the acceptance order of `authPartnered`, and `SessionExp_toSession` shows that the experiment is
 then `PartneredExp`. `transcriptPartnering` is the transcript matching of DF'17, and
 `SessionExp_transcript` shows that the experiment is then `Exp`.
-
-The definitions and proofs in this file are AI-written.
 -/
 
 open OracleSpec OracleComp

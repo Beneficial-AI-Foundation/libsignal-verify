@@ -14,8 +14,6 @@ import Protocols.ToVCVio.OracleComp.ProbComp
 bound on the continuation. `probEvent_fst_mem_finset_le` bounds the chance that a drawn pair's
 first component lands in a finite set, and `nonneg_of_probOutput_le` says that a bound on
 every output probability is nonnegative.
-
-The lemma statements and proofs in this file are AI-written.
 -/
 
 open OracleComp
