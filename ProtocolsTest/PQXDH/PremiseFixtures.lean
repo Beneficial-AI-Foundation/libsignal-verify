@@ -12,9 +12,9 @@ import Protocols.Specs.AxiomSets
 
 The correctness theorems `pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted` and
 `sessionSetup_returnsSessions` of `Protocols/PQXDH/Correctness.lean` take the six contracts on
-`libcrux-ml-kem`, the contract `UuidTryParseTotal` and the premise `AddressFitsInMemory` for each of
-the two addresses. They take no premise on `str::to_owned`. These fixtures exercise the definitions
-behind those premises and the extracted Kyber wrappers:
+`libcrux-ml-kem`, the contract `UuidTryParseTotal` and the premise `AddressFitsInMemory` for both
+addresses. They take no premise on `str::to_owned`. These fixtures exercise the definitions behind
+those premises and the extracted Kyber wrappers:
 
 * `str::to_owned` returns the corresponding string on every string literal and panics on a byte
   slice that is not valid UTF-8.
@@ -162,7 +162,7 @@ def divergingRng : rand_core_1.CryptoRng Unit where
     { next_u32 := fun _ => .div, next_u64 := fun _ => .div, fill_bytes := fun _ _ => .div }
 
 /-- Encapsulation on the empty key returns the error even with a generator that diverges on every
-call: it checks the key length before it draws any randomness. -/
+call. It checks the key length before it draws any randomness. -/
 example (hPkFrom : LibcruxPublicKeyTryFrom) :
     kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate divergingRng
       { data := Slice.from [] (by scalar_tac), kind := () } () = .ok (.Err (), ()) :=
@@ -187,12 +187,12 @@ private theorem trace_list (f k : Nat) (hk : k < 32) :
     show 32 - (k + 1) = m by omega]
   rfl
 
-/-- The randomness loop of encapsulation, when run with `counterRng` from state `0` on an array of
-`0xFF` bytes, ends in state `32` with the bytes `0, 1, …, 31` (the low bytes of the draws
+/-- When run with `counterRng` from state `0` on an array of `0xFF` bytes, the randomness loop of
+encapsulation ends in state `32` with the bytes `0, 1, …, 31` (the low bytes of the draws
 `256, …, 287`). The write order comes from the range traversal `0..32` and the invariant
 `encapsulate_loop_inv`. This fixture checks four further properties of the extracted loop:
 
-* it draws via `next_u32`, because any call to `next_u64` or `fill_bytes` diverges;
+* it draws using `next_u32`, because any call to `next_u64` or `fill_bytes` diverges;
 * it makes exactly 32 draws, because the final state is `32`;
 * it overwrites every slot, including index `0`, because `0xFF` is not among `0, …, 31`;
 * it keeps the low byte of each draw, so the draw `256 + i` gives the byte `i`.

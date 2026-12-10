@@ -11,10 +11,10 @@ import Protocols.PQXDH.Contracts
 
 `IdentityKey::is_same_account` compares two identity keys and, when they are equal, parses the
 names of the two protocol addresses as service ids and compares them. Its Boolean result passes
-through a PQXDH run as the flag `self_session`. `isSameAccount_returns` states that it returns
-under the contract `UuidTryParseTotal` and the input premise `AddressFitsInMemory` for each of the
-two addresses. It restates `is_same_account_returns` of
-`rust/Libsignal/Proofs/Protocol/IdentityKey/IsSameAccount.lean` with these two definitions.
+through a PQXDH run as the flag `self_session`. `isSameAccount_returns` states that
+`IdentityKey::is_same_account` returns under the contract `UuidTryParseTotal` and the input premise
+`AddressFitsInMemory` for both addresses. It restates `is_same_account_returns`
+(`rust/Libsignal/Proofs/Protocol/IdentityKey/IsSameAccount.lean`) using these two definitions.
 -/
 
 open Aeneas Aeneas.Std Result

@@ -13,13 +13,13 @@ import Libsignal.Proofs.Std.Alloc.String.Deref
 
 `libsignal_protocol.identity_key.IdentityKey.is_same_account` returns `false` when the two public
 keys differ. Otherwise it reads the name of each protocol address as a `&str` (`String::deref`),
-parses it as a service id (`ServiceId::parse_from_service_id_string`), returns `false` when either
-name does not parse, and compares the two service ids.
+parses each name as a service id (`ServiceId::parse_from_service_id_string`), returns `false` when
+either name does not parse, and compares the two service ids.
 
 `is_same_account_returns` states that the call returns. It takes two hypotheses. The first is that
 `Uuid::try_parse` of `uuid` 1.23.4, which has no Lean body, returns on every string. The second is
 that each name has at most `Usize.max` UTF-8 bytes, so that `String::deref` returns a slice. Every
-Rust `String` satisfies the second. The bytes of that slice are valid UTF-8, so stripping the
+Rust `String` satisfies this byte bound. The bytes of that slice are valid UTF-8, so stripping the
 prefix `PNI:` does not panic.
 
 **Source**: rust/protocol/src/identity_key.rs, lines 76:4-96:5.
@@ -44,8 +44,8 @@ natural language specs:
 
 /-- **Spec theorem for `IdentityKey::is_same_account`**: when `Uuid::try_parse` returns on every
 string, the account check returns on all identity keys and on all addresses whose names have at
-most `Usize.max` UTF-8 bytes. The bound holds for every Rust `String`; a Lean `String` above it has
-no slice of its bytes. -/
+most `Usize.max` UTF-8 bytes. The bound holds for every Rust `String`. A Lean `String` above this
+bound has no slice of its bytes. -/
 theorem is_same_account_returns
     (hUuid : ∀ s : Str, ∃ r, uuid.parser.Uuid.try_parse s = ok r)
     (self : IdentityKey) (self_protocol_address : libsignal_core.address.ProtocolAddress)

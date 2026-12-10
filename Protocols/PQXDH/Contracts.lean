@@ -17,8 +17,8 @@ The extraction leaves opaque the primitives that `pqxdh_initiate` and `pqxdh_acc
 curve25519 agreement and signatures, the Kyber1024 backend and the random-number generator. The
 hand-maintained external files declare them without a body, so Lean knows only their types. The
 allocation of a string, `<str as ToOwned>::to_owned`, has a Lean definition in
-`rust/Libsignal/Translated/Protocol/FunsExternal.lean` and needs no contract: on every string
-literal it returns the string (`Str.Insts.AllocBorrowToOwnedString.to_owned_toStr`).
+`rust/Libsignal/Translated/Protocol/FunsExternal.lean` and needs no contract. On every string
+literal, it returns that string (`Str.Insts.AllocBorrowToOwnedString.to_owned_toStr`).
 
 A contract states what such a leaf does on an explicit domain: which values or errors it returns,
 and that it terminates without panicking. Each contract is a proposition that a theorem takes as a
@@ -38,14 +38,15 @@ public key is derived. From these two contracts, `generateTotal_of_contracts`
 (`Protocols/PQXDH/KeyGen.lean`) proves `GenerateTotal`.
 
 Each contract comes in two forms. The total form says that a leaf returns, and what it returns.
-`CoreContracts` and `SignatureContracts` bundle the total forms, which the statements of the Full
-realization (`Protocols/PQXDH/Correctness/Full.lean`, `Protocols/PQXDH/Correctness/WrapperRun.lean`)
-and `fullExp_noLostMass` take, together with `GenerateTotal`, the total form for Core's key
-generator `KeyPair::generate`. The correctness statements on the extracted callers' steps
-(`Protocols/PQXDH/Correctness.lean`) do not take `CoreContracts`. They take `AgreementDerived` and
-`DerivedCanonical` as separate premises, and in place of `KyberEncapsBackend` and `KyberDecaps` the
-six contracts on `libcrux-ml-kem` below, from which `Protocols/PQXDH/Correctness/KyberWrappers.lean`
-proves the two wrapper statements.
+`CoreContracts` and `SignatureContracts` bundle the total forms. The statements of the Full
+realization (`Protocols/PQXDH/Correctness/Full.lean`,
+`Protocols/PQXDH/Correctness/WrapperRun.lean`) and `fullExp_noLostMass` take those bundles together
+with `GenerateTotal`, the total form for Core's key generator `KeyPair::generate`. The correctness
+statements on the extracted callers' steps (`Protocols/PQXDH/Correctness.lean`) do not take
+`CoreContracts`. Instead, they take `AgreementDerived` and `DerivedCanonical` as separate premises,
+and replace `KyberEncapsBackend` and `KyberDecaps` with the six contracts on `libcrux-ml-kem`
+below. `Protocols/PQXDH/Correctness/KyberWrappers.lean` proves the two wrapper statements from
+those six contracts.
 
 The fault-or-value form says only what a leaf returns if it returns. The total forms imply the
 fault-or-value forms, except two parts, which are stated for every generator, while `SignTotal` and
@@ -436,9 +437,9 @@ def LibcruxCiphertextAsRef : Prop :=
     MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref ct = .ok s ∧
       s.length = 1568
 
-/-- `MlKemCiphertext::<1568>::try_from` and `as_ref` are inverse to each other: `try_from` on a
+/-- `MlKemCiphertext::<1568>::try_from` and `as_ref` are inverses of each other: `try_from` on a
 slice `s` returns the ciphertext `ct` exactly when `as_ref` on `ct` returns `s`. In
-`libcrux-ml-kem` 0.0.10 the ciphertext is a struct with the single field `value: [u8; 1568]`
+`libcrux-ml-kem` 0.0.10, the ciphertext is a struct with one field `value: [u8; 1568]`
 (`src/types.rs:5-7`, instantiated at `:138`). `try_from` copies the slice into `value`
 (`:45-54`), and `as_ref` returns `&self.value` (`:15-21`). The direction from `try_from` to
 `as_ref` says that converting bytes to a ciphertext and back gives the same bytes. The other

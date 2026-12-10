@@ -23,9 +23,9 @@ in the same file:
 * `kyberDecaps_of_libcrux` proves `KyberDecaps` from `LibcruxPrivateKeyTryFrom`,
   `LibcruxCiphertextTryFrom` and `LibcruxKyberDecapsTotal`.
 
-`encapsulate_loop_inv` is the invariant rule of the randomness loop of encapsulation. With the
-round trip `LibcruxCiphertextRoundTrip`, `decapsulate_of_exported` shows that decapsulation hands
-libcrux the ciphertext whose bytes it receives. The fixtures of these wrappers are in
+`encapsulate_loop_inv` states the invariant rule for the randomness loop in `encapsulate`. With the
+round trip `LibcruxCiphertextRoundTrip`, `decapsulate_of_exported` shows that decapsulation passes
+to libcrux the ciphertext whose bytes it receives. The fixtures for these wrappers are in
 `ProtocolsTest/PQXDH/PremiseFixtures.lean`.
 -/
 
@@ -64,8 +64,8 @@ theorem kyberEncapsBadLength_of_libcrux (hPkFrom : LibcruxPublicKeyTryFrom) :
 
 /-- The randomness loop of encapsulation preserves an invariant `I` indexed by the number of bytes
 written. Suppose that for every `i < e`, whenever `I i r a` holds, `next_u32 r` returns a draw `x`
-and state `r'` such that `I (i + 1) r' (a.set i (UScalar.cast .U8 x))` holds. Then from `s ≤ e`
-with `I s r a`, the loop over `[s, e)` returns a state and array that satisfy `I e`. -/
+and state `r'` such that `I (i + 1) r' (a.set i (UScalar.cast .U8 x))` holds. Then for `s ≤ e` with
+`I s r a`, the loop over `[s, e)` returns a state and array that satisfy `I e`. -/
 theorem encapsulate_loop_inv {R : Type} (crng : rand_core_1.CryptoRng R) (e : Usize)
     (he : e.val ≤ 32) (I : Nat → R → Array U8 32#usize → Prop)
     (hstep : ∀ (i : Usize) (r : R) (a : Array U8 32#usize), i.val < e.val → I i.val r a →
@@ -154,9 +154,9 @@ theorem kyberDecaps_of_libcrux (hSkFrom : LibcruxPrivateKeyTryFrom)
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, hs]
 
 open libcrux_ml_kem.types in
-/-- On the bytes `s` that `as_ref` exports from a libcrux ciphertext `ctv`, and on a secret key
-whose bytes `try_from` accepts as `skv`, decapsulation returns the 32 bytes that libcrux's
-`kyber1024::decapsulate` returns on `skv` and `ctv`. So the extracted wrapper
+/-- Suppose `as_ref` exports the bytes `s` from a libcrux ciphertext `ctv`, and `try_from` accepts
+the bytes of a secret key `sk` as `skv`. Then decapsulation on `sk` and `s` returns the 32 bytes
+that libcrux's `kyber1024::decapsulate` returns on `skv` and `ctv`. Thus the extracted wrapper
 (`rust/protocol/src/kem/kyber1024.rs:42-54` in the committed tree) passes the ciphertext to libcrux
 unchanged. The proof uses the direction from `as_ref` to `try_from` of
 `LibcruxCiphertextRoundTrip`. -/

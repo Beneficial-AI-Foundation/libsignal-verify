@@ -540,8 +540,8 @@ axiom alloc.fmt.format : core.fmt.Arguments → Result String
     Aeneas, `Str` is `Slice U8` with no UTF-8 invariant, and a Lean `String` pairs its bytes with
     a proof that they are valid UTF-8. The model returns the string with the same bytes when they
     are valid UTF-8 and panics otherwise. No Rust `&str` reaches the panic branch. Allocation
-    failure is not modelled. The body is the one of SPQR-verify (`SrcTranslated/FunsExternal.lean`,
-    lines 1526-1529, commit `77e3634640e9b56069817973232dc0b50233fd90`); `Protocols/ATTRIBUTION.md`
+    failure is not modelled. The body comes from SPQR-verify (`SrcTranslated/FunsExternal.lean`,
+    lines 1526-1529, commit `77e3634640e9b56069817973232dc0b50233fd90`). `Protocols/ATTRIBUTION.md`
     records the source. -/
 @[rust_fun
   "alloc::str::{alloc::borrow::ToOwned<str, alloc::string::String>}::to_owned"]

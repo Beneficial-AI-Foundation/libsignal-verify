@@ -23,16 +23,17 @@ probability at least `1 - δ`. `sessionSetup_returnsSessions` says that, under t
 extracted code, honest inputs with clamped signed and one-time prekeys, and `InitialStateContract`,
 both start steps of the Double Ratchet set-up return a session with probability `1`.
 
-The helpers take the contracts `AgreementDerived`, `DerivedCanonical`, `KyberEncapsBackend` and
-`KyberDecaps` and the premise that the account check returns on the two calls of the run. The three
-theorems `pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted` and
-`sessionSetup_returnsSessions` take `AgreementDerived` and `DerivedCanonical`, the six contracts on
-`libcrux-ml-kem` 0.0.10 of `Protocols/PQXDH/Contracts.lean`, `UuidTryParseTotal` and
-`AddressFitsInMemory` for each of the two addresses. Their proofs derive `KyberEncapsBackend` and
-`KyberDecaps` with `kyberEncapsBackend_of_libcrux` and `kyberDecaps_of_libcrux`
-(`Protocols/PQXDH/Correctness/KyberWrappers.lean`), and the return of the account check with
-`isSameAccount_returns` (`Protocols/PQXDH/Correctness/AccountCheck.lean`). None of the three takes
-`CoreContracts`, and `str::to_owned` needs no premise.
+The helper theorems take the contracts `AgreementDerived`, `DerivedCanonical`,
+`KyberEncapsBackend` and `KyberDecaps`, together with the premise that the account check returns on
+both calls of the run. The three main theorems `pqxdh_keyAgreement_correct_extracted`,
+`pqxdh_correct_extracted` and `sessionSetup_returnsSessions` instead take `AgreementDerived`,
+`DerivedCanonical`, the six contracts on `libcrux-ml-kem` 0.0.10 (`Protocols/PQXDH/Contracts.lean`),
+`UuidTryParseTotal`, and `AddressFitsInMemory` for both addresses. Their proofs derive
+`KyberEncapsBackend` and `KyberDecaps` using `kyberEncapsBackend_of_libcrux` and
+`kyberDecaps_of_libcrux` (`Protocols/PQXDH/Correctness/KyberWrappers.lean`), and derive the return
+of the account check using `isSameAccount_returns`
+(`Protocols/PQXDH/Correctness/AccountCheck.lean`). None of the three takes `CoreContracts`, and
+`str::to_owned` needs no premise.
 
 The proofs transfer the statements of the model of `Protocols/Models/PQXDHGen/` through the
 refinement in `Protocols/PQXDH/Correctness/Refinement.lean`. That file also states
@@ -129,13 +130,15 @@ private theorem callerJoint_iff_joint (v : Option (AliceView Rand × BobView)) :
 open libsignal_protocol.state in
 /-- **Both callers return keys, with records in Bob's stores.** In the honest run `callerRun` on the
 extracted entry points, both callers' runs return keys with probability `1`, for all timestamps
-`tsS` and `tsK`. The hypotheses are the contracts `AgreementDerived`, `DerivedCanonical`,
-`KyberEncapsBackend` and `KyberDecaps`, the HKDF contract for some MAC interface `H`, the signing
-and signature-completeness contracts, the contract `GenerateTotal` on Core's key generation, valid
-curve25519 key pairs in `c` whose signed and one-time prekeys have clamped private keys,
-Kyber1024-shaped pairs from `P.pqKeygen`, a message version other than the pre-Kyber one, both views
-of the generator total on a domain that contains every state drawn from `P.coins`, and that the
-account check returns on the two calls of the run. -/
+`tsS` and `tsK`.
+
+The code hypotheses are `AgreementDerived`, `DerivedCanonical`, `KyberEncapsBackend`,
+`KyberDecaps`, the HKDF contract for some MAC interface `H`, the signing and
+signature-completeness contracts, and `GenerateTotal` on Core's key generation. The input and
+generator hypotheses are valid curve25519 key pairs in `c` whose signed and one-time prekeys have
+clamped private keys, Kyber1024-shaped pairs from `P.pqKeygen`, a message version other than the
+pre-Kyber one, and both views of the generator total on a domain containing every state drawn from
+`P.coins`. The theorem also assumes that the account check returns on both calls of the run. -/
 theorem callerReturnsKeys_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
     (hAgree : AgreementDerived) (hCanon : DerivedCanonical) (hEncB : KyberEncapsBackend)
@@ -224,10 +227,10 @@ with probability `1` in one honest run on the extracted entry points, and with p
 `1 - δ` their joint key records agree and the chain index is `0`. The code premises are the two
 curve25519 contracts `AgreementDerived` and `DerivedCanonical`, the signature and key-generation
 contracts, the HKDF contract for some MAC interface `H`, the six contracts on `libcrux-ml-kem` and
-`UuidTryParseTotal`. The remaining premises are the honest-input premises of
-`callerJointKeyAgreement_extracted`, `AddressFitsInMemory` for both addresses and the bound `δ` on
+`UuidTryParseTotal`. The remaining premises are the generator and honest-input premises of
+`callerJointKeyAgreement_extracted`, `AddressFitsInMemory` for both addresses, and the bound `δ` on
 the Kyber correctness error after key generation. The proof derives `KyberEncapsBackend`,
-`KyberDecaps` and the return of the account check on the two calls of the run, and combines
+`KyberDecaps` and the return of the account check on both calls of the run, then combines
 `callerReturnsKeys_extracted` and `callerJointKeyAgreement_extracted`. -/
 theorem pqxdh_keyAgreement_correct_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
@@ -368,15 +371,15 @@ private theorem callerFirstMessageRun_delivered_iff [DecidableEq Msg] (m : Msg)
 
 open libsignal_protocol.state in
 /-- **Correctness of the first message of PQXDH on the extracted callers' steps, with records in
-Bob's stores.** The premises are those of `pqxdh_keyAgreement_correct_extracted`, with `P.aead`
-perfectly correct. Then, for all timestamps `tsS` and `tsK` of Bob's
-signed and Kyber prekey records and every plaintext `m`, in one honest run on the extracted entry
-points followed by the first message, Bob decrypts `m`, the two joint key records agree and the
-chain index is `0`, with probability at least `1 - δ`. The proof couples the delivery run with the
-model's `honestFirstMessageRun` through `callerFirstMessageRun_refines`, shows that it does not
-fault by `callerRun_noFault`, and transfers `Protocols.Models.PQXDHGen.pqxdh_correct` at the
-requirements of `code_requirements`. It derives `KyberEncapsBackend`, `KyberDecaps` and the return
-of the account check as `pqxdh_keyAgreement_correct_extracted` does. -/
+Bob's stores.** The premises are those of `pqxdh_keyAgreement_correct_extracted`, together with a
+perfectly correct `P.aead`. Then, for all timestamps `tsS` and `tsK` of Bob's signed and Kyber
+prekey records and every plaintext `m`, in one honest run on the extracted entry points followed by
+the first message, Bob decrypts `m`, the two joint key records agree and the chain index is `0`,
+with probability at least `1 - δ`. The proof couples the delivery run with the model's
+`honestFirstMessageRun` through `callerFirstMessageRun_refines`, shows that the delivery run does
+not fault by `callerRun_noFault`, and transfers `Protocols.Models.PQXDHGen.pqxdh_correct` at the
+requirements of `code_requirements`. The proof derives `KyberEncapsBackend`, `KyberDecaps` and the
+return of the account check in the same way as `pqxdh_keyAgreement_correct_extracted`. -/
 theorem pqxdh_correct_extracted [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
     (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
     (hAgree : AgreementDerived) (hCanon : DerivedCanonical)

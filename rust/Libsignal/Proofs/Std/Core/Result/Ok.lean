@@ -8,20 +8,21 @@ import Libsignal.Translated.Core.Funs
 /-! # Spec theorems for `Result::ok`
 
 `core.result.Result.ok` is the Lean model of `Result::ok` in `Core/FunsExternal.lean`. Rust returns
-`Some(x)` on `Ok(x)` and `None` on `Err(_)`. The model is a modelling choice that is trusted, not
-verified: no Lean proof connects it to the Rust source. The theorems below give its result on each
-variant; the Lean call always returns.
+`Some(x)` on `Ok(x)` and `None` on `Err(_)`. The model is trusted, not verified, because no Lean
+proof connects it to the Rust source. The theorems below give its result on each variant. The Lean
+call always returns.
 
 **Scope of `ok_Err`.** The Rust call takes `self` by value and drops the error on `Err`
 (`E: [const] Destruct`). The model has no step for that drop. A destructor is arbitrary code: it can
-have side effects or not terminate, and the documentation of `Drop::drop` allows it to panic. So
+have side effects or fail to terminate, and the documentation of `Drop::drop` allows it to panic. So
 `ok_Err` describes the Rust call only when dropping the error terminates and has no observable
-effect. That holds for `uuid::Error`, the error of the call `Uuid::try_parse(input).ok()` at
-`rust/core/src/address.rs:270`, the only call of `ok` that the account check reaches. In `uuid`
-1.23.4 it is a struct around an enum of scalars, unit variants and, with the `std` feature, a
-`&'static str` (`src/error.rs`, lines 5-38), and `uuid` defines no `Drop` implementation. A use of
-`ok` at another error type must establish the same for that type before it reads `ok_Err` as a
-statement about Rust. `ok_Ok` drops no error and has no such condition.
+effect. That holds for `uuid::Error`, the error of `Uuid::try_parse(input).ok()` at
+`rust/core/src/address.rs:270`, which is the only call of `ok` that the account check reaches. In
+`uuid` 1.23.4, `uuid::Error` is a struct around an enum of scalars, unit variants and, with the
+`std` feature, a `&'static str` (`src/error.rs`, lines 5-38), and `uuid` defines no `Drop`
+implementation. A proof that uses `ok` at another error type must establish the same property for
+that type before reading `ok_Err` as a statement about Rust. `ok_Ok` drops no error and has no such
+condition.
 
 **Source**: `library/core/src/result.rs`, lines 709-718 (the bound `E: [const] Destruct` is at
 line 712) and `library/core/src/ops/drop.rs`, lines 223-231, rustc 1.100.0-nightly
@@ -53,7 +54,7 @@ theorem ok_Ok {T E : Type} (v : T) :
 /-- **Spec theorem for `Result::ok`** on `Err e`: the call returns `none`. The statement is about
 the Lean model, which has no destructor step and discards the error for every `E`. It describes
 the Rust call when dropping `e` terminates and has no observable effect, as for `uuid::Error` at
-the account check. Any other error type needs that shown for it. -/
+the account check. Any other error type requires a separate check of that condition. -/
 theorem ok_Err {T E : Type} (e : E) :
     core.result.Result.ok (core.result.Result.Err e : core.result.Result T E) =
       Aeneas.Std.Result.ok none :=

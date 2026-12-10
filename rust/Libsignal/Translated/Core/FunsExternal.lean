@@ -69,24 +69,24 @@ axiom core.num.nonzero.NonZero.get
     Name pattern: [core::result::{core::result::Result<@T, @E>}::ok]
     Visibility: public
 
-    In Rust, `ok` returns `Some(x)` on `Ok(x)` and `None` on `Err(_)`, dropping the error
+    In Rust, `ok` returns `Some(x)` on `Ok(x)` and `None` on `Err(_)`, and drops the error
     (`library/core/src/result.rs`, lines 709-718, rustc 1.100.0-nightly (923c95cdf 2026-09-16)).
-    The body is the one of SPQR-verify (`SrcTranslated/FunsExternal.lean`, lines 1060-1064,
-    commit `77e3634640e9b56069817973232dc0b50233fd90`); `Protocols/ATTRIBUTION.md` records the
+    The body comes from SPQR-verify (`SrcTranslated/FunsExternal.lean`, lines 1060-1064,
+    commit `77e3634640e9b56069817973232dc0b50233fd90`). `Protocols/ATTRIBUTION.md` records the
     source.
 
     Scope of the model: `ok` takes `self` by value, and the bound `E: [const] Destruct` (line 712)
-    means that the `Err` branch runs the destructor of the error. The Lean body has no step for it
-    and returns `none` for every `E`. A destructor is arbitrary code: it can have side effects or
-    not terminate, and the documentation of `Drop::drop` allows it to panic
+    means that the `Err` branch runs the destructor of the error. The Lean body has no step for
+    that destructor and returns `none` for every `E`. A destructor is arbitrary code: it can have
+    side effects or fail to terminate, and the documentation of `Drop::drop` allows it to panic
     (`library/core/src/ops/drop.rs`, lines 223-231). So the body describes the Rust call only when
     dropping the error terminates and has no observable effect. That holds for `uuid::Error`, the
-    error of the call `Uuid::try_parse(input).ok()` in `ServiceId::parse_from_service_id_string`
-    (`rust/core/src/address.rs`, line 270), the only call of `ok` that the account check reaches:
-    in `uuid` 1.23.4 (`src/error.rs`, lines 5-38) it is a struct around an enum whose variants hold
-    only `char`, `usize` and, with the `std` feature, a `&'static str`, and `uuid` defines no `Drop`
-    implementation, so dropping it runs no code. Any other use of `ok` must establish the same for
-    its own error type. -/
+    error of `Uuid::try_parse(input).ok()` in `ServiceId::parse_from_service_id_string`
+    (`rust/core/src/address.rs`, line 270), which is the only call of `ok` that the account check
+    reaches. In `uuid` 1.23.4 (`src/error.rs`, lines 5-38), `uuid::Error` is a struct around an
+    enum whose variants hold only `char`, `usize` and, with the `std` feature, a `&'static str`.
+    Because `uuid` defines no `Drop` implementation, dropping `uuid::Error` runs no code. Any
+    other use of `ok` must establish the same property for its own error type. -/
 @[rust_fun "core::result::{core::result::Result<@T, @E>}::ok"]
 def core.result.Result.ok {T E : Type} (r : core.result.Result T E) :
     Result (Option T) :=
@@ -153,13 +153,13 @@ def core.str.Str.len (s : Str) : Result Std.Usize :=
 def core.str.Str.as_bytes (s : Str) : Result (Slice Std.U8) :=
   ok s
 
-/-- The test of `str::is_char_boundary` (`library/core/src/str/mod.rs`, lines 375-398, rustc
-1.100.0-nightly (923c95cdf 2026-09-16)): index `0` is a boundary; an index at or past the end is
-a boundary exactly when it is the length; any other index is a boundary when its byte `b` is not a
-UTF-8 continuation byte, tested as `(b as i8) >= -0x40` (`u8::is_utf8_char_boundary`,
-`library/core/src/num/mod.rs`, lines 1229-1232). `BitVec.toInt` reads the bits of `b` as the
-`i8` of the cast. The Rust function returns a `bool` and cannot fail, so this is a plain
-function. -/
+/-- The character-boundary test `str::is_char_boundary` (`library/core/src/str/mod.rs`, lines
+375-398, rustc 1.100.0-nightly (923c95cdf 2026-09-16)). Index `0` is a boundary, and an index at
+or past the end is a boundary exactly when it equals the length. Any other index is a boundary
+when its byte `b` is not a UTF-8 continuation byte, tested as `(b as i8) >= -0x40`
+(`u8::is_utf8_char_boundary`, `library/core/src/num/mod.rs`, lines 1229-1232). `BitVec.toInt`
+reads the bits of `b` as the `i8` of that cast. Because the Rust function returns a `bool` and
+cannot fail, this definition is a plain function. -/
 def core.str.Str.isCharBoundary (s : Str) (index : Std.Usize) : Bool :=
   if index.val = 0 then true
   else if h : s.length ≤ index.val then index.val = s.length
@@ -170,12 +170,12 @@ def core.str.Str.isCharBoundary (s : Str) (index : Std.Usize) : Bool :=
     Name pattern: [core::str::{str}::split_at]
     Visibility: public
 
-    In Rust, `split_at(mid)` calls `split_at_checked(mid)`, which returns the first `mid` bytes and
-    the rest when `is_char_boundary(mid)` holds, and otherwise panics through `slice_error_fail`
-    (`library/core/src/str/mod.rs`, lines 860-865, 941-949 and 999-1009, rustc 1.100.0-nightly
-    (923c95cdf 2026-09-16)). `is_char_boundary(mid)` fails when `mid` is past the end and when the
-    byte at `mid` continues a UTF-8 character; `core.str.Str.isCharBoundary` transcribes it. The
-    model panics in the same cases. -/
+    In Rust, `split_at(mid)` calls `split_at_checked(mid)`. That helper returns the first `mid`
+    bytes and the rest when `is_char_boundary(mid)` holds, and panics through `slice_error_fail`
+    otherwise (`library/core/src/str/mod.rs`, lines 860-865, 941-949 and 999-1009, rustc
+    1.100.0-nightly (923c95cdf 2026-09-16)). `is_char_boundary(mid)` fails when `mid` is past the
+    end or when the byte at `mid` continues a UTF-8 character. `core.str.Str.isCharBoundary`
+    transcribes this test, and the model panics in the same cases. -/
 @[rust_fun "core::str::{str}::split_at"]
 def core.str.Str.split_at (s : Str) (mid : Std.Usize) : Result (Str × Str) :=
   if core.str.Str.isCharBoundary s mid then
@@ -203,9 +203,9 @@ def alloc.string.String.Insts.CoreCloneClone.clone (s : String) : Result String 
     with `str::from_utf8_unchecked` (`library/alloc/src/string.rs`, lines 2892-2898 and 1073-1077,
     rustc 1.100.0-nightly (923c95cdf 2026-09-16)). The model returns the slice of the UTF-8 bytes of
     the Lean string, built as `toStr` builds the slice of a string literal. A Rust `String` holds at
-    most `isize::MAX` bytes, so its bytes always fit in a slice. A Lean `String` has no such bound:
-    when it has more than `Usize.max` bytes, no slice holds them and the model panics. No Rust
-    `String` reaches the panic branch. -/
+    most `isize::MAX` bytes, so its bytes always fit in a slice. A Lean `String` has no such bound.
+    When a Lean `String` has more than `Usize.max` bytes, no slice holds them and the model panics.
+    No Rust `String` reaches the panic branch. -/
 @[rust_fun
   "alloc::string::{core::ops::deref::Deref<alloc::string::String, str>}::deref"]
 def alloc.string.String.Insts.CoreOpsDerefDerefStr.deref (s : String) : Result Str :=
@@ -249,10 +249,10 @@ def libsignal_core.derive_more.convert.try_from.TryFromReprError.new
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/subtle-2.6.1/src/lib.rs', lines 362:12-362:51; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/subtle-2.6.1/src/lib.rs', lines 372:0-372:37
     Name pattern: [subtle::{subtle::ConstantTimeEq<i32>}::ct_eq]
     Visibility: public -/
--- The value computed by the branch-free comparison in `subtle` 2.6.1 (`src/lib.rs`, the macro
--- `generate_integer_equal!` at lines 344-366, used for `i32` at line 372): the `i32` impl casts
--- both sides to `u32`, a bijection, and the `u32` impl returns 1 when they are equal and 0
--- otherwise. Timing is not modelled.
+-- Returns the value of the branch-free comparison in `subtle` 2.6.1 (`src/lib.rs`, macro
+-- `generate_integer_equal!` at lines 344-366, instantiated for `i32` at line 372). The `i32`
+-- implementation casts both sides to `u32`, which is a bijection, and the `u32` implementation
+-- returns 1 when they are equal and 0 otherwise. Timing is not modelled.
 @[rust_fun "subtle::{subtle::ConstantTimeEq<i32>}::ct_eq"]
 def I32.Insts.SubtleConstantTimeEq.ct_eq (a b : Std.I32) : Result subtle.Choice :=
   ok ⟨if a = b then 1#u8 else 0#u8⟩
