@@ -1952,7 +1952,8 @@ the pre-Kyber one, and an account check that returns on the two calls of the run
 `tsS` and `tsK`. -/
 theorem callerRun_noFault (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hAgree : AgreementDerived) (hCanon : DerivedCanonical) (hEncB : KyberEncapsBackend)
+    (hDecB : KyberDecaps) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
@@ -2009,9 +2010,9 @@ theorem callerRun_noFault (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
       have hRd : Dom R := hCoins R (by simpa [ExceptT.support_liftM] using hR)
       obtain ⟨a, fresh, b, -, -, spr, kpr, opr, hnewS, hnewK, hnewO, hAlice, -, -, -, hfresh,
           hBob, -, -⟩ :=
-        callerSteps_joint_ok hC hSV hG H hH P.rngInst P.cryptoRngInst Dom hRng hSigRng c tsS tsK
-          kp σ₁ σ₂ R hikA hikB hspkB hopkB hspkC hopkC hpq ⟨spkBytes, q₁, q₁', hser₁, hcalc₁⟩
-          ⟨kbytes, q₂, q₂', hser₂, hcalc₂⟩ hv hRd hAcctA hAcctB
+        callerSteps_joint_ok hAgree hCanon hEncB hDecB hSV hG H hH P.rngInst P.cryptoRngInst Dom
+          hRng hSigRng c tsS tsK kp σ₁ σ₂ R hikA hikB hspkB hopkB hspkC hopkC hpq
+          ⟨spkBytes, q₁, q₁', hser₁, hcalc₁⟩ ⟨kbytes, q₂, q₂', hser₂, hcalc₂⟩ hv hRd hAcctA hAcctB
       rw [hAlice]
       simp only [liftResult_ok, pure_bind]
       rw [hnewS]

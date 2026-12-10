@@ -83,12 +83,14 @@ probability `1` and the agreement of the joint key records with probability at l
 are in `Protocols/PQXDH/Correctness/SessionSetup.lean`. The statements stop at the joint key
 records, before the Double Ratchet set-up.
 
-The statements take the contracts that `wrapperAgreement_uakeRecipient` takes, without the
-synthetic AEAD, and one more hypothesis: that the account check returns on the two calls of the
-run. When the two identity keys differ, the check returns `false` by code that has a Lean body.
-When they are equal, as for two devices of one account, it parses the two addresses as service ids,
-which calls `uuid::Uuid::try_parse`, outside libsignal and without a body. No statement assumes
-that the two identity keys differ.
+The statements take the signature, key-generation and HKDF contracts that
+`wrapperAgreement_uakeRecipient` takes, and of its `CoreContracts` only the four fields that they
+use, as separate premises: `AgreementDerived`, `DerivedCanonical`, `KyberEncapsBackend` and
+`KyberDecaps`. They take no synthetic AEAD, and one more hypothesis: that the account check returns
+on the two calls of the run. When the two identity keys differ, the check returns `false` by code
+that has a Lean body. When they are equal, as for two devices of one account, it parses the two
+addresses as service ids, which calls `uuid::Uuid::try_parse`, outside libsignal and without a body.
+No statement assumes that the two identity keys differ.
 
 **Source**: rust/protocol/src/session_core.rs, lines 26:0-36:1 (`require_trusted_identity`),
 39:0-57:1 (`verify_bundle_signatures`), 62:0-77:1 (`choose_initiator_keys`), 82:0-111:1
@@ -844,7 +846,8 @@ record `kpr` (on the timestamp `tsK`) and the optional one-time prekey record `o
 session record, the message built from Alice's run and the honest stores that hold these records,
 Bob's run returns keys `b`, the chain index of his keys is `0`, and the two joint key records are
 equal when `ss' = ss`. -/
-theorem callerSteps_joint_ok (hC : CoreContracts) (hSV : SignVerify) (hG : GenerateTotal)
+theorem callerSteps_joint_ok (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
+    (hEncB : KyberEncapsBackend) (hDecB : KyberDecaps) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand) (Dom : Rand → Prop)
     (hRng : RngTotal crng.RngCoreInst Dom) (hSigRng : RngTotal rng.rand_core_1RngCoreInst Dom)
@@ -911,8 +914,8 @@ theorem callerSteps_joint_ok (hC : CoreContracts) (hSV : SignVerify) (hG : Gener
   obtain ⟨⟨ekA, r₁⟩, hgen, hekA, hr₁⟩ :=
     exists_ok_of_spec (hG rng crng Dom hRng hSigRng R hR)
   obtain ⟨ss, ct, ss', r', hkA, hkB, henc, hdec, hinit0, hacc0, hidx, hkeq⟩ :=
-    honest_run_ok hC H hH rng crng Dom hRng c.ikA c.ikB c.spkB ekA c.opkB pqpkB r₁
-      hikA hikB hspkB hekA hopkB hpq hr₁
+    honest_run_ok hAgree hCanon hEncB hDecB H hH rng crng Dom hRng c.ikA c.ikB c.spkB ekA c.opkB
+      pqpkB r₁ hikA hikB hspkB hekA hopkB hpq hr₁
   obtain ⟨bA, hbA⟩ := hAcctA
   obtain ⟨bB, hbB⟩ := hAcctB
   have hinit := (pqxdh.pqxdh_initiate_self_session rng crng

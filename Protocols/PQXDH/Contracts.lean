@@ -38,17 +38,24 @@ public key is derived. From these two contracts, `generateTotal_of_contracts`
 (`Protocols/PQXDH/KeyGen.lean`) proves `GenerateTotal`.
 
 Each contract comes in two forms. The total form says that a leaf returns, and what it returns.
-`CoreContracts` and `SignatureContracts` bundle the total forms, which the correctness statements
+`CoreContracts` and `SignatureContracts` bundle the total forms, which the statements of the Full
+realization (`Protocols/PQXDH/Correctness/Full.lean`, `Protocols/PQXDH/Correctness/WrapperRun.lean`)
 and `fullExp_noLostMass` take, together with `GenerateTotal`, the total form for Core's key
-generator `KeyPair::generate`. The fault-or-value form says only what a leaf returns if it
-returns. The total forms imply the fault-or-value forms, except two parts, which are stated for
-every generator, while `SignTotal` and `KyberEncapsBackend` assume a total generator (`RngTotal`):
-the first part of `SignaturePartial` and the part of `KyberPartial` for encapsulation on a
-1568-byte key. These two parts are separate assumptions. For HKDF the implication is proved
-(`hkdfSha256Partial_of_contract`). `PartialContracts` bundles the fault-or-value forms.
-The security statements take these, because they count every faulted run in the term `Pr[⊥]`.
-`generate` has no fault-or-value form yet, so `PartialContracts` does not cover it.
-`ClampIntegerContract` and `X25519SecretContract` are stated in one form only.
+generator `KeyPair::generate`. The correctness statements on the extracted callers' steps
+(`Protocols/PQXDH/Correctness.lean`) do not take `CoreContracts`. They take `AgreementDerived` and
+`DerivedCanonical` as separate premises, and in place of `KyberEncapsBackend` and `KyberDecaps` the
+six contracts on `libcrux-ml-kem` below, from which `Protocols/PQXDH/Correctness/KyberWrappers.lean`
+proves the two wrapper statements.
+
+The fault-or-value form says only what a leaf returns if it returns. The total forms imply the
+fault-or-value forms, except two parts, which are stated for every generator, while `SignTotal` and
+`KyberEncapsBackend` assume a total generator (`RngTotal`): the first part of `SignaturePartial` and
+the part of `KyberPartial` for encapsulation on a 1568-byte key. These two parts are separate
+assumptions. For HKDF the implication is proved (`hkdfSha256Partial_of_contract`).
+`PartialContracts` bundles the fault-or-value forms. The security statements take these, because
+they count every faulted run in the term `Pr[⊥]`. `generate` has no fault-or-value form yet, so
+`PartialContracts` does not cover it. `ClampIntegerContract` and `X25519SecretContract` are stated
+in one form only.
 -/
 
 open Aeneas Aeneas.Std Result
@@ -234,7 +241,9 @@ def KyberDecaps : Prop :=
 end Kyber
 
 /-- The contracts on the opaque leaves that the two entry points and the KEM experiment call:
-curve25519 agreement and checks, and the Kyber1024 backend. -/
+curve25519 agreement and checks, and the Kyber1024 backend. The statements of the Full realization
+and `fullExp_noLostMass` take this bundle. The correctness statements on the extracted callers'
+steps take only the fields they use, as separate premises. -/
 structure CoreContracts : Prop where
   /-- Agreement on derived keys; see `AgreementDerived`. -/
   agreementDerived : AgreementDerived
@@ -436,7 +445,7 @@ slice `s` returns the ciphertext `ct` exactly when `as_ref` on `ct` returns `s`.
 direction says that the bytes determine the ciphertext.
 
 The correctness statements do not take this contract. `decapsulate_of_exported`
-(`Protocols/PQXDH/Correctness/Reduced.lean`) uses it to show that libsignal's extracted
+(`Protocols/PQXDH/Correctness/KyberWrappers.lean`) uses it to show that libsignal's extracted
 `decapsulate` passes to libcrux the ciphertext whose bytes it receives. -/
 def LibcruxCiphertextRoundTrip : Prop :=
   ∀ (s : Slice U8) (ct : MlKemCiphertext 1568#usize),

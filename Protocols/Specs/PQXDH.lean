@@ -57,6 +57,15 @@ no stub marker. The helpers `honest_initiate_ok`, `callerAliceSteps_ok` and
 honest run, the callers' steps and the requirements of the instance. The fixtures of the two runs
 of the first message are in `ProtocolsTest/PQXDH/FirstMessageFixtures.lean`.
 
+The section "The Kyber1024 wrappers and the account check from contracts on their dependencies"
+recalls the proofs of `KyberEncapsBadLength`, `KyberEncapsBackend` and `KyberDecaps` from the
+contracts on `libcrux-ml-kem`, the invariant rule `encapsulate_loop_inv` of the randomness loop of
+encapsulation, `decapsulate_of_exported` and `isSameAccount_returns`.
+`pqxdh_keyAgreement_correct_extracted` and `sessionSetup_returnsSessions` take those contracts,
+`UuidTryParseTotal` and `AddressFitsInMemory` for both addresses, where the statements of the
+callers' steps take `KyberEncapsBackend`, `KyberDecaps` and the return of the account check. The
+fixtures of these premises are in `ProtocolsTest/PQXDH/PremiseFixtures.lean`.
+
 `pqxdh_correct_extracted`, on the delivery of the first message after that honest run, is in
 `Protocols/Specs/PQXDH/Correctness.lean`, with its delivery run `callerFirstMessageRun`, its event
 `callerFirstMessageExp` and a list of its hypotheses.
@@ -1447,7 +1456,8 @@ info: 'Protocols.PQXDH.kdfInput_derive_ok' depends on axioms:
 #print axioms Protocols.PQXDH.kdfInput_derive_ok
 
 recall Protocols.PQXDH.honest_run_ok
-    (hC : CoreContracts) (H : crypto.HmacSha256)
+    (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
+    (hEncB : KyberEncapsBackend) (hDecB : KyberDecaps) (H : crypto.HmacSha256)
     (hH : crypto.HkdfSha256Contract H) {Rand : Type} (rng : rand.rng.Rng Rand)
     (crng : rand_core_1.CryptoRng Rand) (Dom : Rand → Prop)
     (hRng : RngTotal crng.RngCoreInst Dom) (ikA ikB spkB ekA : ECKeyPair)
@@ -2276,6 +2286,130 @@ info: 'Protocols.PQXDH.generateTotal_of_contracts' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.generateTotal_of_contracts
 
+/-! ## The Kyber1024 wrappers and the account check from contracts on their dependencies
+
+The extracted `encapsulate` and `decapsulate` of `kem::kyber1024::Parameters` satisfy the wrapper
+statements `KyberEncapsBadLength`, `KyberEncapsBackend` and `KyberDecaps` under the contracts on
+`libcrux-ml-kem` of `Protocols/PQXDH/Contracts.lean`, and `IdentityKey::is_same_account` returns
+under `UuidTryParseTotal` on addresses that satisfy `AddressFitsInMemory`. The correctness theorems
+`pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted` and
+`sessionSetup_returnsSessions` use these four results. `decapsulate_of_exported` takes the round
+trip `LibcruxCiphertextRoundTrip`, which no correctness theorem takes. -/
+
+section KyberWrappers
+
+open Aeneas Aeneas.Std Result libsignal_protocol
+
+recall Protocols.PQXDH.kyberEncapsBadLength_of_libcrux (hPkFrom : LibcruxPublicKeyTryFrom) :
+    KyberEncapsBadLength
+
+/--
+info: 'Protocols.PQXDH.kyberEncapsBadLength_of_libcrux' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.kyberEncapsBadLength_of_libcrux
+
+recall Protocols.PQXDH.encapsulate_loop_inv {R : Type} (crng : rand_core_1.CryptoRng R)
+    (e : Usize) (he : e.val ≤ 32) (I : Nat → R → Array U8 32#usize → Prop)
+    (hstep : ∀ (i : Usize) (r : R) (a : Array U8 32#usize), i.val < e.val → I i.val r a →
+      crng.RngCoreInst.next_u32 r ⦃ x r' => I (i.val + 1) r' (a.set i (UScalar.cast .U8 x)) ⦄)
+    (s : Usize) (r : R) (a : Array U8 32#usize) (hs : s.val ≤ e.val) (hI : I s.val r a) :
+    kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate_loop crng
+      { start := s, «end» := e } r a ⦃ r' a' => I e.val r' a' ⦄
+
+guard_axioms Protocols.PQXDH.encapsulate_loop_inv = standardAxioms
+
+recall Protocols.PQXDH.kyberEncapsBackend_of_libcrux (hPkFrom : LibcruxPublicKeyTryFrom)
+    (hEnc : LibcruxKyberEncapsTotal) (hCtRef : LibcruxCiphertextAsRef) : KyberEncapsBackend
+
+/--
+info: 'Protocols.PQXDH.kyberEncapsBackend_of_libcrux' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.kyberEncapsBackend_of_libcrux
+
+recall Protocols.PQXDH.kyberDecaps_of_libcrux (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hDec : LibcruxKyberDecapsTotal) : KyberDecaps
+
+/--
+info: 'Protocols.PQXDH.kyberDecaps_of_libcrux' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.kyberDecaps_of_libcrux
+
+open libcrux_ml_kem.types in
+recall Protocols.PQXDH.decapsulate_of_exported (hRT : LibcruxCiphertextRoundTrip)
+    (sk : kem.KeyMaterial kem.Secret) (skv : MlKemPrivateKey 3168#usize)
+    (hsk : MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from
+      3168#usize sk.data = .ok (.Ok skv))
+    (ctv : MlKemCiphertext 1568#usize) (s : Slice U8)
+    (hs : MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref ctv = .ok s)
+    (ss : Array U8 32#usize)
+    (hdec : libcrux_ml_kem.mlkem1024.kyber.decapsulate skv ctv = .ok ss) :
+    ∃ out : Slice U8,
+      kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate sk s =
+        .ok (.Ok out) ∧ out.val = ss.val
+
+/--
+info: 'Protocols.PQXDH.decapsulate_of_exported' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.decapsulate_of_exported
+
+recall Protocols.PQXDH.isSameAccount_returns (hUuid : UuidTryParseTotal)
+    (ik : identity_key.IdentityKey) (addr : libsignal_core.address.ProtocolAddress)
+    (otherIk : identity_key.IdentityKey) (otherAddr : libsignal_core.address.ProtocolAddress)
+    (hAddr : AddressFitsInMemory addr) (hOtherAddr : AddressFitsInMemory otherAddr) :
+    ∃ b, identity_key.IdentityKey.is_same_account ik addr otherIk otherAddr = .ok b
+
+/--
+info: 'Protocols.PQXDH.isSameAccount_returns' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ uuid.error.Error,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ uuid.parser.Uuid.try_parse]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.isSameAccount_returns
+
+end KyberWrappers
+
 /-! ## The fault-or-value form of the HKDF contract -/
 
 recall Protocols.PQXDH.hkdfSha256Partial_of_contract {H : libsignal_protocol.crypto.HmacSha256}
@@ -2658,7 +2792,8 @@ recall Protocols.PQXDH.bobStep_ok
 guard_axioms Protocols.PQXDH.bobStep_ok = recordBobStepAxioms
 
 recall Protocols.PQXDH.callerSteps_joint_ok
-    {Rand : Type} (hC : CoreContracts) (hSV : SignVerify) (hG : GenerateTotal)
+    {Rand : Type} (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
+    (hEncB : KyberEncapsBackend) (hDecB : KyberDecaps) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand) (Dom : Rand → Prop)
     (hRng : RngTotal crng.RngCoreInst Dom) (hSigRng : RngTotal rng.rand_core_1RngCoreInst Dom)
@@ -2734,7 +2869,8 @@ guard_axioms Protocols.PQXDH.callerAliceSteps_ok = callerAliceStepsAxioms
 
 recall Protocols.PQXDH.code_requirements
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hAgree : AgreementDerived) (hCanon : DerivedCanonical) (hEncB : KyberEncapsBackend)
+    (hDecB : KyberDecaps) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
@@ -2880,7 +3016,8 @@ guard_axioms Protocols.PQXDH.callerRun_refines = recordCallerStepsAxioms
 recall Protocols.PQXDH.callerRun_noFault
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hAgree : AgreementDerived) (hCanon : DerivedCanonical) (hEncB : KyberEncapsBackend)
+    (hDecB : KyberDecaps) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
@@ -2902,7 +3039,8 @@ guard_axioms Protocols.PQXDH.callerRun_noFault = recordCallerStepsAxioms
 recall Protocols.PQXDH.callerReturnsKeys_extracted
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hAgree : AgreementDerived) (hCanon : DerivedCanonical) (hEncB : KyberEncapsBackend)
+    (hDecB : KyberDecaps) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
@@ -2924,7 +3062,8 @@ guard_axioms Protocols.PQXDH.callerReturnsKeys_extracted = recordCallerStepsAxio
 recall Protocols.PQXDH.callerJointKeyAgreement_extracted
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hAgree : AgreementDerived) (hCanon : DerivedCanonical) (hEncB : KyberEncapsBackend)
+    (hDecB : KyberDecaps) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
@@ -2950,8 +3089,13 @@ guard_axioms Protocols.PQXDH.callerJointKeyAgreement_extracted = recordCallerSte
 recall Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
+    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hEnc : LibcruxKyberEncapsTotal) (hDec : LibcruxKyberDecapsTotal)
+    (hUuid : UuidTryParseTotal)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
     (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
@@ -2960,10 +3104,7 @@ recall Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted
     (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
     (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
     (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b)
+    (hAddrA : AddressFitsInMemory c.addrA) (hAddrB : AddressFitsInMemory c.addrB)
     (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
     rustRuntime.evalDist
       (callerReturnsKeysExp P EntryPoints.extracted c tsS tsK) {true} = 1 ∧
@@ -3062,8 +3203,13 @@ guard_axioms Protocols.PQXDH.createChain_returns = createChainAxioms
 recall Protocols.PQXDH.sessionSetup_returnsSessions
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
+    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256RfcContract H)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hEnc : LibcruxKyberEncapsTotal) (hDec : LibcruxKyberDecapsTotal)
+    (hUuid : UuidTryParseTotal)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
     (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
@@ -3072,10 +3218,7 @@ recall Protocols.PQXDH.sessionSetup_returnsSessions
     (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
     (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
     (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b)
+    (hAddrA : AddressFitsInMemory c.addrA) (hAddrB : AddressFitsInMemory c.addrB)
     (hInit : InitialStateContract) :
     rustRuntime.evalDist (sessionSetupExp P EntryPoints.extracted c tsS tsK) {true} = 1
 

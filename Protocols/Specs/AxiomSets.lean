@@ -480,7 +480,11 @@ def recordBobStepAxioms : AxiomSet :=
 (`callerSteps_joint_ok`). It is that of `callerStepsAxioms`, with the two leaves that
 the extracted dictionaries of the prekey records reach and that no step calls:
 `Shared0T.Insts.CoreConvertAsRef.as_ref` and
-`state.signed_prekey.GenericSignedPreKey.deserialize.external`. -/
+`state.signed_prekey.GenericSignedPreKey.deserialize.external`. It is also the set of
+`pqxdh_keyAgreement_correct_extracted` and `pqxdh_correct_extracted`. Their proofs derive
+`KyberEncapsBackend` and `KyberDecaps` from the contracts on `libcrux-ml-kem`, and the return of the
+account check from `UuidTryParseTotal`. This adds no leaf: the extracted Kyber1024 wrappers already
+reach the libcrux leaves, and the account check reaches `uuid.parser.Uuid.try_parse`. -/
 def recordCallerStepsAxioms : AxiomSet :=
   [`propext,
    `Classical.choice,
@@ -583,7 +587,9 @@ def recordSetupEqAxioms : AxiomSet :=
 
 /-- The closure of the session set-up with prekey records in Bob's stores
 (`sessionSetup_returnsSessions`, `setup_neverAgrees_zero` and `sessionSetupExp_sound`). It is that
-of `sessionSetupAxioms`, with the same two leaves of the prekey record dictionaries. -/
+of `sessionSetupAxioms`, with the same two leaves of the prekey record dictionaries. As for
+`pqxdh_keyAgreement_correct_extracted`, the derivation of the Kyber1024 wrapper statements and of
+the return of the account check in the proof of `sessionSetup_returnsSessions` adds no leaf. -/
 def recordSessionSetupAxioms : AxiomSet :=
   sessionSetupAxioms ++
     [`Shared0T.Insts.CoreConvertAsRef.as_ref,
