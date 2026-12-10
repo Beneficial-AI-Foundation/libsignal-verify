@@ -531,10 +531,24 @@ axiom alloc.fmt.format : core.fmt.Arguments → Result String
 /-- [alloc::str::{impl alloc::borrow::ToOwned<alloc::string::String> for str}::to_owned]:
     Source: '/rustc/library/alloc/src/str.rs', lines 252:4-252:32
     Name pattern: [alloc::str::{alloc::borrow::ToOwned<str, alloc::string::String>}::to_owned]
-    Visibility: public -/
+    Visibility: public
+
+    In Rust, `to_owned` on a `&str` copies the bytes into a new `String`:
+    `String::from_utf8_unchecked(self.as_bytes().to_owned())` (`library/alloc/src/str.rs`,
+    lines 252-255, rustc 1.100.0-nightly (923c95cdf 2026-09-16)). A `&str` holds valid UTF-8,
+    and the only failure of the Rust call is allocation failure, which aborts the process. In
+    Aeneas, `Str` is `Slice U8` with no UTF-8 invariant, and a Lean `String` pairs its bytes with
+    a proof that they are valid UTF-8. The model returns the string with the same bytes when they
+    are valid UTF-8 and panics otherwise. No Rust `&str` reaches the panic branch. Allocation
+    failure is not modelled. The body is the one of SPQR-verify (`SrcTranslated/FunsExternal.lean`,
+    lines 1526-1529, commit `77e3634640e9b56069817973232dc0b50233fd90`); `Protocols/ATTRIBUTION.md`
+    records the source. -/
 @[rust_fun
   "alloc::str::{alloc::borrow::ToOwned<str, alloc::string::String>}::to_owned"]
-axiom Str.Insts.AllocBorrowToOwnedString.to_owned : Str → Result String
+def Str.Insts.AllocBorrowToOwnedString.to_owned : Str → Result String :=
+  fun s =>
+    let bytes : ByteArray := ⟨⟨s.val.map (fun b => UInt8.ofNat b.val)⟩⟩
+    if h : bytes.IsValidUTF8 then ok ⟨bytes, h⟩ else fail .panic
 
 -- (dropped axiom alloc.string.String.Insts.CoreCloneClone.clone; provided by an imported sibling lib)
 

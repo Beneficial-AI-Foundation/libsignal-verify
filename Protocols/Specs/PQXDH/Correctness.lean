@@ -96,7 +96,6 @@ number in that file. The binders of `pqxdh_correct_extracted` are, in order:
     "Curve25519 and XEdDSA contracts").
   - `KyberEncapsBadLength`, `KyberEncapsBackend` and `KyberDecaps` (section 4,
     "Kyber1024 backend").
-  - `ToOwnedTotal` (section 2).
 - `hST : SignTotal`: for any generator whose two views, as `rand_core::CryptoRng` and as
   `rand::Rng`, satisfy `RngTotal` on a common domain, signing any message with any private key
   from a state in that domain returns a 64-byte signature and a state in that domain (`SignTotal`,

@@ -22,22 +22,16 @@ Against the theorems of the same names in `Protocols.PQXDH`, the premises change
   replace `KyberEncapsBackend` and `KyberDecaps` with the six contracts on `libcrux-ml-kem` 0.0.10
   in `Protocols/PQXDH/Contracts.lean`. Below, `kyberEncapsBackend_of_libcrux` and
   `kyberDecaps_of_libcrux` prove the two wrapper statements from those six contracts.
-  `ToOwnedTotal` is removed with no replacement premise. Below, `strToOwnedUtf8` models
-  `str::to_owned` by decoding UTF-8.
+  `str::to_owned` needs no premise: it has a Lean definition that decodes UTF-8, and it returns
+  the string on every string literal.
 * The two premises asserting that the account check returns are removed. In their place, the
   theorems take `UuidTryParseTotal`, a contract on `uuid` 1.23.4, and `AddressFitsInMemory` for
   each of the two addresses.
 * Every other premise remains, the HKDF contract `hH` included.
 
-The UTF-8 model `strToOwnedUtf8` is stated here but not installed: the extraction still declares
-`Str.Insts.AllocBorrowToOwnedString.to_owned` without a body. If `strToOwnedUtf8` were installed in
-its place, `ToOwnedTotal` would be false (`not_strToOwnedUtf8_total`), and so would
-`CoreContracts`, a premise of the theorems in `Protocols/PQXDH/Correctness.lean` and
-`Protocols/PQXDH/Security.lean`.
-
 The section `Fixtures` proves properties of the new definitions and the extracted Kyber wrappers:
 
-* The UTF-8 model returns the corresponding string on every string literal and panics on a byte
+* `str::to_owned` returns the corresponding string on every string literal and panics on a byte
   slice that is not valid UTF-8.
 * The premise `AddressFitsInMemory` accepts names of 36, 40 and 2 bytes and rejects names of more
   than `Usize.max` bytes, including one name with at most `Usize.max` characters. Because
@@ -56,30 +50,6 @@ open Protocols.Realization
 namespace Protocols.PQXDH.Reduced
 
 variable {Rand Msg C IdC IdK : Type}
-
-/-- A model of `<str as ToOwned>::to_owned` that decodes the input bytes as UTF-8. It returns the
-Lean string with those bytes when they are valid UTF-8, and panics otherwise.
-
-Rust's `to_owned` on a `&str` copies the bytes into a new `String` and fails only on allocation
-failure (`alloc/src/str.rs:251-254` of the `nightly-2026-09-17` library source:
-`String::from_utf8_unchecked(self.as_bytes().to_owned())`). A Rust `&str` is valid UTF-8. In the
-Aeneas library, `Str` is `Slice U8` with no UTF-8 invariant (`Aeneas/Std/StringDef.lean:8`). By
-contrast, a Lean `String` pairs a byte array with a proof that its bytes are valid UTF-8
-(`Init/Prelude.lean:3681-3687` of Lean 4.35.0). On every input that a Rust `&str` can hold, the
-model therefore returns the string with the same bytes. A byte slice that is not valid UTF-8 has no
-successful string result, so the model panics on it (`strToOwnedUtf8_invalid`).
-
-The honest run evaluates `to_owned` once, on `"missing pq ciphertext"` in
-`session_core::required_kyber_ciphertext` (`rust/protocol/src/session_core.rs:194-205` in the
-patched copy), because `ok_or` evaluates its argument eagerly. The call on
-`"incoming base key is invalid"` in `pqxdh_accept` (`rust/protocol/src/pqxdh.rs:331` in the
-committed tree, `:342` in the patched copy) lies in the rejection branch. Honest runs do not take
-that branch, because derived keys pass `is_canonical`. The lemma `strToOwnedUtf8_toStr` gives the
-result on every literal. -/
-def strToOwnedUtf8 (s : Str) : Result String :=
-  match String.fromUTF8? (ByteArray.mk (s.val.map (·.val.toUInt8)).toArray) with
-  | some t => .ok t
-  | none => .fail .panic
 
 open libsignal_protocol.state in
 /-- **Key agreement of PQXDH on the extracted callers' steps, with fewer premises on libsignal's
@@ -188,78 +158,29 @@ section Fixtures
 open kem.kyber1024.ParametersParameters.encapsulate
 open kem.kyber1024.ParametersParameters.decapsulate
 
-/-! ### The UTF-8 model of `str::to_owned` -/
+/-! ### `str::to_owned` on string literals -/
 
-/-- `ByteArray.toList` lists the bytes of the underlying array. -/
-private theorem byteArray_toList_eq (bs : ByteArray) : bs.toList = bs.data.toList := by
-  have loop : ∀ (i : Nat) (r : List UInt8), i ≤ bs.size →
-      ByteArray.toList.loop bs i r = r.reverse ++ bs.data.toList.drop i := by
-    intro i r hi
-    fun_induction ByteArray.toList.loop bs i r with
-    | case1 i r h ih =>
-      rw [ih (by omega)]
-      have hi' : i < bs.data.toList.length := h
-      rw [List.reverse_cons, List.append_assoc, List.singleton_append,
-        List.drop_eq_getElem_cons hi']
-      congr 2
-      obtain ⟨d⟩ := bs
-      have hd : i < d.size := h
-      change d[i]! = d.toList[i]
-      rw [getElem!_pos d i hd, Array.getElem_toList]
-    | case2 i r h =>
-      have h' : bs.data.toList.length ≤ i := Nat.le_of_not_lt h
-      rw [List.drop_eq_nil_of_le h', List.append_nil]
-  unfold ByteArray.toList
-  rw [loop 0 [] (Nat.zero_le _)]
-  rfl
+/-! The honest run evaluates `to_owned` once, on `"missing pq ciphertext"` in
+`session_core::required_kyber_ciphertext` (`rust/protocol/src/session_core.rs:194-205` in the
+patched copy), because `ok_or` evaluates its argument eagerly. The call on
+`"incoming base key is invalid"` in `pqxdh_accept` (`rust/protocol/src/pqxdh.rs:331` in the
+committed tree, `:342` in the patched copy) lies in the rejection branch, which honest runs do not
+take. -/
 
-/-- The bytes of `toStr t` are the UTF-8 bytes of `t`. -/
-private theorem bytes_toStr (t : String) (h : t.toByteArray.size ≤ U32.max) :
-    ByteArray.mk ((toStr t h).val.map (·.val.toUInt8)).toArray = t.toByteArray := by
-  have hv : (toStr t h).val.map (·.val.toUInt8) = t.toByteArray.toList := by
-    unfold toStr
-    rw [Slice.from_val, List.map_map]
-    conv_rhs => rw [← List.map_id t.toByteArray.toList]
-    apply List.map_congr_left
-    intro x _
-    change (x.toNat).toUInt8 = x
-    simp [Nat.toUInt8]
-  rw [hv, byteArray_toList_eq]
+example : Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq ciphertext") =
+    .ok "missing pq ciphertext" :=
+  Str.Insts.AllocBorrowToOwnedString.to_owned_toStr _ _
 
-/-- On `toStr t` for any string `t` within the `U32.max` byte limit, `strToOwnedUtf8` returns
-`t`. -/
-theorem strToOwnedUtf8_toStr (t : String) (h : t.toByteArray.size ≤ U32.max) :
-    strToOwnedUtf8 (toStr t h) = .ok t := by
-  unfold strToOwnedUtf8
-  rw [bytes_toStr, String.fromUTF8?, dite_eq_left_of_eq_true (eq_true t.isValidUTF8)]
-  rfl
-
-example : strToOwnedUtf8 (toStr "missing pq ciphertext") = .ok "missing pq ciphertext" :=
-  strToOwnedUtf8_toStr _ _
-
-example : strToOwnedUtf8 (toStr "incoming base key is invalid") =
+example : Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "incoming base key is invalid") =
     .ok "incoming base key is invalid" :=
-  strToOwnedUtf8_toStr _ _
+  Str.Insts.AllocBorrowToOwnedString.to_owned_toStr _ _
 
-example : strToOwnedUtf8 (toStr "héllo ∀") = .ok "héllo ∀" :=
-  strToOwnedUtf8_toStr _ _
+example : Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "héllo ∀") = .ok "héllo ∀" :=
+  Str.Insts.AllocBorrowToOwnedString.to_owned_toStr _ _
 
-/-- On the single byte `0xFF`, which is not valid UTF-8, `strToOwnedUtf8` panics. -/
-theorem strToOwnedUtf8_invalid :
-    strToOwnedUtf8 (Slice.from [0xFF#u8] (by scalar_tac)) = .fail .panic := by
-  unfold strToOwnedUtf8
-  have h : ¬ (ByteArray.mk ([0xFF#u8].map (·.val.toUInt8)).toArray).IsValidUTF8 := by
-    rw [← ByteArray.validateUTF8_eq_false_iff]
-    decide
-  rw [Slice.from_val, String.fromUTF8?, dite_eq_right_of_eq_false (eq_false h)]
-
-/-- `strToOwnedUtf8` does not return on every `Str`. If it were installed as the body of
-`to_owned`, `ToOwnedTotal` would be false. -/
-theorem not_strToOwnedUtf8_total : ¬ ∀ s : Str, ∃ t, strToOwnedUtf8 s = .ok t := by
-  intro hall
-  obtain ⟨t, ht⟩ := hall (Slice.from [0xFF#u8] (by scalar_tac))
-  rw [strToOwnedUtf8_invalid] at ht
-  simp at ht
+example : Str.Insts.AllocBorrowToOwnedString.to_owned (Slice.from [0xFF#u8] (by scalar_tac)) =
+    .fail .panic :=
+  Str.Insts.AllocBorrowToOwnedString.to_owned_invalid
 
 /-! ### Address names that fit in memory -/
 

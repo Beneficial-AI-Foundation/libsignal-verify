@@ -9,6 +9,7 @@ import Libsignal.Specs.Protocol.SessionCore
 import Libsignal.Specs.Protocol.State
 import Libsignal.Specs.Protocol.State.Session
 import Libsignal.Specs.Std.Alloc.Boxed
+import Libsignal.Specs.Std.Alloc.Str
 import Libsignal.Specs.Std.Alloc.Vec
 import Libsignal.Specs.Std.Core.Array
 

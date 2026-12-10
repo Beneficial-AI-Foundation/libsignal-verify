@@ -15,6 +15,7 @@ import Libsignal.Proofs.Protocol.SessionCore.StartInitiatorSession
 import Libsignal.Proofs.Protocol.SessionCore.StartResponderSession
 import Libsignal.Proofs.Protocol.SessionCore.VerifyBundleSignatures
 import Libsignal.Proofs.Protocol.State.PreKeyRecords
+import Libsignal.Proofs.Std.Alloc.Str.ToOwned
 import Protocols.PQXDH.Correctness.Full
 
 /-!
@@ -937,7 +938,7 @@ theorem callerSteps_joint_ok (hC : CoreContracts) (hSV : SignVerify) (hG : Gener
   have hreuse := session_core.reuse_matching_session_new_fresh
     (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct) fresh hfresh
   have hs : ∃ s, Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq ciphertext") =
-      .ok s := hC.toOwnedTotal _
+      .ok s := ⟨_, Str.Insts.AllocBorrowToOwnedString.to_owned_toStr _ _⟩
   have hspk : (honestBobStores c (honestBundle c pqpkB σ₁ σ₂) spr kpr opr).signedPreKey
       (honestMessage c (honestBundle c pqpkB σ₁ σ₂) ekA ct).signed_pre_key_id = .Ok spr := by
     simp [honestBobStores, honestMessage]

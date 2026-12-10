@@ -88,3 +88,17 @@ project root. The files listed here were ported from other projects and keep the
 | --- | --- | --- |
 | `Protocols/ToVCVio/CryptoFoundations/AKE/UAKE/DistAdvantage.lean` | `SecureMessaging/AEAD/Defs.lean` (`securityExpFixedBit`, `distAdvantage`, `securityExp_evalDistEq_branch`, `securityExp_toReal_sub_half`, `guessAdvantage_eq_distAdvantage_div_two`, lines 301-378); the same pattern in `SecureMessaging/CKA/Defs.lean` (lines 857-933) | restated for the UAKE experiment over a runtime, with `Pr{let y ← ·}[y = ·]` and `Measure.boolDist` of the VCVio measure API: `FixedBitExp` takes the place of `securityExpFixedBit` and keeps the forgery and coin cases of `Exp`; `advantage_eq_distAdvantage_div_two` takes the place of `guessAdvantage_eq_distAdvantage_div_two` and holds under the `ProbComp` runtime; VCVio's `evalDist_boolBias_bind_coin` and `Measure.boolBias_eq_two_mul_absDiff_half_of_isProbabilityMeasure` replace secure-messaging's `prEvent_uniformBool_branch_toReal_sub_half` |
 | `Protocols/ToVCVio/CryptoFoundations/KEMCorrectness.lean` | `ToVCVio/CryptoFoundations/KeyEncapMech.lean` (`correctnessError`, `correctnessError_eq_zero_iff_perfectlyCorrect`, `deltaCorrect`) | `correctnessError_eq_evalDist_false_add_prFail` and the later lemmas are not copied; `one_sub_le_probOutput_of_deltaCorrect` is new here |
+
+## Beneficial AI Foundation, SPQR-verify
+
+- Source: <https://github.com/Beneficial-AI-Foundation/SparsePostQuantumRatchet-verify>, commit
+  `77e3634640e9b56069817973232dc0b50233fd90`.
+- Copyright (c) 2026 The Beneficial AI Foundation.
+- Licence: Apache License 2.0, text in `LICENSES/Apache-2.0.txt`. That repository releases its
+  hand-written Lean code under Apache 2.0 and its Aeneas translation of SPQR (`SrcTranslated/Types.lean`
+  and `SrcTranslated/Funs.lean`) under AGPL-3.0-only; the body below comes from the hand-written
+  `SrcTranslated/FunsExternal.lean`.
+
+| File here | File there | Changes made here |
+| --- | --- | --- |
+| `rust/Libsignal/Translated/Protocol/FunsExternal.lean` (`Str.Insts.AllocBorrowToOwnedString.to_owned`) | `SrcTranslated/FunsExternal.lean` (`Str.Insts.AllocBorrowToOwnedString.to_owned`, lines 1526-1529) | the body copied unchanged; docstring rewritten, citing the Rust source of the pinned toolchain |

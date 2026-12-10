@@ -37,5 +37,6 @@ import Libsignal.Proofs.Protocol.State.Session.SessionState.SetUnacknowledgedPre
 import Libsignal.Proofs.Std.Alloc.Boxed.AsRef
 import Libsignal.Proofs.Std.Alloc.Boxed.Clone
 import Libsignal.Proofs.Std.Alloc.Boxed.Convert
+import Libsignal.Proofs.Std.Alloc.Str.ToOwned
 import Libsignal.Proofs.Std.Alloc.Vec.ExtendFromSlice
 import Libsignal.Proofs.Std.Core.Array.Equality

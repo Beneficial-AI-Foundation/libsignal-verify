@@ -162,7 +162,6 @@ def bobStepAxioms : AxiomSet :=
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
-   `Str.Insts.AllocBorrowToOwnedString.to_owned,
    `alloc.vec.Vec.pop,
    `alloc.vec.Vec.remove,
    `bytes.buf.uninit_slice.UninitSlice,
@@ -205,7 +204,6 @@ def callerRunAxioms : AxiomSet :=
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
-   `Str.Insts.AllocBorrowToOwnedString.to_owned,
    `alloc.vec.Vec.pop,
    `alloc.vec.Vec.remove,
    `bytes.buf.uninit_slice.UninitSlice,
@@ -284,7 +282,6 @@ def callerStepsAxioms : AxiomSet :=
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
-   `Str.Insts.AllocBorrowToOwnedString.to_owned,
    `alloc.vec.Vec.pop,
    `alloc.vec.Vec.remove,
    `bytes.buf.uninit_slice.UninitSlice,
@@ -321,9 +318,9 @@ def callerStepsAxioms : AxiomSet :=
 
 /-- The closure of Alice's run in one honest run of the callers (`callerAliceSteps_ok`). It is that of
 `aliceStepAxioms`, with `curve.PrivateKey.calculate_signature`, which the hypotheses on Bob's two
-signatures name, and the six leaves that `EntryPoints.extracted` reaches through `pqxdh_initiate` and
-`pqxdh_accept`: the HKDF call, the key agreement, the torsion-freeness check, `Str.to_owned` and the
-Kyber1024 encapsulation and decapsulation. Alice's run does not call `pqxdh_accept`. The proof adds
+signatures name, and the leaves that `EntryPoints.extracted` reaches through `pqxdh_initiate` and
+`pqxdh_accept`: the HKDF call, the key agreement, the torsion-freeness check and the Kyber1024
+encapsulation and decapsulation. Alice's run does not call `pqxdh_accept`. The proof adds
 none to the leaves of its statement. -/
 def callerAliceStepsAxioms : AxiomSet :=
   [`propext,
@@ -339,7 +336,6 @@ def callerAliceStepsAxioms : AxiomSet :=
    `x25519_dalek.x25519.PublicKey,
    `x25519_dalek.x25519.StaticSecret,
    `I32.Insts.SubtleConstantTimeEq.ct_eq,
-   `Str.Insts.AllocBorrowToOwnedString.to_owned,
    `core.num.niche_types.NonZeroU8Inner,
    `core.num.nonzero.NonZero,
    `core.result.Result.ok,
@@ -389,7 +385,6 @@ def setupEqAxioms : AxiomSet :=
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
-   `Str.Insts.AllocBorrowToOwnedString.to_owned,
    `alloc.vec.Vec.pop,
    `alloc.vec.Vec.remove,
    `bytes.buf.uninit_slice.UninitSlice,
@@ -452,7 +447,6 @@ def sessionSetupAxioms : AxiomSet :=
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
-   `Str.Insts.AllocBorrowToOwnedString.to_owned,
    `alloc.vec.Vec.pop,
    `alloc.vec.Vec.remove,
    `bytes.buf.uninit_slice.UninitSlice,
@@ -532,7 +526,6 @@ def recordBobStepAxioms : AxiomSet :=
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
    `Shared0T.Insts.CoreConvertAsRef.as_ref,
-   `Str.Insts.AllocBorrowToOwnedString.to_owned,
    `alloc.vec.Vec.pop,
    `alloc.vec.Vec.remove,
    `bytes.buf.uninit_slice.UninitSlice,
@@ -580,7 +573,6 @@ def recordCallerStepsAxioms : AxiomSet :=
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
-   `Str.Insts.AllocBorrowToOwnedString.to_owned,
    `alloc.vec.Vec.pop,
    `alloc.vec.Vec.remove,
    `bytes.buf.uninit_slice.UninitSlice,
@@ -641,7 +633,6 @@ def recordCallerRunAxioms : AxiomSet :=
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
    `Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
    `Shared0T.Insts.CoreConvertAsRef.as_ref,
-   `Str.Insts.AllocBorrowToOwnedString.to_owned,
    `alloc.vec.Vec.pop,
    `alloc.vec.Vec.remove,
    `bytes.buf.uninit_slice.UninitSlice,

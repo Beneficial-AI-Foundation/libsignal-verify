@@ -307,7 +307,6 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 | `SignTotal`, `SignVerify`, `VerifyTotal` | contract | XEdDSA signing and verification on the single identity key | curve25519-dalek-fork |
 | `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | contract | the Kyber1024 backend: length branches, backend panic freedom and termination (libcrux's unbounded sampling loop) | a model of libcrux |
 | `RngTotal` | contract | totality of the caller's generator on a domain containing the drawn states | the caller's choice of generator |
-| `ToOwnedTotal` | contract | `str::to_owned` terminates; `pqxdh_accept` calls it to build the error message for a non-canonical ephemeral key, and `session_core::required_kyber_ciphertext` calls it eagerly on every run, including a run on a message that carries a Kyber payload | none: the Aeneas standard library models no way to build a `String` from a `str`, so no translation patch can route the call through a modelled one |
 | `HkdfSha256RfcContract` | contract | `crypto.hkdf_sha256` computes RFC 5869 from the MAC interface `H`, for every optional salt and every output of at most 255 · 32 bytes, on input lengths that keep every SHA-256 input of the call below 2^61 bytes (`HkdfSha256Domain`) | a verified HMAC-SHA256 and HKDF, or an extraction of `hkdf`, `hmac` and `sha2`, with a proof that it meets the contract |
 | `HkdfSha256Contract` | contract | the case of `HkdfSha256RfcContract` with no salt and 96 bytes of output, on the same input lengths. Proved from `HkdfSha256RfcContract` (`hkdfSha256Contract_of_rfc`); the statements that take it still take it as a hypothesis | `HkdfSha256RfcContract` |
 | `GenerateTotal` | contract | Core's `KeyPair::generate`, the call that draws Alice's ephemeral key in `initiate`: on a state in the domain of a total generator it returns a valid pair and a state in the domain. Only the total form exists; `PartialContracts` has no fault-or-value form. `generate` is extracted with its body; the outside items that it calls have no body. Proved from `ClampIntegerContract` and `X25519SecretContract` (`generateTotal_of_contracts`), using its premise `RngTotal` of the `CryptoRng` view; the statements that take it still take it as a hypothesis | `ClampIntegerContract` and `X25519SecretContract` |
@@ -377,15 +376,17 @@ records from his stores and decodes them with `key_pair`. The checks on the two 
 `prost.message.Message.encode_to_vec.external` of the protobuf encoding is already in the closure of
 Bob's step. The statements assume nothing about these leaves.
 
-## Hand models of Rust's core library
+## Hand models of Rust's standard library
 
-Functions of Rust's `core` library that the Aeneas library does not model, given a Lean definition
-by hand in place of an axiom. A proof that unfolds one of them relies on the definition giving the
-results of the Rust function. `extraction-notes.md` ("Lean model choices") lists every such choice.
+Functions of Rust's `core` and `alloc` libraries that the Aeneas library does not model, given a
+Lean definition by hand in place of an axiom. A proof that unfolds one of them relies on the
+definition giving the results of the Rust function. `extraction-notes.md` ("Lean model choices")
+lists every such choice.
 
 | Item | Kind | Describes | Status |
 | --- | --- | --- | --- |
 | `core::slice::{split_first, split_first_chunk}`, in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | `split_first`: `none` on an empty slice, else the first element and a slice of the rest. `split_first_chunk N`: `none` when the slice has fewer than `N` elements, else an array of the first `N` elements and a slice of the rest; for `N = 0`, an empty array and the whole slice. The only extracted caller is libsignal-core's `PublicKey::deserialize`, which the extracted code of Bob's step, the callers' steps and the session set-up reaches | checked against the results that the core library documents; `signedPreKeyRecord_key_pair_new` and `preKeyRecord_key_pair_new` (`rust/Libsignal/Proofs/Protocol/State/PreKeyRecords.lean`) and the fixture `bobStep_signed31` (`ProtocolsTest/PQXDH/RecordFixtures.lean`) unfold both |
+| `<str as ToOwned>::to_owned` (`alloc`), `Str.Insts.AllocBorrowToOwnedString.to_owned` in `rust/Libsignal/Translated/Protocol/FunsExternal.lean` | hand model | returns the Lean string with the bytes of the slice when they are valid UTF-8, and panics otherwise. A Rust `&str` is valid UTF-8, so no Rust call reaches the panic; allocation failure is not modelled. The body is SPQR-verify's (`Protocols/ATTRIBUTION.md`). It replaces the contract `ToOwnedTotal`, which is false of it. `session_core::required_kyber_ciphertext` calls it on every run of Bob's step, and `pqxdh_accept` in its rejection branch for a non-canonical ephemeral key | checked against `library/alloc/src/str.rs:252-255`; `rust/Libsignal/Proofs/Std/Alloc/Str/ToOwned.lean` proves its result on every string literal (`to_owned_toStr`) and that it panics on the byte `0xFF`; `callerSteps_joint_ok` uses `to_owned_toStr` |
 
 ## Modelling choices of the abstract model
 

@@ -104,7 +104,6 @@ info: 'libsignal_protocol.session_core.reuse_matching_session_new_fresh' depends
  Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
  Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
  Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
- Str.Insts.AllocBorrowToOwnedString.to_owned,
  alloc.vec.Vec.pop,
  alloc.vec.Vec.remove,
  bytes.buf.uninit_slice.UninitSlice,
@@ -136,7 +135,6 @@ info: 'libsignal_protocol.session_core.reject_pre_kyber_version_x3dh' depends on
  [propext,
  Classical.choice,
  Quot.sound,
- Str.Insts.AllocBorrowToOwnedString.to_owned,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero]
 -/
@@ -154,7 +152,6 @@ info: 'libsignal_protocol.session_core.reject_pre_kyber_version_ok' depends on a
  [propext,
  Classical.choice,
  Quot.sound,
- Str.Insts.AllocBorrowToOwnedString.to_owned,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero]
 -/
@@ -174,7 +171,6 @@ info: 'libsignal_protocol.session_core.required_kyber_pre_key_id_some' depends o
  [propext,
  Classical.choice,
  Quot.sound,
- Str.Insts.AllocBorrowToOwnedString.to_owned,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero]
 -/
@@ -195,7 +191,6 @@ info: 'libsignal_protocol.session_core.required_kyber_pre_key_id_none' depends o
  [propext,
  Classical.choice,
  Quot.sound,
- Str.Insts.AllocBorrowToOwnedString.to_owned,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero]
 -/
@@ -216,7 +211,6 @@ info: 'libsignal_protocol.session_core.required_kyber_ciphertext_some' depends o
  [propext,
  Classical.choice,
  Quot.sound,
- Str.Insts.AllocBorrowToOwnedString.to_owned,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero]
 -/
@@ -399,7 +393,6 @@ info: 'libsignal_protocol.session_core.start_responder_session_eq' depends on ax
  libcrux_ml_kem.types.MlKemPrivateKey,
  uuid.error.Error,
  I32.Insts.SubtleConstantTimeEq.ct_eq,
- Str.Insts.AllocBorrowToOwnedString.to_owned,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
  core.result.Result.ok,

@@ -14,9 +14,11 @@ import Protocols.PQXDH.Defs
 # Contracts for the opaque leaves of the PQXDH entry points
 
 The extraction leaves opaque the primitives that `pqxdh_initiate` and `pqxdh_accept` call:
-curve25519 agreement and signatures, the Kyber1024 backend, the random-number generator and the
-allocation of a string. The hand-maintained external files declare them without a body, so Lean
-knows only their types.
+curve25519 agreement and signatures, the Kyber1024 backend and the random-number generator. The
+hand-maintained external files declare them without a body, so Lean knows only their types. The
+allocation of a string, `<str as ToOwned>::to_owned`, has a Lean definition in
+`rust/Libsignal/Translated/Protocol/FunsExternal.lean` and needs no contract: on every string
+literal it returns the string (`Str.Insts.AllocBorrowToOwnedString.to_owned_toStr`).
 
 A contract states what such a leaf does on an explicit domain: which values or errors it returns,
 and that it terminates without panicking. Each contract is a proposition that a theorem takes as a
@@ -231,27 +233,8 @@ def KyberDecaps : Prop :=
 
 end Kyber
 
-section Std
-
-/-- Allocating an owned string from a string literal terminates. `pqxdh_accept` does this to build
-the message of its error for a non-canonical ephemeral key (`rust/protocol/src/pqxdh.rs:339-344`).
-`session_core::required_kyber_ciphertext` calls `str::to_owned` on the text of its error eagerly,
-on every run, including a run on a message that carries a Kyber payload
-(`rust/protocol/src/session_core.rs:194-205`). So Bob's step needs this contract on every honest
-run, and not only on a run that returns an error.
-
-The Aeneas standard library models no way to build a `String` from a `str`,
-and `String::from`, `to_string` and `format!` are not modelled either, so no translation patch can
-route this call through a modelled one. The other standard-library conversions that the two entry
-points use are modelled: the extraction calls `alloc.vec.FromBoxSliceVec.from`,
-`alloc.slice.Slice.to_vec` and `core.slice.cmp.PartialEqSlice.eq` instead of axioms. -/
-def ToOwnedTotal : Prop :=
-  ∀ s : Str, ∃ t, Str.Insts.AllocBorrowToOwnedString.to_owned s = .ok t
-
-end Std
-
 /-- The contracts on the opaque leaves that the two entry points and the KEM experiment call:
-curve25519 agreement and checks, the Kyber1024 backend and the allocation of a string. -/
+curve25519 agreement and checks, and the Kyber1024 backend. -/
 structure CoreContracts : Prop where
   /-- Agreement on derived keys; see `AgreementDerived`. -/
   agreementDerived : AgreementDerived
@@ -267,8 +250,6 @@ structure CoreContracts : Prop where
   kyberEncapsBackend : KyberEncapsBackend
   /-- Decapsulation; see `KyberDecaps`. -/
   kyberDecaps : KyberDecaps
-  /-- See `ToOwnedTotal`. -/
-  toOwnedTotal : ToOwnedTotal
 
 /-- The contracts on the opaque signature leaves that the synthetic wrapper calls. -/
 structure SignatureContracts : Prop where

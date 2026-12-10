@@ -9,8 +9,8 @@ also reviews `GenerateTotal`, which is now proved from two of them (section 8),
 `InitialStateContract`, a proposed assumption on `spqr::initial_state` (section 12). Sections 13 to
 15 review the premises of the reduced correctness statements in
 `Protocols/PQXDH/Correctness/Reduced.lean`: six contracts on `libcrux-ml-kem`, a contract on
-`uuid`, a premise on the length of address names, and a model of `str::to_owned` that is stated but
-not installed.
+`uuid`, and a premise on the length of address names. Section 15 covers the Lean definition of
+`str::to_owned`, which replaced the contract `ToOwnedTotal` (section 2).
 
 ## Scope and conventions
 
@@ -24,8 +24,8 @@ The file covers:
 - `InitialStateContract` in `Protocols/PQXDH/Correctness/SessionSetup.lean`, the assumption on
   `spqr::initial_state` that the session set-up statement takes as a hypothesis;
 - `AddressFitsInMemory` in `Protocols/PQXDH/Defs.lean`, a premise on the inputs of the reduced
-  correctness statements, and `strToOwnedUtf8` in `Protocols/PQXDH/Correctness/Reduced.lean`, a
-  model of `str::to_owned`;
+  correctness statements, and the definition of `Str.Insts.AllocBorrowToOwnedString.to_owned` in
+  `rust/Libsignal/Translated/Protocol/FunsExternal.lean`, a hand model of `str::to_owned`;
 - the opaque declarations of the extraction that the PQXDH statements of the Full realization reach.
   These are the axioms of the extraction among those that the `#guard_msgs` checks of
   `rust/Libsignal/Specs/Protocol/Pqxdh.lean`, `rust/Libsignal/Specs/Protocol/Kem.lean` and the
@@ -40,7 +40,7 @@ The fault-or-value form of a contract says only what a call returns when it retu
 definition in `Protocols/PQXDH/Contracts.lean` assumes that the call equals `.ok r` and constrains `r`,
 so it allows a panic or non-termination. The total form says that the call returns, and what it
 returns, under its own premises. A fault-or-value form does not always follow from its total form
-(finding 1). `ToOwnedTotal` and `GenerateTotal` have no fault-or-value form (finding 6).
+(finding 1). `GenerateTotal` has no fault-or-value form (finding 6).
 `ClampIntegerContract` and `X25519SecretContract` are stated in one form. What each gives as a
 fault-or-value form is in sections 10 and 11.
 
@@ -103,8 +103,7 @@ numbers in that patched copy. This file cites the committed tree unless it says 
    nor a fault-or-value form of it, because `PartialContracts` has none. They count the faults of
    `generate` in `Pr[⊥]`, but no premise says what a returning call gives: a pair with a derived
    public half, or a key whose distribution relates to `P.ecKeygen`. `Protocols/LEDGER.md` records
-   this under "Security placeholders". `ToOwnedTotal` has no fault-or-value form either, but its
-   string goes only into an error value (section 2). See section 8.
+   this under "Security placeholders". See section 8.
 
 ## Summary
 
@@ -112,7 +111,6 @@ numbers in that patched copy. This file cites the committed tree unless it says 
 | --- | --- | --- |
 | `HkdfSha256RfcContract` | `crypto::hkdf_sha256` (patched), `hkdf` 0.13.0, for every optional salt and every output of at most 8,160 bytes, on input lengths that keep every SHA-256 input below 2^61 bytes (`HkdfSha256Domain`) | a verified HMAC-SHA256 and HKDF, or an extraction of `hkdf`, `hmac` and `sha2`, with a proof that it meets the contract |
 | `HkdfSha256Contract` | the same helper with no salt and 96 bytes of output, on the same input lengths | proved from `HkdfSha256RfcContract` (`hkdfSha256Contract_of_rfc`) |
-| `ToOwnedTotal` | `<str as ToOwned>::to_owned` | a model of `String` construction in the Aeneas standard library |
 | `RngTotal` | the caller's generator; production passes `UnwrapErr<OsRng>` | the caller's choice of generator; #84 for how the drawn states relate to it; an OS entropy failure stays outside any proof |
 | `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | `kyber1024::Parameters`, whose `encapsulate` and `decapsulate` have extracted bodies that call libcrux `kyber1024` | proved from the six contracts on `libcrux-ml-kem` 0.0.10 (`kyberEncapsBadLength_of_libcrux`, `kyberEncapsBackend_of_libcrux`, `kyberDecaps_of_libcrux`; section 13); those contracts need a model of libcrux, and for termination a bound in libcrux, an assumption on SHAKE128, or the permutation argument of section 4 once all its steps are checked |
 | `KyberBridge` | libcrux Kyber-1024 as the abstract KEM of the PQ statement | a model of libcrux, with the Full-side security experiment for the coins; libsignal's `encapsulate` and `decapsulate` have extracted bodies (section 13) |
@@ -323,47 +321,23 @@ a discharge. The identification of
 (`Protocols/PQXDH/Contracts.lean`) proves it from `HkdfSha256Contract H`, so it also follows from
 `HkdfSha256RfcContract H`.
 
-## 2. `ToOwnedTotal`
+## 2. `str::to_owned` and the retired contract `ToOwnedTotal`
 
-**Statement.** `ToOwnedTotal` in `Protocols/PQXDH/Contracts.lean`: for every `s : Str`, the call
-`Str.Insts.AllocBorrowToOwnedString.to_owned s` returns some value. The contract says that the call
-terminates without a panic. It says nothing about the returned string.
+`ToOwnedTotal` stated that `Str.Insts.AllocBorrowToOwnedString.to_owned` returns some value on every
+`s : Str`, and it was a field of `CoreContracts`. It is retired. `to_owned` now has a Lean
+definition in `rust/Libsignal/Translated/Protocol/FunsExternal.lean`, which section 15 describes.
+That definition panics on a byte slice that is not valid UTF-8, so `ToOwnedTotal` is false of it
+(`Str.Insts.AllocBorrowToOwnedString.not_to_owned_total`). Had the field stayed, `CoreContracts`
+would be uninhabited, and every statement that takes it would hold vacuously. The definition and
+the removal of the field therefore came in the same change.
 
-**Stands for.** `<str as ToOwned>::to_owned` from Rust's `alloc` library. `pqxdh_accept` calls it once,
-to build the message `"incoming base key is invalid"` when the initiator's ephemeral key is not
-canonical (`rust/protocol/src/pqxdh.rs:328-333`; patched 339-344).
-
-**Checked here.** The call site, and that the string goes only into the error value
-`SignalProtocolError::InvalidMessage`. The closure of `pqxdh_accept` contains no other axiom of the
-string library.
-
-**From the source.** `to_owned` copies the bytes of an existing `str` into a new `String`. Its only
-failure is allocation failure. Then `handle_alloc_error` does not return normally. With `std`, the
-default prints a message and aborts the process, and the global configuration can make it panic
-instead (Rust 1.98.1, `library/alloc/src/alloc.rs:519-532`). Like the rest of the extraction, the
-contract does not model running out of memory.
-
-**Gaps.** The statement is for every `Str`, not only the literal. On every Rust `str` that exists in
-memory, the Rust function behaves the same, so the contract matches it there. At the Aeneas pin, `Str`
-is `Slice U8` with no UTF-8 invariant (`Aeneas/Std/StringDef.lean:8`), while a Rust `str` must be
-valid UTF-8. So the contract also covers byte slices that no Rust `str` represents. The one call on
-this path passes an ASCII literal, which is valid UTF-8.
-
-**If false.** `pqxdh_accept` could fault on the rejection branch. Honest keys pass `is_canonical`
-(`DerivedCanonical`), so honest runs do not take this branch. The adversary can send a non-canonical
-key, so `fullExp_noLostMass` and the `_total` corollaries depend on the contract.
-
-**Discharge.** None is available now. The Aeneas standard library has no way to build a `String` from
-a `str`, and it does not model `String::from`, `to_string` or `format!` either. So no translation patch
-can route the call through a modelled function. A model of `String` construction in the Aeneas library
-would allow a body.
-
-**Fault-or-value form.** None. `PartialContracts` does not include `ToOwnedTotal`.
-
-**A model.** `strToOwnedUtf8` (`Protocols/PQXDH/Correctness/Reduced.lean`) is a hand-written body
-for `to_owned` that decodes the bytes as UTF-8. If installed as the body, it would refute
-`ToOwnedTotal`, so it is stated beside the declaration without a body rather than in its place.
-Section 15 reviews it.
+No statement assumes anything about `to_owned` now. The calls that the statements reach pass string
+literals, and `Str.Insts.AllocBorrowToOwnedString.to_owned_toStr` proves that `to_owned` returns the
+literal on each of them. The honest run evaluates it once, on `"missing pq ciphertext"` in
+`session_core::required_kyber_ciphertext`, and the proof of `callerSteps_joint_ok` uses that lemma
+there. `pqxdh_accept` calls it on `"incoming base key is invalid"` in the rejection branch for a
+non-canonical ephemeral key (`rust/protocol/src/pqxdh.rs:328-333`; patched 339-344), which an
+adversary can reach. `fullExp_noLostMass` still takes `CoreContracts`, now without this field.
 
 ## 3. `RngTotal`
 
@@ -810,7 +784,6 @@ not from the extraction.
 | Declaration | Covered by |
 | --- | --- |
 | `crypto.hkdf_sha256` | `HkdfSha256RfcContract`, and `HkdfSha256Contract`, which is proved from it (section 1) |
-| `Str.Insts.AllocBorrowToOwnedString.to_owned` | `ToOwnedTotal` (section 2) |
 | `libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from` | `LibcruxPublicKeyTryFrom` (section 13), in the reduced statements; otherwise, through the extracted `encapsulate`. The three statements of `Protocols/PQXDH/Correctness.lean` take `CoreContracts`, whose fields include `KyberEncapsBadLength` and `KyberEncapsBackend` (section 4), and `KyberDeltaCorrectAfterGenerate` (section 6) for key agreement and for the first message; session set-up takes no agreement bound. The other KEM and security statements take `KyberBridge` (section 5) and `KyberDeltaCorrect` (section 6) |
 | `libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from`, `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from` | `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom` (section 13), in the reduced statements; otherwise, through the extracted `decapsulate`, as for the public-key `try_from`, with `KyberDecaps` (section 4) in place of `KyberEncapsBadLength` and `KyberEncapsBackend` |
 | `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref`, `libcrux_ml_kem.mlkem1024.kyber.encapsulate` | `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal` (section 13), in the reduced statements; otherwise, through the extracted `encapsulate`, as for its `try_from` |
@@ -1262,22 +1235,27 @@ proof that it returns. `AddressFitsInMemory` is not discharged, because it descr
 
 **Fault-or-value form.** None.
 
-## 15. The UTF-8 model `strToOwnedUtf8` and `ToOwnedTotal`
+## 15. The UTF-8 model of `str::to_owned`
 
-**Statement.** `strToOwnedUtf8` in `Protocols/PQXDH/Correctness/Reduced.lean`:
+**Statement.** `Str.Insts.AllocBorrowToOwnedString.to_owned` in
+`rust/Libsignal/Translated/Protocol/FunsExternal.lean`:
 
 ```lean
-def strToOwnedUtf8 (s : Str) : Result String :=
-  match String.fromUTF8? (ByteArray.mk (s.val.map (·.val.toUInt8)).toArray) with
-  | some t => .ok t
-  | none => .fail .panic
+def Str.Insts.AllocBorrowToOwnedString.to_owned : Str → Result String :=
+  fun s =>
+    let bytes : ByteArray := ⟨⟨s.val.map (fun b => UInt8.ofNat b.val)⟩⟩
+    if h : bytes.IsValidUTF8 then ok ⟨bytes, h⟩ else fail .panic
 ```
 
 It returns the Lean string whose bytes are those of `s` when they are valid UTF-8, and panics
-otherwise. It is a model (a definition with a body), not a contract.
+otherwise. It is a model (a definition with a body), not a contract, and `#print axioms` lists
+only `propext`, `Classical.choice` and `Quot.sound` for it (`rust/Libsignal/Specs/Std/Alloc/Str.lean`). The body is the one of SPQR-verify
+(`SrcTranslated/FunsExternal.lean`, lines 1526-1529, commit
+`77e3634640e9b56069817973232dc0b50233fd90`), so that a later import of SPQR-verify can drop this
+copy. `Protocols/ATTRIBUTION.md` records the source.
 
 **Stands for.** `<str as ToOwned>::to_owned`, which copies the bytes of a `&str` into a new `String`
-(`library/alloc/src/str.rs:251-254` of the `nightly-2026-09-17` library source, whose body is
+(`library/alloc/src/str.rs:252-255` of the `nightly-2026-09-17` library source, whose body is
 `String::from_utf8_unchecked(self.as_bytes().to_owned())`; the production toolchain 1.98.1 has no
 library source here). The honest run evaluates it once, on the literal `"missing pq ciphertext"` in
 `session_core::required_kyber_ciphertext` (patched `rust/protocol/src/session_core.rs:194-205`),
@@ -1285,44 +1263,28 @@ because `ok_or` evaluates its argument eagerly
 (`translation-patches/protocol-session_core-prekey_steps.patch`). The call on
 `"incoming base key is invalid"` in `pqxdh_accept` (`rust/protocol/src/pqxdh.rs:331`; patched
 `:342`) lies in the rejection branch of the `is_canonical` guard. Honest runs do not evaluate it,
-because derived keys pass `is_canonical`. The model has a fixture for each literal.
+because derived keys pass `is_canonical`. `Protocols/PQXDH/Correctness/Reduced.lean` has a fixture
+for each literal.
 
 **Checked here.**
 
 - In the pinned Aeneas library `Str` is `Slice U8`, with no UTF-8 invariant
   (`Aeneas/Std/StringDef.lean:8`). A Lean `String` is a byte array together with a proof that it is
-  valid UTF-8 (`Init/Prelude.lean:3681-3687` of Lean 4.35.0), and `String.fromUTF8?` returns `some`
-  exactly on valid UTF-8 (`Init/Data/String/Basic.lean:185-186`).
+  valid UTF-8 (`Init/Prelude.lean:3681-3687` of Lean 4.35.0).
 - A Rust `&str` is valid UTF-8. On every input that Rust can produce, the model therefore returns
   the string with the same bytes, as `to_owned` does. A byte slice that is not valid UTF-8 has no
-  successful string result: the model panics on it, as `strToOwnedUtf8_invalid` proves.
-- Lean proves `strToOwnedUtf8_toStr`: on `toStr t` for every string literal `t`, the model returns
-  `t`, with concrete examples for the two literals above and for the non-ASCII `"héllo ∀"`. It also
-  proves `strToOwnedUtf8_invalid` (the single byte `0xFF` panics) and `not_strToOwnedUtf8_total`.
+  successful string result, so the model panics on it.
+- Lean proves, in `rust/Libsignal/Proofs/Std/Alloc/Str/ToOwned.lean`: `to_owned_eq_ok_iff` (the call
+  returns `t` exactly when the bytes of the slice are the UTF-8 bytes of `t`); `to_owned_toStr` (on
+  `toStr t` for every string `t`, the call returns `t`); `to_owned_invalid` (the single byte `0xFF`
+  panics); and `not_to_owned_total`. The fixtures in `Reduced.lean` apply `to_owned_toStr` to the
+  two literals above and to the non-ASCII `"héllo ∀"`.
 
-**`ToOwnedTotal` and this model.** `ToOwnedTotal` (section 2) says that `to_owned` returns on every
-`Str`. The live function `Str.Insts.AllocBorrowToOwnedString.to_owned` is still an axiom
-(`rust/Libsignal/Translated/Protocol/FunsExternal.lean:537`), and `not_strToOwnedUtf8_total` is a
-statement about the model, a separate function. If the model were the body of `to_owned`, the same
-argument would refute `ToOwnedTotal`.
+**Gaps.** Like the rest of the extraction, the model does not represent running out of memory. The
+Rust call has no panic branch: the panic of the model stands for inputs that no Rust `&str` holds.
 
-That would not make Lean inconsistent. A false proposition can be defined, can be a field of a
-structure and can be a hypothesis of a theorem. Because `ToOwnedTotal` is a field of
-`CoreContracts`, however, `CoreContracts` would become provably false (uninhabited). Every
-statement that takes `CoreContracts` would then hold vacuously while the build stays green: the
-statements of `Protocols/PQXDH/Correctness.lean`, `coreReturnsKeys_extracted`, the wrapper
-statements of `Protocols/PQXDH/Correctness/Full.lean` and `fullExp_noLostMass`. The model is
-therefore stated beside the declaration `Str.Insts.AllocBorrowToOwnedString.to_owned`, which keeps
-no body, rather than in its place. To install the model as the body and keep those statements
-meaningful, removing `ToOwnedTotal` from `CoreContracts` has to land in the same change. What the
-honest run needs of `to_owned` is then `strToOwnedUtf8_toStr` on the literal
-`"missing pq ciphertext"`. The reduced statements take no premise on `to_owned`, so at this point
-they cannot be proved as stated.
-
-**Gaps.** Like the rest of the extraction, the model does not represent running out of memory.
-
-**If false.** Because `strToOwnedUtf8` is a definition, the question is whether it is faithful,
-which the checks above address.
+**If false.** Because the model is a definition, the question is whether it is faithful, which the
+checks above address.
 
 **Discharge.** None needed for a body. The link to Rust is the reading above.
 
