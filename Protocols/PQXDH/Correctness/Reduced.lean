@@ -10,42 +10,42 @@ import Protocols.PQXDH.Correctness
 
 This file states the three correctness theorems of `Protocols/PQXDH/Correctness.lean`,
 `pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted` and
-`sessionSetup_returnsSessions`, with the same conclusions and a smaller set of premises on
-libsignal's own code. Their proofs are stubs.
+`sessionSetup_returnsSessions`, with the same conclusions and fewer premises on libsignal's own
+code. Their proofs are stubs.
 
-Against the theorems of the same names in `Protocols.PQXDH`, the premises change as follows.
+Against the theorems of the same names in `Protocols.PQXDH`, the premises change as follows:
 
-* `CoreContracts` goes. Of its fields, the theorems keep `AgreementDerived` and `DerivedCanonical`
-  as two separate premises. The proofs of the theorems in `Protocols.PQXDH` do not use
-  `AgreementTotal`, `TorsionFreeTotal` or `KyberEncapsBadLength`. `KyberEncapsBackend` and
-  `KyberDecaps` are statements about the extracted wrappers `encapsulate` and `decapsulate` of
-  `kem::kyber1024::Parameters`, which now have Lean bodies. In their place the theorems take the
-  six contracts on `libcrux-ml-kem` 0.0.10 in `Protocols/PQXDH/Contracts.lean`, from which
-  `kyberEncapsBackend_of_libcrux` and `kyberDecaps_of_libcrux` below prove the two wrapper
-  statements. `ToOwnedTotal` goes, and no premise on `str::to_owned` replaces it.
-  `strToOwnedUtf8` below is a body for `to_owned` that decodes UTF-8.
-* The two premises that the account check returns go. In their place the theorems take
-  `UuidTryParseTotal`, a contract on `uuid` 1.23.4, and `AddressFitsInMemory` for each of the two
-  addresses.
-* Every other premise stays, the HKDF contract `hH` included.
+* `CoreContracts` is removed. Of its fields, the theorems keep `AgreementDerived` and
+  `DerivedCanonical` as two separate premises. The proofs in `Protocols.PQXDH` do not use
+  `AgreementTotal`, `TorsionFreeTotal` or `KyberEncapsBadLength`. Because `encapsulate` and
+  `decapsulate` of `kem::kyber1024::Parameters` now have extracted Lean bodies, the theorems
+  replace `KyberEncapsBackend` and `KyberDecaps` with the six contracts on `libcrux-ml-kem` 0.0.10
+  in `Protocols/PQXDH/Contracts.lean`. Below, `kyberEncapsBackend_of_libcrux` and
+  `kyberDecaps_of_libcrux` prove the two wrapper statements from those six contracts.
+  `ToOwnedTotal` is removed with no replacement premise. Below, `strToOwnedUtf8` models
+  `str::to_owned` by decoding UTF-8.
+* The two premises asserting that the account check returns are removed. In their place, the
+  theorems take `UuidTryParseTotal`, a contract on `uuid` 1.23.4, and `AddressFitsInMemory` for
+  each of the two addresses.
+* Every other premise remains, the HKDF contract `hH` included.
 
-The UTF-8 model `strToOwnedUtf8` is stated here and not installed: the extraction still declares
-`Str.Insts.AllocBorrowToOwnedString.to_owned` without a body. With the model in its place,
-`ToOwnedTotal` would be false (`not_strToOwnedUtf8_total`), and so would `CoreContracts`, a premise
-of the theorems of `Protocols/PQXDH/Correctness.lean` and `Protocols/PQXDH/Security.lean`.
+The UTF-8 model `strToOwnedUtf8` is stated here but not installed: the extraction still declares
+`Str.Insts.AllocBorrowToOwnedString.to_owned` without a body. If `strToOwnedUtf8` were installed in
+its place, `ToOwnedTotal` would be false (`not_strToOwnedUtf8_total`), and so would
+`CoreContracts`, a premise of the theorems in `Protocols/PQXDH/Correctness.lean` and
+`Protocols/PQXDH/Security.lean`.
 
-The section `Fixtures` proves facts about the new definitions and about the extracted Kyber
-wrappers.
+The section `Fixtures` proves properties of the new definitions and the extracted Kyber wrappers:
 
-* The UTF-8 model returns the string on every string literal and panics on a byte slice that is not
-  valid UTF-8.
+* The UTF-8 model returns the corresponding string on every string literal and panics on a byte
+  slice that is not valid UTF-8.
 * The premise `AddressFitsInMemory` accepts names of 36, 40 and 2 bytes and rejects names of more
-  than `Usize.max` bytes, including one name with at most `Usize.max` characters. The type
-  `DeviceId` wraps an opaque `NonZero` and this file builds no address, so each address fixture is
-  stated for every supplied `d : DeviceId`.
-* For the Kyber wrappers, the fixtures show the order of the checks, the method, the count, the
-  order and the truncation of the 32 randomness draws, and the branches of decapsulation. The
-  wrapper statements `KyberEncapsBackend` and `KyberDecaps` follow from the six contracts.
+  than `Usize.max` bytes, including one name with at most `Usize.max` characters. Because
+  `DeviceId` wraps an opaque `NonZero`, this file constructs no address. Each address fixture is
+  therefore stated for every supplied `d : DeviceId`.
+* For the Kyber wrappers, the fixtures establish the order of the checks, the branches of
+  decapsulation, and the method, count, order and truncation of the 32 randomness draws. The
+  wrapper statements `KyberEncapsBackend` and `KyberDecaps` follow from the six libcrux contracts.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -57,25 +57,25 @@ namespace Protocols.PQXDH.Reduced
 
 variable {Rand Msg C IdC IdK : Type}
 
-/-- A model of `<str as ToOwned>::to_owned` that decodes the bytes as UTF-8. It returns the Lean
-string with these bytes when they are valid UTF-8, and panics otherwise.
+/-- A model of `<str as ToOwned>::to_owned` that decodes the input bytes as UTF-8. It returns the
+Lean string with those bytes when they are valid UTF-8, and panics otherwise.
 
-Rust's `to_owned` on a `&str` copies the bytes into a new `String` and cannot fail short of
-running out of memory (`alloc/src/str.rs:251-254` of the `nightly-2026-09-17` library source:
+Rust's `to_owned` on a `&str` copies the bytes into a new `String` and fails only on allocation
+failure (`alloc/src/str.rs:251-254` of the `nightly-2026-09-17` library source:
 `String::from_utf8_unchecked(self.as_bytes().to_owned())`). A Rust `&str` is valid UTF-8. In the
-Aeneas library `Str` is `Slice U8` with no UTF-8 invariant (`Aeneas/Std/StringDef.lean:8`), while a
-Lean `String` is a byte array together with a proof that the bytes are valid UTF-8
-(`Init/Prelude.lean:3681-3687` of Lean 4.35.0). So on every input that a Rust `&str` can hold, the
-model returns the string with the same bytes. A byte slice that is not valid UTF-8 has no
-successful string result: the model panics on it, as `strToOwnedUtf8_invalid` proves.
+Aeneas library, `Str` is `Slice U8` with no UTF-8 invariant (`Aeneas/Std/StringDef.lean:8`). By
+contrast, a Lean `String` pairs a byte array with a proof that its bytes are valid UTF-8
+(`Init/Prelude.lean:3681-3687` of Lean 4.35.0). On every input that a Rust `&str` can hold, the
+model therefore returns the string with the same bytes. A byte slice that is not valid UTF-8 has no
+successful string result, so the model panics on it (`strToOwnedUtf8_invalid`).
 
 The honest run evaluates `to_owned` once, on `"missing pq ciphertext"` in
 `session_core::required_kyber_ciphertext` (`rust/protocol/src/session_core.rs:194-205` in the
-patched copy), because `ok_or` evaluates its argument eagerly. The literal
+patched copy), because `ok_or` evaluates its argument eagerly. The call on
 `"incoming base key is invalid"` in `pqxdh_accept` (`rust/protocol/src/pqxdh.rs:331` in the
-committed tree, `:342` in the patched copy) is a second literal that only the rejection branch
-evaluates. Honest runs do not take that branch, because derived keys pass `is_canonical`.
-`strToOwnedUtf8_toStr` gives the result on every literal. -/
+committed tree, `:342` in the patched copy) lies in the rejection branch. Honest runs do not take
+that branch, because derived keys pass `is_canonical`. The lemma `strToOwnedUtf8_toStr` gives the
+result on every literal. -/
 def strToOwnedUtf8 (s : Str) : Result String :=
   match String.fromUTF8? (ByteArray.mk (s.val.map (·.val.toUInt8)).toArray) with
   | some t => .ok t
@@ -83,14 +83,15 @@ def strToOwnedUtf8 (s : Str) : Result String :=
 
 open libsignal_protocol.state in
 /-- **Key agreement of PQXDH on the extracted callers' steps, with fewer premises on libsignal's
-own code.** The conclusion is that of `Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted`: for
-all timestamps `tsS` and `tsK`, both callers return keys with probability `1` in one honest run on
-the extracted entry points, and with probability at least `1 - δ` their joint key records agree and
-the chain index is `0`. The premises are the two curve25519 contracts `AgreementDerived` and
+own code.** The conclusion matches `Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted`: for all
+timestamps `tsS` and `tsK`, both callers return keys with probability `1` in one honest run on the
+extracted entry points, and with probability at least `1 - δ` their joint key records agree and the
+chain index is `0`. The code premises are the two curve25519 contracts `AgreementDerived` and
 `DerivedCanonical`, the signature and key-generation contracts, the HKDF contract for some MAC
-interface `H`, the six contracts on `libcrux-ml-kem`, the contract on `Uuid::try_parse`, the
-honest-input premises of the theorem in `Protocols.PQXDH`, address names that fit in memory, and
-the bound `δ` on the Kyber correctness error after key generation. The proof is a stub. -/
+interface `H`, the six contracts on `libcrux-ml-kem` and `UuidTryParseTotal`. The remaining
+premises are the honest-input premises from `Protocols.PQXDH`, `AddressFitsInMemory` for both
+addresses and the bound `δ` on the Kyber correctness error after key generation. The proof is a
+stub. -/
 theorem pqxdh_keyAgreement_correct_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
     (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
@@ -119,12 +120,12 @@ theorem pqxdh_keyAgreement_correct_extracted (P : Params Rand Msg C IdC IdK) (c 
 
 open libsignal_protocol.state in
 /-- **Correctness of the first message of PQXDH on the extracted callers' steps, with fewer
-premises on libsignal's own code.** The conclusion is that of
+premises on libsignal's own code.** The conclusion matches
 `Protocols.PQXDH.pqxdh_correct_extracted`: for all timestamps `tsS` and `tsK` and every plaintext
 `m`, in one honest run on the extracted entry points followed by the first message, Bob decrypts
 `m`, the two joint key records agree and the chain index is `0`, with probability at least
-`1 - δ`. The premises are those of `pqxdh_keyAgreement_correct_extracted` in this namespace, with
-`P.aead` perfectly correct. The proof is a stub. -/
+`1 - δ`. The premises are those of `pqxdh_keyAgreement_correct_extracted` in this namespace,
+together with perfect correctness of `P.aead`. The proof is a stub. -/
 theorem pqxdh_correct_extracted [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
     (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
     (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
@@ -153,11 +154,11 @@ theorem pqxdh_correct_extracted [DecidableEq Msg] (P : Params Rand Msg C IdC IdK
 
 open libsignal_protocol.state in
 /-- **Both session set-ups return sessions, with fewer premises on libsignal's own code.** The
-conclusion is that of `Protocols.PQXDH.sessionSetup_returnsSessions`: `sessionSetupExp` returns
-`true` with probability `1`. The premises are those of `pqxdh_keyAgreement_correct_extracted` in
-this namespace, with the RFC 5869 contract `HkdfSha256RfcContract H` in place of the 96-byte HKDF
-contract, without the Kyber bound `δ`, and with the assumption `InitialStateContract` on
-`spqr::initial_state`. The proof is a stub. -/
+conclusion matches `Protocols.PQXDH.sessionSetup_returnsSessions`: `sessionSetupExp` returns `true`
+with probability `1`. Relative to `pqxdh_keyAgreement_correct_extracted` in this namespace, the
+premises replace the 96-byte HKDF contract with the RFC 5869 contract `HkdfSha256RfcContract H`,
+drop the Kyber bound `δ`, and add the assumption `InitialStateContract` on `spqr::initial_state`.
+The proof is a stub. -/
 theorem sessionSetup_returnsSessions (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
     (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
@@ -212,7 +213,7 @@ private theorem byteArray_toList_eq (bs : ByteArray) : bs.toList = bs.data.toLis
   rw [loop 0 [] (Nat.zero_le _)]
   rfl
 
-/-- The bytes of the `Str` of a literal are the UTF-8 bytes of the literal. -/
+/-- The bytes of `toStr t` are the UTF-8 bytes of `t`. -/
 private theorem bytes_toStr (t : String) (h : t.toByteArray.size ≤ U32.max) :
     ByteArray.mk ((toStr t h).val.map (·.val.toUInt8)).toArray = t.toByteArray := by
   have hv : (toStr t h).val.map (·.val.toUInt8) = t.toByteArray.toList := by
@@ -225,7 +226,8 @@ private theorem bytes_toStr (t : String) (h : t.toByteArray.size ≤ U32.max) :
     simp [Nat.toUInt8]
   rw [hv, byteArray_toList_eq]
 
-/-- On the `Str` of every string literal, the model returns that string. -/
+/-- On `toStr t` for any string `t` within the `U32.max` byte limit, `strToOwnedUtf8` returns
+`t`. -/
 theorem strToOwnedUtf8_toStr (t : String) (h : t.toByteArray.size ≤ U32.max) :
     strToOwnedUtf8 (toStr t h) = .ok t := by
   unfold strToOwnedUtf8
@@ -242,7 +244,7 @@ example : strToOwnedUtf8 (toStr "incoming base key is invalid") =
 example : strToOwnedUtf8 (toStr "héllo ∀") = .ok "héllo ∀" :=
   strToOwnedUtf8_toStr _ _
 
-/-- On the one byte `0xFF`, which is not valid UTF-8, the model panics. -/
+/-- On the single byte `0xFF`, which is not valid UTF-8, `strToOwnedUtf8` panics. -/
 theorem strToOwnedUtf8_invalid :
     strToOwnedUtf8 (Slice.from [0xFF#u8] (by scalar_tac)) = .fail .panic := by
   unfold strToOwnedUtf8
@@ -251,8 +253,8 @@ theorem strToOwnedUtf8_invalid :
     decide
   rw [Slice.from_val, String.fromUTF8?, dite_eq_right_of_eq_false (eq_false h)]
 
-/-- The model does not return on every `Str`. So with the model as the body of `to_owned`, the
-contract `ToOwnedTotal` would be false. -/
+/-- `strToOwnedUtf8` does not return on every `Str`. If it were installed as the body of
+`to_owned`, `ToOwnedTotal` would be false. -/
 theorem not_strToOwnedUtf8_total : ¬ ∀ s : Str, ∃ t, strToOwnedUtf8 s = .ok t := by
   intro hall
   obtain ⟨t, ht⟩ := hall (Slice.from [0xFF#u8] (by scalar_tac))
@@ -261,11 +263,11 @@ theorem not_strToOwnedUtf8_total : ¬ ∀ s : Str, ∃ t, strToOwnedUtf8 s = .ok
 
 /-! ### Address names that fit in memory -/
 
-/-! The type `DeviceId` of the device identifier of an address wraps an opaque `NonZero`, so this
-file builds no address. Each fixture below is stated for every supplied `d : DeviceId`: it says
-which names the premise `AddressFitsInMemory` accepts or rejects, whatever the device identifier. -/
+/-! The device-identifier type `DeviceId` wraps an opaque `NonZero`, so this file constructs no
+address. Each fixture below is stated for every supplied `d : DeviceId` and shows which names
+`AddressFitsInMemory` accepts or rejects regardless of `d`. -/
 
-/-- A string of `n` letters `a` has `n` bytes. -/
+/-- A string of `n` copies of `'a'` has `n` UTF-8 bytes. -/
 private theorem utf8ByteSize_replicate_a (n : Nat) :
     (String.ofList (List.replicate n 'a')).utf8ByteSize = n := by
   induction n with
@@ -275,12 +277,12 @@ private theorem utf8ByteSize_replicate_a (n : Nat) :
     have h : (String.ofList ['a']).utf8ByteSize = 1 := by decide
     rw [h]
 
-/-- A string of `n` letters `é` has `n` characters. -/
+/-- A string of `n` copies of `'é'` has `n` characters. -/
 private theorem length_replicate_e (n : Nat) :
     (String.ofList (List.replicate n 'é')).length = n := by
   simp
 
-/-- A string of `n` letters `é` has `2 * n` bytes. -/
+/-- A string of `n` copies of `'é'` has `2 * n` UTF-8 bytes. -/
 private theorem utf8ByteSize_replicate_e (n : Nat) :
     (String.ofList (List.replicate n 'é')).utf8ByteSize = 2 * n := by
   induction n with
@@ -291,7 +293,7 @@ private theorem utf8ByteSize_replicate_e (n : Nat) :
     rw [h]
     omega
 
-/-- An address whose name is a hyphenated UUID, 36 bytes, fits in memory. -/
+/-- An address whose name is a 36-byte hyphenated UUID fits in memory. -/
 example (d : libsignal_core.address.DeviceId) :
     AddressFitsInMemory ⟨"9d0652a3-dcc3-4d11-975f-74d61598733f", d⟩ := by
   unfold AddressFitsInMemory
@@ -299,8 +301,7 @@ example (d : libsignal_core.address.DeviceId) :
   rw [h]
   rcases Usize.bounds_eq with h | h <;> rw [h] <;> simp only [U32.max, U64.max] <;> scalar_tac
 
-/-- An address whose name is a hyphenated UUID with the prefix `PNI:`, 40 bytes, fits in
-memory. -/
+/-- An address whose name is a 40-byte hyphenated UUID with the prefix `PNI:` fits in memory. -/
 example (d : libsignal_core.address.DeviceId) :
     AddressFitsInMemory ⟨"PNI:9d0652a3-dcc3-4d11-975f-74d61598733f", d⟩ := by
   unfold AddressFitsInMemory
@@ -308,8 +309,8 @@ example (d : libsignal_core.address.DeviceId) :
   rw [h]
   rcases Usize.bounds_eq with h | h <;> rw [h] <;> simp only [U32.max, U64.max] <;> scalar_tac
 
-/-- The number of bytes and the number of characters of a string can differ: `"é"` is one character
-of two bytes. The next fixtures use this to show that the premise counts bytes. -/
+/-- Byte count and character count can differ: `"é"` has one character and two UTF-8 bytes. The
+next fixtures use this to show that `AddressFitsInMemory` counts bytes. -/
 example : ("é" : String).utf8ByteSize = 2 ∧ ("é" : String).length = 1 := by decide
 
 example (d : libsignal_core.address.DeviceId) : AddressFitsInMemory ⟨"é", d⟩ := by
@@ -326,8 +327,8 @@ theorem addressFitsInMemory_of_le_u32 (a : libsignal_core.address.ProtocolAddres
   · rw [h']; exact h
   · rw [h']; exact h.trans (by simp only [U32.max, U64.max]; scalar_tac)
 
-/-- Some Lean strings are too long to be the name of an address in memory, so the premise is not
-`True`. -/
+/-- Some Lean strings are too long to fit in memory as an address name, so `AddressFitsInMemory` is
+not `True`. -/
 theorem exists_not_addressFitsInMemory (d : libsignal_core.address.DeviceId) :
     ∃ n : String, ¬ AddressFitsInMemory ⟨n, d⟩ :=
   ⟨String.ofList (List.replicate (Usize.max + 1) 'a'), by
@@ -335,10 +336,10 @@ theorem exists_not_addressFitsInMemory (d : libsignal_core.address.DeviceId) :
     simp only [utf8ByteSize_replicate_a]
     omega⟩
 
-/-- The premise counts bytes, not characters. The name of `Usize.max / 2 + 1` letters `é` has at
-most `Usize.max` characters and `2 * (Usize.max / 2 + 1)` bytes, more than `Usize.max`. So a premise
-that bounded the number of characters by `Usize.max` would hold for this name, while
-`AddressFitsInMemory` fails for it with every device identifier. -/
+/-- `AddressFitsInMemory` counts bytes, not characters. The string of `Usize.max / 2 + 1` copies of
+`'é'` has at most `Usize.max` characters and `2 * (Usize.max / 2 + 1)` bytes, which exceeds
+`Usize.max`. A bound of `Usize.max` on character count would accept this name, whereas
+`AddressFitsInMemory` rejects it for every device identifier `d`. -/
 theorem exists_name_within_char_bound_not_addressFitsInMemory :
     ∃ s : String, s.length = Usize.max / 2 + 1 ∧ s.length ≤ Usize.max ∧
       s.utf8ByteSize = 2 * (Usize.max / 2 + 1) ∧ Usize.max < s.utf8ByteSize ∧
@@ -356,7 +357,7 @@ theorem exists_name_within_char_bound_not_addressFitsInMemory :
 
 /-! ### The extracted Kyber1024 wrappers -/
 
-/-- `to_vec` on a byte slice returns a vector with the same slice. -/
+/-- `to_vec` on a byte slice `s` returns a vector whose underlying slice is `s`. -/
 private theorem to_vec_u8 (s : Slice U8) :
     alloc.slice.Slice.to_vec core.clone.CloneU8 s = ok { slice := s } := by
   have h := alloc.slice.Slice.to_vec_spec core.clone.CloneU8 s (fun _ _ => rfl)
@@ -368,9 +369,9 @@ private theorem to_vec_u8 (s : Slice U8) :
   | vis e k => rw [hr] at h; exact ((Aeneas.Std.WP.spec_vis e k).mp h).elim
   | div => rw [hr] at h; exact (Aeneas.Std.WP.spec_div.mp h).elim
 
-/-- Encapsulation on a key that does not have 1568 bytes returns `BadKEMKeyLength` and the
-unchanged generator state, for every generator. This is `KyberEncapsBadLength`, proved from the
-error direction of `LibcruxPublicKeyTryFrom` alone. -/
+/-- Encapsulation on a key whose length is not 1568 bytes returns `BadKEMKeyLength` and the
+unchanged generator state, for every generator. This proves `KyberEncapsBadLength` from the error
+direction of `LibcruxPublicKeyTryFrom` alone. -/
 theorem kyberEncapsBadLength_of_libcrux (hPkFrom : LibcruxPublicKeyTryFrom) :
     KyberEncapsBadLength := by
   intro R crng key r hlen
@@ -394,9 +395,9 @@ example (hPkFrom : LibcruxPublicKeyTryFrom) :
   kyberEncapsBadLength_of_libcrux hPkFrom divergingRng _ () (by simp)
 
 /-- The randomness loop of encapsulation preserves an invariant `I` indexed by the number of bytes
-written. If, from a state of `I` at `i < e`, the draw `next_u32` returns and gives a state of `I`
-at `i + 1` with the low byte of the draw written at index `i`, then the loop over `[s, e)` returns
-and ends in a state of `I` at `e`. -/
+written. Suppose that for every `i < e`, whenever `I i r a` holds, `next_u32 r` returns a draw `x`
+and state `r'` such that `I (i + 1) r' (a.set i (UScalar.cast .U8 x))` holds. Then from `s ≤ e`
+with `I s r a`, the loop over `[s, e)` returns a state and array that satisfy `I e`. -/
 theorem encapsulate_loop_inv {R : Type} (crng : rand_core_1.CryptoRng R) (e : Usize)
     (he : e.val ≤ 32) (I : Nat → R → Array U8 32#usize → Prop)
     (hstep : ∀ (i : Usize) (r : R) (a : Array U8 32#usize), i.val < e.val → I i.val r a →
@@ -435,8 +436,8 @@ theorem encapsulate_loop_inv {R : Type} (crng : rand_core_1.CryptoRng R) (e : Us
       simpa [hnext, hse] using hI
   · exact ⟨rfl, hs, hI⟩
 
-/-- A deterministic generator on `Nat`: on state `n`, `next_u32` returns `256 + n` and the state
-`n + 1`. The methods `next_u64` and `fill_bytes` diverge, so a run that calls either of them has no
+/-- A deterministic generator on `Nat`: in state `n`, `next_u32` returns `256 + n` and advances the
+state to `n + 1`. Both `next_u64` and `fill_bytes` diverge, so any run that calls either has no
 result. -/
 def counterRng : rand_core_1.CryptoRng Nat where
   RngCoreInst :=
@@ -444,7 +445,7 @@ def counterRng : rand_core_1.CryptoRng Nat where
       next_u64 := fun _ => .div
       fill_bytes := fun _ _ => .div }
 
-/-- Writing `k` at index `k` of `[0, …, k - 1, f, …, f]` gives `[0, …, k, f, …, f]`. -/
+/-- Writing `k` at index `k` of `[0, …, k - 1, f, …, f]` yields `[0, …, k, f, …, f]`. -/
 private theorem trace_list (f k : Nat) (hk : k < 32) :
     (List.range k ++ List.replicate (32 - k) f).set k k =
       List.range (k + 1) ++ List.replicate (32 - (k + 1)) f := by
@@ -454,17 +455,18 @@ private theorem trace_list (f k : Nat) (hk : k < 32) :
     show 32 - (k + 1) = m by omega]
   rfl
 
-/-- The randomness loop of encapsulation, run with `counterRng` from state `0` on an array of
-`0xFF` bytes, ends in state `32` with the bytes `0, 1, …, 31`, the low bytes of the draws
-`256, …, 287`. The order of the writes comes from the traversal of the range `0..32` and the
-invariant of `encapsulate_loop_inv`. This fixture adds four checks on the extracted loop:
+/-- The randomness loop of encapsulation, when run with `counterRng` from state `0` on an array of
+`0xFF` bytes, ends in state `32` with the bytes `0, 1, …, 31` (the low bytes of the draws
+`256, …, 287`). The write order comes from the range traversal `0..32` and the invariant
+`encapsulate_loop_inv`. This fixture checks four further properties of the extracted loop:
 
-* it draws with `next_u32`, because a call of `next_u64` or `fill_bytes` has no result;
+* it draws via `next_u32`, because any call to `next_u64` or `fill_bytes` diverges;
 * it makes exactly 32 draws, because the final state is `32`;
-* it writes every index, index `0` included, because `0xFF` is not one of `0, …, 31`;
+* it overwrites every slot, including index `0`, because `0xFF` is not among `0, …, 31`;
 * it keeps the low byte of each draw, so the draw `256 + i` gives the byte `i`.
 
-For `rand` 0.9.4, `random::<[u8; 32]>()` fills the array in index order with `next_u32() as u8`. -/
+In `rand` 0.9.4, `random::<[u8; 32]>()` fills the array in ascending index order with
+`next_u32() as u8`. -/
 theorem encapsulate_loop_trace_fixture :
     ∃ rnd, kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate_loop
         counterRng { start := 0#usize, «end» := 32#usize } 0 (Array.repeat 32#usize 0xFF#u8) =
@@ -490,10 +492,10 @@ theorem encapsulate_loop_trace_fixture :
     rw [heq, hr']
   · simpa using hrnd
 
-/-- Encapsulation on a 1568-byte key, with a generator total on `Dom` and a state in `Dom`,
-returns a 32-byte shared secret and a 1568-byte ciphertext, in that order, and a state in `Dom`.
-This is `KyberEncapsBackend`, proved from the success direction of `LibcruxPublicKeyTryFrom`,
-`LibcruxKyberEncapsTotal` and `LibcruxCiphertextAsRef`; the draws use the `next_u32` part of
+/-- On a 1568-byte key with a generator total on `Dom` and an initial state in `Dom`, encapsulation
+returns a 32-byte shared secret, a 1568-byte ciphertext (in that order), and a new state in `Dom`.
+This proves `KyberEncapsBackend` from the success direction of `LibcruxPublicKeyTryFrom`,
+`LibcruxKyberEncapsTotal` and `LibcruxCiphertextAsRef`. The draws use the `next_u32` clause of
 `RngTotal`. -/
 theorem kyberEncapsBackend_of_libcrux (hPkFrom : LibcruxPublicKeyTryFrom)
     (hEnc : LibcruxKyberEncapsTotal) (hCtRef : LibcruxCiphertextAsRef) : KyberEncapsBackend := by
@@ -513,8 +515,8 @@ theorem kyberEncapsBackend_of_libcrux (hPkFrom : LibcruxPublicKeyTryFrom)
     Array.Insts.CoreConvertAsRefSlice.as_ref, to_vec_u8, alloc.vec.FromBoxSliceVec.from, hs,
     hslen, hd]
 
-/-- On the empty secret key and the empty ciphertext, decapsulation returns `BadKeyLength`: it
-checks the key before the ciphertext. The proof uses `LibcruxPrivateKeyTryFrom` alone. -/
+/-- On the empty secret key and the empty ciphertext, decapsulation returns `BadKeyLength`, because
+it checks the key before the ciphertext. The proof uses `LibcruxPrivateKeyTryFrom` alone. -/
 theorem decapsulate_badKeyLength_before_badCiphertext (hSkFrom : LibcruxPrivateKeyTryFrom) :
     kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate
       { data := Slice.from [] (by scalar_tac), kind := () } (Slice.from [] (by scalar_tac)) =
@@ -526,7 +528,7 @@ theorem decapsulate_badKeyLength_before_badCiphertext (hSkFrom : LibcruxPrivateK
     closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorDecapsulateError.call_once,
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
 
-/-- On a 3168-byte secret key and a ciphertext that does not have 1568 bytes, decapsulation
+/-- On a 3168-byte secret key and a ciphertext whose length is not 1568 bytes, decapsulation
 returns `BadCiphertext`. -/
 private theorem decapsulate_badCiphertext (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) (sk : kem.KeyMaterial kem.Secret) (ct : Slice U8)
@@ -542,8 +544,8 @@ private theorem decapsulate_badCiphertext (hSkFrom : LibcruxPrivateKeyTryFrom)
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
 
 /-- On a 3168-byte secret key of zeros and the empty ciphertext, decapsulation returns
-`BadCiphertext`. The proof uses the two `try_from` contracts and not `LibcruxKyberDecapsTotal`:
-the backend is not called. -/
+`BadCiphertext`. The proof uses the two `try_from` contracts without `LibcruxKyberDecapsTotal`,
+because the backend is not called. -/
 theorem decapsulate_badCiphertext_fixture (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) :
     kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate
@@ -551,7 +553,7 @@ theorem decapsulate_badCiphertext_fixture (hSkFrom : LibcruxPrivateKeyTryFrom)
       (Slice.from [] (by scalar_tac)) = .ok (.Err .BadCiphertext) :=
   decapsulate_badCiphertext hSkFrom hCtFrom _ _ (by simp) (by simp)
 
-/-- Decapsulation follows the three branches of `KyberDecaps`. This is `KyberDecaps`, proved from
+/-- Decapsulation matches the three branches of `KyberDecaps`. This proves `KyberDecaps` from
 `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom` and `LibcruxKyberDecapsTotal`. -/
 theorem kyberDecaps_of_libcrux (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) (hDec : LibcruxKyberDecapsTotal) : KyberDecaps := by
