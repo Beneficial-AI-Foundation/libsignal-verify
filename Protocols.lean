@@ -6,6 +6,7 @@ Authors: Jin Xing Lim
 
 import Protocols.Models.PQXDH
 import Protocols.Models.PQXDHGen.Correctness
+import Protocols.Models.PQXDHGen.UAKE
 import Protocols.PQXDH.Correctness
 import Protocols.PQXDH.Correctness.Full
 import Protocols.PQXDH.Kdf
@@ -21,6 +22,8 @@ import Protocols.Specs.PQXDH
 import Protocols.Specs.PQXDH.Correctness
 import Protocols.ToMathlib
 import Protocols.ToVCVio
+import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.Budget
+import Protocols.ToVCVio.CryptoFoundations.HardnessAssumptions.InvertingFixtures
 
 /-! # Protocol security
 
