@@ -31,8 +31,6 @@ bounds uniform-sampling queries.
 
 Lean proves no statement about the running time of a reduction. None of the statements in this
 file has a proof yet.
-
-The statements in this file are AI-written.
 -/
 
 open OracleSpec OracleComp ENNReal

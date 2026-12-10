@@ -48,8 +48,6 @@ step, and the four AEAD calls. `initiator` and `recipient` are the two parties o
 hooks, and `uakeSim` is the scheme built from them. `realHooks` defines the operations of the
 model, and `uakeInitiator` is the resulting UAKE scheme. Other files use `uakeSim` with other
 hooks, so the message flow is written once.
-
-The definitions in this file are AI-written.
 -/
 
 open OracleSpec OracleComp ENNReal

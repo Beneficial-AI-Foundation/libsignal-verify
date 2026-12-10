@@ -21,8 +21,6 @@ that view returns the view's keys together with some key material. Hence the rec
 key material that the step used.
 
 The identifier contains neither the Kyber ciphertext nor the signatures nor the prekey IDs.
-
-The definitions in this file are AI-written.
 -/
 
 open OracleSpec OracleComp ENNReal

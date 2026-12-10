@@ -53,8 +53,6 @@ Suppose that Alice's identity key pair is valid, and that the Kyber key of the b
 half of a Kyber key pair of the right shape. Then an eligible step returns a view on every draw of
 `o.aliceDraw`, and an ineligible step returns an error on every draw. Neither direction is claimed
 for other Kyber keys, where the actual result of `aliceTry` on Alice's draw decides her step.
-
-The definitions in this file are AI-written.
 -/
 
 open OracleSpec OracleComp ENNReal

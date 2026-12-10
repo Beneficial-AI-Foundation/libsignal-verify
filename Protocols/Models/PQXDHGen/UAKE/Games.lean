@@ -35,8 +35,6 @@ or `preHit` for the Diffie-Hellman notion, and `sigBad` or `coll` for the post-q
 `decapsErr` is not a coin event. `badProb` is the probability of the union of the bad events of the
 notion, including `decapsErr` for the post-quantum notion. The forgery and indistinguishability
 experiments split the good experiment at a win without a partner.
-
-The definitions in this file are AI-written.
 -/
 
 open OracleSpec OracleComp ENNReal

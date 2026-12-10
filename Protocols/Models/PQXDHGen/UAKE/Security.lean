@@ -38,8 +38,6 @@ the KEM's outputs. `uakeInitiator_secure_pq` assumes no hardness of Diffie-Hellm
   the listed requirements. The statements give no efficiency guarantee: they do not say that a
   named reduction is efficient when the adversary is. The proofs of both are deferred.
 - **Proof status.** The proofs of both theorems are not yet written.
-
-The statements in this file are AI-written.
 -/
 
 open OracleSpec OracleComp ENNReal

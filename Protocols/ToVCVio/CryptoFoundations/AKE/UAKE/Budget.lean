@@ -20,8 +20,6 @@ the challenge session is already done, so a `stepChallenge` query steps no party
 `Adversary.Within.mono` shows that a larger budget still bounds the adversary.
 `Adversary.Within.opensAtMostPerPhase` derives the opening bound `Adversary.OpensAtMostPerPhase`
 of `Partnering.lean` from a budget.
-
-The definitions in this file are AI-written.
 -/
 
 open OracleSpec OracleComp

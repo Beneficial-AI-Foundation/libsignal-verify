@@ -18,8 +18,6 @@ that `a' • (b • g) = (a * b) • g`, without assuming that `a ↦ a • g` i
 Lean puts no limit on the computation of a term of type `GapDHAdversary F G`. Hence, for any
 `ε < 1`, it is false that every adversary that makes no oracle queries has gap Diffie-Hellman
 advantage at most `ε`. The theorem `gapDH_bounded_premise_false` proves this.
-
-The definitions in this file are AI-written.
 -/
 
 open OracleSpec OracleComp ENNReal

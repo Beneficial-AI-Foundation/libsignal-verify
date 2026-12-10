@@ -31,8 +31,6 @@ None of these statements has a proof yet.
 7. `aliceStep_ok_iff_eligible`: when Alice's identity key pair is valid and the Kyber key of the
    bundle is the public half of a Kyber key pair of the right shape, her step returns a view on a
    draw of `o.aliceDraw` exactly when the bundle passes the public checks `aliceEligible`.
-
-The statements in this file are AI-written.
 -/
 
 open OracleSpec OracleComp ENNReal

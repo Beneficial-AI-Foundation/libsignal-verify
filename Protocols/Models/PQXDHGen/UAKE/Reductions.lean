@@ -49,8 +49,6 @@ game's oracles in terms of the adversary's budget.
 
 `bobPrefix` and `bobCoreWith` factor out parts of `bobStep` and `bobCore` from the model.
 `bobTry_eq_prefix` and `bobCoreWith_agree` prove that they match the model definitions.
-
-The definitions in this file are AI-written.
 -/
 
 open OracleSpec OracleComp ENNReal

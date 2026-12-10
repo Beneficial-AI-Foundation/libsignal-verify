@@ -37,8 +37,6 @@ assumption.
 the Diffie-Hellman bound is `0` for every adversary, and its right-hand side is less than `1/2`
 when `β.ch.steps ≤ 1`. At this instance no run accepts. This shows only that the right-hand side
 is not always at least `1/2`, not that it is small when Alice accepts.
-
-The definitions in this file are AI-written.
 -/
 
 open OracleSpec OracleComp ENNReal
