@@ -48,6 +48,9 @@ step, and the four AEAD calls. `initiator` and `recipient` are the two parties o
 hooks, and `uakeSim` is the scheme built from them. `realHooks` defines the operations of the
 model, and `uakeInitiator` is the resulting UAKE scheme. Other files use `uakeSim` with other
 hooks, so the message flow is written once.
+
+The three-message UAKE wrapper and the hop-splitting pattern of the security bounds follow the UAKE
+model of PQXDH by Galois Inc. (Ben Hamlin) in `Protocols/Models/PQXDH/UAKE/`.
 -/
 
 open OracleSpec OracleComp ENNReal

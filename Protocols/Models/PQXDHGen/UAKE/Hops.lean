@@ -31,6 +31,9 @@ None of these statements has a proof yet.
 7. `aliceStep_ok_iff_eligible`: when Alice's identity key pair is valid and the Kyber key of the
    bundle is the public half of a Kyber key pair of the right shape, her step returns a view on a
    draw of `o.aliceDraw` exactly when the bundle passes the public checks `aliceEligible`.
+
+A step that needs all the shared requirements takes them as `ModelReqs`, together with its own
+premises. The other steps take only the requirements that they use.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -120,11 +123,7 @@ theorem collProb_le (εpk : ℝ)
 bundle, with probability at most `β.ch.steps * εdh`. The proof is not yet written. -/
 theorem preHitProb_le (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop)
     (cipher : t.CT → Prop)
-    (hEC : EcKeysValid o valid) (hPQ : PqKeysShape o shape)
-    (hDraw : AliceDrawValid o valid shape good cipher) (hSymm : AgreeSymm o valid good)
-    (hGood : AgreeGood o valid good) (hPub : AgreeErrorPublic o valid)
-    (hDerive : DeriveReturns o good) (hSign : SignReturns o valid) (hFresh : FreshNoReuse o)
-    (hEnc : EncodeSeparated o)
+    (h : ModelReqs o valid shape good cipher)
     (εdh : ℝ) (hdh : AliceAgreeUnpredictable o valid εdh)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
@@ -135,11 +134,7 @@ theorem preHitProb_le (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.
 probability at most `mult kind β * δ`. The proof is not yet written. -/
 theorem decapsErrProb_le (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop)
     (cipher : t.CT → Prop)
-    (hEC : EcKeysValid o valid) (hPQ : PqKeysShape o shape)
-    (hDraw : AliceDrawValid o valid shape good cipher) (hSymm : AgreeSymm o valid good)
-    (hGood : AgreeGood o valid good) (hPub : AgreeErrorPublic o valid)
-    (hDerive : DeriveReturns o good) (hSign : SignReturns o valid) (hFresh : FreshNoReuse o)
-    (hEnc : EncodeSeparated o)
+    (h : ModelReqs o valid shape good cipher)
     (δ : ℝ≥0∞) (hδ : KemDeltaCorrect o δ) (hδtop : δ ≠ ⊤)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
@@ -149,11 +144,7 @@ theorem decapsErrProb_le (valid : EC t → Prop) (shape : PQ t → Prop) (good :
 /-- Bounds the forgery probability of the Diffie-Hellman notion. The proof is not yet written. -/
 theorem forgeGood_le_dh (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop)
     (cipher : t.CT → Prop)
-    (hEC : EcKeysValid o valid) (hPQ : PqKeysShape o shape)
-    (hDraw : AliceDrawValid o valid shape good cipher) (hSymm : AgreeSymm o valid good)
-    (hGood : AgreeGood o valid good) (hPub : AgreeErrorPublic o valid)
-    (hDerive : DeriveReturns o good) (hSign : SignReturns o valid) (hFresh : FreshNoReuse o)
-    (hEnc : EncodeSeparated o) (hDecGood : DecapsGood o good)
+    (h : ModelReqs o valid shape good cipher) (hDecGood : DecapsGood o good)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     forgeGoodProb o ae prm msg hasOPK kind .dh A ≤
       genODHAdvantage o good (odhRed₅ o ae prm msg hasOPK kind A) +
@@ -164,11 +155,7 @@ theorem forgeGood_le_dh (valid : EC t → Prop) (shape : PQ t → Prop) (good : 
 written. -/
 theorem indistGood_le_dh (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop)
     (cipher : t.CT → Prop)
-    (hEC : EcKeysValid o valid) (hPQ : PqKeysShape o shape)
-    (hDraw : AliceDrawValid o valid shape good cipher) (hSymm : AgreeSymm o valid good)
-    (hGood : AgreeGood o valid good) (hPub : AgreeErrorPublic o valid)
-    (hDerive : DeriveReturns o good) (hSign : SignReturns o valid) (hFresh : FreshNoReuse o)
-    (hEnc : EncodeSeparated o) (hDecGood : DecapsGood o good)
+    (h : ModelReqs o valid shape good cipher) (hDecGood : DecapsGood o good)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     indistGoodAdvantage o ae prm msg hasOPK kind .dh A ≤
       genODHAdvantage o good (odhRed₆ o ae prm msg hasOPK kind A) +
@@ -178,11 +165,7 @@ theorem indistGood_le_dh (valid : EC t → Prop) (shape : PQ t → Prop) (good :
 /-- Bounds the forgery probability of the post-quantum notion. The proof is not yet written. -/
 theorem forgeGood_le_pq (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop)
     (cipher : t.CT → Prop)
-    (hEC : EcKeysValid o valid) (hPQ : PqKeysShape o shape)
-    (hDraw : AliceDrawValid o valid shape good cipher) (hSymm : AgreeSymm o valid good)
-    (hGood : AgreeGood o valid good) (hPub : AgreeErrorPublic o valid)
-    (hDerive : DeriveReturns o good) (hSign : SignReturns o valid) (hFresh : FreshNoReuse o)
-    (hEnc : EncodeSeparated o)
+    (h : ModelReqs o valid shape good cipher)
     (κ : Type) [SampleableType κ] (enc : κ → t.Bytes) (hEncGood : ∀ k, good (enc k))
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
@@ -196,11 +179,7 @@ theorem forgeGood_le_pq (valid : EC t → Prop) (shape : PQ t → Prop) (good : 
 written. -/
 theorem indistGood_le_pq [Fintype t.Key] (valid : EC t → Prop) (shape : PQ t → Prop)
     (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (hEC : EcKeysValid o valid) (hPQ : PqKeysShape o shape)
-    (hDraw : AliceDrawValid o valid shape good cipher) (hSymm : AgreeSymm o valid good)
-    (hGood : AgreeGood o valid good) (hPub : AgreeErrorPublic o valid)
-    (hDerive : DeriveReturns o good) (hSign : SignReturns o valid) (hFresh : FreshNoReuse o)
-    (hEnc : EncodeSeparated o)
+    (h : ModelReqs o valid shape good cipher)
     (κ : Type) [SampleableType κ] (enc : κ → t.Bytes) (hEncGood : ∀ k, good (enc k))
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β)

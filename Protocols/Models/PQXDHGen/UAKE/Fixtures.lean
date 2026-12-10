@@ -22,9 +22,9 @@ the zero budget. Hence the budget premise of the bounds can hold and is not triv
 - one key in `ToyKey`;
 - signatures that verify exactly when `v` holds.
 
-**Premises at both instances.** `toy_premises` shows that, at both instances, every requirement
-and every statistical premise of both bounds holds, with `εdh = 1/3`, `εpk = 1`, `δ = 0`, and an
-explicit fresh-input function.
+**Premises at both instances.** `toy_dhReqs` and `toy_pqReqs` show that, at both instances, the
+requirements `DHReqs` and `PQReqs` of both bounds hold, with `εdh = 1/3`, `εpk = 1`, `δ = 0`, and
+an explicit fresh-input function. Both reuse `toy_modelReqs` for the shared requirements.
 
 **Accepting instance.** At `toyOps true` with the cipher `toyAE`, the challenge session of
 `honestA` outputs a key with probability `1` (`toy_challenge_completes`).
@@ -211,48 +211,46 @@ def toyEnc : ToyKey → ℕ := fun _ => 0
 def toyFreshIn (L : List (GIn toyTypes)) : GIn toyTypes :=
   ((L.map Prod.fst).sum + 1, 0, 0, none)
 
-/-- At `toyOps v`, every requirement and every statistical premise of both UAKE bounds holds,
-with `εdh = 1/3`, `εpk = 1`, `δ = 0` and the fresh-input function `toyFreshIn`. -/
-theorem toy_premises (v : Bool) (β : AKE.UAKE.Budget) :
-    EcKeysValid (toyOps v) toyValid ∧ PqKeysShape (toyOps v) (fun _ => True) ∧
-    AliceDrawValid (toyOps v) toyValid (fun _ => True) toyGood (fun _ => True) ∧
-    AgreeSymm (toyOps v) toyValid toyGood ∧ AgreeGood (toyOps v) toyValid toyGood ∧
-    AgreeErrorPublic (toyOps v) toyValid ∧ DeriveReturns (toyOps v) toyGood ∧
-    SignReturns (toyOps v) toyValid ∧ FreshNoReuse (toyOps v) ∧ EncodeSeparated (toyOps v) ∧
-    DecapsGood (toyOps v) toyGood ∧ AliceAgreeUnpredictable (toyOps v) toyValid (1 / 3) ∧
-    (∀ k : ToyKey, toyGood (toyEnc k)) ∧
-    (∀ pk, (Pr{let y ← (Prod.fst <$> (toyOps v).pqKeys)}[y = pk]).toReal ≤ 1) ∧
-    KemDeltaCorrect (toyOps v) 0 ∧ (0 : ℝ≥0∞) ≠ ⊤ ∧
-    (∀ L : List (GIn toyTypes), L.length ≤ β.ch.steps + β.po.steps + 1 →
-      goodIn toyGood (toyFreshIn L) ∧ toyFreshIn L ∉ L) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro k hk
+/-- At `toyOps v`, the requirements shared by both UAKE bounds hold. -/
+theorem toy_modelReqs (v : Bool) :
+    ModelReqs (toyOps v) toyValid (fun _ => True) toyGood (fun _ => True) where
+  ecValid := by
+    intro k hk
     simp only [toyOps, ExceptT.stM_eq, MonadAttach.support_pure, Set.mem_singleton_iff] at hk
     subst hk
     rfl
-  · intro _ _
+  pqShape := by
+    intro _ _
     trivial
-  · intro k _ z hz
+  aliceDrawValid := by
+    intro k _ z hz
     simp only [ExceptT.stM_eq, toyOps, MonadAttach.support_map, ProbComp.support_uniformFin,
       Nat.reduceAdd, Set.image_univ, Set.mem_range] at hz
     obtain ⟨x, rfl⟩ := hz
     exact ⟨(x, x), 0, (), rfl, rfl, trivial, trivial⟩
-  · rintro ⟨a, a'⟩ ⟨b, b'⟩ ha hb
+  agreeSymm := by
+    rintro ⟨a, a'⟩ ⟨b, b'⟩ ha hb
     simp only [toyValid] at ha hb
     subst ha hb
     exact ⟨(a + b).val, trivial, rfl, by simp [toyOps, add_comm]⟩
-  · intro _ _ _ _ _
+  agreeGood := by
+    intro _ _ _ _ _
     trivial
-  · intro x y Y _ _
+  agreeErrorPublic := by
+    intro x y Y _ _
     exact iff_of_eq rfl
-  · intro _ _ _ _ _ _ _ _ _ _
+  deriveReturns := by
+    intro _ _ _ _ _ _ _ _ _ _
     exact ⟨⟨⟨⟩, ⟨⟩, 0, ⟨⟩⟩, rfl, rfl⟩
-  · intro _ _ _ z hz
+  signReturns := by
+    intro _ _ _ z hz
     simp only [ExceptT.stM_eq, toyOps, MonadAttach.support_pure, Set.mem_singleton_iff] at hz
     exact ⟨(), hz⟩
-  · intro _
+  freshNoReuse := by
+    intro _
     rfl
-  · refine ⟨?_, ?_, ?_, ?_⟩
+  encodeSeparated := by
+    refine ⟨?_, ?_, ?_, ?_⟩
     · intro k hk X hX
       simp only [toyOps, ExceptT.stM_eq, MonadAttach.support_pure, Set.mem_singleton_iff] at hk
       subst hk
@@ -267,9 +265,16 @@ theorem toy_premises (v : Bool) (β : AKE.UAKE.Budget) :
       have := X.isLt
       simp only [toyOps] at hX
       omega
-  · intro _ _ _ _ _
+
+/-- At `toyOps v`, the requirements of the Diffie-Hellman bound hold with `εdh = 1/3`. -/
+theorem toy_dhReqs (v : Bool) :
+    DHReqs (toyOps v) toyValid (fun _ => True) toyGood (fun _ => True) (1 / 3) where
+  toModelReqs := toy_modelReqs v
+  decapsGood := by
+    intro _ _ _ _ _
     trivial
-  · intro pk b _ d
+  agreeUnpredictable := by
+    intro pk b _ d
     classical
     have hc : (Finset.univ.filter fun x : Fin 3 =>
         ∃ a : EC toyTypes, (Except.ok (x, x) : Ans toyTypes (EC toyTypes)) = .ok a ∧
@@ -290,16 +295,28 @@ theorem toy_premises (v : Bool) (β : AKE.UAKE.Budget) :
           gcongr
           exact_mod_cast hc
       _ = 1 / 3 := by norm_num
-  · intro _
-    trivial
-  · intro pk
+
+/-- At `toyOps v`, the requirements of the post-quantum bound hold for every budget `β`, with
+`εpk = 1`, `δ = 0` and the fresh-input function `toyFreshIn`. -/
+theorem toy_pqReqs (v : Bool) (β : AKE.UAKE.Budget) :
+    PQReqs (toyOps v) toyEnc toyValid (fun _ => True) toyGood (fun _ => True) 1 0 β
+      toyFreshIn where
+  toModelReqs := toy_modelReqs v
+  pkUnpredictable := by
+    intro pk
     simp
-  · rw [KemDeltaCorrect, kemOf_deltaCorrect_iff, (prEvent_eq_one_iff _ _).2]
+  kemDeltaCorrect := by
+    rw [KemDeltaCorrect, kemOf_deltaCorrect_iff, (prEvent_eq_one_iff _ _).2]
     · simp
     intro b hb
     simpa [kemOK, toyOps] using hb
-  · simp
-  · intro L _
+  deltaNeTop := by
+    simp
+  encGood := by
+    intro _
+    trivial
+  freshInGood := by
+    intro L _
     refine ⟨⟨trivial, trivial, trivial, fun _ _ => trivial⟩, fun h => ?_⟩
     have := List.le_sum_of_mem (List.mem_map_of_mem (f := Prod.fst) h)
     simp [toyFreshIn] at this
@@ -539,7 +556,7 @@ theorem nullToy_ae_zero (B : AEAD.INT_CTXT_D_Adversary nullAE) :
 
 /-- At `toyOps false` with the cipher `nullAE`, the right-hand side of the Diffie-Hellman bound
 `uakeInitiator_secure_dh`, with `εdh = 1/3` and `good = toyGood`, is less than `1/2` for every
-adversary and every budget with `β.ch.steps ≤ 1`. By `toy_premises`, the premises of that bound
+adversary and every budget with `β.ch.steps ≤ 1`. By `toy_dhReqs`, the premises of that bound
 hold at this instance. At this instance no run accepts: every signature check of Alice fails,
 so the challenge session never outputs a key. This shows only that the right-hand side is not
 at least `1/2` for every instance and adversary. It says nothing about an instance where Alice

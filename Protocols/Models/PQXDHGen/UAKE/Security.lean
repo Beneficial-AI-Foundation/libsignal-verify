@@ -15,6 +15,9 @@ bound is a sum of terms of two kinds:
 - advantages of named reductions in the games `GenODH`, `GenINDCCA`, `GenPRF`, joint
   unforgeability, and INT-CTXT with a decryption oracle.
 
+The three-message UAKE wrapper and the splitting of each bound into hops follow the UAKE model
+of PQXDH by Galois Inc. (Ben Hamlin) in `Protocols/Models/PQXDH/UAKE/`.
+
 No hypothesis bounds the advantage of every adversary in a game. `uakeInitiator_secure_dh`
 assumes no security property of the KEM. Its requirement `DecapsGood` concerns only the format of
 the KEM's outputs. `uakeInitiator_secure_pq` assumes no hardness of Diffie-Hellman.
@@ -48,10 +51,11 @@ noncomputable section
 
 /-- **UAKE security, Diffie-Hellman bound.**
 
-Suppose that the primitives `o` satisfy the requirements `EcKeysValid`, `PqKeysShape`,
-`AliceDrawValid`, `AgreeSymm`, `AgreeGood`, `AgreeErrorPublic`, `DeriveReturns`, `SignReturns`,
-`FreshNoReuse`, `EncodeSeparated`, and `DecapsGood`. Suppose also that `εdh` bounds the
-probability that Alice's fresh base key produces any fixed agreement value with a valid key pair.
+Suppose that the primitives `o` satisfy `DHReqs`: the shared requirements `ModelReqs`
+(`EcKeysValid`, `PqKeysShape`, `AliceDrawValid`, `AgreeSymm`, `AgreeGood`, `AgreeErrorPublic`,
+`DeriveReturns`, `SignReturns`, `FreshNoReuse` and `EncodeSeparated`) and `DecapsGood`, and that
+`εdh` bounds the probability that Alice's fresh base key produces any fixed agreement value with a
+valid key pair.
 
 Then for every adversary `A` within the budget `β`, the advantage of `A` in the partnered
 experiment is at most the sum of:
@@ -68,12 +72,7 @@ theorem uakeInitiator_secure_dh {t : Types} {Msg C : Type}
     (o : Ops t) (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C)
     (prm : UParams t) (msg : Msg) (hasOPK : Bool) (kind : PrekeyKind)
     (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (hEC : EcKeysValid o valid) (hPQ : PqKeysShape o shape)
-    (hDraw : AliceDrawValid o valid shape good cipher) (hSymm : AgreeSymm o valid good)
-    (hGood : AgreeGood o valid good) (hPub : AgreeErrorPublic o valid)
-    (hDerive : DeriveReturns o good) (hSign : SignReturns o valid) (hFresh : FreshNoReuse o)
-    (hEnc : EncodeSeparated o) (hDecGood : DecapsGood o good)
-    (εdh : ℝ) (hdh : AliceAgreeUnpredictable o valid εdh)
+    (εdh : ℝ) (h : DHReqs o valid shape good cipher εdh)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
     AKE.UAKE.partneredAdvantage ProbCompRuntime.probComp
@@ -87,9 +86,9 @@ theorem uakeInitiator_secure_dh {t : Types} {Msg C : Type}
 
 /-- **UAKE security, post-quantum bound.**
 
-Suppose that the primitives `o` satisfy the requirements `EcKeysValid`, `PqKeysShape`,
-`AliceDrawValid`, `AgreeSymm`, `AgreeGood`, `AgreeErrorPublic`, `DeriveReturns`, `SignReturns`,
-`FreshNoReuse` and `EncodeSeparated`. Suppose also:
+Suppose that the primitives `o` satisfy `PQReqs`: the shared requirements `ModelReqs`
+(`EcKeysValid`, `PqKeysShape`, `AliceDrawValid`, `AgreeSymm`, `AgreeGood`, `AgreeErrorPublic`,
+`DeriveReturns`, `SignReturns`, `FreshNoReuse` and `EncodeSeparated`), and:
 
 * every encoding `enc k` is good;
 * `εpk` bounds the probability of each drawn Kyber public key;
@@ -116,19 +115,10 @@ theorem uakeInitiator_secure_pq {t : Types} {Msg C : Type}
     (o : Ops t) (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C)
     (prm : UParams t) (msg : Msg) (hasOPK : Bool) (kind : PrekeyKind)
     (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (hEC : EcKeysValid o valid) (hPQ : PqKeysShape o shape)
-    (hDraw : AliceDrawValid o valid shape good cipher) (hSymm : AgreeSymm o valid good)
-    (hGood : AgreeGood o valid good) (hPub : AgreeErrorPublic o valid)
-    (hDerive : DeriveReturns o good) (hSign : SignReturns o valid) (hFresh : FreshNoReuse o)
-    (hEnc : EncodeSeparated o)
-    (κ : Type) [SampleableType κ] (enc : κ → t.Bytes) (hEncGood : ∀ k, good (enc k))
-    (εpk : ℝ) (hpk : ∀ pk, (Pr{let y ← (Prod.fst <$> o.pqKeys)}[y = pk]).toReal ≤ εpk)
-    (δ : ℝ≥0∞) (hδ : KemDeltaCorrect o δ) (hδtop : δ ≠ ⊤)
+    (κ : Type) [SampleableType κ] (enc : κ → t.Bytes) (εpk : ℝ) (δ : ℝ≥0∞)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
-    (β : AKE.UAKE.Budget) (hβ : A.Within β)
-    (freshIn : List (GIn t) → GIn t)
-    (hFreshIn : ∀ L : List (GIn t), L.length ≤ β.ch.steps + β.po.steps + 1 →
-      goodIn good (freshIn L) ∧ freshIn L ∉ L) :
+    (β : AKE.UAKE.Budget) (hβ : A.Within β) (freshIn : List (GIn t) → GIn t)
+    (h : PQReqs o enc valid shape good cipher εpk δ β freshIn) :
     AKE.UAKE.partneredAdvantage ProbCompRuntime.probComp
         (genPartnering o ae prm msg hasOPK kind) A ≤
       (sigRed o ae prm msg hasOPK kind .pq A).advantage.toReal + collTerm kind β εpk

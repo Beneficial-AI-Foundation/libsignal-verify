@@ -1,7 +1,10 @@
 /-
+Copyright (c) 2026 Galois Inc. All rights reserved.
 Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
-Released under the terms of the LICENSE file in the project root.
-Authors: Alessandro D'Angelo
+Released under the Apache License 2.0 as described in the file LICENSES/Apache-2.0.txt.
+Authors: Ben Hamlin, Alessandro D'Angelo
+Ported with changes from https://github.com/GaloisInc/libsignal-docs-and-models, see
+Protocols/ATTRIBUTION.md.
 -/
 import Protocols.Models.PQXDHGen.UAKE.Partnering
 import Protocols.Models.PQXDHGen.UAKE.Premises
@@ -19,7 +22,9 @@ Both parties store their key material as their tag, and `loggedPartnering` compa
 associated data and key material.
 
 `simRun` runs the steps of `PartneredExp` and returns the final environments of both stages.
-`simOutcome` scores a run as `PartneredExp` does.
+`simOutcome` scores a run as `PartneredExp` does. `simRun`, `simChallenge` and `simOutcome` adapt
+the experiment and finalization of `AKE.UAKE.PartneredExp` and `finalizePartnered`, which follow
+`Exp` and `finalize` of Galois Inc.
 
 There are four bad events:
 - `sigBad`: Alice's accepted bundle has a signed prekey that is not Bob's, or a Kyber key that no

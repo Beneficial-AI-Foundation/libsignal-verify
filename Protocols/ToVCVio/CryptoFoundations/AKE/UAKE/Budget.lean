@@ -1,7 +1,10 @@
 /-
+Copyright (c) 2026 Galois Inc. All rights reserved.
 Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
-Released under the terms of the LICENSE file in the project root.
-Authors: Alessandro D'Angelo
+Released under the Apache License 2.0 as described in the file LICENSES/Apache-2.0.txt.
+Authors: Ben Hamlin, Alessandro D'Angelo
+Ported with changes from https://github.com/GaloisInc/libsignal-docs-and-models, see
+Protocols/ATTRIBUTION.md.
 -/
 import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.Partnering
 
@@ -19,7 +22,8 @@ the challenge session is already done, so a `stepChallenge` query steps no party
 
 `Adversary.Within.mono` shows that a larger budget still bounds the adversary.
 `Adversary.Within.opensAtMostPerPhase` derives the opening bound `Adversary.OpensAtMostPerPhase`
-of `Partnering.lean` from a budget.
+of `Partnering.lean` from a budget. `Adversary.Within` generalizes that bound, which has the body
+of `Adversary.OpensAtMost` of Galois Inc., to all five kinds of queries.
 -/
 
 open OracleSpec OracleComp

@@ -26,6 +26,13 @@ The premises of the UAKE bounds are of three kinds.
 that for any valid key pair and any fixed value, Alice's fresh base key produces that agreement
 value with probability at most `ε`.
 
+**Bundles.** `ModelReqs` collects the ten requirements that both bounds share: the requirements
+above other than `DecapsGood`, and `PqKeysShape`, `AliceDrawValid`, `AgreeSymm`, `DeriveReturns`
+and `FreshNoReuse` of `Correctness/KeyAgreement.lean`. `DHReqs` extends it with `DecapsGood` and
+`AliceAgreeUnpredictable`. `PQReqs` extends it with the premises of the post-quantum bound: a bound
+on the probability of each drawn Kyber public key, `KemDeltaCorrect` with a finite `δ`, good
+encodings, and a fresh-input function.
+
 **Computational premises** appear only as advantages of named reductions on the right-hand side of
 a bound, never as hypotheses. The games are:
 - **`sigOf o` in the joint unforgeability game of `JointSignatureAlg.lean`.** `sigOf o` is the
@@ -135,6 +142,66 @@ abbrev GIn (t : Types) := t.Bytes × t.Bytes × t.Bytes × Option t.Bytes
 /-- Every slot of a Diffie-Hellman part is good. -/
 def goodIn (good : t.Bytes → Prop) (x : GIn t) : Prop :=
   good x.1 ∧ good x.2.1 ∧ good x.2.2.1 ∧ ∀ d ∈ x.2.2.2, good d
+
+/-- The requirements on `o` that both UAKE bounds share. -/
+structure ModelReqs (o : Ops t) (valid : EC t → Prop) (shape : PQ t → Prop)
+    (good : t.Bytes → Prop) (cipher : t.CT → Prop) : Prop where
+  /-- Every drawn curve25519 key pair is valid. -/
+  ecValid : EcKeysValid o valid
+  /-- Every drawn Kyber key pair has the shape `shape`. -/
+  pqShape : PqKeysShape o shape
+  /-- On a Kyber key pair of shape `shape`, every draw of Alice returns a valid base key pair, a
+  good secret and a ciphertext of shape `cipher`. -/
+  aliceDrawValid : AliceDrawValid o valid shape good cipher
+  /-- On two valid key pairs, the two agreements return the same good value. -/
+  agreeSymm : AgreeSymm o valid good
+  /-- A successful agreement with a valid private key returns a good value. -/
+  agreeGood : AgreeGood o valid good
+  /-- Whether an agreement with a valid private key succeeds depends only on the public key. -/
+  agreeErrorPublic : AgreeErrorPublic o valid
+  /-- On good inputs, the key derivation returns keys with the chain index `0`. -/
+  deriveReturns : DeriveReturns o good
+  /-- Signing with a valid key pair always returns a signature. -/
+  signReturns : SignReturns o valid
+  /-- The check of an existing session against the fresh record returns `false` and the fresh
+  record. -/
+  freshNoReuse : FreshNoReuse o
+  /-- At drawn keys, the serializations of public keys are injective and the two kinds are
+  disjoint. -/
+  encodeSeparated : EncodeSeparated o
+
+/-- The requirements of the Diffie-Hellman bound: the shared requirements, `DecapsGood`, and the
+bound `εdh` of `AliceAgreeUnpredictable`. -/
+structure DHReqs (o : Ops t) (valid : EC t → Prop) (shape : PQ t → Prop)
+    (good : t.Bytes → Prop) (cipher : t.CT → Prop) (εdh : ℝ) : Prop
+    extends ModelReqs o valid shape good cipher where
+  /-- A successful decapsulation with a drawn Kyber key returns a good secret. -/
+  decapsGood : DecapsGood o good
+  /-- Alice's fresh base key produces any fixed agreement value with probability at most
+  `εdh`. -/
+  agreeUnpredictable : AliceAgreeUnpredictable o valid εdh
+
+/-- The requirements of the post-quantum bound: the shared requirements, the bound `εpk` on the
+probability of each drawn Kyber public key, the correctness error `δ ≠ ⊤` of the Kyber
+operations, good encodings `enc k`, and a fresh-input function `freshIn` for the budget `β`. -/
+structure PQReqs (o : Ops t) {κ : Type} (enc : κ → t.Bytes)
+    (valid : EC t → Prop) (shape : PQ t → Prop)
+    (good : t.Bytes → Prop) (cipher : t.CT → Prop)
+    (εpk : ℝ) (δ : ℝ≥0∞) (β : AKE.UAKE.Budget)
+    (freshIn : List (GIn t) → GIn t) : Prop
+    extends ModelReqs o valid shape good cipher where
+  /-- Each Kyber public key is drawn with probability at most `εpk`. -/
+  pkUnpredictable : ∀ pk, (Pr{let y ← (Prod.fst <$> o.pqKeys)}[y = pk]).toReal ≤ εpk
+  /-- `δ` bounds the correctness error of the Kyber operations. -/
+  kemDeltaCorrect : KemDeltaCorrect o δ
+  /-- The correctness error `δ` is finite. -/
+  deltaNeTop : δ ≠ ⊤
+  /-- Every encoding `enc k` is good. -/
+  encGood : ∀ k : κ, good (enc k)
+  /-- On every list of at most `β.ch.steps + β.po.steps + 1` inputs, `freshIn` returns a good
+  input outside the list. -/
+  freshInGood : ∀ L : List (GIn t), L.length ≤ β.ch.steps + β.po.steps + 1 →
+    goodIn good (freshIn L) ∧ freshIn L ∉ L
 
 /-- The number of Kyber keys that Alice's accepted bundle can carry: the openings of the
 challenge stage for one-time keys, and `1` for a last-resort key. -/
