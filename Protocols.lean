@@ -9,6 +9,7 @@ import Protocols.Models.PQXDHGen.Correctness
 import Protocols.PQXDH.Correctness
 import Protocols.PQXDH.Correctness.AccountCheck
 import Protocols.PQXDH.Correctness.Full
+import Protocols.PQXDH.Correctness.KyberWrappers
 import Protocols.PQXDH.Correctness.Reduced
 import Protocols.PQXDH.Kdf
 import Protocols.PQXDH.Security
