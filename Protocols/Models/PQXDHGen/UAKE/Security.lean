@@ -20,14 +20,14 @@ assumes no security property of the KEM. Its requirement `DecapsGood` concerns o
 the KEM's outputs. `uakeInitiator_secure_pq` assumes no hardness of Diffie-Hellman.
 
 **Limits of both theorems:**
-- **Partnering.** Original-key partnering is the right notion here because the experiment has no
-  corruption and no randomness reveal. It also relies on the associated data in the identifier
-  being exactly the associated data that the wrapper's cipher authenticates, under the chain key
-  for Alice's message and under the post-quantum ratchet key for Bob's confirmation. If the
+- **Partnering.** Original-key partnering suffices here because the experiment has no corruption
+  and no randomness reveal. Both bounds also require that the associated data in the partnering
+  identifier match the associated data authenticated by the wrapper cipher, under the chain key for
+  Alice's message and under the post-quantum ratchet key for Bob's confirmation. If the
   authenticated data differed from the identifier, the bounds would not apply.
 - **Adversary capabilities.** The adversary receives Alice's long-term input, including her
-  identity key pair. It can reveal the root key of a completed session of Bob. It can corrupt no
-  secret of Bob and reveal no randomness. The theorems make no forward-secrecy claim, and they do
+  identity key pair. It can reveal the root key of a completed session of Bob. It cannot corrupt
+  any secret of Bob or reveal randomness. The theorems make no forward-secrecy claim, and they do
   not distinguish the forward-secrecy properties of one-time and last-resort Kyber prekeys.
 - **Wrapper.** The tested key is the root key. The chain key and the post-quantum ratchet key are
   spent by the wrapper: Alice's encrypted plaintext and Bob's confirmation. Production has no
@@ -52,8 +52,8 @@ noncomputable section
 
 Suppose that the primitives `o` satisfy the requirements `EcKeysValid`, `PqKeysShape`,
 `AliceDrawValid`, `AgreeSymm`, `AgreeGood`, `AgreeErrorPublic`, `DeriveReturns`, `SignReturns`,
-`FreshNoReuse`, `EncodeSeparated` and `DecapsGood`. Suppose also that `εdh` bounds the
-probability that Alice's fresh base key gives a fixed agreement value with a valid key pair.
+`FreshNoReuse`, `EncodeSeparated`, and `DecapsGood`. Suppose also that `εdh` bounds the
+probability that Alice's fresh base key produces any fixed agreement value with a valid key pair.
 
 Then for every adversary `A` within the budget `β`, the advantage of `A` in the partnered
 experiment is at most the sum of:
@@ -107,8 +107,8 @@ most the sum of:
 * `mult kind β * δ`;
 * `mult kind β` times the advantages of `ccaRed₅` in `GenINDCCA` and `prfRed₅` in `GenPRF`;
 * the INT-CTXT advantage of `aeRed₅`;
-* `mult kind β` times the sum of the advantages of `ccaRed₆`, `prfRed₆` and `prfHitRed` and
-  `(β.ch.steps + β.po.steps) / |t.Key| ^ 3`;
+* `mult kind β` times the sum of `(β.ch.steps + β.po.steps) / |t.Key| ^ 3` and the advantages of
+  `ccaRed₆`, `prfRed₆`, and `prfHitRed`;
 * the INT-CTXT advantage of `aeRed₆`.
 
 The proof is not yet written. -/

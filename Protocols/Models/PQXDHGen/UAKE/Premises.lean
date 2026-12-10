@@ -14,46 +14,45 @@ The premises of the UAKE bounds are of three kinds.
 
 **Requirements** are propositions about the primitives `o`, with no probability and no adversary:
 - `EcKeysValid`: every drawn curve25519 key pair is valid;
-- `AgreeGood`: an agreement with a valid private key that returns, returns a good value;
-- `AgreeErrorPublic`: whether an agreement with a valid private key returns depends only on the
+- `AgreeGood`: whenever an agreement with a valid private key succeeds, it returns a good value;
+- `AgreeErrorPublic`: whether an agreement with a valid private key succeeds depends only on the
   public key;
 - `SignReturns`: signing with a valid key pair always returns a signature;
-- `DecapsGood`: a decapsulation with a drawn Kyber key that returns, returns a good secret;
+- `DecapsGood`: whenever a decapsulation with a drawn Kyber key succeeds, it returns a good secret;
 - `EncodeSeparated`: at drawn keys, the serializations of curve25519 and Kyber public keys are
   injective and have disjoint images.
 
 **Statistical premises** bound a distribution of `o`. `AliceAgreeUnpredictable o valid ε` says
-that Alice's fresh base key gives any fixed agreement value with a valid key pair with probability
-at most `ε`.
+that for any valid key pair and any fixed value, Alice's fresh base key produces that agreement
+value with probability at most `ε`.
 
 **Computational premises** appear only as advantages of named reductions on the right-hand side of
-a bound, never as hypotheses. The games are the following.
+a bound, never as hypotheses. The games are:
 - **`sigOf o` in the joint unforgeability game of `JointSignatureAlg.lean`.** `sigOf o` is the
-  signature scheme of `o`; a signature that is an error never verifies.
+  signature scheme of `o`; an error signature never verifies.
 - **`GenODH`, a one-sided oracle Diffie-Hellman game on `o.derive`.** It draws a curve25519 key
-  pair `b`. Its derivation oracle evaluates templates whose slots are good literals or agreements
-  with `b`; an error is answered `err`, and the challenge input `refused`. Its challenge oracle
-  draws Alice's base key pair and encapsulation with `o.aliceDraw` and returns the public key, the
-  ciphertext, the Kyber secret, and either the derived keys or keys from `keysDist`. A challenge
-  call is used up only by a successful answer: a failed draw, agreement or derivation leaves the
-  oracle available. The game outputs `false` in both worlds when the challenge input was evaluated
-  before the challenge.
+  pair `b`. The derivation oracle evaluates templates whose slots are good literals or agreements
+  with `b`. It returns `err` on any error and `refused` on the challenge input. The challenge
+  oracle draws Alice's base key pair and encapsulation with `o.aliceDraw` and returns the public
+  key, the ciphertext, the Kyber secret, and either the derived keys or keys from `keysDist`. A
+  challenge call is used up only by a successful answer: a failed draw, agreement, or derivation
+  leaves the oracle available. The game outputs `false` in both worlds when the challenge input was
+  evaluated before the challenge.
 - **`GenINDCCA`, IND-CCA of the Kyber operations with Alice's base key pair handed out.** The
-  challenge comes from `o.aliceDraw` on the game's key. The decapsulation oracle answers `refused`
+  challenge comes from `o.aliceDraw` on the game's key. The decapsulation oracle returns `refused`
   on the challenge ciphertext.
 - **`GenPRF`, pseudorandomness of `o.derive` keyed by its last input `enc k` for a uniform `k`.**
-  Inputs with a slot that is not good are answered `none`.
+  The oracle returns `none` if any slot of the input is not good.
 
 `keysDist` draws three independent uniform keys with chain index `0`, and `ssDist enc` draws
 `enc k` for a uniform `k`.
 
-`aliceEligible` is the conjunction of the public checks of Alice's step. Its role follows from the
-requirements; `aliceStep_ok_iff_eligible` in `Hops.lean` states it, without a proof yet. Suppose
-that Alice's identity key pair is valid, and that the Kyber key of the bundle is the public half of
-a Kyber key pair of the right shape. Then an eligible step returns a view on every draw of
-`o.aliceDraw`, and a step that is not eligible returns an error on every draw. Neither direction is
-claimed for other Kyber keys. On such a key, the actual result of `aliceTry` on Alice's draw
-decides her step.
+`aliceEligible` is the conjunction of the public checks of Alice's step. The deferred lemma
+`aliceStep_ok_iff_eligible` in `Hops.lean` states its characterization under the requirements.
+Suppose that Alice's identity key pair is valid, and that the Kyber key of the bundle is the public
+half of a Kyber key pair of the right shape. Then an eligible step returns a view on every draw of
+`o.aliceDraw`, and an ineligible step returns an error on every draw. Neither direction is claimed
+for other Kyber keys, where the actual result of `aliceTry` on Alice's draw decides her step.
 
 The definitions in this file are AI-written.
 -/
@@ -69,12 +68,12 @@ variable {t : Types} {Msg C : Type}
 /-- Every curve25519 key pair that `o` draws is valid. -/
 def EcKeysValid (o : Ops t) (valid : EC t → Prop) : Prop := ∀ k ∈ support o.ecKeys, valid k
 
-/-- An agreement with a valid private key that returns, returns a good value. -/
+/-- Whenever an agreement with a valid private key succeeds, it returns a good value. -/
 def AgreeGood (o : Ops t) (valid : EC t → Prop) (good : t.Bytes → Prop) : Prop :=
   ∀ (x : EC t) (Y : t.Pub) (d : t.Bytes), valid x → o.agree x.2 Y = .ok d → good d
 
-/-- For two valid key pairs, the agreement with a public key `Y` returns for one exactly when it
-returns for the other. -/
+/-- For any two valid key pairs, agreement with a public key `Y` succeeds for one if and only if
+it succeeds for the other. -/
 def AgreeErrorPublic (o : Ops t) (valid : EC t → Prop) : Prop :=
   ∀ (x y : EC t) (Y : t.Pub), valid x → valid y →
     ((o.agree x.2 Y).isOk ↔ (o.agree y.2 Y).isOk)
@@ -91,8 +90,8 @@ def EncodeSeparated (o : Ops t) : Prop :=
   (∀ k ∈ support o.ecKeys, ∀ pk, o.encodePQ pk ≠ o.encodeEC k.1) ∧
   (∀ k ∈ support o.pqKeys, ∀ X, o.encodeEC X ≠ o.encodePQ k.1)
 
-/-- A decapsulation with the secret key of a drawn Kyber key pair that returns, returns a good
-secret, on every ciphertext. -/
+/-- On every ciphertext, whenever decapsulation with the secret key of a drawn Kyber key pair
+succeeds, it returns a good secret. -/
 def DecapsGood (o : Ops t) (good : t.Bytes → Prop) : Prop :=
   ∀ k ∈ support o.pqKeys, ∀ ct ss, o.decaps k.2 ct = .ok ss → good ss
 
@@ -146,8 +145,8 @@ def mult (kind : PrekeyKind) (β : AKE.UAKE.Budget) : ℕ :=
   | .oneTime => β.ch.opens
   | .lastResort => 1
 
-/-- The collision term: `(opens of the challenge stage ^ 2 + opens of the key-distinguishing
-stage) * εpk` for one-time keys, and `0` for a last-resort key. -/
+/-- The collision term: `(β.ch.opens ^ 2 + β.po.opens) * εpk` for one-time keys, and `0` for a
+last-resort key. -/
 def collTerm (kind : PrekeyKind) (β : AKE.UAKE.Budget) (εpk : ℝ) : ℝ :=
   match kind with
   | .oneTime => ((β.ch.opens : ℝ) ^ 2 + β.po.opens) * εpk
@@ -217,9 +216,9 @@ structure GenPRFAdversary (_o : Ops t) where
   run : OracleComp (GPRFSpec t) Bool
 
 open Classical in
-/-- The oracle of `GenPRF` for the key `k` and the world `real`. An input with a slot that is
-not good is answered `none`. The real world derives with `enc k`. The ideal world answers from a
-table that draws from `keysDist` on a new input. -/
+/-- The oracle of `GenPRF` for the key `k` and the world `real`. Returns `none` if any slot of
+the input is not good. The real world derives with `enc k`. The ideal world answers from a table
+that draws from `keysDist` on each new input. -/
 def gprfImpl [DecidableEq t.Bytes] [SampleableType t.Key] (o : Ops t) (good : t.Bytes → Prop)
     {κ : Type} (enc : κ → t.Bytes) (k : κ) (real : Bool) :
     QueryImpl (GIn t →ₒ Option (Keys t)) (StateT (List (GIn t × Keys t)) ProbComp) :=

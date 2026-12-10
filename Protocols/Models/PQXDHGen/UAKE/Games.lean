@@ -11,12 +11,12 @@ import Protocols.Models.PQXDHGen.UAKE.Premises
 
 `uakeLogged` is the scheme of the model over `StateT (UAKELog t) ProbComp`. It keeps two records:
 - when Alice computes her keys, the record of her attempt (`AliceRec`);
-- while she has none, the key material that each session of Bob passed to the derivation.
+- while she has no record, the key material that each session of Bob passed to the derivation.
 
 With `ideal = true`, Bob's decapsulation of Alice's ciphertext under her Kyber key returns her
-secret. This uses the unchanged `bobStep` on a record update of `o`. Both parties store their key
-material as their tag, and `loggedPartnering` compares the stored associated data and key
-material.
+secret. This updates `decaps` in `o` and passes the updated record to the unchanged `bobStep`.
+Both parties store their key material as their tag, and `loggedPartnering` compares the stored
+associated data and key material.
 
 `simRun` runs the steps of `PartneredExp` and returns the final environments of both stages.
 `simOutcome` scores a run as `PartneredExp` does.
@@ -24,7 +24,7 @@ material.
 There are four bad events:
 - `sigBad`: Alice's accepted bundle has a signed prekey that is not Bob's, or a Kyber key that no
   session of Bob published by the end of the challenge stage;
-- `coll`: for one-time keys, two sessions of the challenge stage publish one Kyber key, or a
+- `coll`: for one-time keys, two sessions of the challenge stage publish the same Kyber key, or a
   session that opens after Alice's step holds her Kyber key;
 - `preHit`: Alice's key material was evaluated by a session of Bob before she computed her keys;
 - `decapsErr`: some key pair of Bob with Alice's Kyber public key does not decapsulate her
@@ -33,8 +33,8 @@ There are four bad events:
 The good experiment replaces the outcome by a fair coin on the coin events of the notion: `sigBad`
 or `preHit` for the Diffie-Hellman notion, and `sigBad` or `coll` for the post-quantum notion.
 `decapsErr` is not a coin event. `badProb` is the probability of the union of the bad events of the
-notion, `decapsErr` included for the post-quantum notion. The forgery experiment and the
-indistinguishability experiment split the good experiment at a win without partner.
+notion, including `decapsErr` for the post-quantum notion. The forgery and indistinguishability
+experiments split the good experiment at a win without a partner.
 
 The definitions in this file are AI-written.
 -/
@@ -62,9 +62,9 @@ structure AliceRec (t : Types) where
   km : KM t
 
 /-- The log of the logged experiment: Alice's record, and the key material of Bob's sessions
-while Alice has none. -/
+while Alice has no record. -/
 structure UAKELog (t : Types) where
-  /-- Alice's record, once she computed her keys. -/
+  /-- Alice's record, set once she computes her keys. -/
   alice : Option (AliceRec t)
   /-- The key material of Bob's sessions while Alice has no record. -/
   pre : List (KM t)
@@ -181,8 +181,8 @@ structure SimRun {m : Type → Type} {K UK TK W : Type} (proto : AKE.UAKE.Scheme
   /-- The adversary's guess. -/
   guess : Bool
 
-/-- Run setup, the challenge bit, the challenge stage, the replacement key and the
-key-distinguishing stage, and keep both environments. -/
+/-- Runs setup, draws the challenge bit, runs the challenge stage, draws the replacement key, and
+runs the key-distinguishing stage, keeping both environments. -/
 def simRun {m : Type → Type} [Monad m] {K UK TK W : Type} [SampleableType K]
     (lift : ProbCompLift m) {proto : AKE.UAKE.Scheme m K UK TK W}
     (A : AKE.UAKE.Adversary proto) : m (SimRun proto) := do
@@ -195,7 +195,7 @@ def simRun {m : Type → Type} [Monad m] {K UK TK W : Type} [SampleableType K]
     { envCh with challengeDone := true }
   pure ⟨cr, envCh, tk', envPo, b, guess⟩
 
-/-- Run setup and the challenge stage only. -/
+/-- Runs setup and the challenge stage only. -/
 def simChallenge {m : Type → Type} [Monad m] {K UK TK W : Type} (lift : ProbCompLift m)
     {proto : AKE.UAKE.Scheme m K UK TK W} (A : AKE.UAKE.Adversary proto) :
     m (AKE.UAKE.ChallengeResult proto × AKE.UAKE.Env proto × TK) := do
@@ -329,7 +329,7 @@ def goodExp [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidable
     else simOutcome (loggedPartnering o ae prm msg hasOPK kind (decide (notion = .pq)))
       r false coin)
 
-/-- The indistinguishability experiment: the good experiment with a win without partner also
+/-- The indistinguishability experiment: the good experiment with a win without a partner also
 replaced by the coin. -/
 def indistGoodExp [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)

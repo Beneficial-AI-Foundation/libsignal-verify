@@ -10,15 +10,15 @@ import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.Partnering
 # Original-key partnering
 
 The identifier of a completed session is a pair. Its first component is the associated data of
-the session: Alice's identity key, Bob's identity key and Bob's Kyber prekey. Its second component
+the session: Alice's identity key, Bob's identity key, and Bob's Kyber prekey. Its second component
 is the key material `km` that the session passed to the key derivation: the three or four
 Diffie-Hellman values and the Kyber secret. `aliceSid` and `bobSid` recompute `km` from a view
-with the cores `aliceCore` and `bobCore`. `genPartnering` makes Alice and a session of Bob
-partners when both identifiers exist and are equal.
+using `aliceCore` and `bobCore`. `genPartnering` defines Alice and a session of Bob as partners
+when both identifiers exist and are equal.
 
-`aliceStep_km` and `bobStep_km` say that when a step returns a view, the core on that view returns
-the view's keys with some key material. So the recomputed `km` is the key material that the step
-used.
+`aliceStep_km` and `bobStep_km` show that whenever a step returns a view, the corresponding core on
+that view returns the view's keys together with some key material. Hence the recomputed `km` is the
+key material that the step used.
 
 The identifier contains neither the Kyber ciphertext nor the signatures nor the prekey IDs.
 
@@ -117,8 +117,8 @@ private theorem mk_bind_error_aux {σ ε α β : Type} (f : σ → Except ε α 
 private theorem liftExcept_ok_aux {σ ε α : Type} (a : α) :
     (liftExcept (.ok a : Except ε α) : ExceptT ε (StateM σ) α) = pure a := rfl
 
-/-- If each continuation `k a`, run on the state `r`, returns `K a` and leaves `r`, then the
-bind of `k` on the lifted answer `x`, run on `r`, returns `x >>= K` and leaves `r`. -/
+/-- If each continuation `k a`, run on the state `r`, returns `K a` and leaves `r` unchanged, then
+binding `k` to the lifted answer `x` on `r` returns `x >>= K` and leaves `r` unchanged. -/
 private theorem run_liftExcept_bind_aux {σ ε α β : Type} (x : Except ε α)
     (k : α → ExceptT ε (StateM σ) β)
     (K : α → Except ε β) (r : σ) (hk : ∀ a, (k a).run r = (K a, r)) :
@@ -127,9 +127,9 @@ private theorem run_liftExcept_bind_aux {σ ε α β : Type} (x : Except ε α)
   | error e => rfl
   | ok a => rw [liftExcept_ok_aux, pure_bind, hk]; rfl
 
-/-- If each continuation `k a`, run on the state `r`, returns `K a` and leaves `r`, then the
-bind of `k` on `Option.mapM` of the lifted answers of `f`, run on `r`, returns
-`o.mapM f >>= K` and leaves `r`. -/
+/-- If each continuation `k a`, run on the state `r`, returns `K a` and leaves `r` unchanged, then
+binding `k` to `Option.mapM` of the lifted answers of `f` on `r` returns `o.mapM f >>= K` and
+leaves `r` unchanged. -/
 private theorem run_mapM_liftExcept_aux {σ ε α β γ : Type} (f : α → Except ε β)
     (o : Option α)
     (k : Option β → ExceptT ε (StateM σ) γ) (K : Option β → Except ε γ) (r : σ)
@@ -142,8 +142,8 @@ private theorem run_mapM_liftExcept_aux {σ ε α β γ : Type} (f : α → Exce
     | error e => simp [Option.mapM_some, h]; rfl
     | ok b => simp [Option.mapM_some, h, liftExcept_ok_aux, hk]
 
-/-- Bob's step as a case split on the trust answer, the check of an existing session and the
-version test, followed by the answers of the stores and the account check as plain answers. -/
+/-- Rewrites `bobStep` as a case split on the trust answer, the session-reuse check, and the
+version test, followed by the store lookups and account check as plain `Except` values. -/
 private theorem bobStep_run_aux (o : Ops t) (a b : t.Addr) (trust : Ans t Bool)
     (s : Stores t) (m : Wire t) (r : t.Record) :
     bobStep o a b trust s m r =

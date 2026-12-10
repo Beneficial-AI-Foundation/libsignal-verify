@@ -8,16 +8,16 @@ import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.Partnering
 /-!
 # Query budgets of a UAKE adversary
 
-A budget bounds, for each stage of a UAKE adversary, the number of its queries of each kind:
+A budget bounds the number of queries of each kind that a UAKE adversary makes in each stage:
 `openT`, `stepT`, `stepChallenge`, `revealT`, and uniform sampling. `PhaseBudget` holds the five
 bounds of one stage. `Budget` holds the bounds `ch` of the challenge stage and `po` of the
-key-distinguishing stage. `Adversary.Within A β` says that every run of each stage of `A` makes at
-most these numbers of queries. It is stated with `IsQueryBoundP` on the query index type
-`ℕ ⊕ Op W` of `unifSpec + oracleSpec K W`. In the key-distinguishing stage the challenge session
-is marked done, so a `stepChallenge` query there steps no party; `β.po.challenges` still bounds
-the number of such queries.
+key-distinguishing stage. `Adversary.Within A β` states that every run of each stage of `A` makes
+at most the number of queries of each kind allowed by `β`. The definition uses `IsQueryBoundP` on
+the query index type `ℕ ⊕ Op W` of `unifSpec + oracleSpec K W`. In the key-distinguishing stage,
+the challenge session is already done, so a `stepChallenge` query steps no party. The field
+`β.po.challenges` still bounds the number of these queries.
 
-`Adversary.Within.mono` says that a larger budget also bounds the adversary.
+`Adversary.Within.mono` shows that a larger budget still bounds the adversary.
 `Adversary.Within.opensAtMostPerPhase` derives the opening bound `Adversary.OpensAtMostPerPhase`
 of `Partnering.lean` from a budget.
 
@@ -79,7 +79,7 @@ abbrev IsRevealQuery {W : Type} (i : ℕ ⊕ Op W) : Prop := (i matches Sum.inr 
 /-- The query is a uniform-sampling query. -/
 abbrev IsUnifQuery {W : Type} (i : ℕ ⊕ Op W) : Prop := (i matches Sum.inl _) = true
 
-/-- Every run of `oa` makes at most the numbers of queries of each kind that `b` allows. -/
+/-- Every run of `oa` makes at most the number of queries of each kind that `b` allows. -/
 def WithinPhase {K W α : Type} (oa : OracleComp (unifSpec + oracleSpec K W) α)
     (b : PhaseBudget) : Prop :=
   oa.IsQueryBoundP IsOpenQuery b.opens ∧ oa.IsQueryBoundP IsStepQuery b.steps ∧

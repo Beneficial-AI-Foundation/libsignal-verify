@@ -25,9 +25,9 @@ makes to the oracles of its game, for every UAKE adversary within a budget `β`.
 | `aeRed₅` | encryption `β.ch.steps`; decryption `β.ch.challenges` |
 | `aeRed₆` | encryption `1`; decryption `s` |
 
-Each bound counts oracle calls, including calls that the game answers with an error, a refusal
-or `none`. No statement takes a requirement on the primitives `o`. Uniform-sampling queries are
-not bounded here.
+Each bound counts oracle calls, including calls that the game answers with an error, a refusal,
+or `none`. No statement assumes a requirement on the primitives `o`. None of these statements
+bounds uniform-sampling queries.
 
 Lean proves no statement about the running time of a reduction. None of the statements in this
 file has a proof yet.

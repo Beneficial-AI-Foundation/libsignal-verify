@@ -16,10 +16,17 @@ import Protocols.Models.PQXDHGen.UAKE.Fixtures
 /-!
 # The UAKE security statements of the PQXDH model with fallible primitives
 
-This umbrella imports the UAKE experiment of the model (`Defs`), its partnering (`Partnering`), the
-requirements, distributions and games (`Premises`), the logged experiment and the bad events
-(`Games`), the named reductions (`Reductions`), the query bounds of the reductions
-(`QueryBounds`), the steps of the bounds (`Hops`), the two bounds (`Security`) and the fixtures
-(`Fixtures`). The proofs of the query bounds, of the steps and of the two bounds are not yet
-written.
+This umbrella imports the modules of the UAKE security formalisation for `PQXDHGen`:
+
+- `Defs`: the UAKE experiment of the model;
+- `Partnering`: original-key partnering;
+- `Premises`: the requirements, distributions, and security games;
+- `Games`: the logged experiment and the bad events;
+- `Reductions`: the named reductions;
+- `QueryBounds`: the query bounds of the reductions;
+- `Hops`: the intermediate steps of the security bounds;
+- `Security`: the Diffie-Hellman and post-quantum security bounds;
+- `Fixtures`: the proved sanity and non-vacuity fixtures.
+
+The proofs in `QueryBounds`, `Hops`, and `Security` are deferred.
 -/

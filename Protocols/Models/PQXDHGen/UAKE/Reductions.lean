@@ -12,12 +12,12 @@ Each reduction runs the UAKE adversary against `uakeSim` with its own hooks, ove
 `StateT (RedState t) (OracleComp spec)` for the oracles `spec` of its game. It answers the parts of
 the experiment that use a secret of the game with queries to the game's oracles. The reductions
 are:
-- `sigRed`, joint unforgeability of `sigOf o` with `o.agree`;
-- `odhRed₅` and `odhRed₆`, the game `GenODH`;
-- `ccaRed₅` and `ccaRed₆`, the game `GenINDCCA`;
-- `prfRed₅`, `prfRed₆` and `prfHitRed`, the game `GenPRF`;
-- `aeRed₅` and `aeRed₆`, the INT-CTXT game with a decryption oracle, keyed by Alice's post-quantum
-  ratchet key and by her chain key respectively.
+- `sigRed` for joint unforgeability of `sigOf o` with `o.agree`;
+- `odhRed₅` and `odhRed₆` for `GenODH`;
+- `ccaRed₅` and `ccaRed₆` for `GenINDCCA`;
+- `prfRed₅`, `prfRed₆`, and `prfHitRed` for `GenPRF`;
+- `aeRed₅` and `aeRed₆` for the INT-CTXT game with a decryption oracle, keyed by Alice's
+  post-quantum ratchet key and by her chain key, respectively.
 
 The reductions with index `5` run the challenge stage only. The reductions with index `6` run both
 stages.
@@ -47,8 +47,8 @@ game's oracles in terms of the adversary's budget.
 
 **Efficiency.** Lean proves no statement about the running time of a reduction.
 
-`bobPrefix` and `bobCoreWith` restate parts of `bobStep` and `bobCore` of the model.
-`bobTry_eq_prefix` and `bobCoreWith_agree` tie them to the model.
+`bobPrefix` and `bobCoreWith` factor out parts of `bobStep` and `bobCore` from the model.
+`bobTry_eq_prefix` and `bobCoreWith_agree` prove that they match the model definitions.
 
 The definitions in this file are AI-written.
 -/
@@ -116,8 +116,8 @@ private theorem mk_bind_error_aux {σ ε α β : Type} (f : σ → Except ε α 
 private theorem liftExcept_ok_aux {σ ε α : Type} (a : α) :
     (liftExcept (.ok a : Except ε α) : ExceptT ε (StateM σ) α) = pure a := rfl
 
-/-- If each continuation `k a`, run on the state `r`, returns `K a` and leaves `r`, then the
-bind of `k` on the lifted answer `x`, run on `r`, returns `x >>= K` and leaves `r`. -/
+/-- If each continuation `k a`, run on the state `r`, returns `K a` and leaves `r` unchanged, then
+binding `k` to the lifted answer `x` on `r` returns `x >>= K` and leaves `r` unchanged. -/
 private theorem run_liftExcept_bind_aux {σ ε α β : Type} (x : Except ε α)
     (k : α → ExceptT ε (StateM σ) β)
     (K : α → Except ε β) (r : σ) (hk : ∀ a, (k a).run r = (K a, r)) :
@@ -126,9 +126,9 @@ private theorem run_liftExcept_bind_aux {σ ε α β : Type} (x : Except ε α)
   | error e => rfl
   | ok a => rw [liftExcept_ok_aux, pure_bind, hk]; rfl
 
-/-- If each continuation `k a`, run on the state `r`, returns `K a` and leaves `r`, then the
-bind of `k` on `Option.mapM` of the lifted answers of `f`, run on `r`, returns
-`o.mapM f >>= K` and leaves `r`. -/
+/-- If each continuation `k a`, run on the state `r`, returns `K a` and leaves `r` unchanged, then
+binding `k` to `Option.mapM` of the lifted answers of `f` on `r` returns `o.mapM f >>= K` and
+leaves `r` unchanged. -/
 private theorem run_mapM_liftExcept_aux {σ ε α β γ : Type} (f : α → Except ε β)
     (o : Option α)
     (k : Option β → ExceptT ε (StateM σ) γ) (K : Option β → Except ε γ) (r : σ)
@@ -141,8 +141,8 @@ private theorem run_mapM_liftExcept_aux {σ ε α β γ : Type} (f : α → Exce
     | error e => simp [Option.mapM_some, h]; rfl
     | ok b => simp [Option.mapM_some, h, liftExcept_ok_aux, hk]
 
-/-- Bob's step as a case split on the trust answer, the check of an existing session and the
-version test, followed by the answers of the stores and the account check as plain answers. -/
+/-- Rewrites `bobStep` as a case split on the trust answer, the session-reuse check, and the
+version test, followed by the store lookups and account check as plain `Except` values. -/
 private theorem bobStep_run_aux (o : Ops t) (a b : t.Addr) (trust : Ans t Bool)
     (s : Stores t) (m : Wire t) (r : t.Record) :
     bobStep o a b trust s m r =
@@ -274,8 +274,8 @@ def RedState.initFor (kind : PrekeyKind) : RedState t :=
 
 /-- The state after a call of the `openT` hook, for the index `slot` and the slot key `pkS`.
 `pk?` is the Kyber public key of the new session, or `none` for a dead session. The counter
-moves on every call. A returned key is appended to `published`. `slotPub` becomes true when the
-call with counter `slot` returns `pkS` and no earlier session published `pkS`. -/
+increments on every call. A returned key is appended to `published`. `slotPub` becomes true when
+the call with counter `slot` returns `pkS` and no earlier session published `pkS`. -/
 def RedState.afterOpen [DecidableEq t.PK] (st : RedState t) (slot : ℕ) (pkS : t.PK)
     (pk? : Option t.PK) : RedState t :=
   match pk? with
@@ -481,7 +481,7 @@ def odhHooks [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidabl
   aliceDec _ k ad c := pure (ae.decrypt k.pqr ad c)
 
 /-- The `GenODH` reduction of the challenge stage. Bob's signed prekey is the game's public key;
-it outputs a win without partner on an honest bundle. -/
+it outputs a win without a partner on an honest bundle. -/
 def odhRed₅ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
     [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
     (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)
@@ -505,7 +505,7 @@ def odhRed₅ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidab
     pure (simForge (tagPartnering prm H) cr envCh && !sigBad kind tk' envCh)
 
 /-- The `GenODH` reduction of both stages. Bob's signed prekey is the game's public key; it
-outputs the outcome of the run, with a fair coin on `sigBad` and on a win without partner. -/
+outputs the outcome of the run, with a fair coin on `sigBad` and on a win without a partner. -/
 def odhRed₆ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
     [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
     (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)
@@ -604,7 +604,7 @@ def ccaHooks [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidabl
   aliceDec _ k ad c := pure (ae.decrypt k.pqr ad c)
 
 /-- The `GenINDCCA` reduction of the challenge stage, with a guessed opening. It outputs a win
-without partner on a gated run with no coin event of the challenge stage. -/
+without a partner on a gated run with no coin event of the challenge stage. -/
 def ccaRed₅ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
     [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
     (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)
@@ -639,7 +639,7 @@ def ccaRed₅ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidab
       !(sigBad kind tk' envCh || collCh kind envCh))
 
 /-- The `GenINDCCA` reduction of both stages, with a guessed opening. On a gated run it outputs
-the outcome of the run, with a fair coin on `sigBad`, on `coll` and on a win without partner. -/
+the outcome of the run, with a fair coin on `sigBad`, on `coll`, and on a win without a partner. -/
 def ccaRed₆ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
     [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
     (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)
@@ -768,7 +768,7 @@ def prfHooks [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidabl
   aliceDec _ k ad c := pure (ae.decrypt k.pqr ad c)
 
 /-- The `GenPRF` reduction of the challenge stage, with a guessed opening. It outputs a win
-without partner on a gated run with no coin event of the challenge stage. -/
+without a partner on a gated run with no coin event of the challenge stage. -/
 def prfRed₅ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
     [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
     (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)
@@ -803,7 +803,7 @@ def prfRed₅ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidab
       !(sigBad kind tk' envCh || collCh kind envCh))
 
 /-- The `GenPRF` reduction of both stages, with a guessed opening. On a gated run it outputs the
-outcome of the run, with a fair coin on `sigBad`, on `coll` and on a win without partner. -/
+outcome of the run, with a fair coin on `sigBad`, on `coll`, and on a win without a partner. -/
 def prfRed₆ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
     [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
     (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)
@@ -883,9 +883,9 @@ def prfHitRed [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidab
       | none => false)
 
 /-- The hooks of the INT-CTXT reductions. Alice's target attempt and Bob's sessions that derive
-her keys get keys whose AEAD key of role `chainRole` is the game's key: the post-quantum ratchet
-key when `chainRole` is `false`, and the chain key when it is `true`. The calls of that cipher
-with a tag `true` go to the game's oracles. -/
+her keys receive keys with the game's key in the slot selected by `chainRole`: the post-quantum
+ratchet key when `chainRole` is `false`, and the chain key when `chainRole` is `true`. Calls to
+that cipher with tag `true` go to the game's oracles. -/
 def aeHooks [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
     [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
     (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (_msg : Msg)

@@ -8,11 +8,11 @@ import Protocols.Models.PQXDHGen.UAKE.Reductions
 /-!
 # Fixtures for the UAKE bounds
 
-**Budget premise.** `idleA` makes no query, and `honestA w₀` relays one session of Bob to the
-challenge session: one `openT`, one `stepT` and two `stepChallenge` queries in its challenge stage,
-and nothing in its key-distinguishing stage. `idleA` is within the zero budget. `honestA` is within
-`honestBudget`, and, when the long-term input type of Alice is nonempty, not within the zero
-budget. So the budget premise of the bounds can hold and is not trivial.
+**Budget premise.** `idleA` makes no oracle queries, and `honestA w₀` relays one session of Bob to
+the challenge session: it makes one `openT`, one `stepT`, and two `stepChallenge` queries in its
+challenge stage, and no queries in its key-distinguishing stage. `idleA` is within the zero budget.
+`honestA` is within `honestBudget`, and, when Alice's long-term input type is nonempty, not within
+the zero budget. Hence the budget premise of the bounds can hold and is not trivial.
 
 **Toy instances.** The instances `toyOps v` have:
 - curve25519 keys in `Fin 3`, with agreement `(x + Y).val`;
@@ -35,8 +35,8 @@ assumption.
 
 **No-accept instance.** At `toyOps false` with the cipher `nullAE`, every primitive advantage of
 the Diffie-Hellman bound is `0` for every adversary, and its right-hand side is less than `1/2`
-when `β.ch.steps ≤ 1`. At this instance no run accepts. So this shows only that the right-hand
-side is not always at least `1/2`, not that it is small where Alice accepts.
+when `β.ch.steps ≤ 1`. At this instance no run accepts. This shows only that the right-hand side
+is not always at least `1/2`, not that it is small when Alice accepts.
 
 The definitions in this file are AI-written.
 -/
@@ -49,13 +49,13 @@ noncomputable section
 
 variable {t : Types} {Msg C : Type}
 
-/-- The adversary that makes no query and guesses `false`. -/
+/-- The adversary that makes no oracle queries and guesses `false`. -/
 def idleA {m : Type → Type} {K UK TK W : Type} {proto : AKE.UAKE.Scheme m K UK TK W} :
     AKE.UAKE.Adversary proto := ⟨Unit, fun _ _ => pure (), fun _ _ => pure false⟩
 
 /-- The adversary that opens one session of Bob, delivers its bundle to the challenge session,
 delivers Alice's answer to the session, and delivers the session's answer to the challenge
-session. A missing answer is replaced by `w₀`. It guesses `false`. -/
+session. It replaces any missing answer by `w₀` and guesses `false`. -/
 def honestA {m : Type → Type} {K UK TK W : Type} {proto : AKE.UAKE.Scheme m K UK TK W}
     (w₀ : W) : AKE.UAKE.Adversary proto where
   State := Unit
@@ -544,7 +544,7 @@ theorem nullToy_ae_zero (B : AEAD.INT_CTXT_D_Adversary nullAE) :
 adversary and every budget with `β.ch.steps ≤ 1`. By `toy_premises`, the premises of that bound
 hold at this instance. At this instance no run accepts: every signature check of Alice fails,
 so the challenge session never outputs a key. This shows only that the right-hand side is not
-at least `1/2` for every instance and adversary; it says nothing about an instance where Alice
+at least `1/2` for every instance and adversary. It says nothing about an instance where Alice
 accepts. -/
 theorem nullToy_dh_rhs_lt_half (prm : UParams toyTypes) (hasOPK : Bool) (kind : PrekeyKind)
     (A : AKE.UAKE.Adversary (uakeInitiator (toyOps false) nullAE prm () hasOPK kind))

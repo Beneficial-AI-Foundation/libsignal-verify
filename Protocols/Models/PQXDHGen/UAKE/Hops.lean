@@ -8,9 +8,10 @@ import Protocols.Models.PQXDHGen.UAKE.Reductions
 /-!
 # The steps of the two UAKE bounds
 
-This file states the steps from which the two bounds of `Security.lean` follow, and lemmas on the
-steps of the parties that the steps use. Each step is a statement about the experiments of
-`Games.lean` and the reductions of `Reductions.lean`. None of them has a proof yet.
+This file states the intermediate steps from which the two security bounds in `Security.lean`
+follow, together with the helper lemma `aliceStep_ok_iff_eligible` on Alice's party step. Each
+intermediate step relates the experiments of `Games.lean` to the reductions of `Reductions.lean`.
+None of these statements has a proof yet.
 
 1. `partneredAdvantage_le_bad_add_good`: the advantage in the partnered experiment over
    original-key partnering is at most the probability of the bad events of the notion plus the
@@ -21,7 +22,7 @@ steps of the parties that the steps use. Each step is a statement about the expe
 2. `goodAdvantage_le_forge_add_indist`: the advantage in the good experiment is at most the
    forgery probability plus the advantage in the indistinguishability experiment.
 3. `badProb_dh_le` and `badProb_pq_le`: union bounds over the bad events.
-4. `sigBadProb_le`, `collProb_le`, `preHitProb_le` and `decapsErrProb_le`: a bound for each bad
+4. `sigBadProb_le`, `collProb_le`, `preHitProb_le`, and `decapsErrProb_le`: a bound on each bad
    event.
 5. `forgeGood_le_dh` and `forgeGood_le_pq`: the forgery probability, bounded by the advantages of
    named reductions.
@@ -85,15 +86,15 @@ theorem goodAdvantage_le_forge_add_indist (notion : Notion)
         indistGoodAdvantage o ae prm msg hasOPK kind notion A := by
   sorry
 
-/-- The bad events of the Diffie-Hellman notion: `sigBad`, and `preHit` without `sigBad`.
-The proof is not yet written. -/
+/-- Union bound on the bad events of the Diffie-Hellman notion: `sigBad`, and `preHit` without
+`sigBad`. The proof is not yet written. -/
 theorem badProb_dh_le (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     badProb o ae prm msg hasOPK kind .dh A ≤
       sigBadProb o ae prm msg hasOPK kind .dh A + preHitProb o ae prm msg hasOPK kind A := by
   sorry
 
-/-- The bad events of the post-quantum notion: `sigBad`, `coll`, and `decapsErr` without
-either. The proof is not yet written. -/
+/-- Union bound on the bad events of the post-quantum notion: `sigBad`, `coll`, and `decapsErr`
+without either. The proof is not yet written. -/
 theorem badProb_pq_le (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     badProb o ae prm msg hasOPK kind .pq A ≤
       sigBadProb o ae prm msg hasOPK kind .pq A + collProb o ae prm msg hasOPK kind A +
@@ -109,7 +110,7 @@ theorem sigBadProb_le (valid : EC t → Prop) (hEC : EcKeysValid o valid)
       (sigRed o ae prm msg hasOPK kind notion A).advantage.toReal := by
   sorry
 
-/-- The collision event is bounded by `collTerm`. The proof is not yet written. -/
+/-- Bounds the probability of the collision event by `collTerm`. The proof is not yet written. -/
 theorem collProb_le (εpk : ℝ)
     (hpk : ∀ pk, (Pr{let y ← (Prod.fst <$> o.pqKeys)}[y = pk]).toReal ≤ εpk)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
@@ -147,7 +148,7 @@ theorem decapsErrProb_le (valid : EC t → Prop) (shape : PQ t → Prop) (good :
     decapsErrProb o ae prm msg hasOPK kind A ≤ (mult kind β : ℝ) * δ.toReal := by
   sorry
 
-/-- The forgery probability of the Diffie-Hellman notion. The proof is not yet written. -/
+/-- Bounds the forgery probability of the Diffie-Hellman notion. The proof is not yet written. -/
 theorem forgeGood_le_dh (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop)
     (cipher : t.CT → Prop)
     (hEC : EcKeysValid o valid) (hPQ : PqKeysShape o shape)
@@ -161,7 +162,7 @@ theorem forgeGood_le_dh (valid : EC t → Prop) (shape : PQ t → Prop) (good : 
         AEAD.INT_CTXT_D_Advantage ae (aeRed₅ o ae prm msg hasOPK kind .dh A) := by
   sorry
 
-/-- The indistinguishability advantage of the Diffie-Hellman notion. The proof is not yet
+/-- Bounds the indistinguishability advantage of the Diffie-Hellman notion. The proof is not yet
 written. -/
 theorem indistGood_le_dh (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop)
     (cipher : t.CT → Prop)
@@ -176,7 +177,7 @@ theorem indistGood_le_dh (valid : EC t → Prop) (shape : PQ t → Prop) (good :
         AEAD.INT_CTXT_D_Advantage ae (aeRed₆ o ae prm msg hasOPK kind .dh A) := by
   sorry
 
-/-- The forgery probability of the post-quantum notion. The proof is not yet written. -/
+/-- Bounds the forgery probability of the post-quantum notion. The proof is not yet written. -/
 theorem forgeGood_le_pq (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop)
     (cipher : t.CT → Prop)
     (hEC : EcKeysValid o valid) (hPQ : PqKeysShape o shape)
@@ -193,7 +194,7 @@ theorem forgeGood_le_pq (valid : EC t → Prop) (shape : PQ t → Prop) (good : 
         AEAD.INT_CTXT_D_Advantage ae (aeRed₅ o ae prm msg hasOPK kind .pq A) := by
   sorry
 
-/-- The indistinguishability advantage of the post-quantum notion. The proof is not yet
+/-- Bounds the indistinguishability advantage of the post-quantum notion. The proof is not yet
 written. -/
 theorem indistGood_le_pq [Fintype t.Key] (valid : EC t → Prop) (shape : PQ t → Prop)
     (good : t.Bytes → Prop) (cipher : t.CT → Prop)

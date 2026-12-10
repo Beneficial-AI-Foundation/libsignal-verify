@@ -11,42 +11,43 @@ import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.Defs
 
 This file defines a unilaterally authenticated key exchange (UAKE, Dodis and Fiore 2017) from the
 two callers of `Protocols/Models/PQXDHGen/Construction.lean`. Bob is the authenticated party T,
-and Alice is the unauthenticated party U. Three messages flow, and Bob sends the last one:
+and Alice is the unauthenticated party U. The protocol exchanges three messages, and Bob sends the
+last one:
 
-- `bundle`, from Bob to Alice: his identity key, signed prekey, Kyber prekey and optional
-  one-time prekey, with their IDs and signatures;
-- `initial`, from Alice to Bob: her message `Wire t`, and her plaintext encrypted under her chain
+- `bundle`, from Bob to Alice: his identity key, signed prekey, Kyber prekey, and optional
+  one-time prekey, together with their IDs and signatures;
+- `initial`, from Alice to Bob: her message `Wire t` and her plaintext encrypted under her chain
   key;
-- `confirmation`, from Bob to Alice: the decrypted plaintext, encrypted under his post-quantum
+- `confirmation`, from Bob to Alice: the decrypted plaintext encrypted under his post-quantum
   ratchet key.
 
-**Setup.** The setup draws Alice's identity key pair, Bob's identity key pair and his signed
+**Setup.** The setup draws Alice's identity key pair, Bob's identity key pair, and his signed
 prekey pair, and signs the signed prekey. For `PrekeyKind.lastResort` it also draws one Kyber key
 pair and signs it. For `PrekeyKind.oneTime` it draws no Kyber key pair.
 
 **Alice's long-term input.** `AliceLT` holds her identity key pair, the identity key that she
-trusts for Bob, and her plaintext. The adversary of the UAKE experiment receives all of it,
-including her identity private key.
+trusts for Bob, and her plaintext. The adversary of the UAKE experiment receives all of this
+input, including her identity private key.
 
 **Sessions and steps.** Each session of Bob draws an optional one-time prekey pair. For `oneTime`
-it also draws a Kyber key pair and signs it. A signing error makes the session dead. Alice draws
+it also draws a Kyber key pair and signs it. A signing error leaves the session dead. Alice draws
 her base key pair and the Kyber encapsulation afresh in every step on a bundle. A step that
 returns an error rejects, and the party keeps its state.
 
 **Acceptance.** Alice accepts when a confirmation decrypts, under her post-quantum ratchet key and
 her associated data, to her own plaintext. Both parties output the root key.
 
-**Model-only parts.** The confirmation exists only in this model, because the experiment needs T
+**Model-only parts.** The confirmation exists only in this model, because the experiment requires T
 to send the last message. Production has no confirmation message, and production's Alice accepts
-when she sends. Alice's encrypted plaintext stands for production's first Double Ratchet message.
-It is not a statement about the extracted code.
+when she sends. Alice's encrypted plaintext stands for production's first Double Ratchet message,
+without claiming a correspondence with the extracted code.
 
-**Structure of the definitions.** `Hooks` collects the operations in which instances of the
-parties differ: the setup, the draw of a session, Bob's keys, Alice's keys, and the four AEAD
-calls, in an arbitrary monad. `initiator` and `recipient` are the two parties over a record of
-hooks, and `uakeSim` is the scheme built from them. `realHooks` are the operations of the model,
-and `uakeInitiator` is the UAKE scheme of the model. Other files use `uakeSim` with other hooks,
-so the message flow is written once.
+**Structure of the definitions.** `Hooks` collects, in an arbitrary monad, the operations in which
+instances of the parties differ: the setup, the draw of a session, Bob's key step, Alice's key
+step, and the four AEAD calls. `initiator` and `recipient` are the two parties over a record of
+hooks, and `uakeSim` is the scheme built from them. `realHooks` defines the operations of the
+model, and `uakeInitiator` is the resulting UAKE scheme. Other files use `uakeSim` with other
+hooks, so the message flow is written once.
 
 The definitions in this file are AI-written.
 -/
@@ -160,9 +161,9 @@ def uakeSetup (o : Ops t) (msg : Msg) (kind : PrekeyKind) :
   let lr ← lastResortDraw o kind ikB
   pure (⟨ikA, ikB.1, msg⟩, ⟨ikB, spk, σspk, lr⟩)
 
-/-- The keys of a new session of Bob: an optional one-time prekey pair and, for `oneTime`, a
-Kyber key pair that he signs, or, for `lastResort`, the last-resort pair. It is `none` if a
-signature is an error or the last-resort pair is missing. -/
+/-- The keys of a new session of Bob: an optional one-time prekey pair together with either a
+freshly drawn and signed Kyber key pair (for `oneTime`) or the last-resort pair (for `lastResort`).
+Returns `none` if signing fails or the last-resort pair is missing. -/
 def openDraw (o : Ops t) (hasOPK : Bool) (kind : PrekeyKind) (tk : BobLT t) :
     ProbComp (Option (BobSession t)) := do
   let opk ← if hasOPK then some <$> o.ecKeys else pure none
@@ -236,7 +237,7 @@ variable {η τ : Type} {n : Type → Type} [Monad n]
 
 /-- Alice's party over the hooks `H`. On a bundle she computes her keys and sends her message
 with her encrypted plaintext. On a confirmation that decrypts to her plaintext she completes.
-Every other message is rejected. She outputs her root key when done. -/
+She rejects every other message, and outputs her root key when done. -/
 def initiator [DecidableEq Msg] (prm : UParams t) (H : Hooks t Msg C η τ n) :
     AKE.UAKE.Party n (AliceLT t Msg) (UMsg t C) (Option t.Key) where
   State := AliceState t Msg τ
@@ -258,9 +259,9 @@ def initiator [DecidableEq Msg] (prm : UParams t) (H : Hooks t Msg C η τ n) :
     | _ => pure none
 
 /-- Bob's party over the hooks `H`. A session whose signed-prekey signature is an error, or
-whose draw fails, is dead. Otherwise it publishes its bundle. On Alice's message it computes
-its keys, decrypts her plaintext, and sends the confirmation and completes. It outputs its
-root key when done. -/
+whose draw fails, starts dead. Otherwise it publishes its bundle. On Alice's message it computes
+its keys, decrypts her plaintext, sends the confirmation, and completes. It outputs its root key
+when done. -/
 def recipient (prm : UParams t) (H : Hooks t Msg C η τ n) :
     AKE.UAKE.Party n (BobLT t) (UMsg t C) (Option t.Key) where
   State := BobState t η τ
