@@ -830,9 +830,8 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
 
 1. Both `RngCore` views of the caller's generator (`P.cryptoRngInst` and `P.rngInst`) are total
    on $`\mathrm{Dom}` ({bpref "pqxdh_rng_total"}[], `RngTotal`).
-2. Curve25519 agreement on derived key pairs is symmetric and returns 32 bytes without error, and
-   every derived public key is canonical ({bpref "pqxdh_curve_contracts"}[], `AgreementDerived`,
-   `DerivedCanonical`).
+2. The two curve25519 contracts on derived keys hold ({bpref "pqxdh_curve_contracts"}[],
+   `AgreementDerived`, `DerivedCanonical`).
 3. Under any generator total on a domain, curve25519 signing returns a 64-byte signature without
    panicking and preserves that domain ({bpref "pqxdh_sign_total"}[], `SignTotal`).
 4. Every curve25519 signature returned by `calculate_signature` verifies without panicking under
@@ -843,13 +842,11 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
 6. On 96-byte buffers, with inputs within the SHA-256 length bounds, `crypto.hkdf_sha256` with no
    salt returns the 96-byte RFC 5869 output from $`H` without panicking
    ({bpref "pqxdh_hkdf_contract"}[], `HkdfSha256Contract H`).
-7. The six `libcrux-ml-kem` 0.0.10 contracts hold: byte conversions accept the Kyber-1024 lengths
-   and reject other lengths, ciphertext byte views return 1568 bytes, and encapsulation and
-   decapsulation terminate without panicking or diverging ({bpref "pqxdh_libcrux_contracts"}[],
+7. The six contracts on `libcrux-ml-kem` 0.0.10 hold ({bpref "pqxdh_libcrux_contracts"}[],
    `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`,
    `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal`).
-8. UUID parsing (`uuid` 1.23.4) terminates without panicking or diverging on every string slice
-   and returns a UUID or an error ({bpref "pqxdh_account_check_contracts"}[], `UuidTryParseTotal`).
+8. UUID parsing in `uuid` 1.23.4 is total ({bpref "pqxdh_account_check_contracts"}[],
+   `UuidTryParseTotal`).
 
 Requirements on the supplied distributions:
 
@@ -1031,9 +1028,8 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
 
 1. Both `RngCore` views of the caller's generator (`P.cryptoRngInst` and `P.rngInst`) are total
    on $`\mathrm{Dom}` ({bpref "pqxdh_rng_total"}[], `RngTotal`).
-2. Curve25519 agreement on derived key pairs is symmetric and returns 32 bytes without error, and
-   every derived public key is canonical ({bpref "pqxdh_curve_contracts"}[], `AgreementDerived`,
-   `DerivedCanonical`).
+2. The two curve25519 contracts on derived keys hold ({bpref "pqxdh_curve_contracts"}[],
+   `AgreementDerived`, `DerivedCanonical`).
 3. Under any generator total on a domain, curve25519 signing returns a 64-byte signature without
    panicking and preserves that domain ({bpref "pqxdh_sign_total"}[], `SignTotal`).
 4. Every curve25519 signature returned by `calculate_signature` verifies without panicking under
@@ -1044,13 +1040,11 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
 6. On 96-byte buffers, with inputs within the SHA-256 length bounds, `crypto.hkdf_sha256` with no
    salt returns the 96-byte RFC 5869 output from $`H` without panicking
    ({bpref "pqxdh_hkdf_contract"}[], `HkdfSha256Contract H`).
-7. The six `libcrux-ml-kem` 0.0.10 contracts hold: byte conversions accept the Kyber-1024 lengths
-   and reject other lengths, ciphertext byte views return 1568 bytes, and encapsulation and
-   decapsulation terminate without panicking or diverging ({bpref "pqxdh_libcrux_contracts"}[],
+7. The six contracts on `libcrux-ml-kem` 0.0.10 hold ({bpref "pqxdh_libcrux_contracts"}[],
    `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`,
    `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal`).
-8. UUID parsing (`uuid` 1.23.4) terminates without panicking or diverging on every string slice
-   and returns a UUID or an error ({bpref "pqxdh_account_check_contracts"}[], `UuidTryParseTotal`).
+8. UUID parsing in `uuid` 1.23.4 is total ({bpref "pqxdh_account_check_contracts"}[],
+   `UuidTryParseTotal`).
 
 Requirements on the supplied distributions:
 
@@ -1415,7 +1409,8 @@ The lemmas in `Protocols/PQXDH/Correctness/KyberWrappers.lean` prove all three f
 `KyberEncapsBackend` and `KyberDecaps` inside their proofs and do not use `KyberEncapsBadLength`.
 Other lemmas (`code_requirements`, `callerReturnsKeys_extracted`, and
 `callerJointKeyAgreement_extracted`) still take `KyberEncapsBackend` and `KyberDecaps` as
-premises, and `CoreContracts` still holds all three wrapper contracts as fields.
+premises. `CoreContracts` (a bundle of seven contracts used by other correctness and security
+statements outside this chapter) still holds all three wrapper contracts as fields.
 
 ::::definition "pqxdh_kyber_wrapper_contracts" (lean := "Protocols.PQXDH.KyberEncapsBadLength, Protocols.PQXDH.KyberEncapsBackend, Protocols.PQXDH.KyberDecaps") (uses := "pqxdh_libcrux_contracts, pqxdh_rng_total, pqxdh_handwritten_external_models")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.KyberEncapsBadLength -docstrings -comments
@@ -2087,9 +2082,8 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
 
 1. Both `RngCore` views of the caller's generator (`P.cryptoRngInst` and `P.rngInst`) are total
    on $`\mathrm{Dom}` ({bpref "pqxdh_rng_total"}[], `RngTotal`).
-2. Curve25519 agreement on derived key pairs is symmetric and returns 32 bytes without error, and
-   every derived public key is canonical ({bpref "pqxdh_curve_contracts"}[], `AgreementDerived`,
-   `DerivedCanonical`).
+2. The two curve25519 contracts on derived keys hold ({bpref "pqxdh_curve_contracts"}[],
+   `AgreementDerived`, `DerivedCanonical`).
 3. Under any generator total on a domain, curve25519 signing returns a 64-byte signature without
    panicking and preserves that domain ({bpref "pqxdh_sign_total"}[], `SignTotal`).
 4. Every curve25519 signature returned by `calculate_signature` verifies without panicking under
@@ -2100,13 +2094,11 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
 6. On every optional salt and every output buffer of at most 8,160 bytes, with inputs within the
    SHA-256 length bounds, `crypto.hkdf_sha256` returns the RFC 5869 output from $`H` without
    panicking ({bpref "pqxdh_hkdf_rfc_contract"}[], `HkdfSha256RfcContract H`).
-7. The six `libcrux-ml-kem` 0.0.10 contracts hold: byte conversions accept the Kyber-1024 lengths
-   and reject other lengths, ciphertext byte views return 1568 bytes, and encapsulation and
-   decapsulation terminate without panicking or diverging ({bpref "pqxdh_libcrux_contracts"}[],
+7. The six contracts on `libcrux-ml-kem` 0.0.10 hold ({bpref "pqxdh_libcrux_contracts"}[],
    `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`,
    `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal`).
-8. UUID parsing (`uuid` 1.23.4) terminates without panicking or diverging on every string slice
-   and returns a UUID or an error ({bpref "pqxdh_account_check_contracts"}[], `UuidTryParseTotal`).
+8. UUID parsing in `uuid` 1.23.4 is total ({bpref "pqxdh_account_check_contracts"}[],
+   `UuidTryParseTotal`).
 9. On every version-`V1` SPQR parameter record whose authentication key length plus 32 is at most
    `Usize.max`, `spqr.initial_state` returns `Ok` of a byte vector without panicking
    ({bpref "pqxdh_initial_state_contract"}[], `InitialStateContract`).
@@ -2188,13 +2180,17 @@ session set-up ({bpref "pqxdh_session_setup_returns_sessions"}[], `sessionSetup_
   * Opaque `spqr::initial_state` call in Double Ratchet initialization
 :::
 
-Beyond the hypotheses in the table, the proofs also rest on trusted hand-written Lean models,
-checked by hand against the Rust source rather than extracted or proved. These models include the
-generator traits, curve aliases, and boxed-slice `Clone` model in "Hand-written models and
-aliases" ({bpref "pqxdh_handwritten_external_models"}[]), the hand-written `uuid.Uuid` structure
-in the leaf table above, and nine hand-written Lean models of Rust standard-library and `subtle`
-functions (recorded in the repository's ledger under "Hand models of Rust's standard library and
-`subtle`").
+Beyond the hypotheses in the table, the proofs also rest on trusted hand-written Lean declarations
+that are neither extracted nor proved against the Rust source. The repository's ledger
+(`Protocols/LEDGER.md`, section "Hand models of Rust's standard library and `subtle`") records
+checks by hand against cited Rust source lines for the nine hand-written models of Rust
+standard-library and `subtle` functions (and against `uuid` 1.23.4 for the error type dropped by
+`Result::ok`). The same ledger section records `core::slice::{split_first, split_first_chunk}` as
+checked against the results that the core library documents. The ledger has no entries for the
+generator traits, the curve aliases, the boxed-slice `Clone` model in "Hand-written models and
+aliases" ({bpref "pqxdh_handwritten_external_models"}[]), or the hand-written `uuid.Uuid`
+structure in the leaf table above. The ledger records no hand check against the Rust source for
+any of them. The two curve aliases rename extracted `libsignal-core` definitions.
 
 Four spec-summary files freeze these statements and their axiom closures against named sets in
 `Protocols/Specs/AxiomSets.lean`:
@@ -2237,9 +2233,12 @@ of `standardAxioms`, `recordCallerRunAxioms`, `recordCallerStepsAxioms`, or
 
 Ten of the 43 Rust items in `recordCallerStepsAxioms` are functions of libsignal's own code
 (`Protocols/LEDGER.md`, section "Own code without a Lean body"; `Protocols/CONTRACTS.md`, section
-9). The honest run calls five of them: `crypto::hkdf_sha256`,
-`PrivateKey::calculate_agreement`, `PublicKey::is_torsion_free`,
-`PrivateKey::calculate_signature`, and `PublicKey::verify_signature_for_multipart_message`. Both
+9). The honest run calls five of them under contracts: `crypto::hkdf_sha256` (`HkdfSha256Contract`, or
+`HkdfSha256RfcContract` in session set-up), `PrivateKey::calculate_agreement` (`AgreementDerived`),
+`PublicKey::is_torsion_free` (`DerivedCanonical`, through `PublicKey::is_canonical`),
+`PrivateKey::calculate_signature` (`SignTotal` and `SignVerify`), and
+`PublicKey::verify_signature_for_multipart_message` (`SignVerify`, through
+`PublicKey::verify_signature`). Both
 `encapsulate` and `decapsulate` of `kem::kyber1024::Parameters` have extracted Lean bodies that
 call the opaque `libcrux-ml-kem` 0.0.10 functions. The honest run never calls the other five own
 functions, which carry no contract: `clear`, `encode_raw`, `encoded_len`, and `merge_field` of
