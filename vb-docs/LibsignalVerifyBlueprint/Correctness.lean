@@ -809,7 +809,7 @@ generation are _$`\delta`-correct_ (`KyberDeltaCorrectAfterGenerate`,
 $`\delta`-correct under $`R_{\mathrm{rust}}` ({bpref "kem_delta_correct"}[], chapter 2), where
 panics, divergence, and protocol errors count as failures.
 
-::::theorem "pqxdh_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_first_message_exp, pqxdh_core_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_honest_data_builders, aead_perfectly_correct, aead_correct_exp, pqxdh_sampleable_key_bytes, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
+::::theorem "pqxdh_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_first_message_exp, pqxdh_curve_contracts, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_honest_data_builders, aead_perfectly_correct, aead_correct_exp, pqxdh_sampleable_key_bytes, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_correct_extracted (part := "signature") -docstrings -comments
 Let $`\mathrm{Rand}` be a set of generator states, let $`\mathcal{M}` be a plaintext space with
 decidable equality, let $`\mathcal{C}` be an AEAD ciphertext space (distinct from serialized
@@ -830,8 +830,9 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
 
 1. Both `RngCore` views of the caller's generator (`P.cryptoRngInst` and `P.rngInst`) are total
    on $`\mathrm{Dom}` ({bpref "pqxdh_rng_total"}[], `RngTotal`).
-2. The eight core contracts hold on the opaque curve25519, Kyber-1024, and string-allocation
-   leaves ({bpref "pqxdh_core_contracts"}[], `CoreContracts`).
+2. Curve25519 agreement on derived key pairs is symmetric and returns 32 bytes without error, and
+   every derived public key is canonical ({bpref "pqxdh_curve_contracts"}[], `AgreementDerived`,
+   `DerivedCanonical`).
 3. Under any generator total on a domain, curve25519 signing returns a 64-byte signature without
    panicking and preserves that domain ({bpref "pqxdh_sign_total"}[], `SignTotal`).
 4. Every curve25519 signature returned by `calculate_signature` verifies without panicking under
@@ -842,6 +843,13 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
 6. On 96-byte buffers, with inputs within the SHA-256 length bounds, `crypto.hkdf_sha256` with no
    salt returns the 96-byte RFC 5869 output from $`H` without panicking
    ({bpref "pqxdh_hkdf_contract"}[], `HkdfSha256Contract H`).
+7. The six `libcrux-ml-kem` 0.0.10 contracts hold: byte conversions accept the Kyber-1024 lengths
+   and reject other lengths, ciphertext byte views return 1568 bytes, and encapsulation and
+   decapsulation terminate without panicking or diverging ({bpref "pqxdh_libcrux_contracts"}[],
+   `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`,
+   `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal`).
+8. UUID parsing (`uuid` 1.23.4) terminates without panicking or diverging on every string slice
+   and returns a UUID or an error ({bpref "pqxdh_account_check_contracts"}[], `UuidTryParseTotal`).
 
 Requirements on the supplied distributions:
 
@@ -858,9 +866,9 @@ Requirements on the fixed caller inputs:
   ({bpref "pqxdh_ec_keypair_clamped"}[], `ECKeyPairClamped`).
 * The message version in $`I` is not $`3`, the pre-Kyber version
   (`CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION`).
-* In both Alice-to-Bob and Bob-to-Alice order, the extracted same-account check
-  (`IdentityKey.is_same_account`) on the identity public keys of $`I` (wrapped by
-  `identityKeyOf`) and the addresses of $`I` terminates without panicking and returns a Boolean.
+* The name strings of Alice's and Bob's protocol addresses in $`I` (`c.addrA` and `c.addrB`) each
+  have at most `Usize.max` UTF-8 bytes ({bpref "pqxdh_account_check_contracts"}[],
+  `AddressFitsInMemory`).
 
 Correctness of the synthetic AEAD scheme and extracted Kyber operations:
 
@@ -916,16 +924,16 @@ are not extracted, the theorem also does not cover their call order, message del
 persistence, prekey consumption, or the later replay check of a last-resort Kyber prekey.
 
 Under the same defining-module rule, Lean's statement walk for `pqxdh_correct_extracted` visits
-188 in-scope constants in `Protocols.*` and `Libsignal.Proofs.*` and stops at 135 unfiltered
+192 in-scope constants in `Protocols.*` and `Libsignal.Proofs.*` and stops at 138 unfiltered
 `Libsignal.*` boundary constants. The same reporting filter removes internal-detail names,
 projections, constructors, recursors, and internal matcher and proof names. That filter leaves
-98 reported top-level declarations in scope and 84 reported top-level declarations at the
-boundary. Of the 98 declarations in scope, 91 appear in this chapter, 4 appear in chapter 2
+99 reported top-level declarations in scope and 89 reported top-level declarations at the
+boundary. Of the 99 declarations in scope, 92 appear in this chapter, 4 appear in chapter 2
 (`AEAD.Scheme`, `AEAD.PerfectlyCorrect`, `KEMScheme.correctnessError`, and
 `KEMScheme.deltaCorrect`), and 3 belong to `JointKeys`: the two equality declarations generated
 by `deriving DecidableEq` (`instDecidableEqJointKeys` and `instDecidableEqJointKeys.decEq`) and
 the structure's case eliminator `JointKeys.casesOn` used by that code, all covered by the
-`JointKeys` definition. The leaf table below lists all 84 reported boundary declarations and
+`JointKeys` definition. The leaf table below lists all 89 reported boundary declarations and
 locates the private helper `BoxSlice.cloneElems`.
 
 ## First-message delivery and synthetic AEAD
@@ -1003,7 +1011,7 @@ return views. We write $`\mathsf{Exp}_{\mathrm{joint}}` for the Boolean joint-ke
 returns `true` when both callers return views, their joint key records (`JointKeys`) are equal,
 and Bob's chain index is $`0` (`0#u32`).
 
-::::theorem "pqxdh_key_agreement_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_returns_keys_exp, pqxdh_caller_joint_key_exp, pqxdh_honest_data_builders, pqxdh_core_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
+::::theorem "pqxdh_key_agreement_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_returns_keys_exp, pqxdh_caller_joint_key_exp, pqxdh_honest_data_builders, pqxdh_curve_contracts, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted (part := "signature") -docstrings -comments
 Let $`\mathrm{Rand}` be a set of generator states, let $`\mathcal{M}` and $`\mathcal{C}` be
 plaintext and ciphertext spaces for the unused AEAD slot of $`P`, and let
@@ -1023,8 +1031,9 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
 
 1. Both `RngCore` views of the caller's generator (`P.cryptoRngInst` and `P.rngInst`) are total
    on $`\mathrm{Dom}` ({bpref "pqxdh_rng_total"}[], `RngTotal`).
-2. The eight core contracts hold on the opaque curve25519, Kyber-1024, and string-allocation
-   leaves ({bpref "pqxdh_core_contracts"}[], `CoreContracts`).
+2. Curve25519 agreement on derived key pairs is symmetric and returns 32 bytes without error, and
+   every derived public key is canonical ({bpref "pqxdh_curve_contracts"}[], `AgreementDerived`,
+   `DerivedCanonical`).
 3. Under any generator total on a domain, curve25519 signing returns a 64-byte signature without
    panicking and preserves that domain ({bpref "pqxdh_sign_total"}[], `SignTotal`).
 4. Every curve25519 signature returned by `calculate_signature` verifies without panicking under
@@ -1035,6 +1044,13 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
 6. On 96-byte buffers, with inputs within the SHA-256 length bounds, `crypto.hkdf_sha256` with no
    salt returns the 96-byte RFC 5869 output from $`H` without panicking
    ({bpref "pqxdh_hkdf_contract"}[], `HkdfSha256Contract H`).
+7. The six `libcrux-ml-kem` 0.0.10 contracts hold: byte conversions accept the Kyber-1024 lengths
+   and reject other lengths, ciphertext byte views return 1568 bytes, and encapsulation and
+   decapsulation terminate without panicking or diverging ({bpref "pqxdh_libcrux_contracts"}[],
+   `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`,
+   `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal`).
+8. UUID parsing (`uuid` 1.23.4) terminates without panicking or diverging on every string slice
+   and returns a UUID or an error ({bpref "pqxdh_account_check_contracts"}[], `UuidTryParseTotal`).
 
 Requirements on the supplied distributions:
 
@@ -1051,9 +1067,9 @@ Requirements on the fixed caller inputs:
   ({bpref "pqxdh_ec_keypair_clamped"}[], `ECKeyPairClamped`).
 * The message version in $`I` is not $`3`, the pre-Kyber version
   (`CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION`).
-* In both Alice-to-Bob and Bob-to-Alice order, the extracted same-account check
-  (`IdentityKey.is_same_account`) on the identity public keys of $`I` (wrapped by
-  `identityKeyOf`) and the addresses of $`I` terminates without panicking and returns a Boolean.
+* The name strings of Alice's and Bob's protocol addresses in $`I` (`c.addrA` and `c.addrB`) each
+  have at most `Usize.max` UTF-8 bytes ({bpref "pqxdh_account_check_contracts"}[],
+  `AddressFitsInMemory`).
 
 Correctness of the extracted Kyber operations:
 
@@ -1327,48 +1343,12 @@ type `HandshakeKeys`).
 
 ## Hypotheses
 
-::::definition "pqxdh_core_contracts" (lean := "Protocols.PQXDH.CoreContracts") (uses := "pqxdh_curve_contracts, pqxdh_kyber_and_std_contracts")
-:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.CoreContracts -docstrings -comments
-`CoreContracts` bundles eight total contracts on the opaque leaves of the handshake entry points
-({bpref "pqxdh_curve_contracts"}[], {bpref "pqxdh_kyber_and_std_contracts"}[]). Each contract
-requires the leaf to terminate without panicking:
-
-* Curve25519 agreement (`calculate_agreement`) on key pairs with derived public halves returns
-  the same 32 bytes in both directions without error (`AgreementDerived`).
-* Curve25519 agreement on every private and public key returns either 32 bytes or
-  `InvalidKeyAgreement` (`AgreementTotal`).
-* The torsion check (`is_torsion_free`) returns a Boolean on every curve25519 public key
-  (`TorsionFreeTotal`).
-* Every curve25519 public key derived by `curve.PrivateKey.public_key` passes the canonicality
-  check `is_canonical` (`DerivedCanonical`).
-* Kyber-1024 encapsulation rejects any public key whose length is not 1568 bytes (`Err ()`)
-  without changing the generator state (`KyberEncapsBadLength`).
-* Under any `CryptoRng` generator whose `RngCore` view is total on a domain
-  ({bpref "pqxdh_rng_total"}[]), Kyber-1024 encapsulation on a 1568-byte public key from a state
-  in that domain returns 32 secret bytes and 1568 ciphertext bytes without error, together with a
-  state in that domain (`KyberEncapsBackend`).
-* Kyber-1024 decapsulation returns `BadKeyLength` if the secret key does not have 3168 bytes,
-  returns `BadCiphertext` if the secret key has 3168 bytes and the ciphertext does not have
-  1568 bytes, and otherwise returns 32 secret bytes without error (`KyberDecaps`).
-* String allocation (`to_owned`) succeeds on every string slice (`ToOwnedTotal`).
-:::
-::::
-
-::::definition "pqxdh_curve_contracts" (lean := "Protocols.PQXDH.AgreementDerived, Protocols.PQXDH.AgreementTotal, Protocols.PQXDH.TorsionFreeTotal, Protocols.PQXDH.DerivedCanonical") (uses := "pqxdh_type_abbrevs, pqxdh_handwritten_external_models")
+::::definition "pqxdh_curve_contracts" (lean := "Protocols.PQXDH.AgreementDerived, Protocols.PQXDH.DerivedCanonical") (uses := "pqxdh_type_abbrevs, pqxdh_handwritten_external_models")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.AgreementDerived -docstrings -comments
 The contract `AgreementDerived` holds if, for any two curve25519 private keys whose public keys
 are derived without error by `curve.PrivateKey.public_key`, Diffie-Hellman agreement
 (`curve.PrivateKey.calculate_agreement`) in both directions terminates without panicking and
 returns the same 32-byte slice without error.
-:::
-:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.AgreementTotal -docstrings -comments
-The contract `AgreementTotal` holds if, on every curve25519 private key and public key,
-`curve.PrivateKey.calculate_agreement` terminates without panicking and returns either a
-32-byte slice without error or the error `InvalidKeyAgreement`.
-:::
-:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.TorsionFreeTotal -docstrings -comments
-The contract `TorsionFreeTotal` holds if, on every curve25519 public key, the torsion check
-`curve.PublicKey.is_torsion_free` terminates without panicking and returns a Boolean.
 :::
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.DerivedCanonical -docstrings -comments
 The contract `DerivedCanonical` holds if every curve25519 public key derived without error by
@@ -1377,32 +1357,125 @@ The contract `DerivedCanonical` holds if every curve25519 public key derived wit
 :::
 ::::
 
-::::definition "pqxdh_kyber_and_std_contracts" (lean := "Protocols.PQXDH.KyberEncapsBadLength, Protocols.PQXDH.KyberEncapsBackend, Protocols.PQXDH.KyberDecaps, Protocols.PQXDH.ToOwnedTotal") (uses := "pqxdh_rng_total, pqxdh_handwritten_external_models")
+Libsignal's extracted Kyber-1024 wrappers (`kem::kyber1024::Parameters`) call six opaque functions
+of `libcrux-ml-kem` 0.0.10, the external ML-KEM library, using its pre-standard `kyber1024` module.
+Those functions act on three opaque types: 1568-byte public keys (`MlKemPublicKey`), 3168-byte
+private keys (`MlKemPrivateKey`), and 1568-byte ciphertexts (`MlKemCiphertext`). Two result layers
+appear in the three `try_from` contracts below. An outer `.ok` in Aeneas's `Result` means that
+the call terminates without panicking or diverging. An inner `.Ok` or `.Err ()` in Rust's
+`core.result.Result` is the value or error that the Rust function returns. The encapsulation and
+decapsulation functions have no Rust `Result`, so only the outer `.ok` appears.
+
+::::definition "pqxdh_libcrux_contracts" (lean := "Protocols.PQXDH.LibcruxPublicKeyTryFrom, Protocols.PQXDH.LibcruxPrivateKeyTryFrom, Protocols.PQXDH.LibcruxCiphertextTryFrom, Protocols.PQXDH.LibcruxCiphertextAsRef, Protocols.PQXDH.LibcruxKyberEncapsTotal, Protocols.PQXDH.LibcruxKyberDecapsTotal")
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.LibcruxPublicKeyTryFrom -docstrings -comments
+The contract `LibcruxPublicKeyTryFrom` holds if, on every byte slice (`Slice U8`),
+`MlKemPublicKey`'s `try_from` terminates without panicking or diverging, returns a 1568-byte
+public key (`Ok`) when the slice has 1568 bytes, and returns an error (`Err ()`) on any other
+length.
+:::
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.LibcruxPrivateKeyTryFrom -docstrings -comments
+The contract `LibcruxPrivateKeyTryFrom` holds if, on every byte slice (`Slice U8`),
+`MlKemPrivateKey`'s `try_from` terminates without panicking or diverging, returns a 3168-byte
+private key (`Ok`) when the slice has 3168 bytes, and returns an error (`Err ()`) on any other
+length.
+:::
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.LibcruxCiphertextTryFrom -docstrings -comments
+The contract `LibcruxCiphertextTryFrom` holds if, on every byte slice (`Slice U8`),
+`MlKemCiphertext`'s `try_from` terminates without panicking or diverging, returns a 1568-byte
+ciphertext (`Ok`) when the slice has 1568 bytes, and returns an error (`Err ()`) on any other
+length.
+:::
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.LibcruxCiphertextAsRef -docstrings -comments
+The contract `LibcruxCiphertextAsRef` holds if, on every 1568-byte libcrux ciphertext
+(`MlKemCiphertext`), `as_ref` terminates without panicking or diverging and returns a slice of
+1568 bytes. The contract constrains only that length. It does not state that `as_ref` and
+`try_from` are inverses.
+:::
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.LibcruxKyberEncapsTotal -docstrings -comments
+The contract `LibcruxKyberEncapsTotal` holds if, on every 1568-byte public key of libcrux
+(`MlKemPublicKey`) and every 32-byte array of randomness (`Array U8 32#usize`),
+`libcrux_ml_kem.mlkem1024.kyber.encapsulate` terminates without panicking or diverging and returns
+a ciphertext and a 32-byte shared secret. The contract says nothing about the returned values.
+Termination rests on an unbounded sampling loop in `libcrux-ml-kem` 0.0.10.
+:::
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.LibcruxKyberDecapsTotal -docstrings -comments
+The contract `LibcruxKyberDecapsTotal` holds if, on every 3168-byte private key of libcrux
+(`MlKemPrivateKey`) and every 1568-byte ciphertext (`MlKemCiphertext`),
+`libcrux_ml_kem.mlkem1024.kyber.decapsulate` terminates without panicking or diverging and returns
+a 32-byte shared secret. On a mismatched ciphertext, implicit rejection returns a pseudorandom
+secret instead of an error. The contract says nothing about which secret is returned, and
+termination rests on the same unbounded sampling loop as encapsulation.
+:::
+::::
+
+The three contracts below constrain libsignal's extracted Kyber-1024 wrappers
+(`kem::kyber1024::Parameters`). None of them is a premise of the three extracted-code theorems.
+The lemmas in `Protocols/PQXDH/Correctness/KyberWrappers.lean` prove all three from the
+`libcrux-ml-kem` 0.0.10 contracts ({bpref "pqxdh_libcrux_contracts"}[]). The three theorems derive
+`KyberEncapsBackend` and `KyberDecaps` inside their proofs and do not use `KyberEncapsBadLength`.
+Other lemmas (`code_requirements`, `callerReturnsKeys_extracted`, and
+`callerJointKeyAgreement_extracted`) still take `KyberEncapsBackend` and `KyberDecaps` as
+premises, and `CoreContracts` still holds all three wrapper contracts as fields.
+
+::::definition "pqxdh_kyber_wrapper_contracts" (lean := "Protocols.PQXDH.KyberEncapsBadLength, Protocols.PQXDH.KyberEncapsBackend, Protocols.PQXDH.KyberDecaps") (uses := "pqxdh_libcrux_contracts, pqxdh_rng_total, pqxdh_handwritten_external_models")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.KyberEncapsBadLength -docstrings -comments
 The contract `KyberEncapsBadLength` holds if, for every generator state type with a `CryptoRng`
-instance and every Kyber public key material whose length is not 1568 bytes, Kyber-1024
-encapsulation terminates without panicking, rejects the key (`Err ()`), and leaves the
-generator state unchanged.
+instance and every Kyber public key material whose length is not 1568 bytes, libsignal's extracted
+Kyber-1024 encapsulation wrapper terminates without panicking, rejects the key (`Err ()`), and
+leaves the generator state unchanged. This contract is not a premise of the three theorems, and
+their proofs do not use it. The lemma `kyberEncapsBadLength_of_libcrux` proves it from the error
+direction of `LibcruxPublicKeyTryFrom` ({bpref "pqxdh_libcrux_contracts"}[]).
 :::
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.KyberEncapsBackend -docstrings -comments
 The contract `KyberEncapsBackend` holds if, for every generator state type with a `CryptoRng`
 instance whose `RngCore` view is total on a domain $`\mathrm{Dom}`
-({bpref "pqxdh_rng_total"}[]), Kyber-1024 encapsulation on a 1568-byte public key material from
-any state in $`\mathrm{Dom}` terminates without panicking and returns a 32-byte shared secret
-and a 1568-byte ciphertext without error, together with a state in $`\mathrm{Dom}`.
+({bpref "pqxdh_rng_total"}[]), libsignal's extracted Kyber-1024 encapsulation wrapper on a
+1568-byte public key material from any state in $`\mathrm{Dom}` terminates without panicking and
+returns a 32-byte shared secret and a 1568-byte ciphertext without error, together with a state in
+$`\mathrm{Dom}`. This contract is not a premise of the three theorems. Each theorem derives it
+inside its proof by `kyberEncapsBackend_of_libcrux` from `LibcruxPublicKeyTryFrom`,
+`LibcruxKyberEncapsTotal`, and `LibcruxCiphertextAsRef` ({bpref "pqxdh_libcrux_contracts"}[]).
 :::
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.KyberDecaps -docstrings -comments
 The contract `KyberDecaps` holds if, on every Kyber secret key material and ciphertext slice,
-Kyber-1024 decapsulation terminates without panicking and returns `BadKeyLength` if the secret
-key does not have 3168 bytes, returns `BadCiphertext` if the secret key has 3168 bytes and the
-ciphertext does not have 1568 bytes, and otherwise returns a 32-byte shared secret without
-error.
-:::
-:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.ToOwnedTotal -docstrings -comments
-The contract `ToOwnedTotal` holds if string allocation (`to_owned`) terminates without
-panicking on every string slice.
+libsignal's extracted Kyber-1024 decapsulation wrapper terminates without panicking and returns
+`BadKeyLength` if the secret key does not have 3168 bytes, returns `BadCiphertext` if the secret
+key has 3168 bytes and the ciphertext does not have 1568 bytes, and otherwise returns a 32-byte
+shared secret without error. This contract is not a premise of the three theorems. Each theorem
+derives it inside its proof by `kyberDecaps_of_libcrux` from `LibcruxPrivateKeyTryFrom`,
+`LibcruxCiphertextTryFrom`, and `LibcruxKyberDecapsTotal` ({bpref "pqxdh_libcrux_contracts"}[]).
 :::
 ::::
+
+When two identity keys are equal, libsignal's account check (`IdentityKey.is_same_account`)
+converts each protocol address name from a `String` to a `&str` and parses it as a service ID with
+`uuid.parser.Uuid.try_parse` from `uuid` 1.23.4. Because the parser has no Lean body, and because a
+Lean `String` has no length bound whereas an Aeneas `&str` (`Str`, a byte slice) holds at most
+`Usize.max` bytes, the three extracted-code theorems take the two premises below.
+
+::::definition "pqxdh_account_check_contracts" (lean := "Protocols.PQXDH.UuidTryParseTotal, Protocols.PQXDH.AddressFitsInMemory")
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.UuidTryParseTotal -docstrings -comments
+The contract `UuidTryParseTotal` holds if UUID parsing (`uuid.parser.Uuid.try_parse`, from `uuid`
+1.23.4) terminates without panicking or diverging on every string slice (`Str`) and returns either
+a parsed UUID (`uuid.Uuid`) or a parse error (`uuid.error.Error`). The contract says nothing about
+which UUID or error is returned.
+:::
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.AddressFitsInMemory -docstrings -comments
+Let `a` be a protocol address (`libsignal_core.address.ProtocolAddress`). The input premise
+`AddressFitsInMemory a` holds if the name string `a.name` has at most `Usize.max` UTF-8 bytes
+(`a.name.utf8ByteSize ≤ Usize.max`). The bound counts UTF-8 bytes rather than characters and is
+non-strict (`≤`). Every Rust `String` satisfies this bound.
+:::
+::::
+
+From `UuidTryParseTotal` and `AddressFitsInMemory` on both protocol addresses,
+`isSameAccount_returns` (`Protocols/PQXDH/Correctness/AccountCheck.lean`, which restates
+`IdentityKey.is_same_account_returns` in
+`rust/Libsignal/Proofs/Protocol/IdentityKey/IsSameAccount.lean`) proves that
+`IdentityKey.is_same_account` terminates without panicking and returns a Boolean on all identity
+keys. Each of the three extracted-code theorems calls `isSameAccount_returns` twice inside its
+proof, once in Alice-to-Bob order and once in Bob-to-Alice order. The check can still return
+either Boolean.
 
 ::::definition "pqxdh_sign_total" (lean := "Protocols.PQXDH.SignTotal") (uses := "pqxdh_rng_total, pqxdh_type_abbrevs, pqxdh_handwritten_external_models")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.SignTotal -docstrings -comments
@@ -1745,7 +1818,7 @@ equal length.
 
 ## Leaves
 
-The table below lists all 84 reported boundary declarations from `Libsignal.*` modules at which
+The table below lists all 89 reported boundary declarations from `Libsignal.*` modules at which
 Lean's statement walk stops for `pqxdh_correct_extracted`. The walk starts at the theorem's
 type. For each constant whose defining module lies under `Protocols.*` or `Libsignal.Proofs.*`,
 it unfolds definition values and inductive constructors. It stops at the first constant whose
@@ -1754,9 +1827,9 @@ defining module lies outside those two module trees, and never enters any
 `curve.PrivateKey.calculate_signature` appears as a boundary declaration from
 `Libsignal.Translated.Core.FunsExternal`. The reporting filter removes internal-detail names,
 projections, constructors, recursors, and internal matcher and proof names. That filter reduces
-135 unfiltered `Libsignal.*` boundary constants for `pqxdh_correct_extracted` to 84 reported
-top-level declarations. The statement `pqxdh_keyAgreement_correct_extracted` stops at 127
-unfiltered boundary constants and yields the exact same 84 reported declarations.
+138 unfiltered `Libsignal.*` boundary constants for `pqxdh_correct_extracted` to 89 reported
+top-level declarations. The statement `pqxdh_keyAgreement_correct_extracted` stops at 130
+unfiltered boundary constants and yields the exact same 89 reported declarations.
 
 :::table +header
 *
@@ -1777,28 +1850,40 @@ unfiltered boundary constants and yields the exact same 84 reported declarations
   * Generated definition (31)
 *
   * `rust/Libsignal/Translated/Protocol/Types.lean`
-  * `libsignal_protocol.error.SignalProtocolError`, `libsignal_protocol.identity_key.IdentityKey`, `libsignal_protocol.identity_key.IdentityKeyPair`, `libsignal_protocol.kem.DecapsulateError`, `libsignal_protocol.kem.Key`, `libsignal_protocol.kem.KeyMaterial`, `libsignal_protocol.kem.KeyPair`, `libsignal_protocol.kem.KeyType`, `libsignal_protocol.kem.Public`, `libsignal_protocol.kem.Secret`, `libsignal_protocol.pqxdh.HandshakeKeys`, `libsignal_protocol.pqxdh.InitiatorAgreement`, `libsignal_protocol.pqxdh.InitiatorParameters`, `libsignal_protocol.pqxdh.RecipientParameters`, `libsignal_protocol.protocol.KyberPayload`, `libsignal_protocol.protocol.PreKeySignalMessage`, `libsignal_protocol.protocol.SignalMessage`, `libsignal_protocol.state.bundle.PreKeyBundle`, `libsignal_protocol.state.kyber_prekey.KyberPreKeyRecord`, `libsignal_protocol.state.prekey.PreKeyRecord`, `libsignal_protocol.state.session.SessionRecord`, `libsignal_protocol.state.signed_prekey.GenericSignedPreKey`, `libsignal_protocol.state.signed_prekey.SignedPreKeyRecord`, `libsignal_protocol.timestamp.Timestamp`
-  * Generated type (24)
+  * `libsignal_protocol.error.SignalProtocolError`, `libsignal_protocol.identity_key.IdentityKey`, `libsignal_protocol.identity_key.IdentityKeyPair`, `libsignal_protocol.kem.Key`, `libsignal_protocol.kem.KeyPair`, `libsignal_protocol.kem.KeyType`, `libsignal_protocol.kem.Public`, `libsignal_protocol.kem.Secret`, `libsignal_protocol.pqxdh.HandshakeKeys`, `libsignal_protocol.pqxdh.InitiatorAgreement`, `libsignal_protocol.pqxdh.InitiatorParameters`, `libsignal_protocol.pqxdh.RecipientParameters`, `libsignal_protocol.protocol.KyberPayload`, `libsignal_protocol.protocol.PreKeySignalMessage`, `libsignal_protocol.protocol.SignalMessage`, `libsignal_protocol.state.bundle.PreKeyBundle`, `libsignal_protocol.state.kyber_prekey.KyberPreKeyRecord`, `libsignal_protocol.state.prekey.PreKeyRecord`, `libsignal_protocol.state.session.SessionRecord`, `libsignal_protocol.state.signed_prekey.GenericSignedPreKey`, `libsignal_protocol.state.signed_prekey.SignedPreKeyRecord`, `libsignal_protocol.timestamp.Timestamp`
+  * Generated type (22)
 *
   * `rust/Libsignal/Translated/Protocol/Types.lean`
-  * `libsignal_protocol.hkdf.errors.InvalidLength`, `libsignal_protocol.kem.BadKEMKeyLength`, `libsignal_protocol.state.kyber_prekey.KyberPreKeyId`, `libsignal_protocol.state.prekey.PreKeyId`, `libsignal_protocol.state.signed_prekey.SignedPreKeyId`
-  * Generated alias (5)
+  * `libsignal_protocol.hkdf.errors.InvalidLength`, `libsignal_protocol.state.kyber_prekey.KyberPreKeyId`, `libsignal_protocol.state.prekey.PreKeyId`, `libsignal_protocol.state.signed_prekey.SignedPreKeyId`
+  * Generated alias (4)
 *
   * `rust/Libsignal/Translated/Core/FunsExternal.lean`
-  * `curve.PrivateKey.calculate_agreement`, `curve.PrivateKey.calculate_signature`, `curve.PublicKey.is_torsion_free`
-  * Libsignal's own Rust (`libsignal-core`): bodyless axiom (3)
+  * `curve.PrivateKey.calculate_agreement`, `curve.PrivateKey.calculate_signature`
+  * Libsignal's own Rust (`libsignal-core`): bodyless axiom (2)
 *
   * `rust/Libsignal/Translated/Core/FunsExternal.lean`
   * `curve25519_dalek.scalar.clamp_integer`
   * Outside crate (`curve25519-dalek`): bodyless axiom (1)
 *
-  * `rust/Libsignal/Translated/Protocol/FunsExternal.lean`
-  * `crypto.hkdf_sha256`, `kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate`, `kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate`
-  * Libsignal's own Rust (`libsignal-protocol`): bodyless axiom (3)
+  * `rust/Libsignal/Translated/Core/FunsExternal.lean`
+  * `uuid.parser.Uuid.try_parse`
+  * Outside crate (`uuid` 1.23.4): bodyless axiom (1)
+*
+  * `rust/Libsignal/Translated/Core/TypesExternal.lean`
+  * `uuid.error.Error`
+  * Outside crate (`uuid` 1.23.4): opaque type (1)
 *
   * `rust/Libsignal/Translated/Protocol/FunsExternal.lean`
-  * `Str.Insts.AllocBorrowToOwnedString.to_owned`
-  * Rust standard library (`alloc`): bodyless axiom (1)
+  * `crypto.hkdf_sha256`
+  * Libsignal's own Rust (`libsignal-protocol`): bodyless axiom (1)
+*
+  * `rust/Libsignal/Translated/Protocol/FunsExternal.lean`
+  * `libcrux_ml_kem.mlkem1024.kyber.decapsulate`, `libcrux_ml_kem.mlkem1024.kyber.encapsulate`, `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref`, `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from`, `libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from`, `libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from`
+  * Outside crate (`libcrux-ml-kem` 0.0.10): bodyless axiom (6)
+*
+  * `rust/Libsignal/Translated/Protocol/TypesExternal.lean`
+  * `libcrux_ml_kem.types.MlKemCiphertext`, `libcrux_ml_kem.types.MlKemPrivateKey`, `libcrux_ml_kem.types.MlKemPublicKey`
+  * Outside crate (`libcrux-ml-kem` 0.0.10): opaque type (3)
 *
   * `rust/Libsignal/Translated/Protocol/FunsExternal.lean`
   * `BoxSlice.Insts.CoreCloneClone.clone`
@@ -1816,14 +1901,18 @@ unfiltered boundary constants and yields the exact same 84 reported declarations
   * `rand.rng.Rng`
   * Hand-written trait, shown above (1)
 *
+  * `rust/Libsignal/Translated/Shared/Uuid.lean`
+  * `uuid.Uuid`
+  * Outside crate (`uuid` 1.23.4): hand-written structure (1)
+*
   * `rust/Libsignal/Translated/Protocol/FunsExternal.lean` (lines 400 to 406)
   * `BoxSlice.cloneElems`
   * Private hand-written helper called by `BoxSlice.Insts.CoreCloneClone.clone` (not a boundary leaf, not shown as a separate definition)
 :::
 
 Under the same defining-module rule and reporting filter, `sessionSetup_returnsSessions` stops
-at 128 unfiltered `Libsignal.*` boundary constants and yields 89 reported boundary
-declarations. Compared with the 84 declarations above, it omits
+at 131 unfiltered `Libsignal.*` boundary constants and yields 94 reported boundary
+declarations. Compared with the 89 declarations above, it omits
 `libsignal_protocol.kem.KeyPublic.encapsulate` and
 `libsignal_protocol.kem.KeySecret.decapsulate`, and adds seven declarations: the two generated
 start functions (`session_core.start_initiator_session` and
@@ -1836,10 +1925,14 @@ IDs if both addresses parse.
 
 The theorems `pqxdh_correct_extracted`, `pqxdh_keyAgreement_correct_extracted`, and
 `sessionSetup_returnsSessions` all stand on the generated code and hand-written declarations
-above, and their contracts are assumed without proof. Their axiom lists contain 45 Rust items
+above, and their contracts are assumed without proof. Their axiom lists contain 43 Rust items
 without a Lean body for `pqxdh_correct_extracted` and `pqxdh_keyAgreement_correct_extracted`,
-and 50 Rust items without a Lean body for `sessionSetup_returnsSessions` (see "What theorems
-rest on").
+and 48 Rust items without a Lean body for `sessionSetup_returnsSessions` (see "What theorems
+rest on"). Those lower counts (down from 45 and 50 Rust items) do not mean a smaller trusted base. Eleven
+names left the axiom lists. Nine of them are now trusted hand-written Lean models of Rust
+standard-library and `subtle` functions, checked by hand against the Rust source (recorded in the
+repository's ledger). The other two (the Kyber-1024 wrappers) are extracted code that rests on the
+nine new `libcrux-ml-kem` 0.0.10 axioms.
 
 # From model to code
 
@@ -1975,7 +2068,7 @@ $`(i + 1) \bmod 256`.
 :::
 ::::
 
-::::theorem "pqxdh_session_setup_returns_sessions" (lean := "Protocols.PQXDH.sessionSetup_returnsSessions") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_core_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_rfc_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_initial_state_contract, pqxdh_session_setup_exp, rust_runtime, pqxdh_honest_data_builders, pqxdh_hkdf_contract, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
+::::theorem "pqxdh_session_setup_returns_sessions" (lean := "Protocols.PQXDH.sessionSetup_returnsSessions") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_curve_contracts, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_rfc_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_initial_state_contract, pqxdh_session_setup_exp, rust_runtime, pqxdh_honest_data_builders, pqxdh_hkdf_contract, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.sessionSetup_returnsSessions (part := "signature") -docstrings -comments
 Let $`\mathrm{Rand}` be a set of generator states, let $`\mathcal{M}` and $`\mathcal{C}` be
 plaintext and ciphertext spaces for the unused AEAD slot of $`P`, and let
@@ -1994,8 +2087,9 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
 
 1. Both `RngCore` views of the caller's generator (`P.cryptoRngInst` and `P.rngInst`) are total
    on $`\mathrm{Dom}` ({bpref "pqxdh_rng_total"}[], `RngTotal`).
-2. The eight core contracts hold on the opaque curve25519, Kyber-1024, and string-allocation
-   leaves ({bpref "pqxdh_core_contracts"}[], `CoreContracts`).
+2. Curve25519 agreement on derived key pairs is symmetric and returns 32 bytes without error, and
+   every derived public key is canonical ({bpref "pqxdh_curve_contracts"}[], `AgreementDerived`,
+   `DerivedCanonical`).
 3. Under any generator total on a domain, curve25519 signing returns a 64-byte signature without
    panicking and preserves that domain ({bpref "pqxdh_sign_total"}[], `SignTotal`).
 4. Every curve25519 signature returned by `calculate_signature` verifies without panicking under
@@ -2006,7 +2100,14 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
 6. On every optional salt and every output buffer of at most 8,160 bytes, with inputs within the
    SHA-256 length bounds, `crypto.hkdf_sha256` returns the RFC 5869 output from $`H` without
    panicking ({bpref "pqxdh_hkdf_rfc_contract"}[], `HkdfSha256RfcContract H`).
-7. On every version-`V1` SPQR parameter record whose authentication key length plus 32 is at most
+7. The six `libcrux-ml-kem` 0.0.10 contracts hold: byte conversions accept the Kyber-1024 lengths
+   and reject other lengths, ciphertext byte views return 1568 bytes, and encapsulation and
+   decapsulation terminate without panicking or diverging ({bpref "pqxdh_libcrux_contracts"}[],
+   `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`,
+   `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal`).
+8. UUID parsing (`uuid` 1.23.4) terminates without panicking or diverging on every string slice
+   and returns a UUID or an error ({bpref "pqxdh_account_check_contracts"}[], `UuidTryParseTotal`).
+9. On every version-`V1` SPQR parameter record whose authentication key length plus 32 is at most
    `Usize.max`, `spqr.initial_state` returns `Ok` of a byte vector without panicking
    ({bpref "pqxdh_initial_state_contract"}[], `InitialStateContract`).
 
@@ -2025,9 +2126,9 @@ Requirements on the fixed caller inputs:
   ({bpref "pqxdh_ec_keypair_clamped"}[], `ECKeyPairClamped`).
 * The message version in $`I` is not $`3`, the pre-Kyber version
   (`CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION`).
-* In both Alice-to-Bob and Bob-to-Alice order, the extracted same-account check
-  (`IdentityKey.is_same_account`) on the identity public keys of $`I` (wrapped by
-  `identityKeyOf`) and the addresses of $`I` terminates without panicking and returns a Boolean.
+* The name strings of Alice's and Bob's protocol addresses in $`I` (`c.addrA` and `c.addrB`) each
+  have at most `Usize.max` UTF-8 bytes ({bpref "pqxdh_account_check_contracts"}[],
+  `AddressFitsInMemory`).
 
 Then, for $`\mathsf{Exp}_{\mathrm{setup}}` on $`(P, I, \mathrm{ts}_S, \mathrm{ts}_K)`,
 $$`\Pr_{R_{\mathrm{rust}}}[\mathsf{Exp}_{\mathrm{setup}} = \mathrm{true}] = 1.`
@@ -2059,8 +2160,8 @@ session set-up ({bpref "pqxdh_session_setup_returns_sessions"}[], `sessionSetup_
   * Role
 *
   * Contracts
-  * Eight core contracts ({bpref "pqxdh_core_contracts"}[], `CoreContracts`); signing totality and verification ({bpref "pqxdh_sign_total"}[], `SignTotal`; {bpref "pqxdh_sign_verify"}[], `SignVerify`); key-generation totality ({bpref "pqxdh_generate_total"}[], `GenerateTotal`); 96-byte HKDF contract on $`H` ({bpref "pqxdh_hkdf_contract"}[], `HkdfSha256Contract H`, replaced by the general RFC 5869 contract {bpref "pqxdh_hkdf_rfc_contract"}[], `HkdfSha256RfcContract H`, in `sessionSetup_returnsSessions`); generator totality on $`\mathrm{Dom}` for both `RngCore` views ({bpref "pqxdh_rng_total"}[], `RngTotal`)
-  * Opaque primitives, Core's `KeyPair::generate`, and the caller's generator
+  * Curve25519 agreement on derived keys and canonicality of derived public keys ({bpref "pqxdh_curve_contracts"}[], `AgreementDerived`, `DerivedCanonical`); signing totality and verification ({bpref "pqxdh_sign_total"}[], `SignTotal`; {bpref "pqxdh_sign_verify"}[], `SignVerify`); key-generation totality ({bpref "pqxdh_generate_total"}[], `GenerateTotal`); 96-byte HKDF contract on $`H` ({bpref "pqxdh_hkdf_contract"}[], `HkdfSha256Contract H`, replaced by the general RFC 5869 contract {bpref "pqxdh_hkdf_rfc_contract"}[], `HkdfSha256RfcContract H`, in `sessionSetup_returnsSessions`); six `libcrux-ml-kem` 0.0.10 contracts on key and ciphertext conversions, ciphertext byte views, encapsulation, and decapsulation ({bpref "pqxdh_libcrux_contracts"}[], `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal`); UUID parsing totality for `uuid` 1.23.4 ({bpref "pqxdh_account_check_contracts"}[], `UuidTryParseTotal`); generator totality on $`\mathrm{Dom}` for both `RngCore` views ({bpref "pqxdh_rng_total"}[], `RngTotal`)
+  * Opaque primitives (libsignal's own leaves and the outside crates `libcrux-ml-kem` 0.0.10 and `uuid` 1.23.4), Core's `KeyPair::generate`, and the caller's generator
 *
   * Experiment premises
   * Kyber-1024 shape ({bpref "pqxdh_pq_keypair_shape"}[], `PQKeyPairShape`) on the support of Bob's Kyber key draw (`P.pqKeygen`); generator domain $`\mathrm{Dom}` on the support of the state draw (`P.coins`)
@@ -2070,9 +2171,9 @@ session set-up ({bpref "pqxdh_session_setup_returns_sessions"}[], `sessionSetup_
   * Valid curve25519 key pairs ({bpref "pqxdh_ec_keypair_valid"}[], `ECKeyPairValid`) for Alice's and Bob's identity key pairs, Bob's signed prekey pair, and Bob's optional one-time prekey pair in $`I` (`ikA`, `ikB`, `spkB`, `opkB`); clamped private keys ({bpref "pqxdh_ec_keypair_clamped"}[], `ECKeyPairClamped`) for Bob's signed and optional one-time prekey pairs (`spkB`, `opkB`); message version in $`I` not equal to $`3` (`messageVersion ≠ 3`)
   * Fixed inputs in $`I` and prekey records that decode back to Bob's input key pairs
 *
-  * Account checks
-  * Extracted same-account check (`IdentityKey.is_same_account`) returns `.ok` of a Boolean in both Alice-to-Bob and Bob-to-Alice order
-  * Libsignal account check
+  * Address bounds
+  * UTF-8 byte-length bound on Alice's and Bob's protocol address names in $`I` ({bpref "pqxdh_account_check_contracts"}[], `AddressFitsInMemory` on `c.addrA` and `c.addrB`)
+  * Fixed address names in $`I`; together with `UuidTryParseTotal`, they prove that `IdentityKey.is_same_account` terminates without panicking and returns a Boolean in both directions
 *
   * First-message AEAD
   * Perfect correctness of the supplied AEAD scheme in $`P` ({bpref "aead_perfectly_correct"}[], `AEAD.PerfectlyCorrect P.aead`; `pqxdh_correct_extracted` only)
@@ -2087,6 +2188,14 @@ session set-up ({bpref "pqxdh_session_setup_returns_sessions"}[], `sessionSetup_
   * Opaque `spqr::initial_state` call in Double Ratchet initialization
 :::
 
+Beyond the hypotheses in the table, the proofs also rest on trusted hand-written Lean models,
+checked by hand against the Rust source rather than extracted or proved. These models include the
+generator traits, curve aliases, and boxed-slice `Clone` model in "Hand-written models and
+aliases" ({bpref "pqxdh_handwritten_external_models"}[]), the hand-written `uuid.Uuid` structure
+in the leaf table above, and nine hand-written Lean models of Rust standard-library and `subtle`
+functions (recorded in the repository's ledger under "Hand models of Rust's standard library and
+`subtle`").
+
 Four spec-summary files freeze these statements and their axiom closures against named sets in
 `Protocols/Specs/AxiomSets.lean`:
 
@@ -2098,17 +2207,27 @@ Four spec-summary files freeze these statements and their axiom closures against
   `Classical.choice`, `Quot.sound`).
 * `Protocols/Specs/PQXDH/Correctness.lean` checks extracted first-message correctness
   ({bpref "pqxdh_correct_extracted"}[], `pqxdh_correct_extracted`) against
-  `recordCallerStepsAxioms` (48 axioms: the 3 standard axioms and 45 Rust items without a Lean
+  `recordCallerStepsAxioms` (46 axioms: the 3 standard axioms and 43 Rust items without a Lean
   body). It also checks the delivery run ({bpref "pqxdh_caller_first_message_run"}[],
   `callerFirstMessageRun`) and its Boolean experiment ({bpref "pqxdh_caller_first_message_exp"}[],
-  `callerFirstMessageExp`) against `recordCallerRunAxioms` (43 axioms: the 3 standard axioms and
-  40 Rust items).
+  `callerFirstMessageExp`) against `recordCallerRunAxioms` (34 axioms: the 3 standard axioms and
+  31 Rust items).
 * `Protocols/Specs/PQXDH.lean` checks extracted key agreement
   ({bpref "pqxdh_key_agreement_correct_extracted"}[], `pqxdh_keyAgreement_correct_extracted`)
-  against `recordCallerStepsAxioms` (48 axioms: 3 standard axioms and 45 Rust items) and session
+  against `recordCallerStepsAxioms` (46 axioms: 3 standard axioms and 43 Rust items) and session
   set-up ({bpref "pqxdh_session_setup_returns_sessions"}[], `sessionSetup_returnsSessions`)
-  against `recordSessionSetupAxioms` (53 axioms: 3 standard axioms and 50 Rust items) with
+  against `recordSessionSetupAxioms` (51 axioms: 3 standard axioms and 48 Rust items) with
   `guard_axioms`.
+
+The drop in axiom counts (from 48 to 46 for `recordCallerStepsAxioms`, from 53 to 51 for
+`recordSessionSetupAxioms`, and from 43 to 34 for `recordCallerRunAxioms`) does not shrink the
+trusted base. Nine names that left all three closures became trusted hand-written Lean models of
+Rust standard-library and `subtle` functions, checked by hand against the Rust source (recorded in
+the repository's ledger under "Hand models of Rust's standard library and `subtle`"). Among them is
+`<str as ToOwned>::to_owned`, which panics on bytes that are not UTF-8 and needs no contract. In
+`recordCallerStepsAxioms` and `recordSessionSetupAxioms`, two further names (`encapsulate` and
+`decapsulate` of `kem::kyber1024::Parameters`) became extracted code that rests on the nine new
+`libcrux-ml-kem` 0.0.10 axioms.
 
 Because `#guard_msgs` checks Lean's printed output and `guard_axioms` compares the exact set of
 axioms that Lean collects, the repository build fails on any difference. Both commands collect
@@ -2116,13 +2235,14 @@ every axiom reached through the elaborated statement and proof, including defini
 of `standardAxioms`, `recordCallerRunAxioms`, `recordCallerStepsAxioms`, or
 `recordSessionSetupAxioms` contains `sorryAx`.
 
-Twelve of the 45 Rust items in `recordCallerStepsAxioms` are functions of libsignal's own code
+Ten of the 43 Rust items in `recordCallerStepsAxioms` are functions of libsignal's own code
 (`Protocols/LEDGER.md`, section "Own code without a Lean body"; `Protocols/CONTRACTS.md`, section
-9). The honest run calls seven of them under contracts: `crypto::hkdf_sha256`,
+9). The honest run calls five of them: `crypto::hkdf_sha256`,
 `PrivateKey::calculate_agreement`, `PublicKey::is_torsion_free`,
-`PrivateKey::calculate_signature`, `PublicKey::verify_signature_for_multipart_message`, and
-`encapsulate` and `decapsulate` of `kem::kyber1024::Parameters`. The honest run never calls the
-other five, which carry no contract: `clear`, `encode_raw`, `encoded_len`, and `merge_field` of
+`PrivateKey::calculate_signature`, and `PublicKey::verify_signature_for_multipart_message`. Both
+`encapsulate` and `decapsulate` of `kem::kyber1024::Parameters` have extracted Lean bodies that
+call the opaque `libcrux-ml-kem` 0.0.10 functions. The honest run never calls the other five own
+functions, which carry no contract: `clear`, `encode_raw`, `encoded_len`, and `merge_field` of
 `proto::storage::SessionStructure` (reached through the `prost::Message` instance in Bob's session
 search), and `GenericSignedPreKey::deserialize` (reached only through the extracted prekey-record
 dictionaries, alongside `AsRef::as_ref` from Rust's `core`). Both `KeyKind::key_length` methods of
@@ -2171,4 +2291,4 @@ The first two sections of this chapter cover the reported in-scope top-level dec
 from model first-message correctness ({bpref "pqxdhgen_correct"}[], `pqxdh_correct`) and extracted
 first-message correctness ({bpref "pqxdh_correct_extracted"}[], `pqxdh_correct_extracted`) under
 the defining-module rule (alongside the five definitions in chapters 2 and 3). They also list
-`BoxSlice.cloneElems` with the 84 reported top-level boundary declarations.
+`BoxSlice.cloneElems` with the 89 reported top-level boundary declarations.
