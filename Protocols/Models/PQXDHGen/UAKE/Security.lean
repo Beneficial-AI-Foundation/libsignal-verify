@@ -39,7 +39,7 @@ the KEM's outputs. `uakeInitiator_secure_pq` assumes no hardness of Diffie-Hellm
   prekeys are not modelled.
 - **Efficiency.** Both inequalities quantify over the adversaries that satisfy the budget, under
   the listed requirements. The statements give no efficiency guarantee: they do not say that a
-  named reduction is efficient when the adversary is. The proofs of both are deferred.
+  named reduction is efficient when the adversary is.
 - **Proof status.** The proofs of both theorems are not yet written.
 -/
 

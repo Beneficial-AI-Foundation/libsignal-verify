@@ -880,10 +880,12 @@ def prfHitRed [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidab
       | some k => st.hits.any (fun v => decide (o.derive x.1 x.2.1 x.2.2.1 x.2.2.2 v = .ok k))
       | none => false)
 
-/-- The hooks of the INT-CTXT reductions. Alice's target attempt and Bob's sessions that derive
-her keys receive keys with the game's key in the slot selected by `chainRole`: the post-quantum
-ratchet key when `chainRole` is `false`, and the chain key when `chainRole` is `true`. Calls to
-that cipher with tag `true` go to the game's oracles. -/
+/-- The hooks of the INT-CTXT reductions. Alice's target attempt receives keys with the game's key
+in the slot selected by `chainRole`: the post-quantum ratchet key when `chainRole` is `false`, and
+the chain key when `chainRole` is `true`. Calls to that cipher with tag `true` go to the game's
+oracles. Bob's sessions that the hook selects receive the same keys. The Diffie-Hellman hook
+selects the sessions with matching key material. The post-quantum hook selects the sessions with
+Alice's recorded Kyber public key, ciphertext and Diffie-Hellman input. -/
 def aeHooks [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
     [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
     (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (_msg : Msg)

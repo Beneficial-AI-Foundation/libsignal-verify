@@ -1,7 +1,10 @@
 /-
+Copyright (c) 2026 Galois Inc. All rights reserved.
 Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
-Released under the terms of the LICENSE file in the project root.
-Authors: Alessandro D'Angelo
+Released under the Apache License 2.0 as described in the file LICENSES/Apache-2.0.txt.
+Authors: Ben Hamlin, Alessandro D'Angelo
+Ported with changes from https://github.com/GaloisInc/libsignal-docs-and-models, see
+Protocols/ATTRIBUTION.md.
 -/
 import Protocols.Models.PQXDHGen.Correctness.FirstMessage
 import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.Defs
@@ -49,8 +52,8 @@ hooks, and `uakeSim` is the scheme built from them. `realHooks` defines the oper
 model, and `uakeInitiator` is the resulting UAKE scheme. Other files use `uakeSim` with other
 hooks, so the message flow is written once.
 
-The three-message UAKE wrapper and the hop-splitting pattern of the security bounds follow the UAKE
-model of PQXDH by Galois Inc. (Ben Hamlin) in `Protocols/Models/PQXDH/UAKE/`.
+The three-message UAKE wrapper follows the UAKE model of PQXDH by Galois Inc. (Ben Hamlin) in
+`Protocols/Models/PQXDH/UAKE/`.
 -/
 
 open OracleSpec OracleComp ENNReal

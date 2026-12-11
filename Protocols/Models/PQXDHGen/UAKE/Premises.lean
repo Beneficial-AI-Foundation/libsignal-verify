@@ -22,16 +22,13 @@ The premises of the UAKE bounds are of three kinds.
 - `EncodeSeparated`: at drawn keys, the serializations of curve25519 and Kyber public keys are
   injective and have disjoint images.
 
-**Statistical premises** bound a distribution of `o`. `AliceAgreeUnpredictable o valid ε` says
-that for any valid key pair and any fixed value, Alice's fresh base key produces that agreement
-value with probability at most `ε`.
-
-**Bundles.** `ModelReqs` collects the ten requirements that both bounds share: the requirements
-above other than `DecapsGood`, and `PqKeysShape`, `AliceDrawValid`, `AgreeSymm`, `DeriveReturns`
-and `FreshNoReuse` of `Correctness/KeyAgreement.lean`. `DHReqs` extends it with `DecapsGood` and
-`AliceAgreeUnpredictable`. `PQReqs` extends it with the premises of the post-quantum bound: a bound
-on the probability of each drawn Kyber public key, `KemDeltaCorrect` with a finite `δ`, good
-encodings, and a fresh-input function.
+**Statistical premises** bound a distribution of `o`:
+- `AliceAgreeUnpredictable o valid ε`, for the Diffie-Hellman bound: for any valid key pair and any
+  fixed value, Alice's fresh base key produces that agreement value with probability at most `ε`;
+- the point-mass bound on each drawn Kyber public key, for the post-quantum bound: `o.pqKeys` draws
+  any given public key with probability at most `εpk`;
+- `KemDeltaCorrect o δ` with a finite `δ`, for the post-quantum bound: `δ` bounds the correctness
+  error of the Kyber operations.
 
 **Computational premises** appear only as advantages of named reductions on the right-hand side of
 a bound, never as hypotheses. The games are:
@@ -47,9 +44,23 @@ a bound, never as hypotheses. The games are:
   evaluated before the challenge.
 - **`GenINDCCA`, IND-CCA of the Kyber operations with Alice's base key pair handed out.** The
   challenge comes from `o.aliceDraw` on the game's key. The decapsulation oracle returns `refused`
-  on the challenge ciphertext.
+  on the challenge ciphertext. The first challenge call consumes the one-shot flag even if
+  `o.aliceDraw` fails, which is harmless, because the reductions call the challenge oracle only on
+  the game's own drawn key.
 - **`GenPRF`, pseudorandomness of `o.derive` keyed by its last input `enc k` for a uniform `k`.**
   The oracle returns `none` if any slot of the input is not good.
+
+Both `GenODH` and `GenINDCCA` draw Alice's challenge through `o.aliceDraw` on purpose, so their
+advantages are not plain oracle Diffie-Hellman or plain KEM IND-CCA advantages on independent draws,
+and `AliceDrawSplits` in `Correctness/KeyAgreement.lean` is the bridge to the notions with split
+draws.
+
+**Bundles.** `ModelReqs` collects the ten requirements that both bounds share: the requirements
+above other than `DecapsGood`, and `PqKeysShape`, `AliceDrawValid`, `AgreeSymm`, `DeriveReturns`
+and `FreshNoReuse` of `Correctness/KeyAgreement.lean`. `DHReqs` extends it with `DecapsGood` and
+`AliceAgreeUnpredictable`. `PQReqs` extends it with the premises of the post-quantum bound: a bound
+on the probability of each drawn Kyber public key, `KemDeltaCorrect` with a finite `δ`, good
+encodings, and a fresh-input function.
 
 `keysDist` draws three independent uniform keys with chain index `0`, and `ssDist enc` draws
 `enc k` for a uniform `k`.

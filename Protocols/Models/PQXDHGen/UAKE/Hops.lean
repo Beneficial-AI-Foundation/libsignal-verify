@@ -34,6 +34,9 @@ None of these statements has a proof yet.
 
 A step that needs all the shared requirements takes them as `ModelReqs`, together with its own
 premises. The other steps take only the requirements that they use.
+
+The splitting of the bounds into these steps follows the hop-splitting pattern of the UAKE model of
+PQXDH by Galois Inc. (Ben Hamlin) in `Protocols/Models/PQXDH/UAKE/SecurityLemmas/`.
 -/
 
 open OracleSpec OracleComp ENNReal
