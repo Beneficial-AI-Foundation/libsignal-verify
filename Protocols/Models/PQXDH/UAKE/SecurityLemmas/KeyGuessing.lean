@@ -30,8 +30,6 @@ UAKE oracle. The facts about that oracle that hold for every scheme (`Env.openNe
 PQXDH: the bad event `badEnv`, the key set `keySet`, and the proofs that the oracle keeps
 `SessionsStarted`, changes the bad event only at `openT`, and hits `keySet` with probability at
 most `ε` per key. `probEvent_badEnv_le` puts them together.
-
-The lemma statements and proofs in this file are AI-written.
 -/
 
 open OracleSpec OracleComp AKE AKE.UAKE

@@ -15,8 +15,6 @@ session context, which stores `km`, once it accepts, so the session identifier `
 exactly on the accepted states. The key identifiers, the signatures and
 the bytes of an unsigned one-time pre-key are not part of the identifier, so they are not
 authenticated.
-
-The definitions and proofs in this file are AI-written.
 -/
 
 open OracleSpec OracleComp AKE AKE.UAKE

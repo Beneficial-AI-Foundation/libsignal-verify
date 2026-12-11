@@ -17,8 +17,6 @@ security theorems in `Security.lean`: the forgery/indistinguishability
 split, the union bound over forgery causes, the joint unforgeability
 reduction, and the KEM public-key guessing bound. See `SecurityLemmas.lean`
 for the overall map.
-
-The lemma statements and proofs in this file are AI-written.
 -/
 
 open OracleSpec OracleComp AKE AKE.UAKE

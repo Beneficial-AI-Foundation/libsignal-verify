@@ -9,8 +9,6 @@ import VCVio.OracleComp.ProbComp
 # Nonempty result types of `ProbComp`
 
 A `ProbComp` computation always has an output, so its result type is nonempty.
-
-The lemma statements and proofs in this file are AI-written.
 -/
 
 namespace ProbComp

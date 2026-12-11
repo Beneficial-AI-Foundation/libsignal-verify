@@ -35,8 +35,7 @@ integration, the blueprint, documentation, Lake and scripts. Galois documents it
 [galoisinc.github.io/libsignal-docs-and-models](https://galoisinc.github.io/libsignal-docs-and-models/).
 We recommend that page to every reader of chapters 2 and 3. This repository changes the
 model in several places, and the chapters say where. In particular, Bob has one identity
-key, which signs and takes part in Diffie-Hellman, as in production. The module headers of
-the Lean files mark the parts that an AI assistant wrote.
+key, which signs and takes part in Diffie-Hellman, as in production.
 
 {include 0 LibsignalVerifyBlueprint.VCVio}
 

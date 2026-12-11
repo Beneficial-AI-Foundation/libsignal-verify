@@ -32,8 +32,7 @@ none. Under a runtime that can lose mass, the two forms can differ: if every run
 factor of two against VCVio's `boolBiasAdvantage`) remain open.
 
 `finalizeGuess` and `FixedBitExp` follow `finalize` and `Exp`. `distAdvantage` and the proof
-follow secure-messaging's one-time AEAD game. See `Protocols/ATTRIBUTION.md`. The proofs in this
-file are AI-written.
+follow secure-messaging's one-time AEAD game. See `Protocols/ATTRIBUTION.md`.
 -/
 
 open OracleSpec OracleComp

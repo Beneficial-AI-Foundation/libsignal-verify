@@ -21,8 +21,6 @@ flips a coin on that event and when a revealed session is a partner.
 
 Both lemmas are admitted. The model takes the KDF as a parameter function with the PRF premise
 `hkdf`, and the proofs wait for a choice of assumptions that is open.
-
-The lemma statements and proofs in this file are AI-written.
 -/
 
 open OracleSpec OracleComp AKE AKE.UAKE

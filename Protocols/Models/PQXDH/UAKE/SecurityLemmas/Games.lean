@@ -17,8 +17,6 @@ coin-flipped indistinguishability experiment), and the event
 predicates they use. The hop lemmas over these games live in the
 sibling files of `SecurityLemmas/`; see `SecurityLemmas.lean` for the
 overall map.
-
-The definitions in this file are AI-written.
 -/
 
 open OracleSpec OracleComp AKE AKE.UAKE

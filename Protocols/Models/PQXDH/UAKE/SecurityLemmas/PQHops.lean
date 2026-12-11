@@ -27,8 +27,6 @@ nothing in that game compares the secret with another value. So the PRF premise 
 about the partnering tests, which compare Alice's secret with the secret that Bob decapsulates
 from a ciphertext that the UAKE adversary chooses.
 The proofs are deferred as future reduction work.
-
-The lemma statements and proofs in this file are AI-written.
 -/
 
 open OracleSpec OracleComp AKE AKE.UAKE
