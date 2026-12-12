@@ -8,6 +8,10 @@ import Protocols.Models.PQXDHGen.UAKE.Proofs.Eligible
 import Protocols.Models.PQXDHGen.UAKE.Proofs.Union
 import Protocols.Models.PQXDHGen.UAKE.Proofs.Erasure
 import Protocols.Models.PQXDHGen.UAKE.Proofs.Split
+import Protocols.Models.PQXDHGen.UAKE.Proofs.SigBad
+import Protocols.Models.PQXDHGen.UAKE.Proofs.Coll
+import Protocols.Models.PQXDHGen.UAKE.Proofs.PreHit
+import Protocols.Models.PQXDHGen.UAKE.Proofs.DecapsErr
 
 /-!
 # The steps of the two UAKE bounds
@@ -117,7 +121,7 @@ theorem sigBadProb_le (valid : EC t → Prop) (hEC : EcKeysValid o valid)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     sigBadProb o ae prm msg hasOPK kind notion A ≤
       (sigRed o ae prm msg hasOPK kind notion A).advantage.toReal := by
-  sorry
+  exact SigBad.sigBadProb_le_aux o ae prm msg hasOPK kind valid hEC hSign hEnc notion A
 
 /-- Bounds the probability of the collision event by `collTerm`. The proof is not yet written. -/
 theorem collProb_le (εpk : ℝ)
@@ -125,7 +129,7 @@ theorem collProb_le (εpk : ℝ)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
     collProb o ae prm msg hasOPK kind A ≤ collTerm kind β εpk := by
-  sorry
+  exact Coll.collProb_le_aux o ae prm msg hasOPK kind εpk hpk A β hβ
 
 /-- A session of Bob evaluates Alice's key material before she computes it, on an honest
 bundle, with probability at most `β.ch.steps * εdh`. The proof is not yet written. -/
@@ -136,7 +140,8 @@ theorem preHitProb_le (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
     preHitProb o ae prm msg hasOPK kind A ≤ (β.ch.steps : ℝ) * εdh := by
-  sorry
+  exact PreHit.preHitProb_le_aux o ae prm msg hasOPK kind valid shape good cipher h εdh hdh A β
+    hβ
 
 /-- On an honest bundle without collision, a decapsulation error of Alice's encapsulation has
 probability at most `mult kind β * δ`. The proof is not yet written. -/
@@ -147,7 +152,8 @@ theorem decapsErrProb_le (valid : EC t → Prop) (shape : PQ t → Prop) (good :
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
     decapsErrProb o ae prm msg hasOPK kind A ≤ (mult kind β : ℝ) * δ.toReal := by
-  sorry
+  exact DecapsErr.decapsErrProb_le_aux o ae prm msg hasOPK kind valid shape good cipher h δ hδ
+    hδtop A β hβ
 
 /-- Bounds the forgery probability of the Diffie-Hellman notion. The proof is not yet written. -/
 theorem forgeGood_le_dh (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop)
