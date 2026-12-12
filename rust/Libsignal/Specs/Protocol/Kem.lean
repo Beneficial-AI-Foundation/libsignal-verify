@@ -12,10 +12,11 @@ import Libsignal.Proofs.Protocol.Kem.Key
 This file freezes the specifications of the items of `rust/protocol/src/kem.rs`. Each theorem is
 restated with `recall` and has a `#guard_msgs` check on the axioms it depends on.
 
-The two theorems about `Ciphertext` cover the serialization and the deserialization of a Kyber1024
-ciphertext. The closure of `deserialize_spec` has two axioms of the extraction besides the logical
-axioms of Lean, `core.num.niche_types.NonZeroU8Inner` and `core.num.nonzero.NonZero`. Both are also
-in the closures of the two entry points. The theorems about `Key` cover serialization and show
+The three theorems about `Ciphertext` cover the serialization and the deserialization of a
+Kyber1024 ciphertext, and their round trip. The closures of `deserialize_spec` and
+`deserialize_serialize` have two axioms of the extraction besides the logical axioms of Lean,
+`core.num.niche_types.NonZeroU8Inner` and `core.num.nonzero.NonZero`. Both are also in the closures
+of the two entry points. The theorems about `Key` cover serialization and show
 that cloning a key returns the same key.
 -/
 
@@ -51,6 +52,24 @@ info: 'libsignal_protocol.kem.Ciphertext.deserialize_spec' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.kem.Ciphertext.deserialize_spec
+
+open Aeneas Aeneas.Std Result libsignal_protocol in
+recall libsignal_protocol.kem.Ciphertext.deserialize_serialize (ct : kem.Ciphertext)
+    (hlen : ct.data.length = 1568) :
+    (do
+      let s ← kem.Ciphertext.serialize ct
+      kem.Ciphertext.deserialize s) = ok (.Ok ct)
+
+/--
+info: 'libsignal_protocol.kem.Ciphertext.deserialize_serialize' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.kem.Ciphertext.deserialize_serialize
 
 /-! ## `Key::serialize` -/
 

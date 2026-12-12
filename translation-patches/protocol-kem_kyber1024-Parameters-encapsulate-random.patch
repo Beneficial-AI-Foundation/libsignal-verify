@@ -1,0 +1,23 @@
+Translation patch: libsignal_protocol::kem::kyber1024::Parameters::encapsulate (random draw)
+
+Change: `csprng.random()` for the 32-byte `[u8; SHARED_SECRET_SIZE]` randomness becomes an explicit loop that fills the array in index order with `csprng.next_u32() as u8`.
+Why: `Rng::random` reaches the `rand` 0.9 traits `Distribution` and `Rng`, which refer to each other. Aeneas extracts them with the warning "Mutually recursive trait declarations are not supported; ... their model will not type-check", and the extra `random` field breaks the substitution of `rand_1.rng.Rng` by the shared root definition.
+Behaviour: same bytes and same calls to the generator, for the pinned `rand` 0.9.4 and for `core::array::from_fn`. In `rand` 0.9.4, `Rng::random` is `StandardUniform.sample(self)` (src/rng.rs:94-100), `random::<[u8; 32]>()` is `core::array::from_fn(|_| rng.random())` (src/distr/other.rs:295-303), and `random::<u8>()` is `rng.next_u32() as u8` (src/distr/integer.rs:28-33). `core::array::from_fn` builds the elements in ascending index order. The loop makes the same 32 calls to `next_u32` in the same order and keeps the same low byte of each. `fill_bytes` would not: it draws a different byte stream. The equivalence holds only for these pinned sources, so it must be checked again, and this patch with it, whenever `rand` or `rand_core` is bumped.
+Applies after: protocol-kem_kyber1024-Parameters-box_from_slice.patch (the hunk's trailing context `Ok((` comes from it).
+
+diff --git a/rust/protocol/src/kem/kyber1024.rs b/rust/protocol/src/kem/kyber1024.rs
+--- a/rust/protocol/src/kem/kyber1024.rs
++++ b/rust/protocol/src/kem/kyber1024.rs
+@@ -35,7 +35,11 @@
+         let _trace = libsignal_debug::trace_block!("Parameters::encapsulate");
+         let kyber_pk =
+             MlKem1024PublicKey::try_from(pub_key.as_ref()).map_err(|_| BadKEMKeyLength)?;
+-        let (kyber_ct, kyber_ss) = kyber1024::encapsulate(&kyber_pk, csprng.random());
++        let mut randomness = [0u8; SHARED_SECRET_SIZE];
++        for i in 0..randomness.len() {
++            randomness[i] = csprng.next_u32() as u8;
++        }
++        let (kyber_ct, kyber_ss) = kyber1024::encapsulate(&kyber_pk, randomness);
+         Ok((
+             Box::from(kyber_ss.as_ref().to_vec()),
+             Box::from(kyber_ct.as_ref().to_vec()),

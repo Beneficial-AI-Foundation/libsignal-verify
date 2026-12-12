@@ -91,9 +91,13 @@ info: 'libsignal_protocol.pqxdh.pqxdh_initiate_self_session' depends on axioms:
  Quot.sound,
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_agreement,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPublicKey,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate]
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.pqxdh.pqxdh_initiate_self_session
@@ -111,10 +115,13 @@ info: 'libsignal_protocol.pqxdh.pqxdh_accept_self_session' depends on axioms:
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_agreement,
  curve.PublicKey.is_torsion_free,
- Str.Insts.AllocBorrowToOwnedString.to_owned,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate]
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.pqxdh.pqxdh_accept_self_session
@@ -137,9 +144,13 @@ info: 'libsignal_protocol.pqxdh.pqxdh_initiate' depends on axioms:
  Quot.sound,
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_agreement,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPublicKey,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate]
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.pqxdh.pqxdh_initiate
@@ -152,10 +163,13 @@ info: 'libsignal_protocol.pqxdh.pqxdh_accept' depends on axioms:
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_agreement,
  curve.PublicKey.is_torsion_free,
- Str.Insts.AllocBorrowToOwnedString.to_owned,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate]
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.pqxdh.pqxdh_accept

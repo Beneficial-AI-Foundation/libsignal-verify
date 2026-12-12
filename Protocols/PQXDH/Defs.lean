@@ -137,4 +137,25 @@ def PQKeyPairShape (kp : PQKeyPair) : Prop :=
   kp.public_key.key_type = .Kyber1024 ∧ kp.secret_key.key_type = .Kyber1024 ∧
     kp.public_key.key_data.data.length = 1568 ∧ kp.secret_key.key_data.data.length = 3168
 
+/-- The name of a protocol address fits in a Rust slice: its UTF-8 encoding has at most
+`Usize.max` bytes.
+
+The account check `IdentityKey::is_same_account` (`rust/protocol/src/identity_key.rs:76-96`) reads
+the `name` field (`String`) of each `ProtocolAddress` as a `&str` through `ProtocolAddress::name`
+and parses it as a service id with `ServiceId::parse_from_service_id_string`. In
+`rust/core/src/address.rs`, these three items sit at `:800-802` (`name`), `:769-772`
+(`ProtocolAddress`) and `:263-280` (`parse_from_service_id_string`) in the committed tree, and at
+`:808-810`, `:777-780` and `:267-284` in the patched copy. In the extraction a `&str` is a
+`Slice U8` of the string's bytes, and a slice holds at most `Usize.max` elements
+(`Aeneas/Std/SliceDef.lean:15-18`). The Lean model of the `String`-to-`&str` conversion
+(`String::deref`, `rust/Libsignal/Translated/Core/FunsExternal.lean`) returns the slice of the
+name's bytes when this bound holds and panics otherwise. A Lean `String` has no such bound.
+
+The bound counts UTF-8 bytes (`String.utf8ByteSize`), not characters (`String.length`), because a
+character takes one to four bytes. The bound is `≤ Usize.max`, not `< Usize.max`, because only the
+slice limit is needed. Nothing here adds one to the length, unlike the strict bound of
+`FitsInMemory` (`Protocols/PQXDH/Security/Defs.lean`). Every Rust `String` satisfies this bound. -/
+def AddressFitsInMemory (a : libsignal_core.address.ProtocolAddress) : Prop :=
+  a.name.utf8ByteSize ≤ Usize.max
+
 end Protocols.PQXDH

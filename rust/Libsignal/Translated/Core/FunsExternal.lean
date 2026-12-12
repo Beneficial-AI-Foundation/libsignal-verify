@@ -67,10 +67,32 @@ axiom core.num.nonzero.NonZero.get
 /-- [core::result::{core::result::Result<T, E>}::ok]:
     Source: '/rustc/library/core/src/result.rs', lines 708:4-711:28
     Name pattern: [core::result::{core::result::Result<@T, @E>}::ok]
-    Visibility: public -/
+    Visibility: public
+
+    In Rust, `ok` returns `Some(x)` on `Ok(x)` and `None` on `Err(_)`, and drops the error
+    (`library/core/src/result.rs`, lines 709-718, rustc 1.100.0-nightly (923c95cdf 2026-09-16)).
+    The body comes from SPQR-verify (`SrcTranslated/FunsExternal.lean`, lines 1060-1064,
+    commit `77e3634640e9b56069817973232dc0b50233fd90`). `Protocols/ATTRIBUTION.md` records the
+    source.
+
+    Scope of the model: `ok` takes `self` by value, and the bound `E: [const] Destruct` (line 712)
+    means that the `Err` branch runs the destructor of the error. The Lean body has no step for
+    that destructor and returns `none` for every `E`. A destructor is arbitrary code: it can have
+    side effects or fail to terminate, and the documentation of `Drop::drop` allows it to panic
+    (`library/core/src/ops/drop.rs`, lines 223-231). So the body describes the Rust call only when
+    dropping the error terminates and has no observable effect. That holds for `uuid::Error`, the
+    error of `Uuid::try_parse(input).ok()` in `ServiceId::parse_from_service_id_string`
+    (`rust/core/src/address.rs`, line 270), which is the only call of `ok` that the account check
+    reaches. In `uuid` 1.23.4 (`src/error.rs`, lines 5-38), `uuid::Error` is a struct around an
+    enum whose variants hold only `char`, `usize` and, with the `std` feature, a `&'static str`.
+    Because `uuid` defines no `Drop` implementation, dropping `uuid::Error` runs no code. Any
+    other use of `ok` must establish the same property for its own error type. -/
 @[rust_fun "core::result::{core::result::Result<@T, @E>}::ok"]
-axiom core.result.Result.ok
-  {T : Type} {E : Type} : core.result.Result T E → Result (Option T)
+def core.result.Result.ok {T E : Type} (r : core.result.Result T E) :
+    Result (Option T) :=
+  match r with
+  | core.result.Result.Ok v => _root_.Aeneas.Std.Result.ok (some v)
+  | core.result.Result.Err _ => _root_.Aeneas.Std.Result.ok none
 
 -- core::result Try::branch + FromResidual::from_residual are shared (Libsignal.Translated.Shared.Core).
 
@@ -110,23 +132,58 @@ def core.slice.Slice.split_first_chunk
 /-- [core::str::{str}::len]:
     Source: '/rustc/library/core/src/str/mod.rs', lines 155:4-155:36
     Name pattern: [core::str::{str}::len]
-    Visibility: public -/
+    Visibility: public
+
+    In Rust, `len` is `self.as_bytes().len()`, the number of bytes (`library/core/src/str/mod.rs`,
+    lines 155-157, rustc 1.100.0-nightly (923c95cdf 2026-09-16)). In Aeneas, `Str` is `Slice U8`,
+    which holds at most `Usize.max` bytes, so the call always returns. -/
 @[rust_fun "core::str::{str}::len"]
-axiom core.str.Str.len : Str → Result Std.Usize
+def core.str.Str.len (s : Str) : Result Std.Usize :=
+  ok (Slice.len s)
 
 /-- [core::str::{str}::as_bytes]:
     Source: '/rustc/library/core/src/str/mod.rs', lines 514:4-514:41
     Name pattern: [core::str::{str}::as_bytes]
-    Visibility: public -/
+    Visibility: public
+
+    In Rust, `as_bytes` reinterprets the `&str` as the `&[u8]` of its bytes with
+    `mem::transmute` (`library/core/src/str/mod.rs`, lines 514-517, rustc 1.100.0-nightly
+    (923c95cdf 2026-09-16)). In Aeneas, `Str` is `Slice U8`, so the call returns its argument. -/
 @[rust_fun "core::str::{str}::as_bytes"]
-axiom core.str.Str.as_bytes : Str → Result (Slice Std.U8)
+def core.str.Str.as_bytes (s : Str) : Result (Slice Std.U8) :=
+  ok s
+
+/-- The character-boundary test `str::is_char_boundary` (`library/core/src/str/mod.rs`, lines
+375-398, rustc 1.100.0-nightly (923c95cdf 2026-09-16)). Index `0` is a boundary, and an index at
+or past the end is a boundary exactly when it equals the length. Any other index is a boundary
+when its byte `b` is not a UTF-8 continuation byte, tested as `(b as i8) >= -0x40`
+(`u8::is_utf8_char_boundary`, `library/core/src/num/mod.rs`, lines 1229-1232). `BitVec.toInt`
+reads the bits of `b` as the `i8` of that cast. Because the Rust function returns a `bool` and
+cannot fail, this definition is a plain function. -/
+def core.str.Str.isCharBoundary (s : Str) (index : Std.Usize) : Bool :=
+  if index.val = 0 then true
+  else if h : s.length ≤ index.val then index.val = s.length
+  else (s.val[index.val]'(by simp only [Slice.length] at h; omega)).bv.toInt ≥ -0x40
 
 /-- [core::str::{str}::split_at]:
     Source: '/rustc/library/core/src/str/mod.rs', lines 860:4-860:60
     Name pattern: [core::str::{str}::split_at]
-    Visibility: public -/
+    Visibility: public
+
+    In Rust, `split_at(mid)` calls `split_at_checked(mid)`. That helper returns the first `mid`
+    bytes and the rest when `is_char_boundary(mid)` holds, and panics through `slice_error_fail`
+    otherwise (`library/core/src/str/mod.rs`, lines 860-865, 941-949 and 999-1009, rustc
+    1.100.0-nightly (923c95cdf 2026-09-16)). `is_char_boundary(mid)` fails when `mid` is past the
+    end or when the byte at `mid` continues a UTF-8 character. `core.str.Str.isCharBoundary`
+    transcribes this test, and the model panics in the same cases. -/
 @[rust_fun "core::str::{str}::split_at"]
-axiom core.str.Str.split_at : Str → Std.Usize → Result (Str × Str)
+def core.str.Str.split_at (s : Str) (mid : Std.Usize) : Result (Str × Str) :=
+  if core.str.Str.isCharBoundary s mid then
+    ok (Slice.from (s.val.take mid.val)
+          (by have := s.property; simp only [List.length_take]; omega),
+        Slice.from (s.val.drop mid.val)
+          (by have := s.property; simp only [List.length_drop]; omega))
+  else fail .panic
 
 /-- [alloc::string::{impl core::clone::Clone for alloc::string::String}::clone]:
     Source: '/rustc/library/alloc/src/string.rs', lines 2425:4-2425:27
@@ -140,11 +197,26 @@ def alloc.string.String.Insts.CoreCloneClone.clone (s : String) : Result String 
 /-- [alloc::string::{impl core::ops::deref::Deref<str> for alloc::string::String}::deref]:
     Source: '/rustc/library/alloc/src/string.rs', lines 2835:4-2835:27
     Name pattern: [alloc::string::{core::ops::deref::Deref<alloc::string::String, str>}::deref]
-    Visibility: public -/
+    Visibility: public
+
+    In Rust, `deref` is `self.as_str()`, which views the bytes of the string's vector as a `&str`
+    with `str::from_utf8_unchecked` (`library/alloc/src/string.rs`, lines 2892-2898 and 1073-1077,
+    rustc 1.100.0-nightly (923c95cdf 2026-09-16)). The model returns the slice of the UTF-8 bytes of
+    the Lean string, built as `toStr` builds the slice of a string literal. A Rust `String` holds at
+    most `isize::MAX` bytes, so its bytes always fit in a slice. A Lean `String` has no such bound.
+    When a Lean `String` has more than `Usize.max` bytes, no slice holds them and the model panics.
+    No Rust `String` reaches the panic branch. -/
 @[rust_fun
   "alloc::string::{core::ops::deref::Deref<alloc::string::String, str>}::deref"]
-axiom alloc.string.String.Insts.CoreOpsDerefDerefStr.deref
-  : String → Result Str
+def alloc.string.String.Insts.CoreOpsDerefDerefStr.deref (s : String) : Result Str :=
+  if h : s.utf8ByteSize ≤ Usize.max then
+    ok (Slice.from (s.toByteArray.toList.map (fun x => ⟨x.toNat, by
+          cases x; simp only [UInt8.toNat_ofBitVec, UScalarTy.U8_numBits_eq, Nat.reducePow]; omega⟩))
+      (by
+        simp only [List.length_map]
+        rw [ByteArray.length_toList]
+        exact h))
+  else fail .panic
 
 -- alloc::vec::Vec::into_boxed_slice is shared; imported from Libsignal.Translated.Shared.Alloc.
 
@@ -177,9 +249,13 @@ def libsignal_core.derive_more.convert.try_from.TryFromReprError.new
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/subtle-2.6.1/src/lib.rs', lines 362:12-362:51; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/subtle-2.6.1/src/lib.rs', lines 372:0-372:37
     Name pattern: [subtle::{subtle::ConstantTimeEq<i32>}::ct_eq]
     Visibility: public -/
+-- Returns the value of the branch-free comparison in `subtle` 2.6.1 (`src/lib.rs`, macro
+-- `generate_integer_equal!` at lines 344-366, instantiated for `i32` at line 372). The `i32`
+-- implementation casts both sides to `u32`, which is a bijection, and the `u32` implementation
+-- returns 1 when they are equal and 0 otherwise. Timing is not modelled.
 @[rust_fun "subtle::{subtle::ConstantTimeEq<i32>}::ct_eq"]
-axiom I32.Insts.SubtleConstantTimeEq.ct_eq
-  : Std.I32 → Std.I32 → Result subtle.Choice
+def I32.Insts.SubtleConstantTimeEq.ct_eq (a b : Std.I32) : Result subtle.Choice :=
+  ok ⟨if a = b then 1#u8 else 0#u8⟩
 
 /-- [uuid::builder::{uuid::Uuid}::from_slice]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/uuid-1.19.0/src/builder.rs', lines 287:4-287:54

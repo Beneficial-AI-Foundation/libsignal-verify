@@ -10,6 +10,7 @@ import ProtocolsTest.Models.PQXDHGen.Fixtures
 import ProtocolsTest.PQXDH.CallerFaultFixtures
 import ProtocolsTest.PQXDH.FaultFixtures
 import ProtocolsTest.PQXDH.FirstMessageFixtures
+import ProtocolsTest.PQXDH.PremiseFixtures
 import ProtocolsTest.PQXDH.RecordFixtures
 import ProtocolsTest.ToVCVio.CryptoFoundations.AEADAxioms
 import ProtocolsTest.ToVCVio.CryptoFoundations.AKE.UAKE.ExperimentFixtures

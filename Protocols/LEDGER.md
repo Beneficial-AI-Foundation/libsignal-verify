@@ -7,7 +7,7 @@ the admission counts of the State table. The command is at the end.
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-03 |
+| Date | 2026-12-10 |
 | Lean | v4.35.0 |
 | Mathlib | 56a00585 (v4.35.0) |
 | VCVio | 88efe971 |
@@ -42,6 +42,11 @@ and `lake build` fails when one changes. The checks are in:
   stores as prekey records, and of the session set-up with their four lift theorems
   (`Protocols.Realization.refines_step`, `refines_draw`, `refines_bind` and `refines_event`), and
   `InitialStateContract`;
+- `Protocols/Specs/PQXDH.lean`, section "The Kyber1024 wrappers and the account check from contracts
+  on their dependencies": the proofs of `KyberEncapsBadLength`, `KyberEncapsBackend` and
+  `KyberDecaps` from the contracts on `libcrux-ml-kem` (`kyberEncapsBadLength_of_libcrux`,
+  `kyberEncapsBackend_of_libcrux`, `kyberDecaps_of_libcrux`), the invariant rule
+  `encapsulate_loop_inv`, `decapsulate_of_exported` and `isSameAccount_returns`;
 - `Protocols/Specs/PQXDH.lean`, section "Prekey records in Bob's stores": the two clamping
   invariants `generate_clamped` and `deserialize_clamped`, the typed API of the records of Bob's
   stores (`BobStores` with its constructor and four projections, `honestBobStores`, `storesRep`,
@@ -100,7 +105,11 @@ and `lake build` fails when one changes. The checks are in:
 - `ProtocolsTest/PQXDH/FirstMessageFixtures.lean`: the four fixtures of the first message on the
   extracted callers' steps, `callerFirstMessage_abort`, `callerFirstMessage_neverAgrees`,
   `callerFirstMessageSent_acceptDiv` and `callerFirstMessageSent_neverAgrees`. The file has no
-  summary, and its checks are at its end.
+  summary, and its checks are at its end;
+- `ProtocolsTest/PQXDH/PremiseFixtures.lean`: every theorem and definition of the file that is not
+  private, the fixtures of `AddressFitsInMemory` and of the extracted Kyber1024 wrappers and the
+  generators `divergingRng` and `counterRng`. Its examples on `str::to_owned` and on address names
+  have no names and no checks. The file has no summary, and its checks are at its end.
 
 The `sorryAx` in the closures of the two security theorems of the abstract model comes from the four
 admitted hops below, which are the only admitted declarations these theorems depend on. The four AEAD
@@ -229,7 +238,16 @@ steps, in `rust/Libsignal/Proofs/Protocol/SessionCore/StartInitiatorSession.lean
 `StartResponderSession.lean`.
 
 The statements of the callers' steps take their hypotheses on the extracted code from the contracts
-below. `sessionSetup_returnsSessions` also takes `InitialStateContract`. The statements on the honest run
+below: `AgreementDerived`, `DerivedCanonical`, `KyberEncapsBackend` and `KyberDecaps` as separate
+premises, not the bundle `CoreContracts`, and the premise that the account check returns on the two
+calls of the run. The three statements `pqxdh_keyAgreement_correct_extracted`,
+`pqxdh_correct_extracted` and `sessionSetup_returnsSessions` replace `KyberEncapsBackend`,
+`KyberDecaps` and the account-check premise with the six contracts on `libcrux-ml-kem`,
+`UuidTryParseTotal` and `AddressFitsInMemory` for both addresses. Their proofs derive the replaced
+premises using `kyberEncapsBackend_of_libcrux` and `kyberDecaps_of_libcrux`
+(`Protocols/PQXDH/Correctness/KyberWrappers.lean`) and `isSameAccount_returns`
+(`Protocols/PQXDH/Correctness/AccountCheck.lean`), and their closures are unchanged.
+`sessionSetup_returnsSessions` also takes `InitialStateContract`. The statements on the honest run
 with prekey records also take `hspkC` and `hopkC`: the private keys of Bob's signed prekey and of his
 one-time prekey are clamped. A stored record whose private bytes are not clamped, which libsignal accepts and
 clamps when it decodes it, is outside these statements.
@@ -279,7 +297,8 @@ Bob's session search, because the instance `codeOps P` that the proof passes to 
 check of an existing session and the fresh record among its fields. The sender's run calls no step
 of Bob. The closures of `honest_initiate_ok` and `callerAliceSteps_ok` are their own sets,
 `honestInitiateAxioms` and `callerAliceStepsAxioms`, and each is the closure of its statement. The
-leaf of the Kyber1024 decapsulation is in the second one, through `EntryPoints.extracted`, whose
+leaves of the Kyber1024 decapsulation (libcrux's `decapsulate` and the conversions of the private
+key and the ciphertext) are in the second one only, through `EntryPoints.extracted`, whose
 responder entry point is `pqxdh_accept`, and Alice's run does not call it.
 
 The delivery statement takes the hypotheses of `pqxdh_keyAgreement_correct_extracted` and a perfectly
@@ -304,9 +323,11 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 | `AgreementDerived`, `AgreementTotal` | contract | `calculate_agreement`: commutation and success on derived keys; 32 bytes or `InvalidKeyAgreement` | curve25519-dalek-fork |
 | `TorsionFreeTotal`, `DerivedCanonical` | contract | `is_torsion_free`; derived keys pass `is_canonical` | curve25519-dalek-fork |
 | `SignTotal`, `SignVerify`, `VerifyTotal` | contract | XEdDSA signing and verification on the single identity key | curve25519-dalek-fork |
-| `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | contract | the Kyber1024 backend: length branches, backend panic freedom and termination (libcrux's unbounded sampling loop) | a model of libcrux |
+| `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | contract | libsignal's Kyber1024 wrappers `encapsulate` and `decapsulate`, which have extracted bodies: length branches, backend panic freedom and termination (libcrux's unbounded sampling loop). Proved from the six contracts on `libcrux-ml-kem` (`kyberEncapsBadLength_of_libcrux`, `kyberEncapsBackend_of_libcrux`, `kyberDecaps_of_libcrux`, `Protocols/PQXDH/Correctness/KyberWrappers.lean`); the statements of the Full realization still take them as fields of `CoreContracts` | the contracts on `libcrux-ml-kem` |
+| `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal` | contract | `libcrux-ml-kem` 0.0.10: the three `try_from` conversions return a value exactly on inputs of the right length and the error `TryFromSliceError` otherwise, `as_ref` of a ciphertext returns 1568 bytes, and `kyber1024::encapsulate` and `decapsulate` return. Hypotheses of `pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted` and `sessionSetup_returnsSessions` | a model or an extraction of the conversions; for the two functions, a model of libcrux's Kyber-1024 with a proof of termination |
+| `LibcruxCiphertextRoundTrip` | contract | `try_from` and `as_ref` of `MlKemCiphertext::<1568>` are inverses of each other. Only `decapsulate_of_exported` takes it, and no correctness statement does | a model or an extraction of the two conversions |
+| `UuidTryParseTotal` | contract | `Uuid::try_parse` of `uuid` 1.23.4 returns a UUID or an error on every string. Hypothesis of the three statements above. Together with `AddressFitsInMemory`, `isSameAccount_returns` proves that the account check returns | an extraction of `uuid`'s parser, or a model of it with a proof that it returns |
 | `RngTotal` | contract | totality of the caller's generator on a domain containing the drawn states | the caller's choice of generator |
-| `ToOwnedTotal` | contract | `str::to_owned` terminates; `pqxdh_accept` calls it to build the error message for a non-canonical ephemeral key, and `session_core::required_kyber_ciphertext` calls it eagerly on every run, including a run on a message that carries a Kyber payload | none: the Aeneas standard library models no way to build a `String` from a `str`, so no translation patch can route the call through a modelled one |
 | `HkdfSha256RfcContract` | contract | `crypto.hkdf_sha256` computes RFC 5869 from the MAC interface `H`, for every optional salt and every output of at most 255 · 32 bytes, on input lengths that keep every SHA-256 input of the call below 2^61 bytes (`HkdfSha256Domain`) | a verified HMAC-SHA256 and HKDF, or an extraction of `hkdf`, `hmac` and `sha2`, with a proof that it meets the contract |
 | `HkdfSha256Contract` | contract | the case of `HkdfSha256RfcContract` with no salt and 96 bytes of output, on the same input lengths. Proved from `HkdfSha256RfcContract` (`hkdfSha256Contract_of_rfc`); the statements that take it still take it as a hypothesis | `HkdfSha256RfcContract` |
 | `GenerateTotal` | contract | Core's `KeyPair::generate`, the call that draws Alice's ephemeral key in `initiate`: on a state in the domain of a total generator it returns a valid pair and a state in the domain. Only the total form exists; `PartialContracts` has no fault-or-value form. `generate` is extracted with its body; the outside items that it calls have no body. Proved from `ClampIntegerContract` and `X25519SecretContract` (`generateTotal_of_contracts`), using its premise `RngTotal` of the `CryptoRng` view; the statements that take it still take it as a hypothesis | `ClampIntegerContract` and `X25519SecretContract` |
@@ -318,6 +339,7 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 | `KyberDeltaCorrectAfterGenerate` | contract | the same bound with encapsulation on the state that Alice's `generate` returns, as in the wrapper; faults of `generate` count as failures; assumes no distribution of that state beyond the distribution of `P.coins` (wrapper statements) | published Kyber analysis with a model of libcrux |
 | `ECKeyPairValid` on `P.ecKeygen` | policy | key pairs from the ideal generator have derived public halves | a correspondence with production key generation |
 | `PQKeyPairShape` on `P.pqKeygen` | policy | Kyber pairs have the Kyber1024 type and lengths | a correspondence with production key generation |
+| `AddressFitsInMemory` on `c.addrA` and `c.addrB` | policy | the name of each protocol address has at most `Usize.max` UTF-8 bytes, which every Rust `String` satisfies (`Protocols/PQXDH/Defs.lean`). Hypothesis of the three statements above | none needed |
 | `Adversary.SendsFittingMessages` | policy | no message carries a Kyber key of `usize::MAX` bytes, which Rust cannot allocate | none needed |
 | `P.coins` | modelling choice | an ideal draw of the generator state. Alice draws her initial generator state from it once per session. Each call to `signBytes` draws again: `setup` draws twice, for the signed prekey and for the last-resort Kyber prekey, unless an earlier step faults; a one-time session of Bob draws once more to sign its Kyber prekey when the signed-prekey signature is `Ok` and encoding the Kyber key does not fault; a last-resort session draws nothing for signing. The correctness statements hold for every distribution `P.coins`. The Kyber bound is stated for a state drawn from it independently of Bob's keys. So the statements cover one session of that kind. They say nothing about a generator that lives across sessions, or about several sessions together. libsignal's language bridge builds a new `OsRng` in each call (`rust/bridge/shared/src/protocol.rs:1011`). `OsRng` has no state in Rust and reads the operating system's generator. A Rust caller of `process_prekey_bundle` can instead pass a generator that lives across calls. No statement relates the draws from `P.coins` to either | a correspondence with a caller's generator across sessions, in the Full-side security experiment (#84) |
 | `P.ecKeygen`, `P.pqKeygen` | modelling choice | ideal key draws in place of `KeyPair::generate` on the caller's generator; their distribution is related neither to production's clamped generation nor to the abstract uniform exponent (see "Full EC key generation and abstract-generator relation" below). Alice's ephemeral key in `initiate` is the exception: it comes from Core's `generate` on her generator state, and the core statements still draw it from `P.ecKeygen` | a correspondence with production key generation |
@@ -328,12 +350,14 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 
 ## Own code without a Lean body
 
-The honest run calls seven functions of libsignal's own Rust that have no Lean body: the helper
+The honest run calls five functions of libsignal's own Rust that have no Lean body: the helper
 `crypto::hkdf_sha256` that a translation patch adds (one call to the `hkdf` crate),
 `PrivateKey::calculate_agreement`, `PublicKey::is_torsion_free`, `PrivateKey::calculate_signature`
-and `PublicKey::verify_signature_for_multipart_message` of libsignal-core, and `encapsulate` and
-`decapsulate` of `kem::kyber1024::Parameters`. The contracts above state everything that the
-statements assume about these seven functions, and no proof covers their bodies. A proof of a
+and `PublicKey::verify_signature_for_multipart_message` of libsignal-core. `encapsulate` and
+`decapsulate` of `kem::kyber1024::Parameters` have extracted bodies. These call the `libcrux-ml-kem`
+primitive, whose three types and six functions are axioms in the closures. The contracts above state
+everything that the statements assume about these five functions and the two Kyber wrappers, and no
+proof covers the bodies of the five or of the `libcrux-ml-kem` functions. A proof of a
 contract on one of them that rests on no other contract needs a Lean body for that function first.
 In particular, the XEdDSA signer and verifier in `rust/core/src/curve/curve25519.rs` (called from
 `rust/core/src/curve.rs`) are libsignal's own algorithm, not thin wrappers around a library call.
@@ -374,15 +398,23 @@ records from his stores and decodes them with `key_pair`. The checks on the two 
 `prost.message.Message.encode_to_vec.external` of the protobuf encoding is already in the closure of
 Bob's step. The statements assume nothing about these leaves.
 
-## Hand models of Rust's core library
+## Hand models of Rust's standard library and `subtle`
 
-Functions of Rust's `core` library that the Aeneas library does not model, given a Lean definition
-by hand in place of an axiom. A proof that unfolds one of them relies on the definition giving the
-results of the Rust function. `extraction-notes.md` ("Lean model choices") lists every such choice.
+Functions of Rust's `core` and `alloc` libraries, and of the `subtle` crate, that the Aeneas library
+does not model, given a Lean definition by hand in place of an axiom. A proof that unfolds one of
+them relies on the definition giving the results of the Rust function. `extraction-notes.md` ("Lean
+model choices") lists every such choice.
 
 | Item | Kind | Describes | Status |
 | --- | --- | --- | --- |
 | `core::slice::{split_first, split_first_chunk}`, in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | `split_first`: `none` on an empty slice, else the first element and a slice of the rest. `split_first_chunk N`: `none` when the slice has fewer than `N` elements, else an array of the first `N` elements and a slice of the rest; for `N = 0`, an empty array and the whole slice. The only extracted caller is libsignal-core's `PublicKey::deserialize`, which the extracted code of Bob's step, the callers' steps and the session set-up reaches | checked against the results that the core library documents; `signedPreKeyRecord_key_pair_new` and `preKeyRecord_key_pair_new` (`rust/Libsignal/Proofs/Protocol/State/PreKeyRecords.lean`) and the fixture `bobStep_signed31` (`ProtocolsTest/PQXDH/RecordFixtures.lean`) unfold both |
+| `<str as ToOwned>::to_owned` (`alloc`), `Str.Insts.AllocBorrowToOwnedString.to_owned` in `rust/Libsignal/Translated/Protocol/FunsExternal.lean` | hand model | returns the Lean string with the bytes of the slice when they are valid UTF-8, and panics otherwise. A Rust `&str` is valid UTF-8, so no Rust call reaches the panic; allocation failure is not modelled. The body comes from SPQR-verify (`Protocols/ATTRIBUTION.md`). It replaces the contract `ToOwnedTotal`, which is false for this model. `session_core::required_kyber_ciphertext` calls it on every run of Bob's step, and `pqxdh_accept` calls it in its rejection branch for a non-canonical ephemeral key | checked against `library/alloc/src/str.rs:252-255`; `rust/Libsignal/Proofs/Std/Alloc/Str/ToOwned.lean` proves its result on every string literal (`to_owned_toStr`) and that it panics on the byte `0xFF`; `callerSteps_joint_ok` uses `to_owned_toStr` |
+| `Result::ok` (`core`), `core.result.Result.ok` in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | `some v` on `Ok v` and `none` on `Err e`; always returns, with no step for the destructor of `e`. In Rust, `ok` drops the error, and a destructor can have side effects, fail to terminate or panic, so the model describes the Rust call only when dropping the error terminates and has no observable effect. That holds for `uuid::Error`, the error of the call on the result of `Uuid::try_parse` in `ServiceId::parse_from_service_id_string` (`rust/core/src/address.rs:270`), the only call of `ok` that the account check reaches. Any use at another error type must establish the same property for that type. The body comes from SPQR-verify (`Protocols/ATTRIBUTION.md`) | checked against `library/core/src/result.rs:709-718` and `library/core/src/ops/drop.rs:223-231`, and for the error type against `uuid` 1.23.4 `src/error.rs:5-38`; `rust/Libsignal/Proofs/Std/Core/Result/Ok.lean` gives both results |
+| `Try::branch` and `FromResidual<Option<!>>::from_residual` for `Option` (`core`), `core.option.Option.Insts.CoreOpsTry_traitTry.branch` and `core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual` in `rust/Libsignal/Translated/Shared/Core.lean` | hand model | `branch`: `Continue v` on `some v`, `Break none` on `none`. `from_residual`: `none` on the only residual `none`. The `?` operator on an `Option` calls both; the account check reaches them through `ServiceId::parse_from_service_id_string` | checked against `library/core/src/option.rs:2875-2880, 2889-2893`; `rust/Libsignal/Proofs/Std/Core/Option/Try.lean` gives the results |
+| `str::{len, as_bytes}` (`core`), `core.str.Str.len` and `core.str.Str.as_bytes` in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | `as_bytes` returns the bytes of the `Str` (a `Slice U8` in Aeneas); `len` returns their number. Both always return, because a slice holds at most `Usize.max` elements. The account check reaches them through `ServiceId::parse_from_service_id_string` | checked against `library/core/src/str/mod.rs:155-157, 514-517`; `rust/Libsignal/Proofs/Std/Core/Str/Len.lean` gives the results |
+| `str::split_at` (`core`), `core.str.Str.split_at` and its test `core.str.Str.isCharBoundary` in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | the first `mid` bytes and the rest when `mid` is a character boundary (`0`, the length, or the index of a byte that is not a UTF-8 continuation byte), and a panic otherwise, including past the end. `isCharBoundary` transcribes `str::is_char_boundary` with the test `(b as i8) >= -0x40`. `strip_pni_prefix` calls it at index 4 after the bytes `PNI:` | checked against `library/core/src/str/mod.rs:375-398, 860-865, 941-949, 999-1009` and `library/core/src/num/mod.rs:1229-1232`; `rust/Libsignal/Proofs/Std/Core/Str/SplitAt.lean` states the boundary test, the two results, and fixtures that panic inside `"é"` and past its end; `strip_pni_prefix_ok` shows that index 4 after `PNI:` is a boundary on valid UTF-8 |
+| `<String as Deref<Target = str>>::deref` (`alloc`), `alloc.string.String.Insts.CoreOpsDerefDerefStr.deref` in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | the slice of the UTF-8 bytes of the string, built as `toStr` builds a string literal, when it has at most `Usize.max` bytes, and a panic otherwise. A Rust `String` holds at most `isize::MAX` bytes, so no Rust call reaches the panic. The account check calls it on the name of each protocol address | checked against `library/alloc/src/string.rs:1073-1077, 2892-2898`; `rust/Libsignal/Proofs/Std/Alloc/String/Deref.lean` gives the result and the panic, `deref_toStr`, the round trip `to_owned_deref` with `str::to_owned`, and the validity of the bytes as UTF-8; `AddressFitsInMemory` is the bound on the names |
+| `ConstantTimeEq for i32` (`subtle` 2.6.1), `I32.Insts.SubtleConstantTimeEq.ct_eq` in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | the `Choice` 1 when the two integers are equal and 0 otherwise, the value of the branch-free comparison; timing is not modelled. `ConstantTimeEq for PublicKey` calls it as `0.ct_eq(&1)` only when the key types differ, which no Djb key reaches | checked against `subtle` 2.6.1 `src/lib.rs:344-366, 372`; `rust/Libsignal/Proofs/Subtle/ConstantTimeEq.lean` gives the value |
 
 ## Modelling choices of the abstract model
 
