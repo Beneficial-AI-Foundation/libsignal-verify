@@ -4,6 +4,8 @@ Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
 import Protocols.Models.PQXDHGen.UAKE.Reductions
+import Protocols.Models.PQXDHGen.UAKE.Proofs.Eligible
+import Protocols.Models.PQXDHGen.UAKE.Proofs.Union
 
 /-!
 # The steps of the two UAKE bounds
@@ -61,7 +63,8 @@ theorem aliceStep_ok_iff_eligible [DecidableEq t.Pub] (o : Ops t) (prm : UParams
     (hB : B.kyber = k.1) (z : Ans t (EC t) × Ans t (t.Bytes × t.CT))
     (hz : z ∈ support (o.aliceDraw B.kyber)) :
     (aliceTry o prm uk B z.1 z.2).isOk = aliceEligible o prm uk B := by
-  sorry
+  exact Eligible.aliceStep_ok_iff_eligible_aux o prm valid shape good cipher hDraw hGood hPub
+    hDerive uk huk B k hk hB z hz
 
 end StepLemmas
 
@@ -95,7 +98,7 @@ theorem goodAdvantage_le_forge_add_indist (notion : Notion)
 theorem badProb_dh_le (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     badProb o ae prm msg hasOPK kind .dh A ≤
       sigBadProb o ae prm msg hasOPK kind .dh A + preHitProb o ae prm msg hasOPK kind A := by
-  sorry
+  exact Union.badProb_dh_le_aux o ae prm msg hasOPK kind A
 
 /-- Union bound on the bad events of the post-quantum notion: `sigBad`, `coll`, and `decapsErr`
 without either. The proof is not yet written. -/
@@ -103,7 +106,7 @@ theorem badProb_pq_le (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK
     badProb o ae prm msg hasOPK kind .pq A ≤
       sigBadProb o ae prm msg hasOPK kind .pq A + collProb o ae prm msg hasOPK kind A +
         decapsErrProb o ae prm msg hasOPK kind A := by
-  sorry
+  exact Union.badProb_pq_le_aux o ae prm msg hasOPK kind A
 
 /-- An accepted bundle that is not honest gives a forgery of the signature reduction. The
 proof is not yet written. -/
