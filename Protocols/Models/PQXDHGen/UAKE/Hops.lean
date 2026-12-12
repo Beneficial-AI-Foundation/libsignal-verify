@@ -6,6 +6,8 @@ Authors: Alessandro D'Angelo
 import Protocols.Models.PQXDHGen.UAKE.Reductions
 import Protocols.Models.PQXDHGen.UAKE.Proofs.Eligible
 import Protocols.Models.PQXDHGen.UAKE.Proofs.Union
+import Protocols.Models.PQXDHGen.UAKE.Proofs.Erasure
+import Protocols.Models.PQXDHGen.UAKE.Proofs.Split
 
 /-!
 # The steps of the two UAKE bounds
@@ -82,7 +84,7 @@ theorem partneredAdvantage_le_bad_add_good (notion : Notion)
         (genPartnering o ae prm msg hasOPK kind) A ≤
       badProb o ae prm msg hasOPK kind notion A +
         goodAdvantage o ae prm msg hasOPK kind notion A := by
-  sorry
+  exact Erasure.partneredAdvantage_le_bad_add_good_aux o ae prm msg hasOPK kind notion A
 
 /-- The advantage in the good experiment is at most the forgery probability plus the
 advantage in the indistinguishability experiment. The proof is not yet written. -/
@@ -91,7 +93,7 @@ theorem goodAdvantage_le_forge_add_indist (notion : Notion)
     goodAdvantage o ae prm msg hasOPK kind notion A ≤
       forgeGoodProb o ae prm msg hasOPK kind notion A +
         indistGoodAdvantage o ae prm msg hasOPK kind notion A := by
-  sorry
+  exact Split.goodAdvantage_le_forge_add_indist_aux o ae prm msg hasOPK kind notion A
 
 /-- Union bound on the bad events of the Diffie-Hellman notion: `sigBad`, and `preHit` without
 `sigBad`. The proof is not yet written. -/

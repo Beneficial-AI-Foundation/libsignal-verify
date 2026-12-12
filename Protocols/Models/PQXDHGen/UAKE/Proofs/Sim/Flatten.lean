@@ -25,6 +25,14 @@ cost is paid by a credit. `simRun_sbound` and `simChallenge_sbound` add the boun
 of `simRun` and `simChallenge`: the setup, the coin, the replacement key and Alice's
 initialization and output make no query of `q`, and the second stage starts from an environment
 with `challengeDone`.
+
+**Runs over `StateT σ ProbComp`.** For a scheme `uakeSim prm H` with hooks over
+`StateT σ ProbComp`, a run of `simRun` or `simChallenge` from `s₀` is a `ProbComp` computation.
+`runNF` writes it with flattened stages: the setup, the coin `b`, the challenge stage from
+`initE uk`, the draw of `K1` exactly when Alice has a key, and the key-distinguishing stage from
+`doneE` of the environment after the challenge stage. Its result `NFRun` also keeps the state of
+`σ` after each stage. `simRun_logged` and `simChallenge_logged` state that the runs are images of
+`runNF` and `chNF`, by `mkRun` and `crOf`.
 -/
 
 open OracleSpec OracleComp
@@ -502,6 +510,150 @@ theorem simChallenge_sbound (lift : ProbCompLift (StateT ρ (OracleComp (unifSpe
   exact SBound.pure _ _
 
 end Runs
+
+section Logged
+
+/-- A flattened run of the two stages: the environments after each stage, Bob's long-term input,
+the challenge bit, the guess, and the state of `σ` after each stage. -/
+structure NFRun (E TK σ : Type) where
+  /-- The environment after the challenge stage. -/
+  envCh : E
+  /-- Bob's long-term input. -/
+  tk : TK
+  /-- The environment after the key-distinguishing stage. -/
+  envPo : E
+  /-- The challenge bit. -/
+  b : Bool
+  /-- The guess. -/
+  guess : Bool
+  /-- The state after the challenge stage. -/
+  sCh : σ
+  /-- The state after the key-distinguishing stage. -/
+  sPo : σ
+
+section NF
+
+variable {ι : Type} {spec : OracleSpec.{0, 0} ι} {σ E UK TK St K : Type} [SampleableType K]
+
+/-- The replacement key: drawn exactly when the challenge key `k` exists. -/
+noncomputable def drawK1 (k : Option K) : ProbComp (Option K) :=
+  if k.isNone then pure none else some <$> ($ᵗ K)
+
+/-- The flattened run of `simRun`. -/
+noncomputable def runNF (setupR : ProbComp ((UK × TK) × σ))
+    (impl : TK → QueryImpl spec (StateT (E × σ) ProbComp))
+    (initE : UK → E) (doneE : E → E) (keyOf : E → Option K)
+    (ch : UK → OracleComp spec St) (po : St → Option K → OracleComp spec Bool) :
+    ProbComp (NFRun E TK σ) := do
+  let p ← setupR
+  let b ← $ᵗ Bool
+  let z ← (simulateQ (impl p.1.2) (ch p.1.1)).run (initE p.1.1, p.2)
+  let K1 ← drawK1 (keyOf z.2.1)
+  let w ← (simulateQ (impl p.1.2) (po z.1 (if b then K1 else keyOf z.2.1))).run
+    (doneE z.2.1, z.2.2)
+  pure ⟨z.2.1, p.1.2, w.2.1, b, w.1, z.2.2, w.2.2⟩
+
+/-- The flattened run of `simChallenge`. -/
+noncomputable def chNF (setupR : ProbComp ((UK × TK) × σ))
+    (impl : TK → QueryImpl spec (StateT (E × σ) ProbComp))
+    (initE : UK → E) (ch : UK → OracleComp spec St) : ProbComp ((E × TK) × σ) := do
+  let p ← setupR
+  let z ← (simulateQ (impl p.1.2) (ch p.1.1)).run (initE p.1.1, p.2)
+  pure ((z.2.1, p.1.2), z.2.2)
+
+end NF
+
+variable {σ : Type}
+
+/-- The nested run of a stage over `StateT σ ProbComp` is the run of the flattened handler,
+reassociated. -/
+theorem run_run_flat {ι : Type} {spec : OracleSpec.{0, 0} ι} {E α : Type}
+    (impl : QueryImpl spec (StateT E (StateT σ ProbComp))) (oa : OracleComp spec α) (e : E)
+    (s : σ) : ((simulateQ impl oa).run e).run s =
+      (fun z => ((z.1, z.2.1), z.2.2)) <$> (simulateQ impl.flattenStateT oa).run (e, s) := by
+  rw [simulateQ_flattenStateT_run]
+  simp
+
+/-- A draw lifted into `StateT σ ProbComp` keeps the state. -/
+theorem liftRun {α : Type} (x : ProbComp α) (s : σ) :
+    ((ProbCompLift.ofMonadLift (StateT σ ProbComp)).liftProbComp.toFun α x).run s =
+      (fun a => (a, s)) <$> x := by
+  change (StateT.lift x).run s = _
+  simp [StateT.run_lift]
+
+variable {t : Types} {Msg C : Type} [DecidableEq Msg] {prm : UParams t} {η τ : Type}
+  {n : Type → Type} [Monad n] {H : Hooks t Msg C η τ n}
+
+/-- Alice's output on a state. -/
+def aliceOut {τ : Type} : AliceState t Msg τ → Option (Option t.Key)
+  | .done _ av _ _ => some (some av.keys.root)
+  | _ => none
+
+/-- Alice's key on an environment. -/
+def keyOf (e : AKE.UAKE.Env (uakeSim prm H)) : Option t.Key :=
+  (aliceOut (e.challenge.state : AliceState t Msg τ)).join
+
+/-- The environment at the start of the challenge stage. -/
+def initE (uk : AliceLT t Msg) : AKE.UAKE.Env (uakeSim prm H) :=
+  ⟨0, ⟨.start uk, ⟨[]⟩⟩, false, []⟩
+
+/-- The environment at the start of the key-distinguishing stage. -/
+def doneE (e : AKE.UAKE.Env (uakeSim prm H)) : AKE.UAKE.Env (uakeSim prm H) :=
+  { e with challengeDone := true }
+
+/-- The challenge result of an environment after the challenge stage. -/
+def crOf (e : AKE.UAKE.Env (uakeSim prm H)) : AKE.UAKE.ChallengeResult (uakeSim prm H) :=
+  ⟨keyOf e, e.challenge.transcript, e.tSessions.map (·.transcript)⟩
+
+/-- The run of `simRun` that a flattened run describes. -/
+def mkRun {σ : Type} (y : NFRun (AKE.UAKE.Env (uakeSim prm H)) (BobLT t) σ) :
+    SimRun (uakeSim prm H) :=
+  ⟨crOf y.envCh, y.envCh, y.tk, y.envPo, y.b, y.guess⟩
+
+theorem uakeSim_U_init (uk : AliceLT t Msg) :
+    (uakeSim prm H).U.init uk = pure (.waitForMsg (.start uk)) := rfl
+
+theorem uakeSim_U_output (st : (uakeSim prm H).U.State) :
+    (uakeSim prm H).U.output st = pure (aliceOut (st : AliceState t Msg τ)) := by
+  cases (st : AliceState t Msg τ) <;> rfl
+
+variable [SampleableType t.Key] {H : Hooks t Msg C η τ (StateT σ ProbComp)}
+
+/-- **`simRun` over `StateT σ ProbComp`**: the run from `s₀` is the image of `runNF`. -/
+theorem simRun_logged (A : AKE.UAKE.Adversary (uakeSim prm H)) (s₀ : σ) :
+    (simRun (ProbCompLift.ofMonadLift (StateT σ ProbComp)) A).run s₀ =
+      (fun y => (mkRun y, y.sPo)) <$> runNF (H.setup.run s₀)
+        (fun tk => (AKE.UAKE.oracleImpl (ProbCompLift.ofMonadLift (StateT σ ProbComp))
+          (uakeSim prm H) tk).flattenStateT) initE doneE keyOf
+        (fun uk => A.challenge uk none) A.post := by
+  simp only [simRun, AKE.UAKE.challengeSession, runNF, StateT.run_bind, map_bind, liftRun,
+    bind_map_left]
+  congr 1; funext p
+  congr 1; funext b
+  simp only [uakeSim_U_init, uakeSim_U_output, StateT.run_pure, pure_bind, bind_assoc,
+    run_run_flat, bind_map_left]
+  congr 1; funext x
+  by_cases hk : (aliceOut (x.2.1.challenge.state : AliceState t Msg τ)).join.isNone = true
+  · simp only [drawK1, hk, ↓reduceIte, keyOf, StateT.run_bind, run_run_flat,
+      bind_map_left, StateT.run_pure, map_pure, pure_bind]
+    rfl
+  · simp only [drawK1, hk, Bool.false_eq_true, ↓reduceIte, keyOf, StateT.run_bind, run_run_flat,
+      bind_map_left, StateT.run_pure, map_pure, liftRun]
+    rfl
+
+omit [SampleableType t.Key] in
+/-- **`simChallenge` over `StateT σ ProbComp`**: the run from `s₀` is the image of `chNF`. -/
+theorem simChallenge_logged (A : AKE.UAKE.Adversary (uakeSim prm H)) (s₀ : σ) :
+    (simChallenge (ProbCompLift.ofMonadLift (StateT σ ProbComp)) A).run s₀ =
+      (fun y => ((crOf y.1.1, y.1.1, y.1.2), y.2)) <$> chNF (H.setup.run s₀)
+        (fun tk => (AKE.UAKE.oracleImpl (ProbCompLift.ofMonadLift (StateT σ ProbComp))
+          (uakeSim prm H) tk).flattenStateT) initE (fun uk => A.challenge uk none) := by
+  simp only [simChallenge, AKE.UAKE.challengeSession, chNF, StateT.run_bind, map_bind,
+    bind_map_left, uakeSim_U_init, uakeSim_U_output, StateT.run_pure, pure_bind, bind_assoc,
+    run_run_flat, map_pure]
+  rfl
+
+end Logged
 
 end Flatten
 
