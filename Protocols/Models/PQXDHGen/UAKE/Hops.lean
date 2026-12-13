@@ -12,6 +12,7 @@ import Protocols.Models.PQXDHGen.UAKE.Proofs.SigBad
 import Protocols.Models.PQXDHGen.UAKE.Proofs.Coll
 import Protocols.Models.PQXDHGen.UAKE.Proofs.PreHit
 import Protocols.Models.PQXDHGen.UAKE.Proofs.DecapsErr
+import Protocols.Models.PQXDHGen.UAKE.Proofs.DH.Indist
 
 /-!
 # The steps of the two UAKE bounds
@@ -163,7 +164,8 @@ theorem forgeGood_le_dh (valid : EC t → Prop) (shape : PQ t → Prop) (good : 
     forgeGoodProb o ae prm msg hasOPK kind .dh A ≤
       genODHAdvantage o good (odhRed₅ o ae prm msg hasOPK kind A) +
         AEAD.INT_CTXT_D_Advantage ae (aeRed₅ o ae prm msg hasOPK kind .dh A) := by
-  sorry
+  exact DH.Forge.forgeGood_le_dh_aux o ae prm msg hasOPK kind valid shape good cipher h hDecGood
+    A
 
 /-- Bounds the indistinguishability advantage of the Diffie-Hellman notion. The proof is not yet
 written. -/
@@ -174,7 +176,8 @@ theorem indistGood_le_dh (valid : EC t → Prop) (shape : PQ t → Prop) (good :
     indistGoodAdvantage o ae prm msg hasOPK kind .dh A ≤
       genODHAdvantage o good (odhRed₆ o ae prm msg hasOPK kind A) +
         AEAD.INT_CTXT_D_Advantage ae (aeRed₆ o ae prm msg hasOPK kind .dh A) := by
-  sorry
+  exact DH.Indist.indistGood_le_dh_aux o ae prm msg hasOPK kind valid good shape cipher h hDecGood
+    A
 
 /-- Bounds the forgery probability of the post-quantum notion. The proof is not yet written. -/
 theorem forgeGood_le_pq (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop)

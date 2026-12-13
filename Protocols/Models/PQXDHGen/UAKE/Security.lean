@@ -4,6 +4,7 @@ Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
 import Protocols.Models.PQXDHGen.UAKE.Hops
+import Protocols.Models.PQXDHGen.UAKE.Proofs.DH.Indist
 
 /-!
 # UAKE security of the PQXDH model with fallible primitives
@@ -82,7 +83,8 @@ theorem uakeInitiator_secure_dh {t : Types} {Msg C : Type}
       + AEAD.INT_CTXT_D_Advantage ae (aeRed₅ o ae prm msg hasOPK kind .dh A)
       + genODHAdvantage o good (odhRed₆ o ae prm msg hasOPK kind A)
       + AEAD.INT_CTXT_D_Advantage ae (aeRed₆ o ae prm msg hasOPK kind .dh A) := by
-  sorry
+  exact DH.Indist.uakeInitiator_secure_dh_aux o ae prm msg hasOPK kind valid good shape cipher εdh h
+    A β hβ
 
 /-- **UAKE security, post-quantum bound.**
 
