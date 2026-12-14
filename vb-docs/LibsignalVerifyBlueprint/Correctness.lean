@@ -49,8 +49,7 @@ under keys that the Double Ratchet and SPQR derive.
 The chapter also states the key-agreement theorems (`pqxdh_keyAgreement_correct` and
 `pqxdh_keyAgreement_correct_extracted`), the refinement relation that transfers model results
 to extracted code, and the session set-up theorem (`sessionSetup_returnsSessions`). Alongside
-them sit their supporting definitions and dependency lists, the leaf table of the extracted
-statements, and the axiom checks.
+them sit their supporting definitions and dependency lists, and the axiom checks.
 
 # First-message correctness for the model with fallible primitives
 
@@ -113,7 +112,7 @@ a failure of $`\Lambda(o)`. The Kyber operations of $`o` are _$`\delta`-correct_
 $`\delta`-correct under the `ProbComp` runtime.
 
 ::::theorem "pqxdhgen_correct" (lean := "Protocols.Models.PQXDHGen.pqxdh_correct") (uses := "pqxdhgen_types, pqxdhgen_ops, pqxdhgen_inputs, pqxdhgen_records, pqxdhgen_pq_keys_shape, pqxdhgen_alice_draw_valid, pqxdhgen_sign_valid, pqxdhgen_agree_symm, pqxdhgen_pub_canonical, pqxdhgen_derive_returns, pqxdhgen_fresh_no_reuse, pqxdhgen_honest, pqxdhgen_kem_delta_correct, aead_scheme, aead_perfectly_correct, aead_correct_exp, pqxdhgen_honest_first_message_run, pqxdhgen_first_message_delivered, prob_comp")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.pqxdh_correct (part := "signature") -docstrings -comments
+:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.pqxdh_correct (part := "signature") -docstrings -comments (layout := "pinned")
 Let $`\mathcal{T}` be model carrier types ({bpref "pqxdhgen_types"}[]), let $`o` be fallible
 primitives over $`\mathcal{T}` ({bpref "pqxdhgen_ops"}[]), and let $`I` be fixed non-random
 inputs ({bpref "pqxdhgen_inputs"}[]). Let $`\mathcal{M}` be a plaintext space with decidable
@@ -313,7 +312,7 @@ write $`\mathsf{Joint}` ({bpref "pqxdhgen_joint"}[], `joint`) for the event that
 returned, both hold the same handshake keys, and the chain index is $`0`.
 
 ::::theorem "pqxdhgen_key_agreement_correct" (lean := "Protocols.Models.PQXDHGen.pqxdh_keyAgreement_correct") (uses := "pqxdhgen_types, pqxdhgen_ops, pqxdhgen_inputs, pqxdhgen_records, pqxdhgen_honest_run, pqxdhgen_joint, pqxdhgen_pq_keys_shape, pqxdhgen_alice_draw_valid, pqxdhgen_sign_valid, pqxdhgen_agree_symm, pqxdhgen_pub_canonical, pqxdhgen_derive_returns, pqxdhgen_fresh_no_reuse, pqxdhgen_honest, pqxdhgen_decaps_returns, pqxdhgen_kem_delta_correct")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.pqxdh_keyAgreement_correct (part := "signature") -docstrings -comments
+:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDHGen.pqxdh_keyAgreement_correct (part := "signature") -docstrings -comments (layout := "pinned")
 Let $`\mathcal{T}` be model carrier types ({bpref "pqxdhgen_types"}[]), let $`o` be fallible
 primitives over $`\mathcal{T}` ({bpref "pqxdhgen_ops"}[]), let $`I` be fixed non-random inputs
 ({bpref "pqxdhgen_inputs"}[]), and let $`\delta \in [0, \infty]` be an error bound.
@@ -810,7 +809,7 @@ $`\delta`-correct under $`R_{\mathrm{rust}}` ({bpref "kem_delta_correct"}[], cha
 panics, divergence, and protocol errors count as failures.
 
 ::::theorem "pqxdh_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_first_message_exp, pqxdh_curve_contracts, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_honest_data_builders, aead_perfectly_correct, aead_correct_exp, pqxdh_sampleable_key_bytes, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
-:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_correct_extracted (part := "signature") -docstrings -comments
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_correct_extracted (part := "signature") -docstrings -comments (layout := "pinned")
 Let $`\mathrm{Rand}` be a set of generator states, let $`\mathcal{M}` be a plaintext space with
 decidable equality, let $`\mathcal{C}` be an AEAD ciphertext space (distinct from serialized
 Kyber ciphertexts), and let $`\mathrm{Id}_{\mathrm{EC}}` and $`\mathrm{Id}_{\mathrm{KEM}}` be
@@ -925,13 +924,13 @@ Under the same defining-module rule, Lean's statement walk for `pqxdh_correct_ex
 `Libsignal.*` boundary constants. The same reporting filter removes internal-detail names,
 projections, constructors, recursors, and internal matcher and proof names. That filter leaves
 99 reported top-level declarations in scope and 89 reported top-level declarations at the
-boundary. Of the 99 declarations in scope, 92 appear in this chapter, 4 appear in chapter 2
-(`AEAD.Scheme`, `AEAD.PerfectlyCorrect`, `KEMScheme.correctnessError`, and
-`KEMScheme.deltaCorrect`), and 3 belong to `JointKeys`: the two equality declarations generated
-by `deriving DecidableEq` (`instDecidableEqJointKeys` and `instDecidableEqJointKeys.decEq`) and
-the structure's case eliminator `JointKeys.casesOn` used by that code, all covered by the
-`JointKeys` definition. The leaf table below lists all 89 reported boundary declarations and
-locates the private helper `BoxSlice.cloneElems`.
+boundary. The statement `pqxdh_keyAgreement_correct_extracted` stops at 130 unfiltered boundary
+constants and yields the exact same 89 reported declarations. Of the 99 declarations in scope,
+92 appear in this chapter, 4 appear in chapter 2 (`AEAD.Scheme`, `AEAD.PerfectlyCorrect`,
+`KEMScheme.correctnessError`, and `KEMScheme.deltaCorrect`), and 3 belong to `JointKeys`: the
+two equality declarations generated by `deriving DecidableEq` (`instDecidableEqJointKeys` and
+`instDecidableEqJointKeys.decEq`) and the structure's case eliminator `JointKeys.casesOn` used
+by that code, all covered by the `JointKeys` definition.
 
 ## First-message delivery and synthetic AEAD
 
@@ -1009,7 +1008,7 @@ returns `true` when both callers return views, their joint key records (`JointKe
 and Bob's chain index is $`0` (`0#u32`).
 
 ::::theorem "pqxdh_key_agreement_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_returns_keys_exp, pqxdh_caller_joint_key_exp, pqxdh_honest_data_builders, pqxdh_curve_contracts, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
-:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted (part := "signature") -docstrings -comments
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted (part := "signature") -docstrings -comments (layout := "pinned")
 Let $`\mathrm{Rand}` be a set of generator states, let $`\mathcal{M}` and $`\mathcal{C}` be
 plaintext and ciphertext spaces for the unused AEAD slot of $`P`, and let
 $`\mathrm{Id}_{\mathrm{EC}}` and $`\mathrm{Id}_{\mathrm{KEM}}` be sets of curve25519 and Kyber
@@ -1442,8 +1441,9 @@ derives it inside its proof by `kyberDecaps_of_libcrux` from `LibcruxPrivateKeyT
 :::
 ::::
 
-When two identity keys are equal, libsignal's account check (`IdentityKey.is_same_account`)
-converts each protocol address name from a `String` to a `&str` and parses it as a service ID with
+`IdentityKey.is_same_account` returns `false` on distinct keys and otherwise compares service IDs if
+both addresses parse. When two identity keys are equal, the account check converts each protocol
+address name from a `String` to a `&str` and parses it as a service ID with
 `uuid.parser.Uuid.try_parse` from `uuid` 1.23.4. Because the parser has no Lean body, and because a
 Lean `String` has no length bound whereas an Aeneas `&str` (`Str`, a byte slice) holds at most
 `Usize.max` bytes, the three extracted-code theorems take the two premises below.
@@ -1811,112 +1811,15 @@ equal length.
 :::
 ::::
 
-## Leaves
-
-The table below lists all 89 reported boundary declarations from `Libsignal.*` modules at which
-Lean's statement walk stops for `pqxdh_correct_extracted`. The walk starts at the theorem's
-type. For each constant whose defining module lies under `Protocols.*` or `Libsignal.Proofs.*`,
-it unfolds definition values and inductive constructors. It stops at the first constant whose
-defining module lies outside those two module trees, and never enters any
-`Libsignal.Translated.*` body. Because the test uses the defining module, a declaration such as
-`curve.PrivateKey.calculate_signature` appears as a boundary declaration from
-`Libsignal.Translated.Core.FunsExternal`. The reporting filter removes internal-detail names,
-projections, constructors, recursors, and internal matcher and proof names. That filter reduces
-138 unfiltered `Libsignal.*` boundary constants for `pqxdh_correct_extracted` to 89 reported
-top-level declarations. The statement `pqxdh_keyAgreement_correct_extracted` stops at 130
-unfiltered boundary constants and yields the exact same 89 reported declarations.
-
-:::table +header
-*
-  * File
-  * Declarations
-  * Group and kind
-*
-  * `rust/Libsignal/Translated/Core/Funs.lean`
-  * `libsignal_core.curve.PublicKey.is_canonical`, `libsignal_core.curve.PublicKey.serialize`, `libsignal_core.curve.PublicKey.verify_signature`
-  * Generated definition (3)
-*
-  * `rust/Libsignal/Translated/Core/Types.lean`
-  * `libsignal_core.address.DeviceId`, `libsignal_core.address.ProtocolAddress`, `libsignal_core.curve.CurveError`, `libsignal_core.curve.KeyPair`, `libsignal_core.curve.PrivateKey`, `libsignal_core.curve.PrivateKeyData`, `libsignal_core.curve.PublicKey`
-  * Generated type (7)
-*
-  * `rust/Libsignal/Translated/Protocol/Funs.lean`
-  * `libsignal_protocol.identity_key.IdentityKey.is_same_account`, `libsignal_protocol.identity_key.IdentityKeyPair.impl.identity_key`, `libsignal_protocol.kem.Key.Insts.CoreCloneClone.clone`, `libsignal_protocol.kem.Key.serialize`, `libsignal_protocol.kem.KeyPublic.encapsulate`, `libsignal_protocol.kem.KeySecret.decapsulate`, `libsignal_protocol.kem.Public.Insts.Libsignal_protocolKemKeyKind`, `libsignal_protocol.pqxdh.InitiatorParameters.new`, `libsignal_protocol.pqxdh.InitiatorParameters.set_their_one_time_pre_key`, `libsignal_protocol.pqxdh.RecipientParameters.new`, `libsignal_protocol.pqxdh.pqxdh_accept`, `libsignal_protocol.pqxdh.pqxdh_initiate`, `libsignal_protocol.protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION`, `libsignal_protocol.protocol.PreKeySignalMessage.impl.base_key`, `libsignal_protocol.protocol.PreKeySignalMessage.impl.identity_key`, `libsignal_protocol.session_core.choose_initiator_keys`, `libsignal_protocol.session_core.reject_pre_kyber_version`, `libsignal_protocol.session_core.require_trusted_identity`, `libsignal_protocol.session_core.required_kyber_ciphertext`, `libsignal_protocol.session_core.required_kyber_pre_key_id`, `libsignal_protocol.session_core.reuse_matching_session`, `libsignal_protocol.session_core.verify_bundle_signatures`, `libsignal_protocol.state.bundle.PreKeyBundle.impl.identity_key`, `libsignal_protocol.state.bundle.PreKeyBundle.impl.pre_key_public`, `libsignal_protocol.state.kyber_prekey.KyberPreKeyRecord.Insts.Libsignal_protocolStateSigned_prekeyGenericSignedPreKeyKeyPairKyberPreKeyIdKeyPublicKeySecret`, `libsignal_protocol.state.prekey.PreKeyRecord.key_pair`, `libsignal_protocol.state.prekey.PreKeyRecord.new`, `libsignal_protocol.state.session.SessionRecord.new_fresh`, `libsignal_protocol.state.signed_prekey.GenericSignedPreKey.key_pair.default`, `libsignal_protocol.state.signed_prekey.GenericSignedPreKey.new.default`, `libsignal_protocol.state.signed_prekey.SignedPreKeyRecord.Insts.Libsignal_protocolStateSigned_prekeyGenericSignedPreKeyKeyPairSignedPreKeyIdPublicKeyPrivateKey`
-  * Generated definition (31)
-*
-  * `rust/Libsignal/Translated/Protocol/Types.lean`
-  * `libsignal_protocol.error.SignalProtocolError`, `libsignal_protocol.identity_key.IdentityKey`, `libsignal_protocol.identity_key.IdentityKeyPair`, `libsignal_protocol.kem.Key`, `libsignal_protocol.kem.KeyPair`, `libsignal_protocol.kem.KeyType`, `libsignal_protocol.kem.Public`, `libsignal_protocol.kem.Secret`, `libsignal_protocol.pqxdh.HandshakeKeys`, `libsignal_protocol.pqxdh.InitiatorAgreement`, `libsignal_protocol.pqxdh.InitiatorParameters`, `libsignal_protocol.pqxdh.RecipientParameters`, `libsignal_protocol.protocol.KyberPayload`, `libsignal_protocol.protocol.PreKeySignalMessage`, `libsignal_protocol.protocol.SignalMessage`, `libsignal_protocol.state.bundle.PreKeyBundle`, `libsignal_protocol.state.kyber_prekey.KyberPreKeyRecord`, `libsignal_protocol.state.prekey.PreKeyRecord`, `libsignal_protocol.state.session.SessionRecord`, `libsignal_protocol.state.signed_prekey.GenericSignedPreKey`, `libsignal_protocol.state.signed_prekey.SignedPreKeyRecord`, `libsignal_protocol.timestamp.Timestamp`
-  * Generated type (22)
-*
-  * `rust/Libsignal/Translated/Protocol/Types.lean`
-  * `libsignal_protocol.hkdf.errors.InvalidLength`, `libsignal_protocol.state.kyber_prekey.KyberPreKeyId`, `libsignal_protocol.state.prekey.PreKeyId`, `libsignal_protocol.state.signed_prekey.SignedPreKeyId`
-  * Generated alias (4)
-*
-  * `rust/Libsignal/Translated/Core/FunsExternal.lean`
-  * `curve.PrivateKey.calculate_agreement`, `curve.PrivateKey.calculate_signature`
-  * Libsignal's own Rust (`libsignal-core`): bodyless axiom (2)
-*
-  * `rust/Libsignal/Translated/Core/FunsExternal.lean`
-  * `curve25519_dalek.scalar.clamp_integer`
-  * Outside crate (`curve25519-dalek`): bodyless axiom (1)
-*
-  * `rust/Libsignal/Translated/Core/FunsExternal.lean`
-  * `uuid.parser.Uuid.try_parse`
-  * Outside crate (`uuid` 1.23.4): bodyless axiom (1)
-*
-  * `rust/Libsignal/Translated/Core/TypesExternal.lean`
-  * `uuid.error.Error`
-  * Outside crate (`uuid` 1.23.4): opaque type (1)
-*
-  * `rust/Libsignal/Translated/Protocol/FunsExternal.lean`
-  * `crypto.hkdf_sha256`
-  * Libsignal's own Rust (`libsignal-protocol`): bodyless axiom (1)
-*
-  * `rust/Libsignal/Translated/Protocol/FunsExternal.lean`
-  * `libcrux_ml_kem.mlkem1024.kyber.decapsulate`, `libcrux_ml_kem.mlkem1024.kyber.encapsulate`, `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref`, `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from`, `libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from`, `libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from`
-  * Outside crate (`libcrux-ml-kem` 0.0.10): bodyless axiom (6)
-*
-  * `rust/Libsignal/Translated/Protocol/TypesExternal.lean`
-  * `libcrux_ml_kem.types.MlKemCiphertext`, `libcrux_ml_kem.types.MlKemPrivateKey`, `libcrux_ml_kem.types.MlKemPublicKey`
-  * Outside crate (`libcrux-ml-kem` 0.0.10): opaque type (3)
-*
-  * `rust/Libsignal/Translated/Protocol/FunsExternal.lean`
-  * `BoxSlice.Insts.CoreCloneClone.clone`
-  * Hand-written definition, shown above (1)
-*
-  * `rust/Libsignal/Translated/Core/CurveProvider.lean`
-  * `curve.KeyPair.generate`, `curve.PrivateKey.public_key`
-  * Hand-written alias, shown above (2)
-*
-  * `rust/Libsignal/Translated/Shared/RandCore.lean`
-  * `rand_core_1.CryptoRng`, `rand_core_1.RngCore`
-  * Hand-written trait, shown above (2)
-*
-  * `rust/Libsignal/Translated/Shared/Rand.lean`
-  * `rand.rng.Rng`
-  * Hand-written trait, shown above (1)
-*
-  * `rust/Libsignal/Translated/Shared/Uuid.lean`
-  * `uuid.Uuid`
-  * Outside crate (`uuid` 1.23.4): hand-written structure (1)
-*
-  * `rust/Libsignal/Translated/Protocol/FunsExternal.lean` (lines 400 to 406)
-  * `BoxSlice.cloneElems`
-  * Private hand-written helper called by `BoxSlice.Insts.CoreCloneClone.clone` (not a boundary leaf, not shown as a separate definition)
-:::
-
 Under the same defining-module rule and reporting filter, `sessionSetup_returnsSessions` stops
 at 131 unfiltered `Libsignal.*` boundary constants and yields 94 reported boundary
-declarations. Compared with the 89 declarations above, it omits
-`libsignal_protocol.kem.KeyPublic.encapsulate` and
+declarations. Compared with the 89 reported boundary declarations of `pqxdh_correct_extracted`,
+it omits `libsignal_protocol.kem.KeyPublic.encapsulate` and
 `libsignal_protocol.kem.KeySecret.decapsulate`, and adds seven declarations: the two generated
 start functions (`session_core.start_initiator_session` and
 `session_core.start_responder_session`), four generated types (`spqr.Error`, `spqr.Params`,
 `spqr.proto.pq_ratchet.Version`, and `state.session.SessionState`), and the bodyless axiom
 `spqr.initial_state`.
-
-`IdentityKey.is_same_account` returns `false` on distinct keys and otherwise compares service
-IDs if both addresses parse.
 
 The theorems `pqxdh_correct_extracted`, `pqxdh_keyAgreement_correct_extracted`, and
 `sessionSetup_returnsSessions` all stand on the generated code and hand-written declarations
@@ -2064,7 +1967,7 @@ $`(i + 1) \bmod 256`.
 ::::
 
 ::::theorem "pqxdh_session_setup_returns_sessions" (lean := "Protocols.PQXDH.sessionSetup_returnsSessions") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_curve_contracts, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_rfc_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_initial_state_contract, pqxdh_session_setup_exp, rust_runtime, pqxdh_honest_data_builders, pqxdh_hkdf_contract, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
-:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.sessionSetup_returnsSessions (part := "signature") -docstrings -comments
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.sessionSetup_returnsSessions (part := "signature") -docstrings -comments (layout := "pinned")
 Let $`\mathrm{Rand}` be a set of generator states, let $`\mathcal{M}` and $`\mathcal{C}` be
 plaintext and ciphertext spaces for the unused AEAD slot of $`P`, and let
 $`\mathrm{Id}_{\mathrm{EC}}` and $`\mathrm{Id}_{\mathrm{KEM}}` be sets of curve25519 and Kyber
@@ -2189,7 +2092,7 @@ standard-library and `subtle` functions (and against `uuid` 1.23.4 for the error
 checked against the results that the core library documents. The ledger has no entries for the
 generator traits, the curve aliases, the boxed-slice `Clone` model in "Hand-written models and
 aliases" ({bpref "pqxdh_handwritten_external_models"}[]), or the hand-written `uuid.Uuid`
-structure in the leaf table above. The ledger records no hand check against the Rust source for
+structure. The ledger records no hand check against the Rust source for
 any of them. The two curve aliases rename extracted `libsignal-core` definitions.
 
 Four spec-summary files freeze these statements and their axiom closures against named sets in
@@ -2289,5 +2192,4 @@ together. In particular, the theorems of this chapter do not prove any of the fo
 The first two sections of this chapter cover the reported in-scope top-level declarations reached
 from model first-message correctness ({bpref "pqxdhgen_correct"}[], `pqxdh_correct`) and extracted
 first-message correctness ({bpref "pqxdh_correct_extracted"}[], `pqxdh_correct_extracted`) under
-the defining-module rule (alongside the five definitions in chapters 2 and 3). They also list
-`BoxSlice.cloneElems` with the 89 reported top-level boundary declarations.
+the defining-module rule (alongside the five definitions in chapters 2 and 3).

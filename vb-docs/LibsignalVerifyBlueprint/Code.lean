@@ -68,11 +68,15 @@ structure DeclarationConfig where
   /-- With `-comments`, drop every comment inside the shown range, including
   field and binder docstrings, together with the whitespace after it. -/
   comments : Bool := true
+  /-- Layout for `pair`: `"side"` (prose beside code) or `"pinned"` (prose beside a
+  viewport-pinned, scrollable Lean column for long theorem statements). -/
+  layout : String := "side"
 
 instance {m : Type → Type} [Monad m] [MonadError m] :
     Verso.ArgParse.FromArgs DeclarationConfig m where
   fromArgs := DeclarationConfig.mk <$> .positional `name .name <*>
-    .namedD `part .string "full" <*> .flag `docstrings true <*> .flag `comments true
+    .namedD `part .string "full" <*> .flag `docstrings true <*> .flag `comments true <*>
+    .namedD `layout .string "side"
 
 /-- Keep a source interval while retaining token hovers and tactic-goal data. -/
 private partial def window (hl : Highlighted) (start stop : Nat) : Highlighted :=
@@ -404,6 +408,27 @@ private def declarationCardCss : String := r#"
   line-height: 1.5;
   font-size: 0.9rem;
 }
+.bp_declaration_card > .bp_source_link {
+  display: block;
+  padding: 0.45rem 1rem 0.55rem;
+  border-top: 1px solid var(--bp-color-border-soft, var(--bp-color-border));
+  background: var(--bp-color-surface-muted);
+  color: var(--bp-color-link, #1d4ed8);
+  font-style: normal;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.bp_declaration_card > .bp_source_link:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.14em;
+}
+.bp_declaration_card > .bp_source_link:focus-visible {
+  outline: 2px solid var(--bp-color-accent-info);
+  outline-offset: -2px;
+  text-decoration: underline;
+}
 /* Text labels carry provenance; colour provides a redundant visual cue. */
 .bp_declaration_card[data-provenance="VCVio"] .bp_declaration_card_pill {
   background: #dbeafe; color: #1e40af;
@@ -427,6 +452,20 @@ private def declarationCardCss : String := r#"
 @media (max-width: 640px) {
   .bp_declaration_card > summary { padding: 0.55rem 0.65rem; }
   .bp_declaration_card_body { padding: 0.65rem; }
+  .bp_declaration_card_body > code.hl.lean.block {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    overflow-x: visible;
+  }
+  .bp_declaration_card > .bp_source_link { padding: 0.45rem 0.65rem 0.5rem; }
+}
+@media print {
+  .bp_declaration_card { overflow: visible !important; }
+  .bp_declaration_card_body > code.hl.lean.block {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+    overflow: visible !important;
+  }
 }
 "#
 
@@ -536,8 +575,25 @@ private def mathCodeCss : String := r#"
   gap: 1.5rem;
   align-items: start;
 }
+.bp_math_code.bp_math_code_pinned {
+  grid-template-columns: minmax(22rem, 1.05fr) minmax(20rem, 0.95fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.bp_math_code.bp_math_code_pinned .bp_pair_prose ol,
+.bp_math_code.bp_math_code_pinned .bp_pair_prose ul {
+  margin: 0.45rem 0 0.85rem;
+  padding-left: 1.45rem;
+}
+.bp_math_code.bp_math_code_pinned .bp_pair_prose li + li {
+  margin-top: 0.35rem;
+}
+.bp_math_code.bp_math_code_pinned .bp_declaration_card_body > code.hl.lean.block {
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
 .bp_math_code > div { min-width: 0; }
-.bp_math_code .bp_declaration_card { margin-top: 0; }
+.bp_math_code .bp_declaration_card { margin: 0; }
 .bp_math_code .bp_pair_prose,
 .bp_math_code .bp_pair_prose p,
 .bp_math_code .bp_pair_prose li {
@@ -547,11 +603,81 @@ private def mathCodeCss : String := r#"
 .bp_math_code .bp_declaration_card_body > code.hl.lean.block {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  overflow-x: visible;
 }
 .bp_math_code .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.2rem 0; }
+@media screen and (min-width: 1051px) {
+  .bp_math_code:not(.bp_math_code_pinned) > .bp_source {
+    position: sticky;
+    top: calc(var(--verso-header-height, 3rem) + 1rem);
+    max-height: calc(100vh - var(--verso-header-height, 3rem) - 2rem);
+    max-height: calc(100dvh - var(--verso-header-height, 3rem) - 2rem);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+  }
+}
+@media screen and (min-width: 1181px) {
+  .bp_math_code.bp_math_code_pinned > .bp_source {
+    position: sticky;
+    top: calc(var(--verso-header-height, 3rem) + 1rem);
+    max-height: calc(100vh - var(--verso-header-height, 3rem) - 2rem);
+    max-height: calc(100dvh - var(--verso-header-height, 3rem) - 2rem);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+  }
+}
+@media (max-width: 1180px) {
+  .bp_math_code.bp_math_code_pinned {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.15rem;
+  }
+  .bp_math_code.bp_math_code_pinned .bp_pair_prose {
+    order: -1;
+  }
+}
+@container main (max-width: 892px) {
+  .bp_math_code.bp_math_code_pinned {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.15rem;
+  }
+  .bp_math_code.bp_math_code_pinned > .bp_source {
+    position: static;
+    top: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .bp_math_code.bp_math_code_pinned .bp_pair_prose {
+    order: -1;
+  }
+}
 @media (max-width: 1050px) {
   .bp_math_code { grid-template-columns: minmax(0, 1fr); }
   .bp_math_code .bp_pair_prose { order: -1; }
+}
+@media print {
+  body > header,
+  #bp-style-switcher {
+    display: none !important;
+  }
+  .bp_math_code,
+  .bp_math_code.bp_math_code_pinned {
+    display: block;
+  }
+  .bp_math_code > .bp_source,
+  .bp_math_code.bp_math_code_pinned > .bp_source {
+    position: static !important;
+    top: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin-top: 0.85rem;
+  }
+  .bp_math_code .bp_declaration_card_body > code.hl.lean.block {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+    overflow: visible !important;
+  }
 }
 "#
 
@@ -568,13 +694,43 @@ block_extension Block.mathCode where
       tag "div" #[("class", "bp_pair_prose")] (.seq prose),
       tag "div" #[("class", "bp_source")] code])
 
+block_extension Block.mathCodePinned where
+  traverse _ _ _ := pure none
+  extraCss := [mathCodeCss]
+  toTeX := none
+  toHtml := some <| fun _ goB _ _ blocks => do
+    let some source := blocks[0]?
+      | Verso.reportError "A math/code pair requires a source block" *> pure .empty
+    let code ← goB source
+    let prose ← (blocks.drop 1).mapM goB
+    pure <| tag "div" #[("class", "bp_math_code bp_math_code_pinned")] (.seq #[
+      tag "div" #[("class", "bp_pair_prose")] (.seq prose),
+      tag "div" #[("class", "bp_source")] code])
+
 /-- Pair mathematical prose with imported source, retaining declaration view options. -/
 @[directive]
 def pair : DirectiveExpanderOf DeclarationConfig
   | cfg, contents => do
     let source ← declaration cfg (Syntax.mkStrLit "")
     let prose ← contents.mapM elabBlock
-    ``(Verso.Doc.Block.other Block.mathCode #[ $source, $[$prose],* ])
+    match cfg.layout with
+    | "side" => ``(Verso.Doc.Block.other Block.mathCode #[ $source, $[$prose],* ])
+    | "pinned" => ``(Verso.Doc.Block.other Block.mathCodePinned #[ $source, $[$prose],* ])
+    | other => throwError "Unknown pair layout '{other}'; expected side or pinned"
+
+/- Static `<noscript>` fallback appended after `{blueprint_graph}` so readers without
+JavaScript still have a direct link to the Blueprint Summary. -/
+block_extension Block.graphFallback where
+  traverse _ _ _ := pure none
+  toTeX := none
+  toHtml := some <| fun _ _ _ _ _ =>
+    pure <| tag "noscript" #[] (
+      tag "p" #[("class", "bp_graph_fallback")] (.seq #[
+        .text true "The interactive dependency graph requires JavaScript. See the ",
+        tag "a" #[("href", "Blueprint-Summary/")] (.text true "Blueprint Summary"),
+        .text true " for a static list of all statements and dependencies."
+      ])
+    )
 
 private def treePairCss : String := r#"
 .content-wrapper:has(.bp_tree_pair) { max-width: 90rem; }
