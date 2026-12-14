@@ -5,6 +5,7 @@ Authors: Alessandro D'Angelo
 -/
 import Protocols.Models.PQXDHGen.UAKE.Hops
 import Protocols.Models.PQXDHGen.UAKE.Proofs.DH.Indist
+import Protocols.Models.PQXDHGen.UAKE.Proofs.PQ.Indist
 
 /-!
 # UAKE security of the PQXDH model with fallible primitives
@@ -133,7 +134,8 @@ theorem uakeInitiator_secure_pq {t : Types} {Msg C : Type}
           + genPRFAdvantage o good enc (prfHitRed o ae prm msg hasOPK kind freshIn A β)
           + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3)
       + AEAD.INT_CTXT_D_Advantage ae (aeRed₆ o ae prm msg hasOPK kind .pq A) := by
-  sorry
+  exact PQ.Indist.uakeInitiator_secure_pq_aux o ae prm msg hasOPK kind valid shape good cipher κ
+    enc εpk δ A β hβ freshIn h
 
 end
 

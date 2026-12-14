@@ -13,6 +13,7 @@ import Protocols.Models.PQXDHGen.UAKE.Proofs.Coll
 import Protocols.Models.PQXDHGen.UAKE.Proofs.PreHit
 import Protocols.Models.PQXDHGen.UAKE.Proofs.DecapsErr
 import Protocols.Models.PQXDHGen.UAKE.Proofs.DH.Indist
+import Protocols.Models.PQXDHGen.UAKE.Proofs.PQ.Indist
 
 /-!
 # The steps of the two UAKE bounds
@@ -190,7 +191,8 @@ theorem forgeGood_le_pq (valid : EC t → Prop) (shape : PQ t → Prop) (good : 
       (mult kind β : ℝ) * (genCCAAdvantage o enc (ccaRed₅ o ae prm msg hasOPK kind A β) +
           genPRFAdvantage o good enc (prfRed₅ o ae prm msg hasOPK kind A β)) +
         AEAD.INT_CTXT_D_Advantage ae (aeRed₅ o ae prm msg hasOPK kind .pq A) := by
-  sorry
+  exact PQ.Indist.forgeGood_le_pq_aux o ae prm msg hasOPK kind valid shape good cipher h κ enc
+    hEncGood A β hβ
 
 /-- Bounds the indistinguishability advantage of the post-quantum notion. The proof is not yet
 written. -/
@@ -209,7 +211,8 @@ theorem indistGood_le_pq [Fintype t.Key] (valid : EC t → Prop) (shape : PQ t �
           genPRFAdvantage o good enc (prfHitRed o ae prm msg hasOPK kind freshIn A β) +
           (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3) +
         AEAD.INT_CTXT_D_Advantage ae (aeRed₆ o ae prm msg hasOPK kind .pq A) := by
-  sorry
+  exact PQ.Indist.indistGood_le_pq_aux o ae prm msg hasOPK kind valid shape good cipher h κ enc
+    hEncGood A β hβ freshIn hFreshIn
 
 end
 
