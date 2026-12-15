@@ -23,9 +23,9 @@ of the account check. An error of the entry point is returned with the generator
 entry point returned. The equation has no hypothesis.
 
 The equation keeps the account check and the set-up as calls, and says nothing about whether they
-return. When the two identity keys are equal, the account check calls `String::deref`, which is
-outside libsignal and has no body in Lean. The set-up calls `spqr::initial_state`, which has no
-body either.
+return. When the two identity keys are equal, the account check calls `uuid::Uuid::try_parse`,
+which is outside libsignal and has no body in Lean. The set-up calls `spqr::initial_state`, which
+has no body either.
 
 **Source**: rust/protocol/src/session_core.rs, lines 82:0-111:1 (`start_initiator_session`), and
 rust/protocol/src/ratchet.rs, lines 45:0-67:1 (`initialize_alice_session`), of the work copy that

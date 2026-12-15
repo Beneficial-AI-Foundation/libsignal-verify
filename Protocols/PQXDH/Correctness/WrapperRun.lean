@@ -165,7 +165,8 @@ private theorem uakeRecipient_lastResort_le :
   simp only [WP.uncurry'] at hgpost
   obtain ⟨hekA, hr₁⟩ := hgpost
   obtain ⟨ss, ct, ss', r', hkA, hkB, henc, hdec, hinit, hacc, hidx, hagree⟩ :=
-    honest_run_ok hC H hH P.rngInst P.cryptoRngInst Dom hRng ikA ikB spkB ekA opkB kp r₁
+    honest_run_ok hC.agreementDerived hC.derivedCanonical hC.kyberEncapsBackend hC.kyberDecaps H hH
+      P.rngInst P.cryptoRngInst Dom hRng ikA ikB spkB ekA opkB kp r₁
       (hEC _ hikA) (hEC _ hikB) (hEC _ hspkB) hekA (genOPK_valid P hasOPK hEC _ hopkB)
       (hPQ _ hkp) hr₁
   have hv1 :=
@@ -230,7 +231,8 @@ private theorem uakeRecipient_oneTime_le :
   simp only [WP.uncurry'] at hgpost
   obtain ⟨hekA, hr₁⟩ := hgpost
   obtain ⟨ss, ct, ss', r', hkA, hkB, henc, hdec, hinit, hacc, -, hagree⟩ :=
-    honest_run_ok hC H hH P.rngInst P.cryptoRngInst Dom hRng ikA ikB spkB ekA opkB kp r₁
+    honest_run_ok hC.agreementDerived hC.derivedCanonical hC.kyberEncapsBackend hC.kyberDecaps H hH
+      P.rngInst P.cryptoRngInst Dom hRng ikA ikB spkB ekA opkB kp r₁
       (hEC _ hikA) (hEC _ hikB) (hEC _ hspkB) hekA (genOPK_valid P hasOPK hEC _ hopkB)
       (hPQ _ hkp) hr₁
   have hv1 :=
@@ -288,7 +290,8 @@ private theorem uakeInitiator_lastResort_le :
   simp only [WP.uncurry'] at hgpost
   obtain ⟨hekA, hr₁⟩ := hgpost
   obtain ⟨ss, ct, ss', r', hkA, hkB, henc, hdec, hinit, hacc, -, hagree⟩ :=
-    honest_run_ok hC H hH P.rngInst P.cryptoRngInst Dom hRng ikA ikB spkB ekA opkB kp r₁
+    honest_run_ok hC.agreementDerived hC.derivedCanonical hC.kyberEncapsBackend hC.kyberDecaps H hH
+      P.rngInst P.cryptoRngInst Dom hRng ikA ikB spkB ekA opkB kp r₁
       (hEC _ hikA) (hEC _ hikB) (hEC _ hspkB) hekA (genOPK_valid P hasOPK hEC _ hopkB)
       (hPQ _ hkp) hr₁
   have hv1 :=
@@ -360,7 +363,8 @@ private theorem uakeInitiator_oneTime_le :
   simp only [WP.uncurry'] at hgpost
   obtain ⟨hekA, hr₁⟩ := hgpost
   obtain ⟨ss, ct, ss', r', hkA, hkB, henc, hdec, hinit, hacc, -, hagree⟩ :=
-    honest_run_ok hC H hH P.rngInst P.cryptoRngInst Dom hRng ikA ikB spkB ekA opkB kp r₁
+    honest_run_ok hC.agreementDerived hC.derivedCanonical hC.kyberEncapsBackend hC.kyberDecaps H hH
+      P.rngInst P.cryptoRngInst Dom hRng ikA ikB spkB ekA opkB kp r₁
       (hEC _ hikA) (hEC _ hikB) (hEC _ hspkB) hekA (genOPK_valid P hasOPK hEC _ hopkB)
       (hPQ _ hkp) hr₁
   have hv1 :=

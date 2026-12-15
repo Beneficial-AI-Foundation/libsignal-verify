@@ -90,13 +90,13 @@ number in that file. The binders of `pqxdh_correct_extracted` are, in order:
   (`CallerInputs`, `Protocols/PQXDH/Correctness/CallerSteps.lean`).
 - `tsS tsK : timestamp.Timestamp`: the timestamps of Bob's signed and Kyber prekey records.
 - `m : Msg`: the plaintext of the first message.
-- `hC : CoreContracts`: the contracts on the opaque leaves that the two entry points call
-  (`CoreContracts`, `Protocols/PQXDH/Contracts.lean`). `CoreContracts` holds these contracts:
-  - `AgreementDerived`, `AgreementTotal`, `TorsionFreeTotal` and `DerivedCanonical` (section 7,
-    "Curve25519 and XEdDSA contracts").
-  - `KyberEncapsBadLength`, `KyberEncapsBackend` and `KyberDecaps` (section 4,
-    "Kyber1024 backend").
-  - `ToOwnedTotal` (section 2).
+- `hAgree : AgreementDerived`: if two public keys are those that the extracted
+  `PrivateKey::public_key` derives from two private keys, the two cross agreements return the same
+  32 bytes (`AgreementDerived`, `Protocols/PQXDH/Contracts.lean`; section 7, "Curve25519 and
+  XEdDSA contracts").
+- `hCanon : DerivedCanonical`: the public key that the extracted `PrivateKey::public_key` derives
+  passes the canonicity check of `pqxdh_accept` (`DerivedCanonical`,
+  `Protocols/PQXDH/Contracts.lean`; section 7).
 - `hST : SignTotal`: for any generator whose two views, as `rand_core::CryptoRng` and as
   `rand::Rng`, satisfy `RngTotal` on a common domain, signing any message with any private key
   from a state in that domain returns a 64-byte signature and a state in that domain (`SignTotal`,
@@ -119,6 +119,17 @@ number in that file. The binders of `pqxdh_correct_extracted` are, in order:
   and info `info` in the domain `HkdfSha256Domain`, and for a 96-byte output buffer, the helper
   returns `Ok ()` and an updated buffer of the same length. That buffer holds
   `hkdfSha256Okm96 H none ikm.val info.val`.
+- `hPkFrom`, `hSkFrom`, `hCtFrom`, `hCtRef`, `hEnc`, `hDec`: the six contracts on `libcrux-ml-kem`
+  0.0.10 (`LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`,
+  `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal` and `LibcruxKyberDecapsTotal`,
+  `Protocols/PQXDH/Contracts.lean`; section 13). The three `try_from` conversions return a value
+  exactly on inputs of the right length, `as_ref` returns 1568 bytes, and the two backend calls
+  return. The proof derives `KyberEncapsBackend` and `KyberDecaps` (section 4, "Kyber1024 backend")
+  from them with `kyberEncapsBackend_of_libcrux` and `kyberDecaps_of_libcrux`
+  (`Protocols/PQXDH/Correctness/KyberWrappers.lean`).
+- `hUuid : UuidTryParseTotal`: `Uuid::try_parse` of `uuid` 1.23.4 returns on every string
+  (`UuidTryParseTotal`, `Protocols/PQXDH/Contracts.lean`; section 14, "`UuidTryParseTotal` and
+  `AddressFitsInMemory`").
 - `hPQ`: every Kyber key pair that `P.pqKeygen` draws has the Kyber1024 shape (`PQKeyPairShape`,
   `Protocols/PQXDH/Defs.lean`).
 - `Dom : Rand → Prop`: a set of generator states.
@@ -146,14 +157,11 @@ number in that file. The binders of `pqxdh_correct_extracted` are, in order:
 - `hv`: the version of Alice's message is not the pre-Kyber version
   (`protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION`,
   `rust/Libsignal/Translated/Protocol/Funs.lean`).
-- `hAcctA`: the extracted account check returns on Alice's side, for her identity key and address
-  against Bob's (`identity_key.IdentityKey.is_same_account`,
-  `rust/Libsignal/Translated/Protocol/Funs.lean`; `identityKeyOf`,
-  `Protocols/PQXDH/Construction.lean`).
-- `hAcctB`: the extracted account check returns on Bob's side, for his identity key and address
-  against Alice's (`identity_key.IdentityKey.is_same_account`,
-  `rust/Libsignal/Translated/Protocol/Funs.lean`; `identityKeyOf`,
-  `Protocols/PQXDH/Construction.lean`).
+- `hAddrA : AddressFitsInMemory c.addrA`, `hAddrB : AddressFitsInMemory c.addrB`: the name of
+  each address has at most `Usize.max` UTF-8 bytes (`AddressFitsInMemory`,
+  `Protocols/PQXDH/Defs.lean`; section 14). With `hUuid`, `isSameAccount_returns`
+  (`Protocols/PQXDH/Correctness/AccountCheck.lean`) shows that the extracted account check
+  `identity_key.IdentityKey.is_same_account` returns on the two calls of the run.
 - `hAead : AEAD.PerfectlyCorrect P.aead`: for every plaintext and associated data, the experiment
   `AEAD.CorrectExp` returns `true` with probability `1` (`AEAD.PerfectlyCorrect`,
   `Protocols/ToVCVio/CryptoFoundations/AEAD.lean`). The experiment draws a key uniformly, encrypts
@@ -257,8 +265,13 @@ guard_axioms Protocols.PQXDH.callerFirstMessageExp = recordCallerRunAxioms
 recall Protocols.PQXDH.pqxdh_correct_extracted
     {Rand Msg C IdC IdK : Type} [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
     (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
+    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hEnc : LibcruxKyberEncapsTotal) (hDec : LibcruxKyberDecapsTotal)
+    (hUuid : UuidTryParseTotal)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
     (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
@@ -267,10 +280,7 @@ recall Protocols.PQXDH.pqxdh_correct_extracted
     (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
     (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
     (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b)
+    (hAddrA : AddressFitsInMemory c.addrA) (hAddrB : AddressFitsInMemory c.addrB)
     (hAead : AEAD.PerfectlyCorrect P.aead)
     (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
     1 - δ ≤ rustRuntime.evalDist

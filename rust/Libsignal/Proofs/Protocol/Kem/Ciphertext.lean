@@ -14,6 +14,8 @@ key type is Kyber1024. Its byte is `8`, and a Kyber1024 ciphertext has 1568 byte
 states the bytes that serialization returns. `deserialize_spec` states that deserialization of such
 bytes returns the ciphertext. Together they give the round trip between
 `kem::Key<Public>::encapsulate` and `kem::Key<Secret>::decapsulate` that an honest PQXDH run needs.
+`deserialize_serialize` states this round trip: deserializing a serialized Kyber1024 ciphertext of
+1568 bytes returns the same ciphertext.
 
 **Source**: rust/protocol/src/kem.rs, lines 520:4-540:5 (`Ciphertext::deserialize`) and
 543:4-548:5 (`Ciphertext::serialize`) of the work copy that Aeneas reads.
@@ -90,5 +92,24 @@ theorem deserialize_spec (value data : Slice Std.U8) (hs : value.val = 8#u8 :: d
     rw [s1_post1, ← h3, h2, hs]
     rfl
   rw [hs1]
+
+/-- A spec theorem returns a value that satisfies its postcondition. -/
+private theorem exists_ok_of_spec {α : Type} {m : Result α} {p : α → Prop} (h : WP.spec m p) :
+    ∃ v, m = .ok v ∧ p v := by
+  cases m <;> simp_all
+
+/-- **Round trip of `kem.Ciphertext::serialize` and `kem.Ciphertext::deserialize`**: deserializing
+the serialization of a ciphertext of 1568 bytes returns the same ciphertext. -/
+theorem deserialize_serialize (ct : kem.Ciphertext) (hlen : ct.data.length = 1568) :
+    (do
+      let s ← kem.Ciphertext.serialize ct
+      kem.Ciphertext.deserialize s) = ok (.Ok ct) := by
+  have hlt : ct.data.length < Usize.max := by
+    rw [hlen]
+    rcases Usize.bounds_eq with h | h <;> rw [h] <;> simp only [U32.max, U64.max] <;> scalar_tac
+  obtain ⟨s, hs, hsv⟩ := exists_ok_of_spec (serialize_spec ct hlt)
+  obtain ⟨r, hr, rfl⟩ := exists_ok_of_spec (deserialize_spec s ct.data hsv hlen)
+  obtain ⟨⟨⟩, d⟩ := ct
+  simp [hs, hr]
 
 end libsignal_protocol.kem.Ciphertext

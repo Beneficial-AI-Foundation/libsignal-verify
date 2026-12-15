@@ -28,8 +28,8 @@ hypothesis gives the length of an output of a leaf. A panic or a divergence of a
 error: the equations say nothing about it, and `accept_cases` excludes it, because it assumes that
 the call returns a value.
 
-The error of the canonicality branch is built by `to_owned`, which the extraction leaves opaque
-(`ToOwnedTotal` in `Contracts.lean`). So the equation of that branch keeps the call to `to_owned`.
+The error of the canonicality branch is built by `to_owned`. The equation of that branch keeps the
+call to `to_owned`; `Str.Insts.AllocBorrowToOwnedString.to_owned_toStr` gives its result.
 -/
 
 open Aeneas Aeneas.Std Result
