@@ -809,10 +809,15 @@ $`\delta`-correct under $`R_{\mathrm{rust}}` ({bpref "kem_delta_correct"}[], cha
 panics, divergence, and protocol errors count as failures.
 
 Recall that $`\mathrm{X25519}(k, u)` (RFC 7748 §5) clamps the scalar bytes $`k` (it clears bits
-0, 1, 2 and 255 of their little-endian value and sets bit 254), multiplies the point of the
-Montgomery curve with u-coordinate $`u` by the clamped scalar, and returns the u-coordinate of the
-product as 32 bytes. The torsion check asks whether $`L` times the Edwards point of a public key is
-the identity, where $`L` is the prime order of the base point ({bpref "pqxdh_curve_bytes"}[]).
+0, 1, 2 and 255 of their little-endian value and sets bit 254). It reads the bytes $`u` as a
+little-endian number with bit 255 cleared, reduces that number modulo $`p = 2^{255} - 19`, runs
+the Montgomery ladder with the clamped scalar on this u-coordinate, and returns the resulting
+u-coordinate as 32 bytes. The u-coordinate need not belong to a point of the Montgomery curve. It
+can belong to a point of the quadratic twist of the curve (RFC 7748 §7), and the ladder runs all
+the same. The torsion check of a public key maps its u-coordinate to a point of the Edwards curve.
+If the map gives no point, as for $`u = -1`, the check returns `false`. Otherwise the check asks
+whether $`L` times that point is the identity, where $`L` is the prime order of the base point
+({bpref "pqxdh_curve_bytes"}[]).
 
 ::::theorem "pqxdh_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_first_message_exp, pqxdh_clamp_integer_contract, pqxdh_x25519_secret_contract, pqxdh_x25519_agreement_contract, pqxdh_edwards_torsion_contract, pqxdh_curve_contracts, pqxdh_generate_total, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_honest_data_builders, aead_perfectly_correct, aead_correct_exp, pqxdh_sampleable_key_bytes, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_correct_extracted (part := "signature") -docstrings -comments (layout := "pinned")
@@ -1031,10 +1036,15 @@ returns `true` when both callers return views, their joint key records (`JointKe
 and Bob's chain index is $`0` (`0#u32`).
 
 Recall that $`\mathrm{X25519}(k, u)` (RFC 7748 §5) clamps the scalar bytes $`k` (it clears bits
-0, 1, 2 and 255 of their little-endian value and sets bit 254), multiplies the point of the
-Montgomery curve with u-coordinate $`u` by the clamped scalar, and returns the u-coordinate of the
-product as 32 bytes. The torsion check asks whether $`L` times the Edwards point of a public key is
-the identity, where $`L` is the prime order of the base point ({bpref "pqxdh_curve_bytes"}[]).
+0, 1, 2 and 255 of their little-endian value and sets bit 254). It reads the bytes $`u` as a
+little-endian number with bit 255 cleared, reduces that number modulo $`p = 2^{255} - 19`, runs
+the Montgomery ladder with the clamped scalar on this u-coordinate, and returns the resulting
+u-coordinate as 32 bytes. The u-coordinate need not belong to a point of the Montgomery curve. It
+can belong to a point of the quadratic twist of the curve (RFC 7748 §7), and the ladder runs all
+the same. The torsion check of a public key maps its u-coordinate to a point of the Edwards curve.
+If the map gives no point, as for $`u = -1`, the check returns `false`. Otherwise the check asks
+whether $`L` times that point is the identity, where $`L` is the prime order of the base point
+({bpref "pqxdh_curve_bytes"}[]).
 
 ::::theorem "pqxdh_key_agreement_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_returns_keys_exp, pqxdh_caller_joint_key_exp, pqxdh_honest_data_builders, pqxdh_clamp_integer_contract, pqxdh_x25519_secret_contract, pqxdh_x25519_agreement_contract, pqxdh_edwards_torsion_contract, pqxdh_curve_contracts, pqxdh_generate_total, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted (part := "signature") -docstrings -comments (layout := "pinned")
@@ -1376,16 +1386,21 @@ The contracts below speak of three functions of RFC 7748, as the curve25519-dale
 them in Lean. A curve25519 key is 32 bytes, read as a little-endian number. _Clamping_
 (`decodeScalar25519`, RFC 7748 §5) clears bits 0, 1, 2 and 255 of that number and sets bit 254, so a
 clamped scalar is a multiple of 8 at least $`2^{254}` and below $`2^{255}`. The function
-$`\mathrm{X25519}(k, u)` (RFC 7748 §5) clamps the scalar bytes $`k`, reads the bytes $`u` (with bit
-255 cleared) as the u-coordinate of a point of the Montgomery curve, multiplies that point by the
-clamped scalar with the Montgomery ladder, and returns the u-coordinate of the product as 32 bytes.
-The base point has u-coordinate $`9`, so the public key of a private key $`a` is
-$`\mathrm{X25519}(a, 9)`, and two parties with private keys $`a` and $`b` both compute
+$`\mathrm{X25519}(k, u)` (RFC 7748 §5) clamps the scalar bytes $`k`, reads the bytes $`u` as a
+little-endian number with bit 255 cleared, reduces that number modulo $`p = 2^{255} - 19`, runs the
+Montgomery ladder with the clamped scalar on this u-coordinate, and returns the resulting
+u-coordinate as 32 bytes. If the reduced number is the u-coordinate of a point of the Montgomery
+curve, the result is the u-coordinate of the clamped scalar times that point. Otherwise it is the
+u-coordinate of a point of the quadratic twist of the curve (RFC 7748 §7), and the result is the
+u-coordinate of the clamped scalar times that point of the twist. The base point has u-coordinate
+$`9`, so the public key of a private key $`a` is $`\mathrm{X25519}(a, 9)`, the u-coordinate of the
+clamped scalar times the base point, and two parties with private keys $`a` and $`b` both compute
 $`\mathrm{X25519}(a, \mathrm{X25519}(b, 9)) = \mathrm{X25519}(b, \mathrm{X25519}(a, 9))` (RFC 7748
 §6.1). The _torsion check_ asks whether a public key lies in the subgroup generated by the base
-point: it maps the u-coordinate to a point $`P` of the birationally equivalent twisted Edwards
-curve (RFC 7748 §4.1) and tests whether $`L \cdot P` is the identity, where $`L` is the prime order
-of the base point (RFC 8032 §5.1).
+point. It maps the u-coordinate to a point $`P` of the birationally equivalent twisted Edwards
+curve (RFC 7748 §4.1). If the map gives no point, as for $`u = -1`, the check returns `false`.
+Otherwise it tests whether $`L \cdot P` is the identity, where $`L` is the prime order of the base
+point (RFC 8032 §5.1).
 
 The Rust functions behind these steps belong to two crates outside libsignal, `curve25519-dalek`
 5.0.0 and `x25519-dalek` 3.0.0, and have no Lean body. Core's `PrivateKey::public_key`,
@@ -1427,9 +1442,10 @@ little-endian bytes of the clamped value of $`b` (`decodeScalar25519` of `bytes3
 :::
 ::::
 
-Recall that $`\mathrm{X25519}(k, u)` clamps the scalar bytes $`k`, multiplies the point with
-u-coordinate $`u` by the clamped scalar, and returns the u-coordinate of the product, and that $`9`
-is the u-coordinate of the base point.
+Recall that $`\mathrm{X25519}(k, u)` clamps the scalar bytes $`k` and runs the Montgomery ladder
+with the clamped scalar on the u-coordinate that the bytes $`u` encode, and that $`9` is the
+u-coordinate of the base point. So $`\mathrm{X25519}(k, 9)` is the u-coordinate of the clamped
+scalar times the base point.
 
 ::::definition "pqxdh_x25519_secret_contract" (lean := "Protocols.PQXDH.X25519SecretContract") (uses := "pqxdh_curve_bytes")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.X25519SecretContract -docstrings -comments
@@ -1461,8 +1477,8 @@ read through `bytes32` and `ofBytes32`.
 ::::
 
 Recall that the torsion check of a public key maps its u-coordinate to a point $`P` of the Edwards
-curve and tests whether $`L \cdot P` is the identity, where $`L` is the prime order of the base
-point.
+curve. If the map gives no point, as for $`u = -1`, the check returns `false`. Otherwise it tests
+whether $`L \cdot P` is the identity, where $`L` is the prime order of the base point.
 
 ::::definition "pqxdh_edwards_torsion_contract" (lean := "Protocols.PQXDH.EdwardsTorsionContract") (uses := "pqxdh_curve_bytes")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.EdwardsTorsionContract -docstrings -comments
@@ -2122,10 +2138,15 @@ $`(i + 1) \bmod 256`.
 ::::
 
 Recall that $`\mathrm{X25519}(k, u)` (RFC 7748 §5) clamps the scalar bytes $`k` (it clears bits
-0, 1, 2 and 255 of their little-endian value and sets bit 254), multiplies the point of the
-Montgomery curve with u-coordinate $`u` by the clamped scalar, and returns the u-coordinate of the
-product as 32 bytes. The torsion check asks whether $`L` times the Edwards point of a public key is
-the identity, where $`L` is the prime order of the base point ({bpref "pqxdh_curve_bytes"}[]).
+0, 1, 2 and 255 of their little-endian value and sets bit 254). It reads the bytes $`u` as a
+little-endian number with bit 255 cleared, reduces that number modulo $`p = 2^{255} - 19`, runs
+the Montgomery ladder with the clamped scalar on this u-coordinate, and returns the resulting
+u-coordinate as 32 bytes. The u-coordinate need not belong to a point of the Montgomery curve. It
+can belong to a point of the quadratic twist of the curve (RFC 7748 §7), and the ladder runs all
+the same. The torsion check of a public key maps its u-coordinate to a point of the Edwards curve.
+If the map gives no point, as for $`u = -1`, the check returns `false`. Otherwise the check asks
+whether $`L` times that point is the identity, where $`L` is the prime order of the base point
+({bpref "pqxdh_curve_bytes"}[]).
 
 ::::theorem "pqxdh_session_setup_returns_sessions" (lean := "Protocols.PQXDH.sessionSetup_returnsSessions") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_clamp_integer_contract, pqxdh_x25519_secret_contract, pqxdh_x25519_agreement_contract, pqxdh_edwards_torsion_contract, pqxdh_curve_contracts, pqxdh_generate_total, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_hkdf_rfc_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_initial_state_contract, pqxdh_session_setup_exp, rust_runtime, pqxdh_honest_data_builders, pqxdh_hkdf_contract, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.sessionSetup_returnsSessions (part := "signature") -docstrings -comments (layout := "pinned")

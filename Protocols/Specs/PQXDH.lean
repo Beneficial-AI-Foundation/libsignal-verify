@@ -71,8 +71,11 @@ the same way they take the four contracts on curve25519-dalek and x25519-dalek
 `EdwardsTorsionContract`), where the callers' steps take `AgreementDerived`, `DerivedCanonical` and
 `GenerateTotal`. The sections "Contracts on curve25519-dalek and x25519-dalek, and `GenerateTotal`",
 "Key agreement from the contracts on x25519-dalek" and "The torsion check and canonical keys from
-the contracts on curve25519-dalek" recall the three proofs. The
-fixtures of these premises are in `ProtocolsTest/PQXDH/PremiseFixtures.lean`.
+the contracts on curve25519-dalek" recall the three proofs. The RFC 7748 test vectors on the
+extracted curve25519 code are in `ProtocolsTest/PQXDH/X25519Vectors.lean`, and the four checks of
+`montgomeryToEdwards` are in `Protocols/PQXDH/EdwardsMap.lean`.
+`ProtocolsTest/PQXDH/PremiseFixtures.lean` checks `str::to_owned`, the premise
+`AddressFitsInMemory` and the extracted Kyber wrappers.
 
 `pqxdh_correct_extracted`, on the delivery of the first message after that honest run, is in
 `Protocols/Specs/PQXDH/Correctness.lean`, with its delivery run `callerFirstMessageRun`, its event

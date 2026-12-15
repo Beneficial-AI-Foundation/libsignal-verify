@@ -888,8 +888,9 @@ dictionaries of the prekey records reach and which no step or run calls.
   secret from bytes, return its bytes, derive its public key and return that key's bytes.
   `From<[u8; 32]> for PublicKey`, `StaticSecret::diffie_hellman` and `SharedSecret::as_bytes` build
   a public key from bytes, run the agreement and return the shared bytes.
-  `MontgomeryPoint::to_edwards` maps a u-coordinate and a sign bit to an Edwards point, and
-  `EdwardsPoint::is_torsion_free` tests whether `L` times the point is the identity. These ten
+  `MontgomeryPoint::to_edwards` maps a u-coordinate and a sign bit to an Edwards point, or to no
+  point (for example for `u = -1`), and `EdwardsPoint::is_torsion_free` tests whether `L` times a
+  point is the identity. These ten
   functions are declared in `rust/Libsignal/Translated/Core/FunsExternal.lean`. `public_key` calls
   `clamp_integer`, `StaticSecret::from`, `PublicKey::from(&StaticSecret)` and `as_bytes`, and
   `generate` calls these and `to_bytes`. `calculate_agreement` calls `clamp_integer`,
@@ -958,7 +959,8 @@ little-endian bytes of RFC 7748's `decodeScalar25519` of the bytes of `b`:
 little-endian number, clears its bits 0, 1, 2 and 255 and sets bit 254. `bytes32` and `ofBytes32`
 (`Protocols/PQXDH/Curve25519Bytes.lean`) read an Aeneas array as a byte string of the fork and back,
 byte `i` to byte `i`. The earlier form of the contract (the call returns some `c`, and the call on
-`c` returns `c`) follows as `ClampIntegerContract.idem`, by the fork's `clamp_clamp`.
+`c` returns `c`) follows as `ClampIntegerContract.idem`, by `Protocols.PQXDH.clamp_clamp`
+(`Protocols/PQXDH/X25519.lean`, recalled in `Protocols/Specs/PQXDH.lean`).
 
 **Stands for.** `clamp_integer` of `curve25519-dalek` 5.0.0 (`src/scalar.rs:1407-1412`), which the
 extraction declares without a body (`rust/Libsignal/Translated/Core/FunsExternal.lean`).
@@ -1556,8 +1558,10 @@ their bodies.
   nonnegative square root and negates it when the sign bit is set, so `x = 0` stays `0` and such an
   input is accepted: for `u = 0` and sign 1, dalek returns `(0, -1)`, the same point as for sign 0.
   `montgomeryToEdwards` uses the fork's lenient decoder `decodeLenientNat`, which follows dalek. The
-  sign rule is dalek's, not the RFC's. libsignal calls `to_edwards` with sign 0 only
-  (`rust/core/src/curve.rs:165-174`).
+  sign rule is dalek's, not the RFC's. `PublicKey::is_torsion_free` calls `to_edwards` with sign 0
+  (`rust/core/src/curve.rs:165-174`). `verify_signature` in
+  `rust/core/src/curve/curve25519.rs:118-130` passes the top bit of the last signature byte as the
+  sign. The contract covers every sign.
 - *Sign bit.* `sign << 7` on a `u8` keeps only the low bit of `sign`, and the canonical encoding of
   `y` is below `2^255`, so the exclusive or sets bit 255 to that bit.
 

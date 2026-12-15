@@ -53,19 +53,36 @@ fork's `Curve25519` library (RFC 7748, RFC 8032):
 string of the fork and back. From the first two contracts, `generateTotal_of_contracts`
 (`Protocols/PQXDH/KeyGen.lean`) proves `GenerateTotal`.
 
-Each contract comes in two forms. The total form says that a leaf returns, and what it returns.
-`CoreContracts` and `SignatureContracts` bundle the total forms. The statements of the Full
-realization (`Protocols/PQXDH/Correctness/Full.lean`,
-`Protocols/PQXDH/Correctness/WrapperRun.lean`) and `fullExp_noLostMass` take those bundles together
-with `GenerateTotal`, the total form for Core's key generator `KeyPair::generate`. The correctness
-statements on the extracted callers' steps (`Protocols/PQXDH/Correctness.lean`) do not take
-`CoreContracts` or `GenerateTotal`. Instead, they take the four contracts on curve25519-dalek and
-x25519-dalek above. From these, their proofs derive `AgreementDerived`
-(`agreementDerived_of_contracts`, `Protocols/PQXDH/Agreement.lean`), `DerivedCanonical`
-(`derivedCanonical_of_contracts`, `Protocols/PQXDH/Torsion.lean`) and `GenerateTotal`. The
-statements also replace `KyberEncapsBackend` and `KyberDecaps` with the six contracts on
-`libcrux-ml-kem` below. `Protocols/PQXDH/Correctness/KyberWrappers.lean` proves the two wrapper
-statements from those six contracts.
+Several contracts come in two forms, a total form and a fault-or-value form: agreement
+(`AgreementPartial`), canonical derived keys (`DerivedCanonicalPartial`), signing and verification
+on derived keys (`SignaturePartial`), the Kyber1024 wrappers (`KyberPartial`) and HKDF
+(`HkdfSha256Partial`). The total form says that a leaf returns, and what it returns.
+`CoreContracts` and `SignatureContracts` bundle the total forms. In the Full realization
+(`Protocols/PQXDH/Correctness/Full.lean`), `coreReturnsKeys_extracted` and
+`jointKeyAgreement_extracted` take `CoreContracts`, and neither `SignatureContracts` nor
+`GenerateTotal`. The two `wrapperAgreement_*` statements and `fullExp_noLostMass` take
+`CoreContracts`, `SignatureContracts` and `GenerateTotal`, the total form for Core's key generator
+`KeyPair::generate`. The lemmas `uakeInitiator_agreement_le` and
+`uakeRecipient_agreement_le` (`Protocols/PQXDH/Correctness/WrapperRun.lean`) take `CoreContracts`,
+`SignTotal`, `SignVerify` and `GenerateTotal`.
+
+The theorems on the callers' steps `callerSteps_joint_ok` and `callerAliceSteps_ok`
+(`Protocols/PQXDH/Correctness/CallerSteps.lean`) and the component theorems
+`callerReturnsKeys_extracted` and `callerJointKeyAgreement_extracted`
+(`Protocols/PQXDH/Correctness.lean`) take `AgreementDerived` and `GenerateTotal` as separate
+premises, and all but `callerAliceSteps_ok` also take `DerivedCanonical`. None of them takes
+`AgreementTotal` or `CoreContracts`. The three main correctness theorems of
+`Protocols/PQXDH/Correctness.lean`, `pqxdh_keyAgreement_correct_extracted`,
+`pqxdh_correct_extracted` and `sessionSetup_returnsSessions`, take neither `CoreContracts` nor
+`GenerateTotal`. Instead, they take the four contracts on curve25519-dalek and x25519-dalek above.
+From these, their proofs derive `AgreementDerived` (`agreementDerived_of_contracts`,
+`Protocols/PQXDH/Agreement.lean`), `DerivedCanonical` (`derivedCanonical_of_contracts`,
+`Protocols/PQXDH/Torsion.lean`) and `GenerateTotal`. These three theorems also replace
+`KyberEncapsBackend` and `KyberDecaps` with the six contracts on `libcrux-ml-kem` below.
+`Protocols/PQXDH/Correctness/KyberWrappers.lean` proves the two wrapper statements from those six
+contracts. `callerFirstMessageSent_extracted` (`Protocols/PQXDH/Correctness/Refinement.lean`)
+takes `ClampIntegerContract`, `X25519SecretContract` and `X25519AgreementContract` in place of
+`AgreementDerived` and `GenerateTotal`, and keeps `KyberEncapsBackend`.
 
 The fault-or-value form says only what a leaf returns if it returns. The total forms imply the
 fault-or-value forms, except two parts, which are stated for every generator, while `SignTotal` and
@@ -266,8 +283,10 @@ states both calls through it. Its scope:
   `montgomeryToEdwards` uses the fork's lenient decoder `decodeLenientNat`, which follows dalek.
   The sign rule is dalek's, not the RFC's.
 * `sign << 7` on a `u8` keeps only the low bit of `sign`, and the canonical encoding of `y` is
-  below `2^255`, so the exclusive or sets bit 255 to that bit. libsignal calls `to_edwards` with
-  sign 0 (`rust/core/src/curve.rs:165-174`). -/
+  below `2^255`, so the exclusive or sets bit 255 to that bit. `PublicKey::is_torsion_free` calls
+  `to_edwards` with sign 0 (`rust/core/src/curve.rs:165-174`). `verify_signature` in
+  `rust/core/src/curve/curve25519.rs:118-130` passes the top bit of the last signature byte as the
+  sign. The contract covers every sign. -/
 def EdwardsTorsionContract : Prop :=
   ∃ σ : curve25519_dalek.edwards.EdwardsPoint → curve25519.edwards.Point,
     (∀ (m : libsignal_core.curve25519_dalek.montgomery.MontgomeryPoint) (sign : U8), ∃ o,
