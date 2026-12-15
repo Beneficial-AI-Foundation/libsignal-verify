@@ -10,6 +10,7 @@ import Protocols.PQXDH.Correctness.Refinement
 import Protocols.PQXDH.Kdf
 import Protocols.PQXDH.KeyGen
 import Protocols.PQXDH.Security
+import Protocols.PQXDH.Torsion
 import Protocols.PQXDH.Correctness.SessionSetup
 import Protocols.PQXDH.X25519
 import Protocols.Specs.AxiomSets
@@ -2648,6 +2649,20 @@ info: 'Protocols.PQXDH.ofBytes32_encodeUCoordinate_zero' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.ofBytes32_encodeUCoordinate_zero
 
+open Aeneas Aeneas.Std in
+recall Protocols.PQXDH.decodeLittleEndian_bytes32 (k : Array U8 32#usize) :
+    curve25519.decodeLittleEndian (bytes32 k) =
+      ∑ i : Fin 32, (k.val[i.val]'(by simp)).val * 256 ^ i.val
+
+/--
+info: 'Protocols.PQXDH.decodeLittleEndian_bytes32' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.decodeLittleEndian_bytes32
+
 recall Protocols.PQXDH.montgomeryToEdwards (u : Vector UInt8 32) (sign : ℕ) :
     Option curve25519.edwards.Point :=
   let x := curve25519.decodeUCoordinate u
@@ -3239,6 +3254,138 @@ info: 'Protocols.PQXDH.agreementTotal_of_contracts' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.agreementTotal_of_contracts
+
+/-! ## The torsion check and canonical keys from the contracts on curve25519-dalek
+
+`montgomeryToEdwards` on an X25519 public key, four checks of it against published values, the range
+check on bytes below `p`, and `TorsionFreeTotal` and `DerivedCanonical` proved from the contracts.
+The `montgomeryToEdwards` facts and the range check depend on no call outside libsignal. -/
+
+recall Protocols.PQXDH.u_ne_neg_one_of_ne_zero (Q : curve25519.montgomery.Point) (hQ : Q ≠ 0) :
+    Q.u ≠ -1
+
+/--
+info: 'Protocols.PQXDH.u_ne_neg_one_of_ne_zero' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.u_ne_neg_one_of_ne_zero
+
+recall Protocols.PQXDH.montgomeryToEdwards_X25519_basepoint (k : Vector UInt8 32) :
+    ∃ P, montgomeryToEdwards (curve25519.X25519 k (curve25519.encodeUCoordinate 9)) 0 = some P ∧
+      curve25519.L • P = 0
+
+/--
+info: 'Protocols.PQXDH.montgomeryToEdwards_X25519_basepoint' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.montgomeryToEdwards_X25519_basepoint
+
+recall Protocols.PQXDH.montgomeryToEdwards_nine :
+    montgomeryToEdwards (curve25519.encodeUCoordinate 9) 0 = some curve25519.basepoint
+
+/--
+info: 'Protocols.PQXDH.montgomeryToEdwards_nine' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.montgomeryToEdwards_nine
+
+recall Protocols.PQXDH.montgomeryToEdwards_zero :
+    ∃ P, montgomeryToEdwards (curve25519.encodeUCoordinate 0) 0 = some P ∧ P.x = 0 ∧ P.y = -1 ∧
+      curve25519.L • P ≠ 0
+
+/--
+info: 'Protocols.PQXDH.montgomeryToEdwards_zero' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.montgomeryToEdwards_zero
+
+recall Protocols.PQXDH.montgomeryToEdwards_nine_sign_one :
+    montgomeryToEdwards (curve25519.encodeUCoordinate 9) 1 = some (-curve25519.basepoint)
+
+/--
+info: 'Protocols.PQXDH.montgomeryToEdwards_nine_sign_one' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.montgomeryToEdwards_nine_sign_one
+
+recall Protocols.PQXDH.montgomeryToEdwards_zero_sign_one :
+    montgomeryToEdwards (curve25519.encodeUCoordinate 0) 1 =
+      montgomeryToEdwards (curve25519.encodeUCoordinate 0) 0
+
+/--
+info: 'Protocols.PQXDH.montgomeryToEdwards_zero_sign_one' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.montgomeryToEdwards_zero_sign_one
+
+open Aeneas Aeneas.Std Result in
+recall Protocols.PQXDH.scalar_is_in_range_of_lt (k : Array U8 32#usize)
+    (hk : curve25519.decodeLittleEndian (bytes32 k) < curve25519.p) :
+    libsignal_core.curve.PublicKey.scalar_is_in_range { key := .DjbPublicKey k } = ok true
+
+/--
+info: 'Protocols.PQXDH.scalar_is_in_range_of_lt' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.scalar_is_in_range_of_lt
+
+recall Protocols.PQXDH.derivedCanonical_of_contracts (hX : X25519SecretContract)
+    (hT : EdwardsTorsionContract) : DerivedCanonical
+
+/--
+info: 'Protocols.PQXDH.derivedCanonical_of_contracts' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ curve25519_dalek.edwards.EdwardsPoint,
+ curve25519_dalek.scalar.clamp_integer,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
+ curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.derivedCanonical_of_contracts
+
+recall Protocols.PQXDH.torsionFreeTotal_of_contracts (hT : EdwardsTorsionContract) :
+    TorsionFreeTotal
+
+/--
+info: 'Protocols.PQXDH.torsionFreeTotal_of_contracts' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ curve25519_dalek.edwards.EdwardsPoint,
+ curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
+ curve25519_dalek.montgomery.MontgomeryPoint.to_edwards]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.torsionFreeTotal_of_contracts
 
 
 /-! ## The callers' steps and the session set-up

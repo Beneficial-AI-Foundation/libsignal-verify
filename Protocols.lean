@@ -13,6 +13,7 @@ import Protocols.PQXDH.Correctness.Full
 import Protocols.PQXDH.Correctness.KyberWrappers
 import Protocols.PQXDH.Kdf
 import Protocols.PQXDH.Security
+import Protocols.PQXDH.Torsion
 import Protocols.PQXDH.Correctness.SessionSetup
 import Protocols.PQXDH.Curve25519Bytes
 import Protocols.PQXDH.EdwardsMap

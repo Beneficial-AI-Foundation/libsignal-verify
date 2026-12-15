@@ -131,7 +131,8 @@ def AgreementTotal : Prop :=
       (∃ s, r = .Ok s ∧ s.length = 32) ∨ r = .Err .InvalidKeyAgreement ⦄
 
 /-- On every public key, the torsion check `is_torsion_free` returns a Boolean
-(`rust/core/src/curve.rs:165-174`). -/
+(`rust/core/src/curve.rs:165-174`). `torsionFreeTotal_of_contracts`
+(`Protocols/PQXDH/Torsion.lean`) proves this statement from `EdwardsTorsionContract`. -/
 def TorsionFreeTotal : Prop :=
   ∀ pk : ECPub, ∃ b, curve.PublicKey.is_torsion_free pk = .ok b
 
@@ -139,7 +140,8 @@ def TorsionFreeTotal : Prop :=
 applies to the initiator's ephemeral key (`rust/protocol/src/pqxdh.rs:339`): it is torsion-free
 and its encoding is reduced (`rust/core/src/curve.rs:165-190`). A derived key is a multiple of
 the base point, which lies in the prime-order subgroup, and its u-coordinate is encoded below
-`2^255 - 19`. -/
+`2^255 - 19`. `derivedCanonical_of_contracts` (`Protocols/PQXDH/Torsion.lean`) proves this
+statement from `X25519SecretContract` and `EdwardsTorsionContract`. -/
 def DerivedCanonical : Prop :=
   ∀ (sk : ECPriv) (pk : ECPub), curve.PrivateKey.public_key sk = .ok (.Ok pk) →
     libsignal_core.curve.PublicKey.is_canonical pk = .ok true
@@ -304,7 +306,10 @@ curve25519 pair satisfying `ECKeyPairValid` and a state in `Dom`, provided both 
 are total on `Dom`. It reads 32 bytes through `fill_bytes`, clamps them and derives the public key
 (`rust/core/src/curve.rs:327-341`, `rust/core/src/curve/curve25519.rs:27-37`).
 `generateTotal_of_contracts` (`Protocols/PQXDH/KeyGen.lean`) proves it from `ClampIntegerContract`
-and `X25519SecretContract`. -/
+and `X25519SecretContract`, through `ClampIntegerContract.idem` (clamping returns, and returns
+its output unchanged), the first part of `X25519SecretContract` and
+`X25519SecretContract.derive_total`. It does not use which bytes `clamp_integer` returns or which
+public key is derived. -/
 def GenerateTotal : Prop :=
   ∀ {R : Type} (rng : rand.rng.Rng R) (crng : rand_core_1.CryptoRng R) (Dom : R → Prop),
     RngTotal crng.RngCoreInst Dom → RngTotal rng.rand_core_1RngCoreInst Dom →

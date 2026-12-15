@@ -16,7 +16,8 @@ The extracted code passes curve25519 keys and shared secrets as Aeneas arrays
 each undoes the other (`bytes32_ofBytes32`, `ofBytes32_bytes32`). The contracts of
 `Protocols/PQXDH/Contracts.lean` state with them what the calls into x25519-dalek and
 curve25519-dalek compute. A byte string is read and written as a number with the fork's
-little-endian codecs `decodeLittleEndian` and `encodeLittleEndian` (RFC 7748 §5).
+little-endian codecs `decodeLittleEndian` and `encodeLittleEndian` (RFC 7748 §5);
+`decodeLittleEndian_bytes32` gives the value of the bytes of an array as a sum.
 -/
 
 namespace Protocols.PQXDH
@@ -79,5 +80,31 @@ theorem ofBytes32_encodeUCoordinate_zero :
     curve25519.encodeU_zero, curve25519.encodeLittleEndian, Fin.getElem_fin, Vector.getElem_ofFn,
     Nat.zero_div]
   rfl
+
+/-- The little-endian value of a list of digits given by a function on `Fin n`. -/
+private theorem ofDigits_ofFn {n : ℕ} (b : ℕ) (f : Fin n → ℕ) :
+    Nat.ofDigits b (List.ofFn f) = ∑ i : Fin n, f i * b ^ i.val := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+    rw [List.ofFn_succ, Nat.ofDigits_cons, ih, Fin.sum_univ_succ, Finset.mul_sum]
+    simp only [Fin.val_zero, pow_zero, mul_one, Fin.val_succ, pow_succ]
+    congr 1
+    refine Finset.sum_congr rfl fun i _ => ?_
+    ring
+
+/-- The little-endian value of the bytes of an array (RFC 7748 §5): byte `i` has weight
+`256 ^ i`. -/
+theorem decodeLittleEndian_bytes32 (k : Array U8 32#usize) :
+    curve25519.decodeLittleEndian (bytes32 k) =
+      ∑ i : Fin 32, (k.val[i.val]'(by simp)).val * 256 ^ i.val := by
+  have hl : (bytes32 k).toList.map UInt8.toNat =
+      List.ofFn fun i : Fin 32 => ((bytes32 k)[i]).toNat := by
+    apply List.ext_getElem (by simp)
+    intro i h₁ h₂
+    simp only [List.getElem_map, Vector.getElem_toList, List.getElem_ofFn]
+    rfl
+  rw [curve25519.decodeLittleEndian, hl, ofDigits_ofFn]
+  simp only [bytes32_get]
 
 end Protocols.PQXDH
