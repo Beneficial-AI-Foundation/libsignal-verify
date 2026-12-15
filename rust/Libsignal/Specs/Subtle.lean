@@ -8,9 +8,10 @@ import Libsignal.Proofs.Subtle.ConstantTimeEq
 /-!
 # Spec summary: `subtle` 2.6.1, `src/lib.rs`
 
-This file freezes the specifications of `ConstantTimeEq for i32` from the `subtle` crate, which
-libsignal's `ConstantTimeEq for PublicKey` calls. Each theorem is restated with `recall` and has a
-`#guard_msgs` check on the axioms it depends on. The model itself, a definition in
+This file freezes the specifications of `ConstantTimeEq` for `i32` and for byte slices from the
+`subtle` crate, which libsignal's `ConstantTimeEq for PublicKey` and
+`PrivateKey::calculate_agreement` call. Each theorem is restated with `recall` and has a
+`#guard_msgs` check on the axioms it depends on. The `i32` model, a definition in
 `Core/FunsExternal.lean`, also has an axiom check: it depends only on Lean's three standard axioms.
 -/
 
@@ -49,3 +50,17 @@ info: 'I32.Insts.SubtleConstantTimeEq.ct_eq_zero_one' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms I32.Insts.SubtleConstantTimeEq.ct_eq_zero_one
+
+open Aeneas Aeneas.Std Result libsignal_core in
+recall Slice.Insts.SubtleConstantTimeEq.ct_eq_u8_slice (s t : Slice U8) (h : s.length = t.length) :
+    Slice.Insts.SubtleConstantTimeEq.ct_eq U8.Insts.SubtleConstantTimeEq s t =
+      ok ⟨if s = t then 1#u8 else 0#u8⟩
+
+/--
+info: 'Slice.Insts.SubtleConstantTimeEq.ct_eq_u8_slice' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Slice.Insts.SubtleConstantTimeEq.ct_eq_u8_slice

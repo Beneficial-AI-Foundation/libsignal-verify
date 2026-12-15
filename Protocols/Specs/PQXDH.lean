@@ -3,6 +3,7 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
+import Protocols.PQXDH.Agreement
 import Protocols.PQXDH.Correctness
 import Protocols.PQXDH.Correctness.Full
 import Protocols.PQXDH.Correctness.Refinement
@@ -3186,6 +3187,59 @@ info: 'Protocols.PQXDH.clamp_clamp' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.clamp_clamp
+
+/-! ## Key agreement from the contracts on x25519-dalek
+
+`AgreementDerived` and `AgreementTotal` proved from the contracts on curve25519-dalek's
+`clamp_integer` and on x25519-dalek's `StaticSecret`, `PublicKey` and Diffie-Hellman agreement. The
+dependencies are those calls; the torsion check is not among them. -/
+
+recall Protocols.PQXDH.agreementDerived_of_contracts (hX : X25519SecretContract)
+    (hXA : X25519AgreementContract) : AgreementDerived
+
+/--
+info: 'Protocols.PQXDH.agreementDerived_of_contracts' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ curve25519_dalek.scalar.clamp_integer,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.agreementDerived_of_contracts
+
+recall Protocols.PQXDH.agreementTotal_of_contracts (hClamp : ClampIntegerContract)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract) : AgreementTotal
+
+/--
+info: 'Protocols.PQXDH.agreementTotal_of_contracts' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ curve25519_dalek.scalar.clamp_integer,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.agreementTotal_of_contracts
+
 
 /-! ## The callers' steps and the session set-up
 

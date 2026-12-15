@@ -6,6 +6,7 @@ Authors: Jin Xing Lim
 
 import Protocols.Models.PQXDH
 import Protocols.Models.PQXDHGen.Correctness
+import Protocols.PQXDH.Agreement
 import Protocols.PQXDH.Correctness
 import Protocols.PQXDH.Correctness.AccountCheck
 import Protocols.PQXDH.Correctness.Full

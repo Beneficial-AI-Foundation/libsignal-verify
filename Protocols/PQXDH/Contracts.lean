@@ -108,7 +108,10 @@ are therefore the u-coordinate of the product of the two clamped scalars with th
 clamped scalar is a multiple of 8 in `[2^254, 2^255)`. It is not divisible by the prime group
 order `ℓ ≈ 2^252`: a multiple `kℓ` in that range has `k < 8`, while `8 ∣ kℓ` with `ℓ` odd forces
 `8 ∣ k`. So both clamped scalars are nonzero modulo `ℓ`, the product point is not the identity,
-and its u-coordinate is not zero: the all-zero rejection never triggers. -/
+and its u-coordinate is not zero: the all-zero rejection never triggers.
+
+`agreementDerived_of_contracts` (`Protocols/PQXDH/Agreement.lean`) proves this statement from
+`X25519SecretContract` and `X25519AgreementContract`. -/
 def AgreementDerived : Prop :=
   ∀ (sk₁ sk₂ : ECPriv) (pk₁ pk₂ : ECPub),
     curve.PrivateKey.public_key sk₁ = .ok (.Ok pk₁) →
@@ -119,7 +122,9 @@ def AgreementDerived : Prop :=
 
 /-- On every private and public key, agreement terminates without panicking and returns either
 32 bytes or the error `InvalidKeyAgreement`, which it returns for the all-zero shared value
-(`rust/core/src/curve.rs:296-309`). -/
+(`rust/core/src/curve.rs:296-309`). `agreementTotal_of_contracts`
+(`Protocols/PQXDH/Agreement.lean`) proves this statement from `ClampIntegerContract`,
+`X25519SecretContract` and `X25519AgreementContract`. -/
 def AgreementTotal : Prop :=
   ∀ (sk : ECPriv) (pk : ECPub),
     curve.PrivateKey.calculate_agreement sk pk ⦃ r =>
