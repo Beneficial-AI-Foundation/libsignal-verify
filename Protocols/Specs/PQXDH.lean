@@ -27,7 +27,7 @@ Each theorem and central definition also has a check on the constants it depends
 check the statements here, together with the definitions they mention, without reading the proofs.
 
 The dependencies of a statement are the opaque leaves of the extracted code that its definitions
-mention (for example `curve.PrivateKey.calculate_agreement`), and the stub marker when the proof, or
+mention (for example `curve.PrivateKey.calculate_signature`), and the stub marker when the proof, or
 a proof it uses, is a stub. In this file the security statements and `fullExp_noLostMass` carry
 the marker, and their corollaries inherit it. `Protocols/LEDGER.md` lists these security
 placeholders apart from the admitted hops of the abstract model.

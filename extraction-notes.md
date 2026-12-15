@@ -135,7 +135,7 @@ Depends on: `curve25519-dalek`, `x25519-dalek`, `sha2`, `uuid`, `zerocopy`, `der
 - `key_type(&self) -> KeyType`
 - `calculate_signature(...)` — opaque (calls curve25519)
 - `calculate_signature_for_multipart_message(...)` — opaque (calls curve25519)
-- `calculate_agreement(&self, their_key: &PublicKey) -> Result<Box<[u8]>, CurveError>` — opaque (calls curve25519)
+- `calculate_agreement(&self, their_key: &PublicKey) -> Result<Box<[u8]>, CurveError>` — extracted with its body (calls `curve25519::PrivateKey::from` and `curve25519::PrivateKey::calculate_agreement`, and compares the result with 32 zero bytes through `ConstantTimeEq` of `subtle`)
 
 ### KeyPair
 
@@ -143,16 +143,16 @@ Depends on: `curve25519-dalek`, `x25519-dalek`, `sha2`, `uuid`, `zerocopy`, `der
 - `new(public_key: PublicKey, private_key: PrivateKey) -> Self`
 - `from_public_and_private(public_key: &[u8], private_key: &[u8]) -> Result<Self, CurveError>`
 - `calculate_signature(...)` — opaque (calls curve25519)
-- `calculate_agreement(&self, their_key: &PublicKey) -> Result<Box<[u8]>, CurveError>` — opaque (calls curve25519)
+- `calculate_agreement(&self, their_key: &PublicKey) -> Result<Box<[u8]>, CurveError>` — extracted with its body (calls `PrivateKey::calculate_agreement`)
 
 ### curve25519 (submodule)
 
-The core profile does not exclude this module. `KeyPair::generate` and `PrivateKey::public_key` call four of its items, which are extracted with their bodies: `PrivateKey::new`, `derive_public_key_bytes`, `private_key_bytes` and `From<[u8; 32]> for PrivateKey`. Its signer, verifier and agreement are not extracted: their callers in `curve.rs` are opaque, so Charon does not reach them. The module was first excluded because Charon panicked on the `simplify_constants` pass on an array constant in `calculate_signature`. That panic was not tested again. The protocol profile still excludes the module.
+The core profile does not exclude this module. `KeyPair::generate`, `PrivateKey::public_key` and `PrivateKey::calculate_agreement` call five of its items, which are extracted with their bodies: `PrivateKey::new`, `derive_public_key_bytes`, `private_key_bytes`, `From<[u8; 32]> for PrivateKey` and `PrivateKey::calculate_agreement`. The last is extracted after the patch `core-curve_curve25519-PrivateKey-calculate_agreement-trace_block`, which removes its `trace_block!` line (see [Gated out or opaque under the `extraction` feature](#gated-out-or-opaque-under-the-extraction-feature)). Its signer and verifier are not extracted: their callers in `curve.rs` are opaque, so Charon does not reach them. The module was first excluded because Charon panicked on the `simplify_constants` pass on an array constant in `calculate_signature`. That panic was not tested again. The protocol profile still excludes the module.
 
-These four items call items of two crates outside libsignal. The extraction gives those outside items no body, and no fact about them is stated:
+These items, and `PublicKey::is_torsion_free` of `curve.rs`, which is extracted with its body, call items of two crates outside libsignal. The extraction gives those outside items no body. The contracts `ClampIntegerContract`, `X25519SecretContract`, `X25519AgreementContract` and `EdwardsTorsionContract` in `Protocols/PQXDH/Contracts.lean` state what they compute:
 
-- curve25519-dalek 5.0.0: the function `scalar::clamp_integer` (`curve25519_dalek.scalar.clamp_integer`)
-- x25519-dalek 3.0.0: the types `StaticSecret` and `PublicKey`, and the functions `From<[u8; 32]> for StaticSecret`, `StaticSecret::to_bytes`, `From<&StaticSecret> for PublicKey` (the base-point multiplication) and `PublicKey::as_bytes` (`x25519_dalek.x25519.*` in `Core/TypesExternal.lean` and `Core/FunsExternal.lean`)
+- curve25519-dalek 5.0.0: the function `scalar::clamp_integer`, the type `edwards::EdwardsPoint`, and the functions `MontgomeryPoint::to_edwards` and `EdwardsPoint::is_torsion_free` (`curve25519_dalek.*`)
+- x25519-dalek 3.0.0: the types `StaticSecret`, `PublicKey` and `SharedSecret`, and the functions `From<[u8; 32]> for StaticSecret`, `StaticSecret::to_bytes`, `From<&StaticSecret> for PublicKey` (the base-point multiplication), `From<[u8; 32]> for PublicKey`, `PublicKey::as_bytes`, `StaticSecret::diffie_hellman` and `SharedSecret::as_bytes` (`x25519_dalek.x25519.*` in `Core/TypesExternal.lean` and `Core/FunsExternal.lean`)
 
 Contains:
 - `AGREEMENT_LENGTH: usize = 32`
@@ -201,6 +201,7 @@ The correspondence claims concern protocol values and cryptographic operation or
 | `crypto-hash-CryptographicMac`, `crypto-hash-CryptographicHash` | The `Clone` derive (gated) and the enum (opaque) | Not recorded |
 | `protocol-kem-KeyMaterial` | Explicit `Deref` to `[u8]` instead of `derive_more::Deref` with `forward` | Forwarding dereference gives an Aeneas type mismatch |
 | `protocol-kem_kyber1024-Parameters-trace_block` | The `let _trace = libsignal_debug::trace_block!(..)` line of `Parameters::encapsulate` and of `Parameters::decapsulate` (gated with `#[cfg(not(feature = "extraction"))]`) | `trace_block!` expands to an inline `const { .. }` block; Aeneas stops with `Failure("Expected a primitive constant")` |
+| `core-curve_curve25519-PrivateKey-calculate_agreement-trace_block` | The `let _trace = libsignal_debug::trace_block!(..)` line of `curve25519::PrivateKey::calculate_agreement`, replaced in the work copy by a comment, so no line moves. libsignal-core has no `extraction` feature, so the line is removed from the work copy rather than gated | `trace_block!` expands to an inline `const { .. }` block; Aeneas stops with `Failure("Expected a primitive constant")` |
 
 ### Rewrites of translated code
 

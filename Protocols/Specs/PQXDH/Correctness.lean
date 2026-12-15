@@ -101,11 +101,12 @@ of `pqxdh_correct_extracted` are, in order:
   "`X25519SecretContract`").
 - `hXA : X25519AgreementContract`: x25519-dalek's `PublicKey` keeps its bytes `b`, and agreement of
   a secret with bytes `x` and that key returns the bytes `X25519(x, b)`
-  (`X25519AgreementContract`, `Protocols/PQXDH/Contracts.lean`).
+  (`X25519AgreementContract`, `Protocols/PQXDH/Contracts.lean`; section 16,
+  "`X25519AgreementContract`").
 - `hT : EdwardsTorsionContract`: curve25519-dalek's `MontgomeryPoint::to_edwards` computes
   `montgomeryToEdwards` (`Protocols/PQXDH/EdwardsMap.lean`), and `EdwardsPoint::is_torsion_free`
   tells whether `L` times the point is the identity (`EdwardsTorsionContract`,
-  `Protocols/PQXDH/Contracts.lean`).
+  `Protocols/PQXDH/Contracts.lean`; section 17, "`EdwardsTorsionContract`").
 - `hST : SignTotal`: for any generator whose two views, as `rand_core::CryptoRng` and as
   `rand::Rng`, satisfy `RngTotal` on a common domain, signing any message with any private key
   from a state in that domain returns a 64-byte signature and a state in that domain (`SignTotal`,

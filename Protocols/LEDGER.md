@@ -34,8 +34,10 @@ and `lake build` fails when one changes. The checks are in:
   `aliceAD`, `bobAD`, `firstMessage`, `honestFirstMessageRun` and `firstMessageDelivered`, each
   recalled with its body and checked against a named set of `Protocols/Specs/AxiomSets.lean`;
 - `Protocols/Specs/PQXDH.lean`: the equal distributions of `KeyPair::generate` on `P.coins` and
-  `readClampDerive`, the contracts on curve25519-dalek and x25519-dalek and the proof of
-  `GenerateTotal` from them, the key-derivation mirror, the branch equations of the two entry
+  `readClampDerive`, the contracts on curve25519-dalek and x25519-dalek with the byte bridge
+  `bytes32` and the map `montgomeryToEdwards`, the proofs of `GenerateTotal`, `AgreementDerived`,
+  `AgreementTotal`, `TorsionFreeTotal` and `DerivedCanonical` from them, the key-derivation mirror,
+  the branch equations of the two entry
   points, the lemmas of one honest run, the two wrapper agreement lemmas, the statements of the Full
   realization and the four facts about X25519 and clamping of `Protocols/PQXDH/X25519.lean`,
   `pqxdh_keyAgreement_correct_extracted` and the statements of the callers' steps, which take Bob's
@@ -84,6 +86,8 @@ and `lake build` fails when one changes. The checks are in:
 - `rust/Libsignal/Specs/Protocol/State/Session.lean`: the specifications of the items of
   `state/session.rs`, among them `SessionState.new_ok`, `add_receiver_chain_ok` and
   `set_sender_chain_ok`;
+- `rust/Libsignal/Specs/Subtle.lean`: the model of `ConstantTimeEq` for `i32` with its two lemmas,
+  and the comparison of byte slices, `Slice.Insts.SubtleConstantTimeEq.ct_eq_u8_slice`;
 - `ProtocolsTest/PQXDH/FaultFixtures.lean`: the three fault fixtures `alwaysPanic_fails`,
   `alwaysError_fails` and `alwaysDiverge_fails`. The file has no summary, and its checks are at its end;
 - `ProtocolsTest/PQXDH/CallerFaultFixtures.lean`: every theorem of the file that is not private,
@@ -94,6 +98,10 @@ and `lake build` fails when one changes. The checks are in:
 - `ProtocolsTest/PQXDH/RecordFixtures.lean`: the three fixtures on Bob's step with prekey records,
   `bobStep_signed31`, `bobStep_kyberBadTag` and `exists_valid_clamped`. The file has no summary, and
   its checks are at its end;
+- `ProtocolsTest/PQXDH/X25519Vectors.lean`: the RFC 7748 test vectors on the extracted curve25519
+  code, `bytes32_literals`, `clamp_vector₁`, `clamp_vector₂`, `clamp_integer_vectors`,
+  `X25519_vectors`, `alice_rfc7748`, `calculate_agreement_zero` and `is_torsion_free_vectors`. The
+  file has no summary, and each check follows its theorem;
 - `ProtocolsTest/Models/PQXDHGen/Fixtures.lean`: every theorem of the file that is not private, the
   fixtures of the model with fallible primitives and of the lift of
   `Protocols/Realization/FaultRefinement.lean`. The file has no summary, and its checks are at its
@@ -246,7 +254,14 @@ calls of the run. The three statements `pqxdh_keyAgreement_correct_extracted`,
 `UuidTryParseTotal` and `AddressFitsInMemory` for both addresses. Their proofs derive the replaced
 premises using `kyberEncapsBackend_of_libcrux` and `kyberDecaps_of_libcrux`
 (`Protocols/PQXDH/Correctness/KyberWrappers.lean`) and `isSameAccount_returns`
-(`Protocols/PQXDH/Correctness/AccountCheck.lean`), and their closures are unchanged.
+(`Protocols/PQXDH/Correctness/AccountCheck.lean`), and their closures are unchanged. The three
+statements and `callerFirstMessageSent_extracted` also replace `AgreementDerived`, `DerivedCanonical`
+and `GenerateTotal` (the sender only the first and the last) with the contracts on curve25519-dalek and x25519-dalek (`ClampIntegerContract`,
+`X25519SecretContract`, `X25519AgreementContract` and, except the sender, `EdwardsTorsionContract`),
+and derive them using `agreementDerived_of_contracts` (`Protocols/PQXDH/Agreement.lean`),
+`derivedCanonical_of_contracts` (`Protocols/PQXDH/Torsion.lean`) and `generateTotal_of_contracts`
+(`Protocols/PQXDH/KeyGen.lean`). Their closures already held the items of the two crates that the
+extracted agreement and torsion check call, so this replacement leaves them unchanged too.
 `sessionSetup_returnsSessions` also takes `InitialStateContract`. The statements on the honest run
 with prekey records also take `hspkC` and `hopkC`: the private keys of Bob's signed prekey and of his
 one-time prekey are clamped. A stored record whose private bytes are not clamped, which libsignal accepts and
@@ -320,8 +335,8 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 
 | Item | Kind | Describes | Discharged by |
 | --- | --- | --- | --- |
-| `AgreementDerived`, `AgreementTotal` | contract | `calculate_agreement`: commutation and success on derived keys; 32 bytes or `InvalidKeyAgreement` | curve25519-dalek-fork |
-| `TorsionFreeTotal`, `DerivedCanonical` | contract | `is_torsion_free`; derived keys pass `is_canonical` | curve25519-dalek-fork |
+| `AgreementDerived`, `AgreementTotal` | contract | `calculate_agreement`, extracted with its body: commutation and success on derived keys; 32 bytes or `InvalidKeyAgreement`. Proved from `X25519SecretContract`, `X25519AgreementContract` and, for `AgreementTotal`, `ClampIntegerContract` (`agreementDerived_of_contracts`, `agreementTotal_of_contracts`, `Protocols/PQXDH/Agreement.lean`); the statements of the callers' steps and of the Full realization still take them | the contracts on curve25519-dalek and x25519-dalek |
+| `TorsionFreeTotal`, `DerivedCanonical` | contract | `is_torsion_free`, extracted with its body; derived keys pass `is_canonical`. Proved from `EdwardsTorsionContract` and, for `DerivedCanonical`, `X25519SecretContract` (`torsionFreeTotal_of_contracts`, `derivedCanonical_of_contracts`, `Protocols/PQXDH/Torsion.lean`) | the contracts on curve25519-dalek and x25519-dalek |
 | `SignTotal`, `SignVerify`, `VerifyTotal` | contract | XEdDSA signing and verification on the single identity key | curve25519-dalek-fork |
 | `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | contract | libsignal's Kyber1024 wrappers `encapsulate` and `decapsulate`, which have extracted bodies: length branches, backend panic freedom and termination (libcrux's unbounded sampling loop). Proved from the six contracts on `libcrux-ml-kem` (`kyberEncapsBadLength_of_libcrux`, `kyberEncapsBackend_of_libcrux`, `kyberDecaps_of_libcrux`, `Protocols/PQXDH/Correctness/KyberWrappers.lean`); the statements of the Full realization still take them as fields of `CoreContracts` | the contracts on `libcrux-ml-kem` |
 | `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal` | contract | `libcrux-ml-kem` 0.0.10: the three `try_from` conversions return a value exactly on inputs of the right length and the error `TryFromSliceError` otherwise, `as_ref` of a ciphertext returns 1568 bytes, and `kyber1024::encapsulate` and `decapsulate` return. Hypotheses of `pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted` and `sessionSetup_returnsSessions` | a model or an extraction of the conversions; for the two functions, a model of libcrux's Kyber-1024 with a proof of termination |
@@ -330,9 +345,11 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 | `RngTotal` | contract | totality of the caller's generator on a domain containing the drawn states | the caller's choice of generator |
 | `HkdfSha256RfcContract` | contract | `crypto.hkdf_sha256` computes RFC 5869 from the MAC interface `H`, for every optional salt and every output of at most 255 · 32 bytes, on input lengths that keep every SHA-256 input of the call below 2^61 bytes (`HkdfSha256Domain`) | a verified HMAC-SHA256 and HKDF, or an extraction of `hkdf`, `hmac` and `sha2`, with a proof that it meets the contract |
 | `HkdfSha256Contract` | contract | the case of `HkdfSha256RfcContract` with no salt and 96 bytes of output, on the same input lengths. Proved from `HkdfSha256RfcContract` (`hkdfSha256Contract_of_rfc`); the statements that take it still take it as a hypothesis | `HkdfSha256RfcContract` |
-| `GenerateTotal` | contract | Core's `KeyPair::generate`, the call that draws Alice's ephemeral key in `initiate`: on a state in the domain of a total generator it returns a valid pair and a state in the domain. Only the total form exists; `PartialContracts` has no fault-or-value form. `generate` is extracted with its body; the outside items that it calls have no body. Proved from `ClampIntegerContract` and `X25519SecretContract` (`generateTotal_of_contracts`), using its premise `RngTotal` of the `CryptoRng` view; the statements that take it still take it as a hypothesis | `ClampIntegerContract` and `X25519SecretContract` |
-| `ClampIntegerContract` | contract | curve25519-dalek's `clamp_integer`, which `KeyPair::generate` and `PrivateKey::public_key` call: it returns on every 32-byte array, and returns its own output unchanged | curve25519-dalek-fork (`clamp_integer_spec`), with clamp idempotence on numbers and the link from our constant to the fork's function |
-| `X25519SecretContract` | contract | x25519-dalek's `StaticSecret` returns the bytes it was built from, and `PublicKey::from(&StaticSecret)` and `PublicKey::as_bytes` return | an extraction or a verification of x25519-dalek, which the curve25519-dalek fork does not translate to Lean |
+| `GenerateTotal` | contract | Core's `KeyPair::generate`, the call that draws Alice's ephemeral key in `initiate`: on a state in the domain of a total generator it returns a valid pair and a state in the domain. Only the total form exists; `PartialContracts` has no fault-or-value form. `generate` is extracted with its body; the outside items that it calls have no body. Proved from `ClampIntegerContract` and `X25519SecretContract` (`generateTotal_of_contracts`), using its premise `RngTotal` of the `CryptoRng` view. `fullExp_noLostMass`, the two `_total` corollaries and both `wrapperAgreement_*` still take it as a hypothesis; the four extracted correctness statements (`pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted`, `sessionSetup_returnsSessions` and `callerFirstMessageSent_extracted`) take the two contracts in its place | `ClampIntegerContract` and `X25519SecretContract` |
+| `ClampIntegerContract` | contract | curve25519-dalek's `clamp_integer`, which `KeyPair::generate`, `PrivateKey::public_key` and `PrivateKey::calculate_agreement` call: on every 32-byte array `b` it returns the 32 little-endian bytes of RFC 7748's `decodeScalar25519` of `b` (RFC 7748 §5). Hypothesis of the four extracted correctness statements | curve25519-dalek-fork (`clamp_integer_spec`), with the link from our constant to the fork's function |
+| `X25519SecretContract` | contract | x25519-dalek's `StaticSecret::from` keeps its bytes `x`, which `StaticSecret::to_bytes` returns, and the public key that `PublicKey::from(&StaticSecret)` derives from it has the bytes `X25519(x, 9)` (`PublicKey::as_bytes`; RFC 7748 §6.1). Hypothesis of the four extracted correctness statements | an extraction or a verification of x25519-dalek, which the curve25519-dalek fork does not translate to Lean |
+| `X25519AgreementContract` | contract | x25519-dalek's `PublicKey::from([u8; 32])` keeps its bytes `b`, and `StaticSecret::diffie_hellman` of a secret with bytes `x` and that key returns a shared secret with the bytes `X25519(x, b)` (`SharedSecret::as_bytes`; RFC 7748 §5 and §6.1). Hypothesis of the four extracted correctness statements | an extraction or a verification of x25519-dalek |
+| `EdwardsTorsionContract` | contract | curve25519-dalek's `MontgomeryPoint::to_edwards` computes `montgomeryToEdwards` (RFC 7748 §4.1, with dalek's lenient decoding), and `EdwardsPoint::is_torsion_free` returns whether `L` times the point is the identity (RFC 8032 §5.1), both through one map `σ` from the opaque `EdwardsPoint` to the fork's points. Hypothesis of the three correctness statements of `Protocols/PQXDH/Correctness.lean` | the fork's dalek-level theorems on the two functions, with a link from `EdwardsPoint` to the fork's points |
 | `InitialStateContract` | proposed assumption | `spqr::initial_state`, which has no body in the extraction and which both set-up calls reach: for every parameter record of version `V1` whose authentication key has at most `Usize.max − 32` bytes, the call returns, and its result is an `Ok`. An outer return with an inner `Err` does not satisfy it. It is defined in `Protocols/PQXDH/Correctness/SessionSetup.lean` and is a hypothesis of `sessionSetup_returnsSessions` in `Protocols/PQXDH/Correctness.lean`, and no axiom states it | SPQR-verify's theorem `initial_state_spec_v1` (#102), with the source, types and toolchain of the extraction matched to it |
 | `KyberBridge` | contract | extracted Kyber calls fault or return the outputs of an abstract KEM `K` | a model of libcrux |
 | `KyberDeltaCorrect` | contract | correctness error of the extracted Kyber operations at most `δ`, with encapsulation on a state from `P.coins` (core statement) | published Kyber analysis with a model of libcrux |
@@ -350,14 +367,16 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 
 ## Own code without a Lean body
 
-The honest run calls five functions of libsignal's own Rust that have no Lean body: the helper
+The honest run calls three functions of libsignal's own Rust that have no Lean body: the helper
 `crypto::hkdf_sha256` that a translation patch adds (one call to the `hkdf` crate),
-`PrivateKey::calculate_agreement`, `PublicKey::is_torsion_free`, `PrivateKey::calculate_signature`
-and `PublicKey::verify_signature_for_multipart_message` of libsignal-core. `encapsulate` and
+`PrivateKey::calculate_signature` and `PublicKey::verify_signature_for_multipart_message` of
+libsignal-core. `PrivateKey::calculate_agreement` and `PublicKey::is_torsion_free` are extracted
+with their bodies, which call items of x25519-dalek and curve25519-dalek under the four contracts on
+these crates. `encapsulate` and
 `decapsulate` of `kem::kyber1024::Parameters` have extracted bodies. These call the `libcrux-ml-kem`
 primitive, whose three types and six functions are axioms in the closures. The contracts above state
-everything that the statements assume about these five functions and the two Kyber wrappers, and no
-proof covers the bodies of the five or of the `libcrux-ml-kem` functions. A proof of a
+everything that the statements assume about these three functions and the two Kyber wrappers, and no
+proof covers the bodies of the three or of the `libcrux-ml-kem` functions. A proof of a
 contract on one of them that rests on no other contract needs a Lean body for that function first.
 In particular, the XEdDSA signer and verifier in `rust/core/src/curve/curve25519.rs` (called from
 `rust/core/src/curve.rs`) are libsignal's own algorithm, not thin wrappers around a library call.
@@ -427,7 +446,7 @@ an admission.
 | Joint EUF-CMA of the identity key (hop 3) | premise | the premise `hsig` of both security theorems bounds every adversary in `SignatureAlg.jointUnforgeableExp` for `P.sig`: signing queries and agreement queries `Y ↦ DH x Y` on the one key pair, with no freshness condition on agreement queries, and a win by a valid signature on a message that was never signed. The signature forgery event compares signed keys and not signature bytes, because XEdDSA signatures are malleable. The bound has no resource limit (#41) | assumed; the Full realization states the same premise as `jointSigForgeExp` |
 | Original-key partnering, `originalKeyPartnering` | modelling choice | the experiment of both security theorems is `PartneredExp`: Alice's challenge session and a session of Bob are partners when both accepted with the same associated data and the same key material `km`, the input of `P.kdf`, which each session context stores; an authentication partner must have accepted no later than Alice; the key identifiers, the signatures and the bytes of an unsigned one-time pre-key are not authenticated | the same relation as the Full realization's `fullPartnering`, which takes `km` from the entry-point call |
 | `hkemCorrect` in the PQ hops 5 and 6 | idealization | perfect correctness of the abstract KEM, false for production Kyber, which decapsulates wrongly with a small probability; no theorem instantiates these hops at production Kyber | assumed |
-| Full EC key generation and abstract-generator relation | open bridge obligation | the abstract model draws identity, signed and one-time keys with `dhKeygen`, a uniform exponent; the Full realization draws with `P.ecKeygen`, whose distribution, public/private relation (`ECKeyPairValid`), clamping and generator assumption are separate. No correctness statement uses the distribution of a curve25519 key: they use only `ECKeyPairValid` and the contract `GenerateTotal`. They use `ECKeyPairValid` on the support of `P.ecKeygen` or, in the correctness statements that take the curve25519 identity and prekey pairs as fixed data of the inputs `c`, among them `pqxdh_keyAgreement_correct_extracted`, as a hypothesis on each of these pairs. They use `GenerateTotal` in the `wrapperAgreement_*` statements, where Core's `generate` draws Alice's ephemeral key, and in those statements on fixed inputs `c`, where it draws Alice's base key pair in the callers' steps. So for the correctness statements (#72) the difference is a modelling choice. The restated security statements of the Full realization (#84) will state their premises on the distribution of the key pair that Core's `generate` gives on 32 uniform bytes, so that the experiment and the premises draw keys with the same distribution. These premises are then assumptions on X25519 with its own key generation. The relation between these premises and the uniform exponent of the abstract model is a separate proof, which the bridge of #84 must give | open: the bridge of #84; no statement transfers results on the uniform exponent to production |
+| Full EC key generation and abstract-generator relation | open bridge obligation | the abstract model draws identity, signed and one-time keys with `dhKeygen`, a uniform exponent; the Full realization draws with `P.ecKeygen`, whose distribution, public/private relation (`ECKeyPairValid`), clamping and generator assumption are separate. No correctness statement uses the distribution of a curve25519 key: they use only `ECKeyPairValid` and the contract `GenerateTotal`. They use `ECKeyPairValid` on the support of `P.ecKeygen` or, in the correctness statements that take the curve25519 identity and prekey pairs as fixed data of the inputs `c`, among them `pqxdh_keyAgreement_correct_extracted`, as a hypothesis on each of these pairs. They use `GenerateTotal` in the `wrapperAgreement_*` statements, where Core's `generate` draws Alice's ephemeral key, and in those statements on fixed inputs `c`, where it draws Alice's base key pair in the callers' steps; the four extracted correctness statements take `ClampIntegerContract` and `X25519SecretContract` in its place, from which `generateTotal_of_contracts` proves it. So for the correctness statements (#72) the difference is a modelling choice. The restated security statements of the Full realization (#84) will state their premises on the distribution of the key pair that Core's `generate` gives on 32 uniform bytes, so that the experiment and the premises draw keys with the same distribution. These premises are then assumptions on X25519 with its own key generation. The relation between these premises and the uniform exponent of the abstract model is a separate proof, which the bridge of #84 must give | open: the bridge of #84; no statement transfers results on the uniform exponent to production |
 
 ## How to check
 
