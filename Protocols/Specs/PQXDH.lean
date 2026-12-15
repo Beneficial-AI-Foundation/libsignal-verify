@@ -65,7 +65,13 @@ contracts on `libcrux-ml-kem`, the invariant rule `encapsulate_loop_inv` of the 
 encapsulation, `decapsulate_of_exported` and `isSameAccount_returns`.
 `pqxdh_keyAgreement_correct_extracted` and `sessionSetup_returnsSessions` take those contracts,
 `UuidTryParseTotal` and `AddressFitsInMemory` for both addresses, where the statements of the
-callers' steps take `KyberEncapsBackend`, `KyberDecaps` and the return of the account check. The
+callers' steps take `KyberEncapsBackend`, `KyberDecaps` and the return of the account check. In
+the same way they take the four contracts on curve25519-dalek and x25519-dalek
+(`ClampIntegerContract`, `X25519SecretContract`, `X25519AgreementContract`,
+`EdwardsTorsionContract`), where the callers' steps take `AgreementDerived`, `DerivedCanonical` and
+`GenerateTotal`. The sections "Contracts on curve25519-dalek and x25519-dalek, and `GenerateTotal`",
+"Key agreement from the contracts on x25519-dalek" and "The torsion check and canonical keys from
+the contracts on curve25519-dalek" recall the three proofs. The
 fixtures of these premises are in `ProtocolsTest/PQXDH/PremiseFixtures.lean`.
 
 `pqxdh_correct_extracted`, on the delivery of the first message after that honest run, is in
@@ -3815,8 +3821,9 @@ guard_axioms Protocols.PQXDH.callerJointKeyAgreement_extracted = recordCallerSte
 recall Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
-    (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
-    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hClamp : ClampIntegerContract) (hX : X25519SecretContract)
+    (hXA : X25519AgreementContract) (hT : EdwardsTorsionContract)
+    (hST : SignTotal) (hSV : SignVerify)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
@@ -3929,8 +3936,9 @@ guard_axioms Protocols.PQXDH.createChain_returns = createChainAxioms
 recall Protocols.PQXDH.sessionSetup_returnsSessions
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
-    (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
-    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hClamp : ClampIntegerContract) (hX : X25519SecretContract)
+    (hXA : X25519AgreementContract) (hT : EdwardsTorsionContract)
+    (hST : SignTotal) (hSV : SignVerify)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256RfcContract H)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
@@ -4142,8 +4150,8 @@ open scoped ENNReal
 recall Protocols.PQXDH.callerFirstMessageSent_extracted
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK)
     (c : CallerInputs) (m : Msg)
-    (hAgree : AgreementDerived) (hEnc : KyberEncapsBackend)
-    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hClamp : ClampIntegerContract) (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hEnc : KyberEncapsBackend) (hST : SignTotal) (hSV : SignVerify)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)

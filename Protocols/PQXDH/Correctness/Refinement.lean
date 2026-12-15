@@ -4,6 +4,7 @@ Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
 import Protocols.Models.PQXDHGen.Correctness
+import Protocols.PQXDH.Agreement
 import Protocols.PQXDH.Correctness.CallerModel
 import Protocols.Realization.FaultRefinement
 
@@ -58,8 +59,10 @@ her identity key, Bob's identity key and Bob's Kyber prekey. It returns her view
 ciphertext, and `none` when signing returned an error or Alice's run returned `none`. Bob takes no
 part in it. `callerFirstMessageSent_extracted` says that on the extracted entry points this run
 returns a view and a ciphertext with probability `1`, under the hypotheses of Alice's path only:
-the contracts `AgreementDerived` and `KyberEncapsBackend` without `DerivedCanonical` and
-`KyberDecaps`, no message version, and the account check on Alice's call only. Its proof couples
+the contracts `ClampIntegerContract`, `X25519SecretContract`, `X25519AgreementContract` and
+`KyberEncapsBackend`, without `EdwardsTorsionContract` and `KyberDecaps`, no message version, and
+the account check on Alice's call only. Its proof derives `AgreementDerived` and `GenerateTotal`
+from the curve contracts, couples
 the run with the model's `honestFirstMessageSendRun`, shows that the run does not fault, and
 applies the model's `honest_firstMessageSent`.
 
@@ -2187,22 +2190,25 @@ private theorem callerFirstMessageSend_noFault (P : Params Rand Msg C IdC IdK)
       exact noError_pure _
 
 /-- **Alice sends the first message on the extracted entry points.** Assume the contracts
-`AgreementDerived` and `KyberEncapsBackend`, the HKDF contract for a MAC interface `H`, the signing
-and signature-completeness contracts, and `GenerateTotal` for Core's key generation. Suppose the
+`ClampIntegerContract`, `X25519SecretContract` and `X25519AgreementContract` on curve25519-dalek and
+x25519-dalek, `KyberEncapsBackend`, the signing and signature-completeness contracts, and the HKDF
+contract for a MAC interface `H`. Suppose the
 curve25519 key pairs in `c` are valid, `P.pqKeygen` draws Kyber1024-shaped pairs, both views of the
 generator are total on a domain containing every state drawn from `P.coins`, and the account check
 returns on Alice's call. Then, for every plaintext `m`, the sender's run
 `callerFirstMessageSendRun` on the extracted entry points returns Alice's view and a ciphertext with
 probability `1`. The statement takes no hypothesis on Bob's step: no message version, no account
-check on Bob's call and no decapsulation contract. The proof couples the run with
+check on Bob's call, no decapsulation contract and no torsion contract. The proof derives
+`AgreementDerived` (`agreementDerived_of_contracts`) and `GenerateTotal`
+(`generateTotal_of_contracts`) from the curve contracts, couples the run with
 `Protocols.Models.PQXDHGen.honestFirstMessageSendRun` through `callerFirstMessageSend_refines`,
 shows by `callerAliceSteps_ok` that it does not fault, and transfers
 `Protocols.Models.PQXDHGen.honest_firstMessageSent` at the requirements of
 `code_alice_requirements`. -/
 theorem callerFirstMessageSent_extracted (P : Params Rand Msg C IdC IdK)
     (c : CallerInputs) (m : Msg)
-    (hAgree : AgreementDerived) (hEnc : KyberEncapsBackend)
-    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hClamp : ClampIntegerContract) (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hEnc : KyberEncapsBackend) (hST : SignTotal) (hSV : SignVerify)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
@@ -2213,6 +2219,8 @@ theorem callerFirstMessageSent_extracted (P : Params Rand Msg C IdC IdK)
     (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
       (identityKeyOf c.ikB) c.addrB = .ok b) :
     rustRuntime.evalDist (callerFirstMessageSentExp P EntryPoints.extracted c m) {true} = 1 := by
+  have hAgree := agreementDerived_of_contracts hX hXA
+  have hG : GenerateTotal := generateTotal_of_contracts hClamp hX
   obtain ⟨hPQs, hDraw, hSign, hAgreeS, hDer⟩ :=
     code_alice_requirements P hAgree hEnc hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
   obtain ⟨b₁, h₁⟩ := hAcctA

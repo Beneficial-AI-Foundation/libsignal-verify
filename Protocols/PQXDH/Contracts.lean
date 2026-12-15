@@ -59,10 +59,13 @@ realization (`Protocols/PQXDH/Correctness/Full.lean`,
 `Protocols/PQXDH/Correctness/WrapperRun.lean`) and `fullExp_noLostMass` take those bundles together
 with `GenerateTotal`, the total form for Core's key generator `KeyPair::generate`. The correctness
 statements on the extracted callers' steps (`Protocols/PQXDH/Correctness.lean`) do not take
-`CoreContracts`. Instead, they take `AgreementDerived` and `DerivedCanonical` as separate premises,
-and replace `KyberEncapsBackend` and `KyberDecaps` with the six contracts on `libcrux-ml-kem`
-below. `Protocols/PQXDH/Correctness/KyberWrappers.lean` proves the two wrapper statements from
-those six contracts.
+`CoreContracts` or `GenerateTotal`. Instead, they take the four contracts on curve25519-dalek and
+x25519-dalek above. From these, their proofs derive `AgreementDerived`
+(`agreementDerived_of_contracts`, `Protocols/PQXDH/Agreement.lean`), `DerivedCanonical`
+(`derivedCanonical_of_contracts`, `Protocols/PQXDH/Torsion.lean`) and `GenerateTotal`. The
+statements also replace `KyberEncapsBackend` and `KyberDecaps` with the six contracts on
+`libcrux-ml-kem` below. `Protocols/PQXDH/Correctness/KyberWrappers.lean` proves the two wrapper
+statements from those six contracts.
 
 The fault-or-value form says only what a leaf returns if it returns. The total forms imply the
 fault-or-value forms, except two parts, which are stated for every generator, while `SignTotal` and
@@ -360,8 +363,9 @@ end Kyber
 
 /-- The contracts on the opaque leaves that the two entry points and the KEM experiment call:
 curve25519 agreement and checks, and the Kyber1024 backend. The statements of the Full realization
-and `fullExp_noLostMass` take this bundle. The correctness statements on the extracted callers'
-steps take only the fields they use, as separate premises. -/
+and `fullExp_noLostMass` take this bundle. The statements on the extracted callers' steps take only
+the fields they use, as separate premises; the three main correctness theorems derive the curve25519
+fields among them from the contracts on curve25519-dalek and x25519-dalek. -/
 structure CoreContracts : Prop where
   /-- Agreement on derived keys; see `AgreementDerived`. -/
   agreementDerived : AgreementDerived

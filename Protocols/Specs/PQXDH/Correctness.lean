@@ -78,8 +78,11 @@ A rejection or a fault never counts as success. Each of these makes the event `f
 
 ## The parameters and hypotheses
 
-`Protocols/CONTRACTS.md` reviews the contracts. The bullet of each contract gives its section
-number in that file. The binders of `pqxdh_correct_extracted` are, in order:
+`Protocols/CONTRACTS.md` reviews the contracts. The bullet of each contract reviewed there gives its
+section number in that file. The proof derives `AgreementDerived` (`agreementDerived_of_contracts`),
+`DerivedCanonical` (`derivedCanonical_of_contracts`) and `GenerateTotal`
+(`generateTotal_of_contracts`) from the four contracts `hClamp`, `hX`, `hXA` and `hT`. The binders
+of `pqxdh_correct_extracted` are, in order:
 
 - `{Rand Msg C IdC IdK : Type}`, `[DecidableEq Msg]`: the generator states, and the plaintexts,
   ciphertexts and prekey identifiers of the parameters.
@@ -90,25 +93,25 @@ number in that file. The binders of `pqxdh_correct_extracted` are, in order:
   (`CallerInputs`, `Protocols/PQXDH/Correctness/CallerSteps.lean`).
 - `tsS tsK : timestamp.Timestamp`: the timestamps of Bob's signed and Kyber prekey records.
 - `m : Msg`: the plaintext of the first message.
-- `hAgree : AgreementDerived`: if two public keys are those that the extracted
-  `PrivateKey::public_key` derives from two private keys, the two cross agreements return the same
-  32 bytes (`AgreementDerived`, `Protocols/PQXDH/Contracts.lean`; section 7, "Curve25519 and
-  XEdDSA contracts").
-- `hCanon : DerivedCanonical`: the public key that the extracted `PrivateKey::public_key` derives
-  passes the canonicity check of `pqxdh_accept` (`DerivedCanonical`,
-  `Protocols/PQXDH/Contracts.lean`; section 7).
+- `hClamp : ClampIntegerContract`: curve25519-dalek's `clamp_integer` returns the bytes of
+  RFC 7748's `decodeScalar25519` (`ClampIntegerContract`, `Protocols/PQXDH/Contracts.lean`;
+  section 10, "`ClampIntegerContract`").
+- `hX : X25519SecretContract`: x25519-dalek's `StaticSecret` keeps its bytes `x`, and the public
+  key derived from it has the bytes `X25519(x, 9)` (`X25519SecretContract`; section 11,
+  "`X25519SecretContract`").
+- `hXA : X25519AgreementContract`: x25519-dalek's `PublicKey` keeps its bytes `b`, and agreement of
+  a secret with bytes `x` and that key returns the bytes `X25519(x, b)`
+  (`X25519AgreementContract`, `Protocols/PQXDH/Contracts.lean`).
+- `hT : EdwardsTorsionContract`: curve25519-dalek's `MontgomeryPoint::to_edwards` computes
+  `montgomeryToEdwards` (`Protocols/PQXDH/EdwardsMap.lean`), and `EdwardsPoint::is_torsion_free`
+  tells whether `L` times the point is the identity (`EdwardsTorsionContract`,
+  `Protocols/PQXDH/Contracts.lean`).
 - `hST : SignTotal`: for any generator whose two views, as `rand_core::CryptoRng` and as
   `rand::Rng`, satisfy `RngTotal` on a common domain, signing any message with any private key
   from a state in that domain returns a 64-byte signature and a state in that domain (`SignTotal`,
   `Protocols/PQXDH/Contracts.lean`; section 7).
 - `hSV : SignVerify`: a signature by a private key verifies under the public key derived from that
   private key (`SignVerify`, `Protocols/PQXDH/Contracts.lean`; section 7).
-- `hG : GenerateTotal`: for any generator whose two views satisfy `RngTotal` on a common domain,
-  Core's extracted `KeyPair::generate` from a state in that domain returns a pair that satisfies
-  `ECKeyPairValid` and a state in that domain (`GenerateTotal`, `Protocols/PQXDH/Contracts.lean`;
-  section 8, "`GenerateTotal`").
-  `generateTotal_of_contracts` proves `GenerateTotal` from `ClampIntegerContract` and
-  `X25519SecretContract` (sections 10 and 11).
 - `H : crypto.HmacSha256`: an assumed HMAC-SHA256 interface
   (`libsignal_protocol.crypto.HmacSha256`, `rust/Libsignal/Proofs/Protocol/Crypto/HkdfSha256.lean`).
   `H` can be any value of this type.
@@ -265,8 +268,9 @@ guard_axioms Protocols.PQXDH.callerFirstMessageExp = recordCallerRunAxioms
 recall Protocols.PQXDH.pqxdh_correct_extracted
     {Rand Msg C IdC IdK : Type} [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
     (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
-    (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
-    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hClamp : ClampIntegerContract) (hX : X25519SecretContract)
+    (hXA : X25519AgreementContract) (hT : EdwardsTorsionContract)
+    (hST : SignTotal) (hSV : SignVerify)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
