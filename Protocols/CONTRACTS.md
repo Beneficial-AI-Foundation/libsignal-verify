@@ -305,9 +305,10 @@ fails for HMAC-SHA256, this hypothesis fails for that `H`. The two theorems then
 production: neither that the derivation returns, nor that the root key, the chain key and the pqr key
 are bytes 0 to 32, 32 to 64 and 64 to 96 of the HKDF output. The same hypothesis fails in
 `deriveKeysTotal` and in every Full statement that takes the contract: `coreReturnsKeys_extracted`,
-`jointKeyAgreement_extracted`, both `wrapperAgreement_*`, `fullExp_noLostMass` and the two `_total`
-corollaries. The security statements take the fault-or-value form `HkdfSha256Partial` through
-`PartialContracts`. If the helper returns anything else (an error, another length or other bytes),
+`jointKeyAgreement_extracted`, both `wrapperAgreement_*`, the lemmas `uakeInitiator_agreement_le`
+and `uakeRecipient_agreement_le`, `fullExp_noLostMass` and the two `_total` corollaries. The
+security statements take the fault-or-value form `HkdfSha256Partial` through `PartialContracts`.
+If the helper returns anything else (an error, another length or other bytes),
 that hypothesis fails too, and the security statements say nothing about production's key derivation.
 Each caller passes the result of its own call to `expect`. The `expect` in `derive_with_label`
 panics only if its call, with no salt and a 96-byte buffer, returns an error. The `expect` in
@@ -412,9 +413,13 @@ therefore claims about extracted code, and `kyberEncapsBadLength_of_libcrux`,
 (`Protocols/PQXDH/Correctness/KyberWrappers.lean`) prove them from the six contracts on
 `libcrux-ml-kem` in section 13. The three correctness statements of
 `Protocols/PQXDH/Correctness.lean` take those six contracts and derive `KyberEncapsBackend` and
-`KyberDecaps` in their proofs. The statements of the Full realization and `fullExp_noLostMass`
-still take the three wrapper statements as fields of `CoreContracts`. What this section says about
-libcrux applies to those six contracts.
+`KyberDecaps` in their proofs. The four theorems of `Protocols/PQXDH/Correctness/Full.lean`, the
+lemmas `uakeInitiator_agreement_le` and `uakeRecipient_agreement_le`
+(`Protocols/PQXDH/Correctness/WrapperRun.lean`), `fullExp_noLostMass` and the two `_total` security
+corollaries still take the three wrapper statements as fields of `CoreContracts`.
+`uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` take only the fault-or-value form
+`KyberPartial`, as a field of `PartialContracts`. What this section says about libcrux applies to
+the six contracts of section 13.
 
 **Checked here.**
 
@@ -819,7 +824,7 @@ not from the extraction.
 | Declaration | Covered by |
 | --- | --- |
 | `crypto.hkdf_sha256` | `HkdfSha256RfcContract`, and `HkdfSha256Contract`, which is proved from it (section 1) |
-| `libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from` | `LibcruxPublicKeyTryFrom` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean`; otherwise, through the extracted `encapsulate`, by `KyberEncapsBadLength` and `KyberEncapsBackend` (section 4), which the statements of the Full realization take as fields of `CoreContracts`. The three statements also take `KyberDeltaCorrectAfterGenerate` (section 6) for key agreement and for the first message; session set-up takes no agreement bound. The other KEM and security statements take `KyberBridge` (section 5) and `KyberDeltaCorrect` (section 6) |
+| `libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from` | `LibcruxPublicKeyTryFrom` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean`; otherwise, through the extracted `encapsulate`, by `KyberEncapsBadLength` and `KyberEncapsBackend` (section 4), which are fields of `CoreContracts`, and in `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` by the fault-or-value form `KyberPartial`. The three statements also take `KyberDeltaCorrectAfterGenerate` (section 6) for key agreement and for the first message; session set-up takes no agreement bound. Both `wrapperAgreement_*` take `KyberDeltaCorrectAfterGenerate` too, and `jointKeyAgreement_extracted` takes `KyberDeltaCorrect` (section 6). `uakeInitiator_secure_pq` and its `_total` corollary take `KyberBridge` (section 5) |
 | `libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from`, `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from` | `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean`; otherwise, through the extracted `decapsulate`, as for the public-key `try_from`, with `KyberDecaps` (section 4) in place of `KyberEncapsBadLength` and `KyberEncapsBackend` |
 | `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref`, `libcrux_ml_kem.mlkem1024.kyber.encapsulate` | `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean`; otherwise, through the extracted `encapsulate`, as for its `try_from` |
 | `libcrux_ml_kem.mlkem1024.kyber.decapsulate` | `LibcruxKyberDecapsTotal` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean`; otherwise, through the extracted `decapsulate`, as for its `try_from` |
@@ -1161,9 +1166,10 @@ Each says that the call terminates without a panic. None says which key, ciphert
 returned. The three correctness statements of `Protocols/PQXDH/Correctness.lean` take all six as
 hypotheses and derive `KyberEncapsBackend` and `KyberDecaps` (section 4) from them with
 `kyberEncapsBackend_of_libcrux` and `kyberDecaps_of_libcrux`
-(`Protocols/PQXDH/Correctness/KyberWrappers.lean`). The statements of the Full realization and
-`fullExp_noLostMass` do not take the six: they take `KyberEncapsBackend` and `KyberDecaps` inside
-`CoreContracts`.
+(`Protocols/PQXDH/Correctness/KyberWrappers.lean`). The statements listed in section 4 as taking
+`CoreContracts` do not take the six: they take `KyberEncapsBackend` and `KyberDecaps` as fields of
+that bundle. `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` take neither the six nor
+these two, but the fault-or-value form `KyberPartial`, as a field of `PartialContracts`.
 
 **Stands for.** The items of `libcrux-ml-kem` 0.0.10 (`Cargo.lock:2512-2515`) that the extracted
 `encapsulate` and `decapsulate` of `kem::kyber1024::Parameters` call

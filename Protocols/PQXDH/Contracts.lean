@@ -57,14 +57,22 @@ Several contracts come in two forms, a total form and a fault-or-value form: agr
 (`AgreementPartial`), canonical derived keys (`DerivedCanonicalPartial`), signing and verification
 on derived keys (`SignaturePartial`), the Kyber1024 wrappers (`KyberPartial`) and HKDF
 (`HkdfSha256Partial`). The total form says that a leaf returns, and what it returns.
-`CoreContracts` and `SignatureContracts` bundle the total forms. In the Full realization
-(`Protocols/PQXDH/Correctness/Full.lean`), `coreReturnsKeys_extracted` and
+`CoreContracts` bundles the total forms for agreement, canonical derived keys and the Kyber1024
+wrappers, and `TorsionFreeTotal`, which says that the torsion check returns. `SignatureContracts`
+bundles `SignTotal`, `SignVerify` and `VerifyTotal`. The total form for HKDF,
+`HkdfSha256Contract H`, is in neither bundle. Every statement that takes `CoreContracts` also has
+`HkdfSha256Contract H` as a separate hypothesis.
+
+In the Full realization (`Protocols/PQXDH/Correctness/Full.lean`), `coreReturnsKeys_extracted` and
 `jointKeyAgreement_extracted` take `CoreContracts`, and neither `SignatureContracts` nor
 `GenerateTotal`. The two `wrapperAgreement_*` statements and `fullExp_noLostMass` take
 `CoreContracts`, `SignatureContracts` and `GenerateTotal`, the total form for Core's key generator
 `KeyPair::generate`. The lemmas `uakeInitiator_agreement_le` and
 `uakeRecipient_agreement_le` (`Protocols/PQXDH/Correctness/WrapperRun.lean`) take `CoreContracts`,
-`SignTotal`, `SignVerify` and `GenerateTotal`.
+`SignTotal`, `SignVerify` and `GenerateTotal`. The security statements `uakeInitiator_secure_dh`
+and `uakeInitiator_secure_pq` (`Protocols/PQXDH/Security.lean`) take `PartialContracts`, described
+below, and none of these total forms. Their two `_total` corollaries take `PartialContracts`,
+`CoreContracts`, `SignatureContracts` and `GenerateTotal`.
 
 The theorems on the callers' steps `callerSteps_joint_ok` and `callerAliceSteps_ok`
 (`Protocols/PQXDH/Correctness/CallerSteps.lean`) and the component theorems
@@ -381,10 +389,13 @@ def KyberDecaps : Prop :=
 end Kyber
 
 /-- The contracts on the opaque leaves that the two entry points and the KEM experiment call:
-curve25519 agreement and checks, and the Kyber1024 backend. The statements of the Full realization
-and `fullExp_noLostMass` take this bundle. The statements on the extracted callers' steps take only
-the fields they use, as separate premises; the three main correctness theorems derive the curve25519
-fields among them from the contracts on curve25519-dalek and x25519-dalek. -/
+curve25519 agreement and checks, and the Kyber1024 backend. The four theorems of
+`Protocols/PQXDH/Correctness/Full.lean`, the lemmas `uakeInitiator_agreement_le` and
+`uakeRecipient_agreement_le`, `fullExp_noLostMass` and the two `_total` security corollaries take
+this bundle. `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` take `PartialContracts`
+instead. The statements on the extracted callers' steps take only the fields they use, as separate
+premises; the three main correctness theorems derive the curve25519 fields among them from the
+contracts on curve25519-dalek and x25519-dalek. -/
 structure CoreContracts : Prop where
   /-- Agreement on derived keys; see `AgreementDerived`. -/
   agreementDerived : AgreementDerived
