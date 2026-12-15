@@ -90,14 +90,21 @@ info: 'libsignal_protocol.pqxdh.pqxdh_initiate_self_session' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve.PrivateKey.calculate_agreement,
+ curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPublicKey,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
  libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
- libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from]
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.pqxdh.pqxdh_initiate_self_session
@@ -113,15 +120,24 @@ info: 'libsignal_protocol.pqxdh.pqxdh_accept_self_session' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve.PrivateKey.calculate_agreement,
- curve.PublicKey.is_torsion_free,
+ curve25519_dalek.edwards.EdwardsPoint,
+ curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
+ curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
+ curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
  libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
- libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from]
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.pqxdh.pqxdh_accept_self_session
@@ -143,14 +159,21 @@ info: 'libsignal_protocol.pqxdh.pqxdh_initiate' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve.PrivateKey.calculate_agreement,
+ curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPublicKey,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
  libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
- libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from]
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.pqxdh.pqxdh_initiate
@@ -161,15 +184,24 @@ info: 'libsignal_protocol.pqxdh.pqxdh_accept' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve.PrivateKey.calculate_agreement,
- curve.PublicKey.is_torsion_free,
+ curve25519_dalek.edwards.EdwardsPoint,
+ curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
+ curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
+ curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
  libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
- libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from]
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.pqxdh.pqxdh_accept

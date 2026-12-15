@@ -30,6 +30,13 @@ structure core.num.nonzero.ZeroablePrimitive (Self : Type _) (Self_NonZeroInner
   markerCopyInst : core.marker.Copy Self
   markerCopyInst1 : core.marker.Copy Self_NonZeroInner
 
+/-- [curve25519_dalek::montgomery::MontgomeryPoint]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/montgomery.rs', lines 91:0-91:26
+    Name pattern: [curve25519_dalek::montgomery::MontgomeryPoint]
+    Visibility: public -/
+@[reducible, rust_type "curve25519_dalek::montgomery::MontgomeryPoint"]
+def curve25519_dalek.montgomery.MontgomeryPoint := Array Std.U8 32#usize
+
 /-- [derive_more::convert::try_from::TryFromReprError]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/derive_more-2.1.1/src/convert.rs', lines 17:4-17:34
     Name pattern: [derive_more::convert::try_from::TryFromReprError]
@@ -135,6 +142,11 @@ inductive curve.PublicKeyData where
     Visibility: public -/
 structure curve.PublicKey where
   key : curve.PublicKeyData
+
+/-- [libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{closure}]
+    Source: 'rust/core/src/curve.rs', lines 171:33-171:58 -/
+@[reducible]
+def curve.PublicKey.is_torsion_free.closure := Unit
 
 /-- [libsignal_core::curve::PrivateKeyData]
     Source: 'rust/core/src/curve.rs', lines 232:0-234:1 -/

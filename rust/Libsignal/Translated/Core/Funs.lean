@@ -647,6 +647,20 @@ def curve.curve25519.PrivateKey.new
     x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from bytes2
   ok ({ secret }, csprng1)
 
+/-- [libsignal_core::curve::curve25519::{libsignal_core::curve::curve25519::PrivateKey}::calculate_agreement]:
+    Source: 'rust/core/src/curve/curve25519.rs', lines 47:4-56:5
+    Visibility: public -/
+def curve.curve25519.PrivateKey.calculate_agreement
+  (self : curve.curve25519.PrivateKey)
+  (their_public_key : Array Std.U8 32#usize) :
+  Result (Array Std.U8 32#usize)
+  := do
+  let pk ←
+    x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from
+      their_public_key
+  let ss ← x25519_dalek.x25519.StaticSecret.diffie_hellman self.secret pk
+  x25519_dalek.x25519.SharedSecret.as_bytes ss
+
 /-- [libsignal_core::curve::curve25519::{libsignal_core::curve::curve25519::PrivateKey}::derive_public_key_bytes]:
     Source: 'rust/core/src/curve/curve25519.rs', lines 161:4-163:5
     Visibility: public -/
@@ -838,6 +852,37 @@ def curve.PublicKey.key_data
   let ⟨ k ⟩ := self.key
   Array.Insts.CoreConvertAsRefSlice.as_ref k
 
+/-- [libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{impl core::ops::function::FnOnce<(curve25519_dalek::edwards::EdwardsPoint,), bool> for libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{closure}}::call_once]:
+    Source: 'rust/core/src/curve.rs', lines 171:33-171:58 -/
+def
+  curve.PublicKey.is_torsion_free.closure.Insts.CoreOpsFunctionFnOnceTupleEdwardsPointBool.call_once
+  (c : curve.PublicKey.is_torsion_free.closure)
+  (tupled_args : curve25519_dalek.edwards.EdwardsPoint) :
+  Result Bool
+  := do
+  curve25519_dalek.edwards.EdwardsPoint.is_torsion_free tupled_args
+
+/-- Trait implementation: [libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{impl core::ops::function::FnOnce<(curve25519_dalek::edwards::EdwardsPoint,), bool> for libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{closure}}]
+    Source: 'rust/core/src/curve.rs', lines 171:33-171:58 -/
+@[reducible]
+def
+  curve.PublicKey.is_torsion_free.closure.Insts.CoreOpsFunctionFnOnceTupleEdwardsPointBool
+  : core.ops.function.FnOnce curve.PublicKey.is_torsion_free.closure
+  curve25519_dalek.edwards.EdwardsPoint Bool := {
+  call_once :=
+    curve.PublicKey.is_torsion_free.closure.Insts.CoreOpsFunctionFnOnceTupleEdwardsPointBool.call_once
+}
+
+/-- [libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free]:
+    Source: 'rust/core/src/curve.rs', lines 165:4-174:5 -/
+def curve.PublicKey.is_torsion_free
+  (self : curve.PublicKey) : Result Bool := do
+  let ⟨ k ⟩ := self.key
+  let o ← curve25519_dalek.montgomery.MontgomeryPoint.to_edwards k 0#u8
+  core.option.Option.is_some_and
+    curve.PublicKey.is_torsion_free.closure.Insts.CoreOpsFunctionFnOnceTupleEdwardsPointBool
+    o ()
+
 /-- [libsignal_core::curve::{libsignal_core::curve::PublicKey}::scalar_is_in_range]:
     Source: 'rust/core/src/curve.rs', lines 176:4-186:5 -/
 def curve.PublicKey.scalar_is_in_range
@@ -996,6 +1041,31 @@ def curve.PrivateKey.key_type
   (self : curve.PrivateKey) : Result curve.KeyType := do
   ok curve.KeyType.Djb
 
+/-- [libsignal_core::curve::{libsignal_core::curve::PrivateKey}::calculate_agreement]:
+    Source: 'rust/core/src/curve.rs', lines 296:4-309:5
+    Visibility: public -/
+def curve.PrivateKey.calculate_agreement
+  (self : curve.PrivateKey) (their_key : curve.PublicKey) :
+  Result (core.result.Result (Slice Std.U8) curve.CurveError)
+  := do
+  let ⟨ priv_key ⟩ := self.key
+  let ⟨ pub_key ⟩ := their_key.key
+  let private_key ←
+    curve.curve25519.PrivateKey.Insts.CoreConvertFromArrayU832.from priv_key
+  let shared ←
+    curve.curve25519.PrivateKey.calculate_agreement private_key pub_key
+  let s ← lift (Array.to_slice shared)
+  let a := Array.repeat 32#usize 0#u8
+  let s1 ← lift (Array.to_slice a)
+  let c ←
+    Slice.Insts.SubtleConstantTimeEq.ct_eq U8.Insts.SubtleConstantTimeEq s s1
+  let b ← Bool.Insts.CoreConvertFromChoice.from c
+  if b
+  then ok (core.result.Result.Err curve.CurveError.InvalidKeyAgreement)
+  else
+    let s2 ← lift (Std.Array.to_slice shared)
+    ok (core.result.Result.Ok s2)
+
 /-- [libsignal_core::curve::{impl core::convert::TryFrom<&'_0 [u8], libsignal_core::curve::CurveError> for libsignal_core::curve::PrivateKey}::try_from]:
     Source: 'rust/core/src/curve.rs', lines 315:4-317:5
     Visibility: public -/
@@ -1052,6 +1122,15 @@ def curve.KeyPair.from_public_and_private
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       curve.KeyPair (core.convert.FromSame curve.CurveError) residual
+
+/-- [libsignal_core::curve::{libsignal_core::curve::KeyPair}::calculate_agreement]:
+    Source: 'rust/core/src/curve.rs', lines 370:4-372:5
+    Visibility: public -/
+def curve.KeyPair.calculate_agreement
+  (self : curve.KeyPair) (their_key : curve.PublicKey) :
+  Result (core.result.Result (Slice Std.U8) curve.CurveError)
+  := do
+  curve.PrivateKey.calculate_agreement self.private_key their_key
 
 /-- [libsignal_core::e164::{libsignal_core::e164::E164}::new]:
     Source: 'rust/core/src/e164.rs', lines 18:4-20:5
