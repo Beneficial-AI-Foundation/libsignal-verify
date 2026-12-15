@@ -2542,12 +2542,131 @@ info: 'Protocols.PQXDH.generate_coins_evalDistEq' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.generate_coins_evalDistEq
 
-/-! ## Contracts on curve25519-dalek and x25519-dalek, and `GenerateTotal` -/
+/-! ## Contracts on curve25519-dalek and x25519-dalek, and `GenerateTotal`
+
+The contracts read and write the 32-byte arrays of the extracted code as byte strings of the fork's
+`Curve25519` library with `bytes32` and `ofBytes32`, byte `i` to byte `i`, and state the
+conversion of curve25519-dalek's `to_edwards` with `montgomeryToEdwards`. -/
+
+open Aeneas Aeneas.Std in
+recall Protocols.PQXDH.bytes32 (a : Array U8 32#usize) : Vector UInt8 32 :=
+  Vector.ofFn fun i => UInt8.ofNat (a.val[i.val]'(by simp)).val
+
+/--
+info: 'Protocols.PQXDH.bytes32' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.bytes32
+
+open Aeneas Aeneas.Std in
+recall Protocols.PQXDH.ofBytes32 (v : Vector UInt8 32) : Array U8 32#usize :=
+  Array.from (List.ofFn fun i : Fin 32 => (⟨BitVec.ofNat 8 (v[i]).toNat⟩ : U8)) (by simp)
+
+/--
+info: 'Protocols.PQXDH.ofBytes32' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.ofBytes32
+
+open Aeneas Aeneas.Std in
+recall Protocols.PQXDH.bytes32_get (a : Array U8 32#usize) (i : Fin 32) :
+    ((bytes32 a)[i]).toNat = (a.val[i.val]'(by simp)).val
+
+/--
+info: 'Protocols.PQXDH.bytes32_get' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.bytes32_get
+
+open Aeneas Aeneas.Std in
+recall Protocols.PQXDH.ofBytes32_get (v : Vector UInt8 32) (i : Fin 32) :
+    ((ofBytes32 v).val[i.val]'(by simp)).val = (v[i]).toNat
+
+/--
+info: 'Protocols.PQXDH.ofBytes32_get' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.ofBytes32_get
+
+recall Protocols.PQXDH.bytes32_ofBytes32 (v : Vector UInt8 32) : bytes32 (ofBytes32 v) = v
+
+/--
+info: 'Protocols.PQXDH.bytes32_ofBytes32' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.bytes32_ofBytes32
+
+open Aeneas Aeneas.Std in
+recall Protocols.PQXDH.ofBytes32_bytes32 (a : Array U8 32#usize) : ofBytes32 (bytes32 a) = a
+
+/--
+info: 'Protocols.PQXDH.ofBytes32_bytes32' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.ofBytes32_bytes32
+
+recall Protocols.PQXDH.ofBytes32_injective : Function.Injective ofBytes32
+
+/--
+info: 'Protocols.PQXDH.ofBytes32_injective' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.ofBytes32_injective
+
+open Aeneas Aeneas.Std in
+recall Protocols.PQXDH.ofBytes32_encodeUCoordinate_zero :
+    ofBytes32 (curve25519.encodeUCoordinate 0) = Array.repeat 32#usize 0#u8
+
+/--
+info: 'Protocols.PQXDH.ofBytes32_encodeUCoordinate_zero' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.ofBytes32_encodeUCoordinate_zero
+
+recall Protocols.PQXDH.montgomeryToEdwards (u : Vector UInt8 32) (sign : ℕ) :
+    Option curve25519.edwards.Point :=
+  let x := curve25519.decodeUCoordinate u
+  if x = -1 then none
+  else curve25519.decodeLenientNat (curve25519.encodeU ((x - 1) / (x + 1)) + 2 ^ 255 * (sign % 2))
+
+/--
+info: 'Protocols.PQXDH.montgomeryToEdwards' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.montgomeryToEdwards
+
 
 open Aeneas Aeneas.Std Result in
 recall Protocols.PQXDH.ClampIntegerContract : Prop :=
-  ∀ b : Array U8 32#usize, ∃ c, curve25519_dalek.scalar.clamp_integer b = .ok c ∧
-    curve25519_dalek.scalar.clamp_integer c = .ok c
+  ∀ b : Array U8 32#usize, curve25519_dalek.scalar.clamp_integer b =
+    .ok (ofBytes32 (curve25519.encodeLittleEndian 32 (curve25519.decodeScalar25519 (bytes32 b))))
 
 /--
 info: 'Protocols.PQXDH.ClampIntegerContract' depends on axioms:
@@ -2564,9 +2683,11 @@ recall Protocols.PQXDH.X25519SecretContract : Prop :=
   (∀ x : Array U8 32#usize, ∃ s,
     x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from x = .ok s ∧
     x25519_dalek.x25519.StaticSecret.to_bytes s = .ok x) ∧
-  ∀ s : x25519_dalek.x25519.StaticSecret, ∃ pk a,
+  ∀ s : x25519_dalek.x25519.StaticSecret, ∃ x pk,
+    x25519_dalek.x25519.StaticSecret.to_bytes s = .ok x ∧
     x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from s = .ok pk ∧
-    x25519_dalek.x25519.PublicKey.as_bytes pk = .ok a
+    x25519_dalek.x25519.PublicKey.as_bytes pk =
+      .ok (ofBytes32 (curve25519.X25519 (bytes32 x) (curve25519.encodeUCoordinate 9)))
 
 /--
 info: 'Protocols.PQXDH.X25519SecretContract' depends on axioms:
@@ -2582,6 +2703,94 @@ info: 'Protocols.PQXDH.X25519SecretContract' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.X25519SecretContract
+
+open Aeneas Aeneas.Std Result in
+recall Protocols.PQXDH.X25519AgreementContract : Prop :=
+  (∀ b : Array U8 32#usize, ∃ pk,
+    x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from b = .ok pk ∧
+    x25519_dalek.x25519.PublicKey.as_bytes pk = .ok b) ∧
+  ∀ (s : x25519_dalek.x25519.StaticSecret) (pk : x25519_dalek.x25519.PublicKey)
+    (x b : Array U8 32#usize),
+    x25519_dalek.x25519.StaticSecret.to_bytes s = .ok x →
+    x25519_dalek.x25519.PublicKey.as_bytes pk = .ok b →
+    ∃ ss, x25519_dalek.x25519.StaticSecret.diffie_hellman s pk = .ok ss ∧
+      x25519_dalek.x25519.SharedSecret.as_bytes ss =
+        .ok (ofBytes32 (curve25519.X25519 (bytes32 x) (bytes32 b)))
+
+/--
+info: 'Protocols.PQXDH.X25519AgreementContract' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.X25519AgreementContract
+
+open Aeneas Aeneas.Std Result in
+recall Protocols.PQXDH.EdwardsTorsionContract : Prop :=
+  ∃ σ : curve25519_dalek.edwards.EdwardsPoint → curve25519.edwards.Point,
+    (∀ (m : libsignal_core.curve25519_dalek.montgomery.MontgomeryPoint) (sign : U8), ∃ o,
+      curve25519_dalek.montgomery.MontgomeryPoint.to_edwards m sign = .ok o ∧
+      o.map σ = montgomeryToEdwards (bytes32 m) sign.val) ∧
+    ∀ P, ∃ b, curve25519_dalek.edwards.EdwardsPoint.is_torsion_free P = .ok b ∧
+      (b = true ↔ curve25519.L • σ P = 0)
+
+/--
+info: 'Protocols.PQXDH.EdwardsTorsionContract' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ curve25519_dalek.edwards.EdwardsPoint,
+ curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
+ curve25519_dalek.montgomery.MontgomeryPoint.to_edwards]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.EdwardsTorsionContract
+
+open Aeneas Aeneas.Std Result in
+recall Protocols.PQXDH.ClampIntegerContract.idem (h : ClampIntegerContract)
+    (b : Array U8 32#usize) :
+    ∃ c, curve25519_dalek.scalar.clamp_integer b = .ok c ∧
+      curve25519_dalek.scalar.clamp_integer c = .ok c
+
+/--
+info: 'Protocols.PQXDH.ClampIntegerContract.idem' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ curve25519_dalek.scalar.clamp_integer]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.ClampIntegerContract.idem
+
+open Aeneas Aeneas.Std Result in
+recall Protocols.PQXDH.X25519SecretContract.derive_total (h : X25519SecretContract)
+    (s : x25519_dalek.x25519.StaticSecret) : ∃ pk a,
+      x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from s = .ok pk ∧
+      x25519_dalek.x25519.PublicKey.as_bytes pk = .ok a
+
+/--
+info: 'Protocols.PQXDH.X25519SecretContract.derive_total' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.X25519SecretContract.derive_total
 
 recall Protocols.PQXDH.generateTotal_of_contracts (hClamp : ClampIntegerContract)
     (hX : X25519SecretContract) : GenerateTotal

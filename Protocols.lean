@@ -13,6 +13,8 @@ import Protocols.PQXDH.Correctness.KyberWrappers
 import Protocols.PQXDH.Kdf
 import Protocols.PQXDH.Security
 import Protocols.PQXDH.Correctness.SessionSetup
+import Protocols.PQXDH.Curve25519Bytes
+import Protocols.PQXDH.EdwardsMap
 import Protocols.PQXDH.X25519
 import Protocols.Realization.RustOracleComp
 import Protocols.Specs.AxiomSets
