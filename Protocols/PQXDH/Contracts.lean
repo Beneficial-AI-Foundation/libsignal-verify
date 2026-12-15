@@ -14,9 +14,11 @@ import Protocols.PQXDH.Defs
 # Contracts for the opaque leaves of the PQXDH entry points
 
 The extraction leaves opaque the primitives that `pqxdh_initiate` and `pqxdh_accept` call:
-curve25519 agreement and signatures, the Kyber1024 backend, the random-number generator and the
-allocation of a string. The hand-maintained external files declare them without a body, so Lean
-knows only their types.
+curve25519 agreement and signatures, the Kyber1024 backend and the random-number generator. The
+hand-maintained external files declare them without a body, so Lean knows only their types. The
+allocation of a string, `<str as ToOwned>::to_owned`, has a Lean definition in
+`rust/Libsignal/Translated/Protocol/FunsExternal.lean` and needs no contract. On every string
+literal, it returns that string (`Str.Insts.AllocBorrowToOwnedString.to_owned_toStr`).
 
 A contract states what such a leaf does on an explicit domain: which values or errors it returns,
 and that it terminates without panicking. Each contract is a proposition that a theorem takes as a
@@ -36,17 +38,25 @@ public key is derived. From these two contracts, `generateTotal_of_contracts`
 (`Protocols/PQXDH/KeyGen.lean`) proves `GenerateTotal`.
 
 Each contract comes in two forms. The total form says that a leaf returns, and what it returns.
-`CoreContracts` and `SignatureContracts` bundle the total forms, which the correctness statements
-and `fullExp_noLostMass` take, together with `GenerateTotal`, the total form for Core's key
-generator `KeyPair::generate`. The fault-or-value form says only what a leaf returns if it
-returns. The total forms imply the fault-or-value forms, except two parts, which are stated for
-every generator, while `SignTotal` and `KyberEncapsBackend` assume a total generator (`RngTotal`):
-the first part of `SignaturePartial` and the part of `KyberPartial` for encapsulation on a
-1568-byte key. These two parts are separate assumptions. For HKDF the implication is proved
-(`hkdfSha256Partial_of_contract`). `PartialContracts` bundles the fault-or-value forms.
-The security statements take these, because they count every faulted run in the term `Pr[⊥]`.
-`generate` has no fault-or-value form yet, so `PartialContracts` does not cover it.
-`ClampIntegerContract` and `X25519SecretContract` are stated in one form only.
+`CoreContracts` and `SignatureContracts` bundle the total forms. The statements of the Full
+realization (`Protocols/PQXDH/Correctness/Full.lean`,
+`Protocols/PQXDH/Correctness/WrapperRun.lean`) and `fullExp_noLostMass` take those bundles together
+with `GenerateTotal`, the total form for Core's key generator `KeyPair::generate`. The correctness
+statements on the extracted callers' steps (`Protocols/PQXDH/Correctness.lean`) do not take
+`CoreContracts`. Instead, they take `AgreementDerived` and `DerivedCanonical` as separate premises,
+and replace `KyberEncapsBackend` and `KyberDecaps` with the six contracts on `libcrux-ml-kem`
+below. `Protocols/PQXDH/Correctness/KyberWrappers.lean` proves the two wrapper statements from
+those six contracts.
+
+The fault-or-value form says only what a leaf returns if it returns. The total forms imply the
+fault-or-value forms, except two parts, which are stated for every generator, while `SignTotal` and
+`KyberEncapsBackend` assume a total generator (`RngTotal`): the first part of `SignaturePartial` and
+the part of `KyberPartial` for encapsulation on a 1568-byte key. These two parts are separate
+assumptions. For HKDF the implication is proved (`hkdfSha256Partial_of_contract`).
+`PartialContracts` bundles the fault-or-value forms. The security statements take these, because
+they count every faulted run in the term `Pr[⊥]`. `generate` has no fault-or-value form yet, so
+`PartialContracts` does not cover it. `ClampIntegerContract` and `X25519SecretContract` are stated
+in one form only.
 -/
 
 open Aeneas Aeneas.Std Result
@@ -231,27 +241,10 @@ def KyberDecaps : Prop :=
 
 end Kyber
 
-section Std
-
-/-- Allocating an owned string from a string literal terminates. `pqxdh_accept` does this to build
-the message of its error for a non-canonical ephemeral key (`rust/protocol/src/pqxdh.rs:339-344`).
-`session_core::required_kyber_ciphertext` calls `str::to_owned` on the text of its error eagerly,
-on every run, including a run on a message that carries a Kyber payload
-(`rust/protocol/src/session_core.rs:194-205`). So Bob's step needs this contract on every honest
-run, and not only on a run that returns an error.
-
-The Aeneas standard library models no way to build a `String` from a `str`,
-and `String::from`, `to_string` and `format!` are not modelled either, so no translation patch can
-route this call through a modelled one. The other standard-library conversions that the two entry
-points use are modelled: the extraction calls `alloc.vec.FromBoxSliceVec.from`,
-`alloc.slice.Slice.to_vec` and `core.slice.cmp.PartialEqSlice.eq` instead of axioms. -/
-def ToOwnedTotal : Prop :=
-  ∀ s : Str, ∃ t, Str.Insts.AllocBorrowToOwnedString.to_owned s = .ok t
-
-end Std
-
 /-- The contracts on the opaque leaves that the two entry points and the KEM experiment call:
-curve25519 agreement and checks, the Kyber1024 backend and the allocation of a string. -/
+curve25519 agreement and checks, and the Kyber1024 backend. The statements of the Full realization
+and `fullExp_noLostMass` take this bundle. The correctness statements on the extracted callers'
+steps take only the fields they use, as separate premises. -/
 structure CoreContracts : Prop where
   /-- Agreement on derived keys; see `AgreementDerived`. -/
   agreementDerived : AgreementDerived
@@ -267,8 +260,6 @@ structure CoreContracts : Prop where
   kyberEncapsBackend : KyberEncapsBackend
   /-- Decapsulation; see `KyberDecaps`. -/
   kyberDecaps : KyberDecaps
-  /-- See `ToOwnedTotal`. -/
-  toOwnedTotal : ToOwnedTotal
 
 /-- The contracts on the opaque signature leaves that the synthetic wrapper calls. -/
 structure SignatureContracts : Prop where
@@ -365,5 +356,150 @@ structure PartialContracts (H : crypto.HmacSha256) : Prop where
   kyber : KyberPartial
   /-- See `HkdfSha256Partial`. -/
   hkdf : HkdfSha256Partial H
+
+section LibcruxKyber
+
+/-!
+The extracted `encapsulate` and `decapsulate` of `kem::kyber1024::Parameters`
+(`rust/protocol/src/kem/kyber1024.rs:31-54` in the committed tree, `:31-63` in the patched copy)
+have Lean bodies. They call six functions of `libcrux-ml-kem` 0.0.10 that have no Lean body:
+
+* three `TryFrom<&[u8]>` conversions (`MlKemPublicKey`, `MlKemPrivateKey` and `MlKemCiphertext`);
+* one `AsRef<[u8]>` conversion, for `MlKemCiphertext`;
+* two KEM functions, `kyber1024::encapsulate` and `kyber1024::decapsulate`.
+
+Each contract below states what one of these functions does at the single size that
+`kem::kyber1024` uses. The macro `impl_generic_struct!` (`src/types.rs:1-136`) generates the three
+types at `:138` (`MlKemCiphertext`), `:139` (`MlKemPrivateKey`) and `:140` (`MlKemPublicKey`).
+Each type wraps a byte array `value: [u8; SIZE]` (`:5-7`). Paths are relative to the root of the
+crate at the version that `Cargo.lock` pins (`Cargo.lock:2512-2515`). `kyber1024` is the
+pre-standard Kyber (`src/lib.rs:104-114`), not ML-KEM.
+-/
+
+open libcrux_ml_kem.types
+
+/-- `MlKemPublicKey::<1568>::try_from` on a byte slice returns a key exactly when the slice has
+1568 bytes, and otherwise returns the error `TryFromSliceError` (represented as `()` in the Aeneas
+library). In `libcrux-ml-kem` 0.0.10 the conversion uses `value.try_into()` into `[u8; SIZE]` and
+passes any error through unchanged (`src/types.rs:45-54`, instantiated at `:140`). The call
+terminates without a panic. Encapsulation on the honest run uses the success direction. The error
+direction gives the rejection of a key of any other length (`KyberEncapsBadLength`). -/
+def LibcruxPublicKeyTryFrom : Prop :=
+  ∀ s : Slice U8,
+    (s.length = 1568 → ∃ pk,
+      MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from
+        1568#usize s = .ok (.Ok pk)) ∧
+    (s.length ≠ 1568 →
+      MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from
+        1568#usize s = .ok (.Err ()))
+
+/-- `MlKemPrivateKey::<3168>::try_from` on a byte slice returns a key exactly when the slice has
+3168 bytes, and otherwise returns the error `TryFromSliceError` (`()`). The conversion uses the
+same macro body as for public keys (`libcrux-ml-kem` 0.0.10, `src/types.rs:45-54`, instantiated at
+`:139`). The call terminates without a panic. The error direction gives the error `BadKeyLength` of
+decapsulation. -/
+def LibcruxPrivateKeyTryFrom : Prop :=
+  ∀ s : Slice U8,
+    (s.length = 3168 → ∃ sk,
+      MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from
+        3168#usize s = .ok (.Ok sk)) ∧
+    (s.length ≠ 3168 →
+      MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from
+        3168#usize s = .ok (.Err ()))
+
+/-- `MlKemCiphertext::<1568>::try_from` on a byte slice returns a ciphertext exactly when the slice
+has 1568 bytes, and otherwise returns the error `TryFromSliceError` (`()`). The conversion uses the
+same macro body as for public keys (`libcrux-ml-kem` 0.0.10, `src/types.rs:45-54`, instantiated at
+`:138`). The call terminates without a panic. The error direction gives the error `BadCiphertext`
+of decapsulation. -/
+def LibcruxCiphertextTryFrom : Prop :=
+  ∀ s : Slice U8,
+    (s.length = 1568 → ∃ ct,
+      MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from
+        1568#usize s = .ok (.Ok ct)) ∧
+    (s.length ≠ 1568 →
+      MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from
+        1568#usize s = .ok (.Err ()))
+
+/-- `MlKemCiphertext::<1568>::as_ref` returns a slice of 1568 bytes. In `libcrux-ml-kem` 0.0.10 it
+returns `&self.value`, the inner `[u8; 1568]` (`src/types.rs:15-21`, instantiated at `:138`), so it
+terminates without a panic.
+
+The contract states the length only. The round trip with `try_from` is the separate contract
+`LibcruxCiphertextRoundTrip`, which the correctness statements do not take. The only link between
+the secret from Alice's encapsulation and the secret from Bob's decapsulation is
+`KyberDeltaCorrectAfterGenerate`. That contract is stated over
+libsignal's `kem::Key` encapsulation and decapsulation (`Protocols/PQXDH/Kem.lean`). Those two
+functions call the extracted wrappers, so the bound already covers the conversions between the two
+libcrux calls, `as_ref` and `try_from` included. -/
+def LibcruxCiphertextAsRef : Prop :=
+  ∀ ct : MlKemCiphertext 1568#usize, ∃ s : Slice U8,
+    MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref ct = .ok s ∧
+      s.length = 1568
+
+/-- `MlKemCiphertext::<1568>::try_from` and `as_ref` are inverses of each other: `try_from` on a
+slice `s` returns the ciphertext `ct` exactly when `as_ref` on `ct` returns `s`. In
+`libcrux-ml-kem` 0.0.10, the ciphertext is a struct with one field `value: [u8; 1568]`
+(`src/types.rs:5-7`, instantiated at `:138`). `try_from` copies the slice into `value`
+(`:45-54`), and `as_ref` returns `&self.value` (`:15-21`). The direction from `try_from` to
+`as_ref` says that converting bytes to a ciphertext and back gives the same bytes. The other
+direction says that the bytes determine the ciphertext.
+
+The correctness statements do not take this contract. `decapsulate_of_exported`
+(`Protocols/PQXDH/Correctness/KyberWrappers.lean`) uses it to show that libsignal's extracted
+`decapsulate` passes to libcrux the ciphertext whose bytes it receives. -/
+def LibcruxCiphertextRoundTrip : Prop :=
+  ∀ (s : Slice U8) (ct : MlKemCiphertext 1568#usize),
+    MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from
+        1568#usize s = .ok (.Ok ct) ↔
+      MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref ct = .ok s
+
+/-- `kyber1024::encapsulate` returns a ciphertext and a 32-byte shared secret for every public key
+and every 32 bytes of randomness (`libcrux-ml-kem` 0.0.10, `src/mlkem1024.rs:646-665`). Its Rust
+signature has no `Result`, so the contract asserts only that the call terminates without a panic
+and says nothing about the returned values. Termination rests on the sampling of the public matrix,
+whose loop has no bound in the code (`src/sampling.rs:75-105`, marked `verification_status(lax)` at
+`:74`). The contract trusts termination. `Protocols/CONTRACTS.md` reviews this claim. -/
+def LibcruxKyberEncapsTotal : Prop :=
+  ∀ (pk : MlKemPublicKey 1568#usize) (rnd : Array U8 32#usize),
+    ∃ ct ss, libcrux_ml_kem.mlkem1024.kyber.encapsulate pk rnd = .ok (ct, ss)
+
+/-- `kyber1024::decapsulate` returns a 32-byte shared secret for every private key and ciphertext
+(`libcrux-ml-kem` 0.0.10, `src/mlkem1024.rs:671-694`). Its Rust signature has no `Result`, so the
+contract asserts only that the call terminates without a panic. On a ciphertext that does not match
+the key, Kyber uses implicit rejection and returns a pseudorandom secret instead of an error. The
+contract says nothing about which secret is returned. Decapsulation re-encrypts and samples the
+same public matrix as encapsulation, so termination rests on the same unbounded loop. -/
+def LibcruxKyberDecapsTotal : Prop :=
+  ∀ (sk : MlKemPrivateKey 3168#usize)
+    (ct : MlKemCiphertext 1568#usize),
+    ∃ ss, libcrux_ml_kem.mlkem1024.kyber.decapsulate sk ct = .ok ss
+
+end LibcruxKyber
+
+section Uuid
+
+/-- `Uuid::try_parse` in `uuid` 1.23.4 (`Cargo.lock:5982-5985`) returns a UUID or an error on every
+string. It calls `try_parse_ascii` on the input bytes (`src/parser.rs:110-112`). That function
+matches on the result of the private `try_parse` and maps any error to
+`Error(ErrorKind::ParseOther)` (`:137-144`). The private `try_parse` matches on the input length
+with slice patterns. Length 32 goes to `parse_simple` and length 36 goes to `parse_hyphenated`.
+Length 38 enters `parse_hyphenated` only when the input is wrapped in braces `{...}`, and length 45
+only when it starts with the lowercase prefix `urn:uuid:`. Every other input returns an error
+(`:147-163`). Both parsers check the length again and run bounded loops of at most 16 and 8 steps
+that return early on an invalid hex digit or hyphen (`:208-225`, `:253-275`). They index the input
+only below that length and index their two 256-entry tables only with a byte (`:188-283`, tables at
+`:285` and `:305`).
+
+The contract is stated for every `Str`. On the honest path, the only caller is
+`ServiceId::parse_from_service_id_string`, which calls `try_parse` only on 36 bytes, the length of
+the hyphenated form (`rust/core/src/address.rs:263-280` in the committed tree, `:267-284` in the
+patched copy; `src/fmt.rs:292`). The contract says nothing about which UUID or error is returned.
+The account check `IdentityKey::is_same_account` compares the two parsed service ids, and its
+Boolean result passes through the run as the flag `self_session`. -/
+def UuidTryParseTotal : Prop :=
+  ∀ s : Str, ∃ r, uuid.parser.Uuid.try_parse s = .ok r
+
+end Uuid
 
 end Protocols.PQXDH

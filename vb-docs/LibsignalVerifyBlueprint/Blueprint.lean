@@ -21,8 +21,7 @@ models PQXDH as a UAKE, and states its correctness and security theorems. The fo
 states two first-message correctness theorems for one honest PQXDH run: `pqxdh_correct` for
 the model with fallible primitives, and `pqxdh_correct_extracted` for the extracted synchronous
 caller steps with a synthetic AEAD wrapper. Beside them it gives the key-agreement theorems,
-their dependency lists, the leaf table of the extracted statements, the session set-up theorem,
-and the axiom checks.
+their dependency lists, the session set-up theorem, and the axiom checks.
 
 The model of PQXDH, its formulation as a UAKE, and the statements of the two security
 theorems with their proof plan are the work of Galois Inc. (author Ben Hamlin). They come
@@ -45,5 +44,5 @@ key, which signs and takes part in Diffie-Hellman, as in production.
 
 {include 0 LibsignalVerifyBlueprint.Correctness}
 
-{blueprint_graph (direction := LR)}
+{blueprint_graph (direction := TB) (pack := true)}
 {blueprint_summary}

@@ -6,6 +6,7 @@ Authors: Alessandro D'Angelo
 import Libsignal.Proofs.Core.Curve.KeyPair
 import Libsignal.Proofs.Core.Curve.PrivateKey
 import Libsignal.Proofs.Core.Curve.PublicKey
+import Libsignal.Proofs.Core.Curve.PublicKeyEq
 
 /-!
 # Spec summary: `rust/core/src/curve.rs`
@@ -13,8 +14,9 @@ import Libsignal.Proofs.Core.Curve.PublicKey
 This file freezes the specifications of the items of `rust/core/src/curve.rs`. Each statement is
 restated with `recall` and has a `#guard_msgs` check on the axioms it depends on.
 
-It covers the serialization of a curve25519 public key, `PrivateKey::public_key` on a Djb key, and
-`KeyPair::generate` with its right-hand side `readClampDerive`.
+It covers the serialization of a curve25519 public key, the equality of public keys,
+`PrivateKey::public_key` on a Djb key, and `KeyPair::generate` with its right-hand side
+`readClampDerive`.
 -/
 
 /-! ## `PublicKey::serialize` -/
@@ -111,3 +113,18 @@ info: 'libsignal_core.curve.KeyPair.generate_eq_readClampDerive' depends on axio
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_core.curve.KeyPair.generate_eq_readClampDerive
+
+/-! ## `PartialEq for PublicKey` -/
+
+open Aeneas Aeneas.Std Result libsignal_core in
+recall libsignal_core.curve.PublicKey.eq_ok (a b : curve.PublicKey) :
+    ∃ r, curve.PublicKey.Insts.CoreCmpPartialEqPublicKey.eq a b = ok r
+
+/--
+info: 'libsignal_core.curve.PublicKey.eq_ok' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_core.curve.PublicKey.eq_ok

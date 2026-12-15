@@ -149,7 +149,8 @@ theorem coreReturnsKeys_extracted (P : Params Rand Msg C IdC IdK) (hasOPK : Bool
     fun R hR => ?_
   rw [ExceptT.support_liftM] at hikA hikB hspkB hopkB hpqpkB hekA hR
   obtain ⟨ss, ct, ss', r', hkA, hkB, -, -, hinit, hacc, -, -⟩ :=
-    honest_run_ok hC H hH P.rngInst P.cryptoRngInst Dom hRng ikA ikB spkB ekA opkB pqpkB R
+    honest_run_ok hC.agreementDerived hC.derivedCanonical hC.kyberEncapsBackend hC.kyberDecaps H hH
+      P.rngInst P.cryptoRngInst Dom hRng ikA ikB spkB ekA opkB pqpkB R
       (hEC _ hikA) (hEC _ hikB) (hEC _ hspkB) (hEC _ hekA)
       (genOPK_valid P hasOPK hEC _ hopkB) (hPQ _ hpqpkB) (hCoins _ hR)
   simp only [EntryPoints.extracted, hinit, hacc, liftResult_ok, pure_bind]
@@ -187,7 +188,8 @@ theorem jointKeyAgreement_extracted (P : Params Rand Msg C IdC IdK) (hasOPK : Bo
   refine prEvent_bind_mono_of_forall_le_of_support _ _ _ _ _ fun R hR => ?_
   rw [ExceptT.support_liftM] at hikA hikB hspkB hopkB hpqpkB hekA hR
   obtain ⟨ss, ct, ss', r', hkA, hkB, henc, hdec, hinit, hacc, hidx, hagree⟩ :=
-    honest_run_ok hC H hH P.rngInst P.cryptoRngInst Dom hRng ikA ikB spkB ekA opkB pqpkB R
+    honest_run_ok hC.agreementDerived hC.derivedCanonical hC.kyberEncapsBackend hC.kyberDecaps H hH
+      P.rngInst P.cryptoRngInst Dom hRng ikA ikB spkB ekA opkB pqpkB R
       (hEC _ hikA) (hEC _ hikB) (hEC _ hspkB) (hEC _ hekA)
       (genOPK_valid P hasOPK hEC _ hopkB) (hPQ _ hpqpkB) (hCoins _ hR)
   simp only [EntryPoints.extracted, henc, hdec, hinit, hacc, liftResult_ok, pure_bind]

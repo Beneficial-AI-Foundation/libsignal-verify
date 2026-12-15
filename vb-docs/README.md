@@ -27,8 +27,8 @@ after the box says how.
    fallible primitives) and `pqxdh_correct_extracted` (extracted synchronous caller steps with
    a synthetic AEAD wrapper). Beside them stand the key-agreement theorems
    (`pqxdh_keyAgreement_correct` and `pqxdh_keyAgreement_correct_extracted`), the session
-   set-up theorem (`sessionSetup_returnsSessions`), their dependency lists, the leaf table,
-   and the axiom checks.
+   set-up theorem (`sessionSetup_returnsSessions`), their dependency lists, and the axiom
+   checks.
 
 ## Credits
 

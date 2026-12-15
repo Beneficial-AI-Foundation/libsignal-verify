@@ -1,6 +1,7 @@
 import Libsignal.Specs.Core.Address
 import Libsignal.Specs.Core.Curve
 import Libsignal.Specs.Protocol.Crypto
+import Libsignal.Specs.Protocol.IdentityKey
 import Libsignal.Specs.Protocol.Kem
 import Libsignal.Specs.Protocol.Pqxdh
 import Libsignal.Specs.Protocol.Ratchet
@@ -9,8 +10,14 @@ import Libsignal.Specs.Protocol.SessionCore
 import Libsignal.Specs.Protocol.State
 import Libsignal.Specs.Protocol.State.Session
 import Libsignal.Specs.Std.Alloc.Boxed
+import Libsignal.Specs.Std.Alloc.Str
+import Libsignal.Specs.Std.Alloc.String
 import Libsignal.Specs.Std.Alloc.Vec
 import Libsignal.Specs.Std.Core.Array
+import Libsignal.Specs.Std.Core.Option
+import Libsignal.Specs.Std.Core.Result
+import Libsignal.Specs.Std.Core.Str
+import Libsignal.Specs.Subtle
 
 /-!
 # Spec summaries of the functional-correctness specifications

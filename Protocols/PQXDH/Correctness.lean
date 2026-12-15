@@ -4,6 +4,8 @@ Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
 import Batteries.Tactic.OpenPrivate
+import Protocols.PQXDH.Correctness.AccountCheck
+import Protocols.PQXDH.Correctness.KyberWrappers
 import Protocols.PQXDH.Correctness.Refinement
 import Protocols.PQXDH.Correctness.SessionSetup
 
@@ -20,6 +22,18 @@ message to the plaintext, the two joint key records agree and the chain index is
 probability at least `1 - δ`. `sessionSetup_returnsSessions` says that, under the contracts of the
 extracted code, honest inputs with clamped signed and one-time prekeys, and `InitialStateContract`,
 both start steps of the Double Ratchet set-up return a session with probability `1`.
+
+The helper theorems take the contracts `AgreementDerived`, `DerivedCanonical`,
+`KyberEncapsBackend` and `KyberDecaps`, together with the premise that the account check returns on
+both calls of the run. The three main theorems `pqxdh_keyAgreement_correct_extracted`,
+`pqxdh_correct_extracted` and `sessionSetup_returnsSessions` instead take `AgreementDerived`,
+`DerivedCanonical`, the six contracts on `libcrux-ml-kem` 0.0.10 (`Protocols/PQXDH/Contracts.lean`),
+`UuidTryParseTotal`, and `AddressFitsInMemory` for both addresses. Their proofs derive
+`KyberEncapsBackend` and `KyberDecaps` using `kyberEncapsBackend_of_libcrux` and
+`kyberDecaps_of_libcrux` (`Protocols/PQXDH/Correctness/KyberWrappers.lean`), and derive the return
+of the account check using `isSameAccount_returns`
+(`Protocols/PQXDH/Correctness/AccountCheck.lean`). None of the three takes `CoreContracts`, and
+`str::to_owned` needs no premise.
 
 The proofs transfer the statements of the model of `Protocols/Models/PQXDHGen/` through the
 refinement in `Protocols/PQXDH/Correctness/Refinement.lean`. That file also states
@@ -116,15 +130,19 @@ private theorem callerJoint_iff_joint (v : Option (AliceView Rand × BobView)) :
 open libsignal_protocol.state in
 /-- **Both callers return keys, with records in Bob's stores.** In the honest run `callerRun` on the
 extracted entry points, both callers' runs return keys with probability `1`, for all timestamps
-`tsS` and `tsK`. The hypotheses are the core contracts, the HKDF contract for some MAC interface
-`H`, the signing and signature-completeness contracts, the contract `GenerateTotal` on Core's key
-generation, valid curve25519 key pairs in `c` whose signed and one-time prekeys have clamped private
-keys, Kyber1024-shaped pairs from `P.pqKeygen`, a message version other than the pre-Kyber one, both
-views of the generator total on a domain that contains every state drawn from `P.coins`, and that
-the account check returns on the two calls of the run. -/
+`tsS` and `tsK`.
+
+The code hypotheses are `AgreementDerived`, `DerivedCanonical`, `KyberEncapsBackend`,
+`KyberDecaps`, the HKDF contract for some MAC interface `H`, the signing and
+signature-completeness contracts, and `GenerateTotal` on Core's key generation. The input and
+generator hypotheses are valid curve25519 key pairs in `c` whose signed and one-time prekeys have
+clamped private keys, Kyber1024-shaped pairs from `P.pqKeygen`, a message version other than the
+pre-Kyber one, and both views of the generator total on a domain containing every state drawn from
+`P.coins`. The theorem also assumes that the account check returns on both calls of the run. -/
 theorem callerReturnsKeys_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hAgree : AgreementDerived) (hCanon : DerivedCanonical) (hEncB : KyberEncapsBackend)
+    (hDecB : KyberDecaps) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
@@ -141,13 +159,13 @@ theorem callerReturnsKeys_extracted (P : Params Rand Msg C IdC IdK) (c : CallerI
     (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
       (identityKeyOf c.ikA) c.addrA = .ok b) :
     rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.extracted c tsS tsK) {true} = 1 := by
-  obtain ⟨hPQs, hDraw, hSign, hAgree, hCan, hDec, hDer, hFresh⟩ :=
-    code_requirements P hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
+  obtain ⟨hPQs, hDraw, hSign, hSymm, hCan, hDecR, hDer, hFresh⟩ :=
+    code_requirements P hAgree hCanon hEncB hDecB hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
   have hM := Protocols.Models.PQXDHGen.honest_returnsKeys (codeOps P) (inputsRep c) _ _ _ _
-    hPQs hDraw hSign hAgree hCan hDer hFresh
-    (inputsRep_honest P c hikA hikB hspkB hopkB hv hAcctA hAcctB) hDec
-  have hF := callerRun_noFault P c tsS tsK hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins hikA
-    hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
+    hPQs hDraw hSign hSymm hCan hDer hFresh
+    (inputsRep_honest P c hikA hikB hspkB hopkB hv hAcctA hAcctB) hDecR
+  have hF := callerRun_noFault P c tsS tsK hAgree hCanon hEncB hDecB hST hSV hG H hH hPQ Dom hRng
+    hSigRng hCoins hikA hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
   let : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
   have hT := (refines_event _ _ _ (callerRun_refines P c tsS tsK hPQ hspkC hopkC)
     (fun v => v.isSome = true) (fun w => w.isSome = true)
@@ -166,7 +184,8 @@ extracted entry points both callers' runs return keys, the two joint key records
 index is `0`, with probability at least `1 - δ`. -/
 theorem callerJointKeyAgreement_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hAgree : AgreementDerived) (hCanon : DerivedCanonical) (hEncB : KyberEncapsBackend)
+    (hDecB : KyberDecaps) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
@@ -185,13 +204,13 @@ theorem callerJointKeyAgreement_extracted (P : Params Rand Msg C IdC IdK) (c : C
     (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
     1 - δ ≤
       rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c tsS tsK) {true} := by
-  obtain ⟨hPQs, hDraw, hSign, hAgree, hCan, -, hDer, hFresh⟩ :=
-    code_requirements P hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
+  obtain ⟨hPQs, hDraw, hSign, hSymm, hCan, -, hDer, hFresh⟩ :=
+    code_requirements P hAgree hCanon hEncB hDecB hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
   have hM := Protocols.Models.PQXDHGen.honest_joint (codeOps P) (inputsRep c) _ _ _ _
-    hPQs hDraw hSign hAgree hCan hDer hFresh
+    hPQs hDraw hSign hSymm hCan hDer hFresh
     (inputsRep_honest P c hikA hikB hspkB hopkB hv hAcctA hAcctB) δ (code_same_delta P δ hδ)
-  have hF := callerRun_noFault P c tsS tsK hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins hikA
-    hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
+  have hF := callerRun_noFault P c tsS tsK hAgree hCanon hEncB hDecB hST hSV hG H hH hPQ Dom hRng
+    hSigRng hCoins hikA hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
   let : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
   have hT := (refines_event _ _ _ (callerRun_refines P c tsS tsK hPQ hspkC hopkC) _
     Protocols.Models.PQXDHGen.joint (by rintro v w rfl; exact callerJoint_iff_joint v)).2
@@ -202,15 +221,26 @@ theorem callerJointKeyAgreement_extracted (P : Params Rand Msg C IdC IdK) (c : C
   exact hM.trans hT
 
 open libsignal_protocol.state in
-/-- **Key agreement of PQXDH on the extracted callers' steps, with records in Bob's stores.** Under
-the hypotheses of `callerJointKeyAgreement_extracted`, for all timestamps `tsS` and `tsK` of Bob's
-signed and Kyber prekey records, both callers return keys with probability `1` in one honest run on
-the extracted entry points, and with probability at least `1 - δ` their joint key records agree and
-the chain index is `0`. -/
+/-- **Key agreement of PQXDH on the extracted callers' steps, with records in Bob's stores.** For
+all timestamps `tsS` and `tsK` of Bob's signed and Kyber prekey records, both callers return keys
+with probability `1` in one honest run on the extracted entry points, and with probability at least
+`1 - δ` their joint key records agree and the chain index is `0`. The code premises are the two
+curve25519 contracts `AgreementDerived` and `DerivedCanonical`, the signature and key-generation
+contracts, the HKDF contract for some MAC interface `H`, the six contracts on `libcrux-ml-kem` and
+`UuidTryParseTotal`. The remaining premises are the generator and honest-input premises of
+`callerJointKeyAgreement_extracted`, `AddressFitsInMemory` for both addresses, and the bound `δ` on
+the Kyber correctness error after key generation. The proof derives `KyberEncapsBackend`,
+`KyberDecaps` and the return of the account check on both calls of the run, then combines
+`callerReturnsKeys_extracted` and `callerJointKeyAgreement_extracted`. -/
 theorem pqxdh_keyAgreement_correct_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
+    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hEnc : LibcruxKyberEncapsTotal) (hDec : LibcruxKyberDecapsTotal)
+    (hUuid : UuidTryParseTotal)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
     (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
@@ -220,19 +250,22 @@ theorem pqxdh_keyAgreement_correct_extracted (P : Params Rand Msg C IdC IdK) (c 
     (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
     (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
     (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    -- the account check returns
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b)
+    -- address names that fit in memory
+    (hAddrA : AddressFitsInMemory c.addrA) (hAddrB : AddressFitsInMemory c.addrB)
     (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
     rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.extracted c tsS tsK) {true} = 1 ∧
       1 - δ ≤
-        rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c tsS tsK) {true} :=
-  ⟨callerReturnsKeys_extracted P c tsS tsK hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins hikA
-      hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB,
-    callerJointKeyAgreement_extracted P c tsS tsK hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
-      hikA hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB δ hδ⟩
+        rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c tsS tsK) {true} := by
+  have hEncB : KyberEncapsBackend := kyberEncapsBackend_of_libcrux hPkFrom hEnc hCtRef
+  have hDecB : KyberDecaps := kyberDecaps_of_libcrux hSkFrom hCtFrom hDec
+  have hAcctA := isSameAccount_returns hUuid (identityKeyOf c.ikA) c.addrA (identityKeyOf c.ikB)
+    c.addrB hAddrA hAddrB
+  have hAcctB := isSameAccount_returns hUuid (identityKeyOf c.ikB) c.addrB (identityKeyOf c.ikA)
+    c.addrA hAddrB hAddrA
+  exact ⟨callerReturnsKeys_extracted P c tsS tsK hAgree hCanon hEncB hDecB hST hSV hG H hH hPQ Dom
+      hRng hSigRng hCoins hikA hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB,
+    callerJointKeyAgreement_extracted P c tsS tsK hAgree hCanon hEncB hDecB hST hSV hG H hH hPQ Dom
+      hRng hSigRng hCoins hikA hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB δ hδ⟩
 
 section
 
@@ -280,7 +313,8 @@ open libsignal_protocol.state in
 `callerRun_noFault`: the honest run does not, and the encryption is a lifted draw. -/
 private theorem callerFirstMessageRun_noFault (P : Params Rand Msg C IdC IdK)
     (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hAgree : AgreementDerived) (hCanon : DerivedCanonical) (hEncB : KyberEncapsBackend)
+    (hDecB : KyberDecaps) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
@@ -298,8 +332,8 @@ private theorem callerFirstMessageRun_noFault (P : Params Rand Msg C IdC IdK)
     rustRuntime.prFail (callerFirstMessageRun P EntryPoints.extracted c tsS tsK m) = 0 := by
   have hnoErr : ∀ e, Except.error e ∉
       support (callerRun P EntryPoints.extracted c tsS tsK).run := by
-    have hF := callerRun_noFault P c tsS tsK hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins hikA
-      hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
+    have hF := callerRun_noFault P c tsS tsK hAgree hCanon hEncB hDecB hST hSV hG H hH hPQ Dom
+      hRng hSigRng hCoins hikA hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
     let : MeasurableSpace (Option (AliceView Rand × BobView)) := ⊤
     change rustRuntime.prFail _ = 0 at hF
     rw [probFailure_rustRuntime, prEvent_eq_zero_iff] at hF
@@ -337,42 +371,53 @@ private theorem callerFirstMessageRun_delivered_iff [DecidableEq Msg] (m : Msg)
 
 open libsignal_protocol.state in
 /-- **Correctness of the first message of PQXDH on the extracted callers' steps, with records in
-Bob's stores.** The hypotheses are those of `pqxdh_keyAgreement_correct_extracted`, with `P.aead`
-perfectly correct. Then, for all timestamps `tsS` and `tsK` of Bob's
-signed and Kyber prekey records and every plaintext `m`, in one honest run on the extracted entry
-points followed by the first message, Bob decrypts `m`, the two joint key records agree and the
-chain index is `0`, with probability at least `1 - δ`. The proof couples the delivery run with the
-model's `honestFirstMessageRun` through `callerFirstMessageRun_refines`, shows that it does not
-fault by `callerRun_noFault`, and transfers `Protocols.Models.PQXDHGen.pqxdh_correct` at the
-requirements of `code_requirements`. -/
+Bob's stores.** The premises are those of `pqxdh_keyAgreement_correct_extracted`, together with a
+perfectly correct `P.aead`. Then, for all timestamps `tsS` and `tsK` of Bob's signed and Kyber
+prekey records and every plaintext `m`, in one honest run on the extracted entry points followed by
+the first message, Bob decrypts `m`, the two joint key records agree and the chain index is `0`,
+with probability at least `1 - δ`. The proof couples the delivery run with the model's
+`honestFirstMessageRun` through `callerFirstMessageRun_refines`, shows that the delivery run does
+not fault by `callerRun_noFault`, and transfers `Protocols.Models.PQXDHGen.pqxdh_correct` at the
+requirements of `code_requirements`. The proof derives `KyberEncapsBackend`, `KyberDecaps` and the
+return of the account check in the same way as `pqxdh_keyAgreement_correct_extracted`. -/
 theorem pqxdh_correct_extracted [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
     (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
+    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hEnc : LibcruxKyberEncapsTotal) (hDec : LibcruxKyberDecapsTotal)
+    (hUuid : UuidTryParseTotal)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
     (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
     (hCoins : ∀ r ∈ support P.coins, Dom r)
+    -- honest data
     (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
     (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
     (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
     (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b)
+    -- address names that fit in memory
+    (hAddrA : AddressFitsInMemory c.addrA) (hAddrB : AddressFitsInMemory c.addrB)
     (hAead : AEAD.PerfectlyCorrect P.aead)
     (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
     1 - δ ≤ rustRuntime.evalDist
       (callerFirstMessageExp P EntryPoints.extracted c tsS tsK m) {true} := by
-  obtain ⟨hPQs, hDraw, hSign, hAgree, hCan, -, hDer, hFresh⟩ :=
-    code_requirements P hC hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
+  have hEncB : KyberEncapsBackend := kyberEncapsBackend_of_libcrux hPkFrom hEnc hCtRef
+  have hDecB : KyberDecaps := kyberDecaps_of_libcrux hSkFrom hCtFrom hDec
+  have hAcctA := isSameAccount_returns hUuid (identityKeyOf c.ikA) c.addrA (identityKeyOf c.ikB)
+    c.addrB hAddrA hAddrB
+  have hAcctB := isSameAccount_returns hUuid (identityKeyOf c.ikB) c.addrB (identityKeyOf c.ikA)
+    c.addrA hAddrB hAddrA
+  obtain ⟨hPQs, hDraw, hSign, hSymm, hCan, -, hDer, hFresh⟩ :=
+    code_requirements P hAgree hCanon hEncB hDecB hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
   have hM := Protocols.Models.PQXDHGen.pqxdh_correct (codeOps P) (inputsRep c) _ _ _ _
-    hPQs hDraw hSign hAgree hCan hDer hFresh
+    hPQs hDraw hSign hSymm hCan hDer hFresh
     (inputsRep_honest P c hikA hikB hspkB hopkB hv hAcctA hAcctB) P.aead hAead
     Protocols.Models.PQXDHGen.Keys.chain m δ (code_same_delta P δ hδ)
-  have hF := callerFirstMessageRun_noFault P c tsS tsK m hC hST hSV hG H hH hPQ Dom hRng hSigRng
-    hCoins hikA hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
+  have hF := callerFirstMessageRun_noFault P c tsS tsK m hAgree hCanon hEncB hDecB hST hSV hG H hH
+    hPQ Dom hRng hSigRng hCoins hikA hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
   let : MeasurableSpace (Option (AliceView Rand × Option (BobView × Msg))) := ⊤
   have hT := (refines_event _ _ _ (callerFirstMessageRun_refines P c tsS tsK m hPQ hspkC hopkC) _
     (Protocols.Models.PQXDHGen.firstMessageDelivered m)
@@ -446,29 +491,40 @@ private theorem le_prEvent_signBytes_bind {γ : Type} (P : Params Rand Msg C IdC
   simp only [hsig, liftResult_ok, pure_bind]
   exact h σ r r' (hCoins r hr) hsig
 
-/-- **Both session set-ups return sessions.** Under the contracts of the extracted code, with the
-RFC 5869 contract in place of the 96-byte HKDF contract, valid curve25519 key pairs in `c`,
-Kyber1024-shaped pairs from `P.pqKeygen`, a message version other than the pre-Kyber one, an
-account check that returns on the two calls of the run, and the assumption `InitialStateContract`,
-`sessionSetupExp` returns `true` with probability `1`. -/
+/-- **Both session set-ups return sessions.** `sessionSetupExp` returns `true` with probability `1`.
+The premises are those of `pqxdh_keyAgreement_correct_extracted` with three changes: the RFC 5869
+contract `HkdfSha256RfcContract H` replaces the 96-byte HKDF contract, the Kyber bound `δ` is
+dropped, and the assumption `InitialStateContract` on `spqr::initial_state` is added. The proof
+derives `KyberEncapsBackend`, `KyberDecaps` and the return of the account check as
+`pqxdh_keyAgreement_correct_extracted` does. -/
 theorem sessionSetup_returnsSessions (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
+    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256RfcContract H)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hEnc : LibcruxKyberEncapsTotal) (hDec : LibcruxKyberDecapsTotal)
+    (hUuid : UuidTryParseTotal)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
     (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
     (hCoins : ∀ r ∈ support P.coins, Dom r)
+    -- honest data
     (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
     (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
     (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
     (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    (hAcctA : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikA) c.addrA
-      (identityKeyOf c.ikB) c.addrB = .ok b)
-    (hAcctB : ∃ b, identity_key.IdentityKey.is_same_account (identityKeyOf c.ikB) c.addrB
-      (identityKeyOf c.ikA) c.addrA = .ok b)
+    -- address names that fit in memory
+    (hAddrA : AddressFitsInMemory c.addrA) (hAddrB : AddressFitsInMemory c.addrB)
     (hInit : InitialStateContract) :
     rustRuntime.evalDist (sessionSetupExp P EntryPoints.extracted c tsS tsK) {true} = 1 := by
+  have hEncB : KyberEncapsBackend := kyberEncapsBackend_of_libcrux hPkFrom hEnc hCtRef
+  have hDecB : KyberDecaps := kyberDecaps_of_libcrux hSkFrom hCtFrom hDec
+  have hAcctA := isSameAccount_returns hUuid (identityKeyOf c.ikA) c.addrA (identityKeyOf c.ikB)
+    c.addrB hAddrA hAddrB
+  have hAcctB := isSameAccount_returns hUuid (identityKeyOf c.ikB) c.addrB (identityKeyOf c.ikA)
+    c.addrA hAddrB hAddrA
   have hH' := crypto.hkdfSha256Contract_of_rfc hH
   rw [rustRuntime_evalDist_true]
   refine le_antisymm (prEvent_le_one _) ?_
@@ -498,8 +554,8 @@ theorem sessionSetup_returnsSessions (P : Params Rand Msg C IdC IdK) (c : Caller
   have hRd : Dom R := hCoins R hR
   obtain ⟨a, fresh, b, ss, ss', spr, kpr, opr, hnewS, hnewK, hnewO, hAlice, hgen, henc, -, hfresh,
       hBob, -, -⟩ :=
-    callerSteps_joint_ok hC hSV hG H hH' P.rngInst P.cryptoRngInst Dom hRng hSigRng c tsS tsK kp
-      σ₁ σ₂ R hikA hikB hspkB hopkB hspkC hopkC hpq ⟨s₀, q₁, q₁', hs₀, hcalc₁⟩
+    callerSteps_joint_ok hAgree hCanon hEncB hDecB hSV hG H hH' P.rngInst P.cryptoRngInst Dom hRng
+      hSigRng c tsS tsK kp σ₁ σ₂ R hikA hikB hspkB hopkB hspkC hopkC hpq ⟨s₀, q₁, q₁', hs₀, hcalc₁⟩
       ⟨kbytes, q₂, q₂', hkb, hcalc₂⟩ hv hRd hAcctA hAcctB
   simp only [hAlice, liftResult_ok, pure_bind, hnewS, hnewK, hnewO, hfresh, hBob]
   obtain ⟨hekA, hr₁⟩ : ECKeyPairValid a.ekA ∧ Dom a.r₁ := by
@@ -507,19 +563,19 @@ theorem sessionSetup_returnsSessions (P : Params Rand Msg C IdC IdK) (c : Caller
     rw [hgen] at h
     simpa [WP.uncurry'] using h
   obtain ⟨ss2, ct2, ss2', r2, hkA, hkB, henc2, -, hinit0, hacc0, -, -⟩ :=
-    honest_run_ok hC H hH' P.rngInst P.cryptoRngInst Dom hRng c.ikA c.ikB c.spkB a.ekA c.opkB kp
-      a.r₁ hikA hikB hspkB hekA hopkB hpq hr₁
+    honest_run_ok hAgree hCanon hEncB hDecB H hH' P.rngInst P.cryptoRngInst Dom hRng c.ikA c.ikB
+      c.spkB a.ekA c.opkB kp a.r₁ hikA hikB hspkB hekA hopkB hpq hr₁
   rw [henc] at henc2
   simp only [Result.ok.injEq, Prod.mk.injEq, core.result.Result.Ok.injEq] at henc2
   obtain ⟨⟨-, rfl⟩, rfl⟩ := henc2
   have hr' : Dom a.r' :=
-    encapsulate_dom hC.kyberEncapsBackend P.cryptoRngInst Dom hRng kp.public_key a.r₁ a.r' _
+    encapsulate_dom hEncB P.cryptoRngInst Dom hRng kp.public_key a.r₁ a.r' _
       hpq.2.2.1 hr₁ henc
   obtain ⟨⟨kp2, r3⟩, hg2, hpost2⟩ :=
     exists_ok_of_spec (hG P.rngInst P.cryptoRngInst Dom hRng hSigRng a.r' hr')
   simp only [WP.uncurry'] at hpost2
   obtain ⟨hkp2, -⟩ := hpost2
-  obtain ⟨sag, hsag, hag, -⟩ := hC.agreementDerived kp2.private_key c.spkB.private_key
+  obtain ⟨sag, hsag, hag, -⟩ := hAgree kp2.private_key c.spkB.private_key
     kp2.public_key c.spkB.public_key hkp2 hspkB
   obtain ⟨bA, hbA⟩ := hAcctA
   obtain ⟨bB, hbB⟩ := hAcctB

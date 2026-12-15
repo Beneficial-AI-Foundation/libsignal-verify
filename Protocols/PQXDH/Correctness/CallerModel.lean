@@ -322,20 +322,6 @@ private theorem code_aliceDrawValid_of_encaps (P : Params Rand Msg C IdC IdK)
   simp only [codeAliceDraw, hg, he]
   rfl
 
-/-- Under `CoreContracts` and `GenerateTotal`, when both views of the generator are total on `Dom`
-and the states that `P.coins` can draw are in `Dom`: on a Kyber1024-shaped key pair, every draw of
-Alice's base key pair and encapsulation to its public key returns a valid key pair, a 32-byte
-secret and a ciphertext made of the byte `8` and 1568 bytes. -/
-private theorem code_aliceDrawValid (P : Params Rand Msg C IdC IdK)
-    (hC : CoreContracts) (hG : GenerateTotal)
-    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r) :
-    Protocols.Models.PQXDHGen.AliceDrawValid (codeOps P) (fun k => ECKeyPairValid ⟨k.1, k.2⟩)
-      (fun k => PQKeyPairShape ⟨k.1, k.2⟩) (fun s => s.length = 32)
-      (fun ct => ∃ raw : Slice U8, raw.length = 1568 ∧ ct.val = 8#u8 :: raw.val) :=
-  code_aliceDrawValid_of_encaps P hC.kyberEncapsBackend hG Dom hRng hSigRng hCoins
-
 /-- On a valid key pair, every draw of the signature returns a signature that verifies. -/
 private theorem code_signValid (P : Params Rand Msg C IdC IdK)
     (hST : SignTotal) (hSV : SignVerify)
@@ -366,27 +352,21 @@ private theorem code_agreeSymm_of_agreement (P : Params Rand Msg C IdC IdK)
   obtain ⟨s, hs, h1, h2⟩ := hAgree x.2 y.2 x.1 y.1 hx hy
   exact ⟨s, hs, returnedOr_map_of_eq_ok curveAnswer h1, returnedOr_map_of_eq_ok curveAnswer h2⟩
 
-/-- On two valid key pairs, the two agreements of the instance return the same 32 bytes. -/
-private theorem code_agreeSymm (P : Params Rand Msg C IdC IdK) (hC : CoreContracts) :
-    Protocols.Models.PQXDHGen.AgreeSymm (codeOps P) (fun k => ECKeyPairValid ⟨k.1, k.2⟩)
-      (fun s => s.length = 32) :=
-  code_agreeSymm_of_agreement P hC.agreementDerived
-
 /-- The public key of a valid key pair is canonical for the instance. -/
-private theorem code_pubCanonical (P : Params Rand Msg C IdC IdK) (hC : CoreContracts) :
+private theorem code_pubCanonical (P : Params Rand Msg C IdC IdK) (hCanon : DerivedCanonical) :
     Protocols.Models.PQXDHGen.PubCanonical (codeOps P) (fun k => ECKeyPairValid ⟨k.1, k.2⟩) := by
   intro k hk
-  exact returnedOr_of_eq_ok (hC.derivedCanonical k.2 k.1 hk)
+  exact returnedOr_of_eq_ok (hCanon k.2 k.1 hk)
 
 /-- On a Kyber1024-shaped key pair and a ciphertext made of the byte `8` and 1568 bytes, the
 decapsulation of the instance returns a 32-byte secret. -/
-private theorem code_decapsReturns (P : Params Rand Msg C IdC IdK) (hC : CoreContracts) :
+private theorem code_decapsReturns (P : Params Rand Msg C IdC IdK) (hDecB : KyberDecaps) :
     Protocols.Models.PQXDHGen.DecapsReturns (codeOps P) (fun k => PQKeyPairShape ⟨k.1, k.2⟩)
       (fun ct => ∃ raw : Slice U8, raw.length = 1568 ∧ ct.val = 8#u8 :: raw.val)
       (fun s => s.length = 32) := by
   rintro k ct hk ⟨raw, hraw, hct⟩
   obtain ⟨ss, hdec, hss⟩ :=
-    decapsulate_serialized_ok hC.kyberDecaps k.2 ct raw hk.2.2.2 hct hraw
+    decapsulate_serialized_ok hDecB k.2 ct raw hk.2.2.2 hct hraw
   exact ⟨ss, returnedOr_map_of_eq_ok answerExcept hdec, hss⟩
 
 /-- On 32-byte inputs, the key derivation of the instance returns keys with chain index `0`. -/
@@ -453,7 +433,8 @@ that returns a 32-byte secret on every Kyber1024-shaped key pair and every ciphe
 key derivation that returns keys with chain index `0`, and the fresh-record requirement on the
 check of an existing session. -/
 theorem code_requirements (P : Params Rand Msg C IdC IdK)
-    (hC : CoreContracts) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hAgree : AgreementDerived) (hCanon : DerivedCanonical) (hEncB : KyberEncapsBackend)
+    (hDecB : KyberDecaps) (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
@@ -473,9 +454,9 @@ theorem code_requirements (P : Params Rand Msg C IdC IdK)
       (fun s => s.length = 32) ∧
     Protocols.Models.PQXDHGen.DeriveReturns o (fun s => s.length = 32) ∧
     Protocols.Models.PQXDHGen.FreshNoReuse o :=
-  ⟨code_pqKeysShape P hPQ, code_aliceDrawValid P hC hG Dom hRng hSigRng hCoins,
-    code_signValid P hST hSV Dom hRng hSigRng hCoins, code_agreeSymm P hC,
-    code_pubCanonical P hC, code_decapsReturns P hC, code_deriveReturns P H hH,
+  ⟨code_pqKeysShape P hPQ, code_aliceDrawValid_of_encaps P hEncB hG Dom hRng hSigRng hCoins,
+    code_signValid P hST hSV Dom hRng hSigRng hCoins, code_agreeSymm_of_agreement P hAgree,
+    code_pubCanonical P hCanon, code_decapsReturns P hDecB, code_deriveReturns P H hH,
     code_freshNoReuse P⟩
 
 /-- **What Alice's path requires of the instance.** Under the contracts `AgreementDerived` and

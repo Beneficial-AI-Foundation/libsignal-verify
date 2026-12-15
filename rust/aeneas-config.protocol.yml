@@ -170,11 +170,14 @@ charon:
     # `DynParameters` vtable, so it stays opaque — it isn't called from the PQXDH
     # verification target.
     - "libsignal_protocol::kem::_::generate"              # KeyPair::generate uses parameters().generate() (inherent-method `_::` form)
-    # libcrux Kyber-1024 primitive — the axiomatic leaf. kyber1024.rs calls
-    # libcrux_ml_kem::kyber1024, which libcrux documents as Kyber 1024 of NIST PQC Round 3,
-    # not the FIPS 203 ML-KEM-1024.
-    - "libsignal_protocol::kem::kyber1024::_::encapsulate"
-    - "libsignal_protocol::kem::kyber1024::_::decapsulate"
+    # kem::kyber1024 — Parameters::encapsulate and Parameters::decapsulate are TRANSPARENT:
+    # their bodies are extracted (see the protocol-kem_kyber1024-Parameters-* patches). The
+    # libcrux-ml-kem 0.0.10 items they call (kyber1024 encapsulate and decapsulate, the
+    # MlKemPublicKey / MlKemPrivateKey / MlKemCiphertext types and their conversions) stay
+    # external: they are the axiomatic leaf, declared in the hand-maintained external files.
+    # libcrux documents that primitive as Kyber 1024 of NIST PQC Round 3, not the FIPS 203
+    # ML-KEM-1024. Parameters::generate stays OPAQUE, like KeyPair::generate above: it calls
+    # libcrux_ml_kem::kyber1024::generate_key_pair.
     - "libsignal_protocol::kem::kyber1024::_::generate"
     # libsignal-protocol::crypto — AES-CTR / HMAC-SHA256 / constant-time-eq
     # wrappers over external crypto primitives (aes, hmac, subtle crates) plus
