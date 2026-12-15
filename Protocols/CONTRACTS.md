@@ -1360,8 +1360,8 @@ panics when its index is not a character boundary. The proof shows that index 4,
 bytes `PNI:`, is a character boundary, because the bytes of a Lean `String` are valid UTF-8.
 
 One of the eight, `i32::ct_eq`, sits on a dead branch. The call is guarded by unequal key types
-(`rust/Libsignal/Translated/Core/Funs.lean:897-907`), and there `key_type` always returns `Djb` and
-the key-type equality always returns `true` (`:802-804` and `:682-684`). Its Lean body removes an
+(`rust/Libsignal/Translated/Core/Funs.lean:942-952`), and there `key_type` always returns `Djb` and
+the key-type equality always returns `true` (`:816-818` and `:696-698`). Its Lean body removes an
 axiom name from the closure, and the statements need no premise for it.
 
 Another of the eight, `Result::ok`, has a model with no step for a destructor: it returns `none` on
