@@ -928,10 +928,10 @@ dictionaries of the prekey records reach and which no step or run calls.
   `encode_to_vec.external`) enter the closures of the callers' steps and session set-up through
   `reuse_matching_session`. Through `SessionRecord::promote_matching_session`, its helpers pass the
   `SessionStructure` instance to `decode.default` and `encode_to_vec.default`
-  (`rust/Libsignal/Translated/Protocol/Funs.lean:577-602`, `:7084-7087`, `:7181-7185`,
-  `:7249-7269`). No hypothesis constrains any of them. The default models ignore the
+  (`rust/Libsignal/Translated/Protocol/Funs.lean:577-602`, `:7327-7330`, `:7424-7428`,
+  `:7492-7512`). No hypothesis constrains any of them. The default models ignore the
   `SessionStructure` instance and call the `.external` constants
-  (`rust/Libsignal/Translated/Protocol/FunsExternal.lean:782-828`). On the honest run, the
+  (`rust/Libsignal/Translated/Protocol/FunsExternal.lean:864-910`). On the honest run, the
   statements pass the fresh session record `SessionRecord::new_fresh`, and
   `reuse_matching_session_new_fresh`
   (`rust/Libsignal/Proofs/Protocol/SessionCore/ReuseMatchingSession.lean`) proves that
@@ -1346,10 +1346,12 @@ That function strips an optional `PNI:` prefix and calls `Uuid::try_parse` from 
 **From the source.** The UUID that `try_parse` returns is not needed: `is_same_account` compares
 the two service ids, and its Boolean result passes through the run as the flag `self_session`.
 
-**Gaps.** None for the account check itself. Its static dependencies include eight items of the
+**Gaps.** None for the account check itself. Its static dependencies include eleven items of the
 standard library and of `subtle`: `String::deref`, `str::{len, as_bytes, split_at}`, `Result::ok`,
-`Option`'s `Try::branch` and `FromResidual::from_residual`, and `i32::ct_eq`. Each has a hand model
-in `rust/Libsignal/Translated/Core/FunsExternal.lean` or `rust/Libsignal/Translated/Shared/Core.lean`
+`Option`'s `Try::branch` and `FromResidual::from_residual`, `i32::ct_eq`, `ConstantTimeEq for [T]`,
+`ConstantTimeEq for u8` and `From<Choice> for bool`. Each has a hand model in
+`rust/Libsignal/Translated/Core/FunsExternal.lean`,
+`rust/Libsignal/Translated/Crypto/FunsExternal.lean` or `rust/Libsignal/Translated/Shared/Core.lean`
 (`Protocols/LEDGER.md`, "Hand models of Rust's standard library and `subtle`"). From these models,
 `is_same_account_returns` (`rust/Libsignal/Proofs/Protocol/IdentityKey/IsSameAccount.lean`) proves
 that the account check returns when `Uuid::try_parse` returns on every string and both names have at
@@ -1359,12 +1361,12 @@ the two account-return premises in the three correctness statements. The model o
 panics when its index is not a character boundary. The proof shows that index 4, after the ASCII
 bytes `PNI:`, is a character boundary, because the bytes of a Lean `String` are valid UTF-8.
 
-One of the eight, `i32::ct_eq`, sits on a dead branch. The call is guarded by unequal key types
+One of the eleven, `i32::ct_eq`, sits on a dead branch. The call is guarded by unequal key types
 (`rust/Libsignal/Translated/Core/Funs.lean:942-952`), and there `key_type` always returns `Djb` and
 the key-type equality always returns `true` (`:816-818` and `:696-698`). Its Lean body removes an
 axiom name from the closure, and the statements need no premise for it.
 
-Another of the eight, `Result::ok`, has a model with no step for a destructor: it returns `none` on
+Another of the eleven, `Result::ok`, has a model with no step for a destructor: it returns `none` on
 `Err e` for every `e`. The Rust call drops `e`, and a destructor can have side effects, fail to
 terminate or panic (`E: [const] Destruct` at `library/core/src/result.rs:712`;
 `library/core/src/ops/drop.rs:223-231`). The account check reaches `Result::ok` at one call site,

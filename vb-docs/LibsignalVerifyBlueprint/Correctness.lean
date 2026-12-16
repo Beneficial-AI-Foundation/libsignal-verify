@@ -2275,7 +2275,7 @@ session set-up ({bpref "pqxdh_session_setup_returns_sessions"}[], `sessionSetup_
 Beyond the hypotheses in the table, the proofs also rest on trusted hand-written Lean declarations
 that are neither extracted nor proved against the Rust source. The repository's ledger
 (`Protocols/LEDGER.md`, section "Hand models of Rust's standard library and `subtle`") records
-checks by hand against cited Rust source lines for the nine hand-written models of Rust
+checks by hand against cited Rust source lines for the twelve hand-written models of Rust
 standard-library and `subtle` functions (and against `uuid` 1.23.4 for the error type dropped by
 `Result::ok`). The same ledger section records `core::slice::{split_first, split_first_chunk}` as
 checked against the results that the core library documents. The ledger has no entries for the
