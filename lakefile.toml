@@ -13,8 +13,10 @@ maxRecDepth = 10000
 # pins. Its own manifest names an older Aeneas (nightly-2026.10.30-de16f3c). Our manifest
 # overrides that with the Aeneas below. We import its curve mathematics (the library Curve25519
 # and the package EllipticCurve that it requires), not its dalek-level theorems. This
-# repository builds only Curve25519.X25519 and Curve25519.Montgomery of the fork, with the
-# modules of Curve25519 and EllipticCurve that they import. None of these imports Aeneas.
+# repository builds only Curve25519.X25519, Curve25519.Montgomery, Curve25519.Edwards.Encoding
+# and Curve25519.ToEllipticCurve.TwistedEdwards.Lemmas of the fork, and, for ProtocolsTest only,
+# Curve25519.Proofs.X25519.TestVector, with the modules of Curve25519 and EllipticCurve that
+# they import. None of these imports Aeneas.
 [[require]]
 name = "curve25519-dalek"
 git = "https://github.com/Beneficial-AI-Foundation/curve25519-dalek-fork.git"

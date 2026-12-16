@@ -37,6 +37,13 @@ axiom core.num.niche_types.NonZeroU8Inner : Type
 @[rust_type "core::num::nonzero::NonZero"]
 axiom core.num.nonzero.NonZero (T : Type) (Clause0_NonZeroInner : Type) : Type
 
+/-- [curve25519_dalek::edwards::EdwardsPoint]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/edwards.rs', lines 390:0-390:23
+    Name pattern: [curve25519_dalek::edwards::EdwardsPoint]
+    Visibility: public -/
+@[rust_type "curve25519_dalek::edwards::EdwardsPoint"]
+axiom curve25519_dalek.edwards.EdwardsPoint : Type
+
 -- (dropped axiom subtle.Choice; provided by an imported sibling lib)
 
 /-- [uuid::error::Error]
@@ -59,3 +66,10 @@ axiom x25519_dalek.x25519.PublicKey : Type
     Visibility: public -/
 @[rust_type "x25519_dalek::x25519::StaticSecret"]
 axiom x25519_dalek.x25519.StaticSecret : Type
+
+/-- [x25519_dalek::x25519::SharedSecret]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/x25519-dalek-3.0.0/src/x25519.rs', lines 286:0-286:23
+    Name pattern: [x25519_dalek::x25519::SharedSecret]
+    Visibility: public -/
+@[rust_type "x25519_dalek::x25519::SharedSecret"]
+axiom x25519_dalek.x25519.SharedSecret : Type

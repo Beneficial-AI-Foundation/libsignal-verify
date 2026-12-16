@@ -220,6 +220,26 @@ def alloc.string.String.Insts.CoreOpsDerefDerefStr.deref (s : String) : Result S
 
 -- alloc::vec::Vec::into_boxed_slice is shared; imported from Libsignal.Translated.Shared.Alloc.
 
+/-- [curve25519_dalek::edwards::{curve25519_dalek::edwards::EdwardsPoint}::is_torsion_free]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/edwards.rs', lines 1435:4-1435:41
+    Name pattern: [curve25519_dalek::edwards::{curve25519_dalek::edwards::EdwardsPoint}::is_torsion_free]
+    Visibility: public -/
+@[rust_fun
+  "curve25519_dalek::edwards::{curve25519_dalek::edwards::EdwardsPoint}::is_torsion_free"]
+axiom curve25519_dalek.edwards.EdwardsPoint.is_torsion_free
+  : curve25519_dalek.edwards.EdwardsPoint → Result Bool
+
+/-- [curve25519_dalek::montgomery::{curve25519_dalek::montgomery::MontgomeryPoint}::to_edwards]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/montgomery.rs', lines 239:4-239:62
+    Name pattern: [curve25519_dalek::montgomery::{curve25519_dalek::montgomery::MontgomeryPoint}::to_edwards]
+    Visibility: public -/
+@[rust_fun
+  "curve25519_dalek::montgomery::{curve25519_dalek::montgomery::MontgomeryPoint}::to_edwards"]
+axiom curve25519_dalek.montgomery.MontgomeryPoint.to_edwards
+  :
+  curve25519_dalek.montgomery.MontgomeryPoint → Std.U8 → Result (Option
+    curve25519_dalek.edwards.EdwardsPoint)
+
 /-- [curve25519_dalek::scalar::clamp_integer]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/scalar.rs', lines 1407:0-1407:59
     Name pattern: [curve25519_dalek::scalar::clamp_integer]
@@ -334,6 +354,35 @@ axiom
 axiom x25519_dalek.x25519.PublicKey.as_bytes
   : x25519_dalek.x25519.PublicKey → Result (Array Std.U8 32#usize)
 
+/-- [x25519_dalek::x25519::{impl core::convert::From<[u8; 32usize]> for x25519_dalek::x25519::PublicKey}::from]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/x25519-dalek-3.0.0/src/x25519.rs', lines 36:4-36:41
+    Name pattern: [x25519_dalek::x25519::{core::convert::From<x25519_dalek::x25519::PublicKey, [u8; 32]>}::from]
+    Visibility: public -/
+@[rust_fun
+  "x25519_dalek::x25519::{core::convert::From<x25519_dalek::x25519::PublicKey, [u8; 32]>}::from"]
+axiom x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from
+  : Array Std.U8 32#usize → Result x25519_dalek.x25519.PublicKey
+
+/-- [x25519_dalek::x25519::{x25519_dalek::x25519::StaticSecret}::diffie_hellman]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/x25519-dalek-3.0.0/src/x25519.rs', lines 212:4-212:74
+    Name pattern: [x25519_dalek::x25519::{x25519_dalek::x25519::StaticSecret}::diffie_hellman]
+    Visibility: public -/
+@[rust_fun
+  "x25519_dalek::x25519::{x25519_dalek::x25519::StaticSecret}::diffie_hellman"]
+axiom x25519_dalek.x25519.StaticSecret.diffie_hellman
+  :
+  x25519_dalek.x25519.StaticSecret → x25519_dalek.x25519.PublicKey → Result
+    x25519_dalek.x25519.SharedSecret
+
+/-- [x25519_dalek::x25519::{x25519_dalek::x25519::SharedSecret}::as_bytes]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/x25519-dalek-3.0.0/src/x25519.rs', lines 297:4-297:39
+    Name pattern: [x25519_dalek::x25519::{x25519_dalek::x25519::SharedSecret}::as_bytes]
+    Visibility: public -/
+@[rust_fun
+  "x25519_dalek::x25519::{x25519_dalek::x25519::SharedSecret}::as_bytes"]
+axiom x25519_dalek.x25519.SharedSecret.as_bytes
+  : x25519_dalek.x25519.SharedSecret → Result (Array Std.U8 32#usize)
+
 /-- [libsignal_core::curve::log_public_key_trailing_bytes]:
     Source: 'rust/core/src/curve.rs', lines 567:0-569:1 -/
 -- The model leaves out the log record and the logger's effects,
@@ -346,10 +395,6 @@ def curve.log_public_key_trailing_bytes (_trailing : Std.Usize) : Result Unit :=
     Visibility: public -/
 axiom curve.PublicKey.verify_signature_for_multipart_message
   : curve.PublicKey → Slice (Slice Std.U8) → Slice Std.U8 → Result Bool
-
-/-- [libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free]:
-    Source: 'rust/core/src/curve.rs', lines 165:4-174:5 -/
-axiom curve.PublicKey.is_torsion_free : curve.PublicKey → Result Bool
 
 /-- [libsignal_core::curve::{libsignal_core::curve::PrivateKey}::calculate_signature]:
     Source: 'rust/core/src/curve.rs', lines 275:4-281:5
@@ -369,14 +414,6 @@ axiom curve.PrivateKey.calculate_signature_for_multipart_message
   curve.PrivateKey → Slice (Slice Std.U8) → R → Result
     ((core.result.Result (Slice Std.U8) curve.CurveError) × R)
 
-/-- [libsignal_core::curve::{libsignal_core::curve::PrivateKey}::calculate_agreement]:
-    Source: 'rust/core/src/curve.rs', lines 296:4-309:5
-    Visibility: public -/
-axiom curve.PrivateKey.calculate_agreement
-  :
-  curve.PrivateKey → curve.PublicKey → Result (core.result.Result (Slice
-    Std.U8) curve.CurveError)
-
 /-- [libsignal_core::curve::{libsignal_core::curve::KeyPair}::calculate_signature]:
     Source: 'rust/core/src/curve.rs', lines 362:4-368:5
     Visibility: public -/
@@ -385,11 +422,3 @@ axiom curve.KeyPair.calculate_signature
   (randrngRngInst : rand.rng.Rng R) :
   curve.KeyPair → Slice Std.U8 → R → Result ((core.result.Result (Slice
     Std.U8) curve.CurveError) × R)
-
-/-- [libsignal_core::curve::{libsignal_core::curve::KeyPair}::calculate_agreement]:
-    Source: 'rust/core/src/curve.rs', lines 370:4-372:5
-    Visibility: public -/
-axiom curve.KeyPair.calculate_agreement
-  :
-  curve.KeyPair → curve.PublicKey → Result (core.result.Result (Slice
-    Std.U8) curve.CurveError)

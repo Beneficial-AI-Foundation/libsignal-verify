@@ -79,9 +79,9 @@ theorem generateTotal_of_contracts (hClamp : ClampIntegerContract)
   obtain ⟨⟨r₁, s⟩, hfill, hpost⟩ := exists_ok_of_spec
     ((hRng r hr).2.2 (Array.to_slice (Array.repeat 32#usize 0#u8)))
   obtain ⟨-, hr₁⟩ := hpost
-  obtain ⟨c, hc, hcc⟩ := hClamp (Array.from_slice (Array.repeat 32#usize 0#u8) s)
+  obtain ⟨c, hc, hcc⟩ := hClamp.idem (Array.from_slice (Array.repeat 32#usize 0#u8) s)
   obtain ⟨sec, hsec, hbytes⟩ := hX.1 c
-  obtain ⟨pk, a, hpk, ha⟩ := hX.2 sec
+  obtain ⟨pk, a, hpk, ha⟩ := hX.derive_total sec
   have hpub : curve.PrivateKey.public_key { key := .DjbPrivateKey c } =
       .ok (.Ok { key := .DjbPublicKey a }) := by
     have h := libsignal_core.curve.PrivateKey.public_key_djb_eq c
@@ -115,9 +115,9 @@ theorem generate_clamped (hClamp : ClampIntegerContract) (hX : X25519SecretContr
   unfold libsignal_core.curve.KeyPair.readClampDerive at h
   simp only [bind_eq_ok_iff] at h
   obtain ⟨⟨r₁, s⟩, hfill, h⟩ := h
-  obtain ⟨c, hc, hcc⟩ := hClamp (Array.from_slice (Array.repeat 32#usize 0#u8) s)
+  obtain ⟨c, hc, hcc⟩ := hClamp.idem (Array.from_slice (Array.repeat 32#usize 0#u8) s)
   obtain ⟨sec, hsec, hbytes⟩ := hX.1 c
-  obtain ⟨pk, a, hpk, ha⟩ := hX.2 sec
+  obtain ⟨pk, a, hpk, ha⟩ := hX.derive_total sec
   simp only [uncurry_apply_pair, bind_ok, hc, hsec, hpk, ha, hbytes, Result.ok.injEq,
     Prod.mk.injEq] at h
   obtain ⟨rfl, -⟩ := h
@@ -142,7 +142,7 @@ theorem deserialize_clamped (hClamp : ClampIntegerContract)
     obtain ⟨c, hc, h⟩ := h
     simp only [Result.ok.injEq, core.result.Result.Ok.injEq] at h
     subst h
-    obtain ⟨c', hc', hcc'⟩ := hClamp b
+    obtain ⟨c', hc', hcc'⟩ := hClamp.idem b
     rw [hc] at hc'
     simp only [Result.ok.injEq] at hc'
     subst hc'

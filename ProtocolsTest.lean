@@ -12,6 +12,7 @@ import ProtocolsTest.PQXDH.FaultFixtures
 import ProtocolsTest.PQXDH.FirstMessageFixtures
 import ProtocolsTest.PQXDH.PremiseFixtures
 import ProtocolsTest.PQXDH.RecordFixtures
+import ProtocolsTest.PQXDH.X25519Vectors
 import ProtocolsTest.ToVCVio.CryptoFoundations.AEADAxioms
 import ProtocolsTest.ToVCVio.CryptoFoundations.AKE.UAKE.ExperimentFixtures
 import ProtocolsTest.ToVCVio.CryptoFoundations.AKE.UAKE.OpeningBudgetFixtures

@@ -72,11 +72,9 @@ charon:
   opaque:
     # curve functions that call into curve25519_dalek or use log::warn!
     - "libsignal_core::curve::_::verify_signature_for_multipart_message"
-    - "libsignal_core::curve::_::is_torsion_free"
     - "libsignal_core::curve::log_public_key_trailing_bytes" # log::warn!
     - "libsignal_core::curve::_::calculate_signature"
     - "libsignal_core::curve::_::calculate_signature_for_multipart_message"
-    - "libsignal_core::curve::_::calculate_agreement"
 
 aeneas_args:
   options:

@@ -1,0 +1,18 @@
+Translation patch: libsignal_core::curve::curve25519::PrivateKey::calculate_agreement
+
+Change: the `let _trace = libsignal_debug::trace_block!(..)` line is replaced by a comment, so no line of the file moves.
+Why: `trace_block!` expands to an inline `const { Section::from_cstr(..) }` block. With the line in place, Aeneas stops with `Fatal error: exception Failure("Expected a primitive constant")` in `InterpStatements.eval_global_as_fresh_symbolic_value` (Aeneas ab34bd28458a08c150b7cbf1873e59af74588138, Charon 7b462d9159db2ed3015162352183906a30bfafc6). libsignal-core has no `extraction` feature, so the line is removed rather than compiled out as in the kyber1024 `trace_block!` patch.
+Behaviour: unchanged in the production build, which this patch does not touch. In the copy that Aeneas reads, the function no longer marks a tracing section; it computes the same result.
+
+diff --git a/rust/core/src/curve/curve25519.rs b/rust/core/src/curve/curve25519.rs
+--- a/rust/core/src/curve/curve25519.rs
++++ b/rust/core/src/curve/curve25519.rs
+@@ -48,7 +48,7 @@
+         &self,
+         their_public_key: &[u8; PUBLIC_KEY_LENGTH],
+     ) -> [u8; AGREEMENT_LENGTH] {
+-        let _trace = libsignal_debug::trace_block!("PrivateKey::calculate_agreement");
++        // Modified for Aeneas: trace_block! line removed (tracing only).
+         *self
+             .secret
+             .diffie_hellman(&PublicKey::from(*their_public_key))

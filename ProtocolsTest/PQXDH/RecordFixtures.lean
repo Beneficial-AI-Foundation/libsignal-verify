@@ -250,9 +250,9 @@ theorem bobStep_kyberBadTag (E : EntryPoints Rand)
 clamped. -/
 theorem exists_valid_clamped (hClamp : ClampIntegerContract) (hX : X25519SecretContract) :
     ∃ kp : ECKeyPair, ECKeyPairValid kp ∧ ECKeyPairClamped kp := by
-  obtain ⟨c, hc, hcc⟩ := hClamp (Array.repeat 32#usize 0#u8)
+  obtain ⟨c, hc, hcc⟩ := hClamp.idem (Array.repeat 32#usize 0#u8)
   obtain ⟨sec, hsec, hbytes⟩ := hX.1 c
-  obtain ⟨pk, a, hpk, ha⟩ := hX.2 sec
+  obtain ⟨pk, a, hpk, ha⟩ := hX.derive_total sec
   have hpub : _root_.curve.PrivateKey.public_key { key := .DjbPrivateKey c } =
       .ok (.Ok { key := .DjbPublicKey a }) := by
     have h := libsignal_core.curve.PrivateKey.public_key_djb_eq c

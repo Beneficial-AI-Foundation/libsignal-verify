@@ -29,9 +29,16 @@ info: 'libsignal_protocol.ratchet.keys.RootKey.create_chain_ok' depends on axiom
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve.PrivateKey.calculate_agreement,
+ curve25519_dalek.scalar.clamp_integer,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
- core.num.nonzero.NonZero]
+ core.num.nonzero.NonZero,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.ratchet.keys.RootKey.create_chain_ok

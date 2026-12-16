@@ -88,13 +88,16 @@ def createChainAxioms : AxiomSet :=
    `Classical.choice,
    `Quot.sound,
    `crypto.hkdf_sha256,
-   `curve.PrivateKey.calculate_agreement,
    `curve25519_dalek.scalar.clamp_integer,
    `x25519_dalek.x25519.PublicKey,
+   `x25519_dalek.x25519.SharedSecret,
    `x25519_dalek.x25519.StaticSecret,
    `core.num.niche_types.NonZeroU8Inner,
    `core.num.nonzero.NonZero,
    `x25519_dalek.x25519.PublicKey.as_bytes,
+   `x25519_dalek.x25519.SharedSecret.as_bytes,
+   `x25519_dalek.x25519.StaticSecret.diffie_hellman,
+   `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
    `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
    `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 
@@ -106,7 +109,6 @@ def honestInitiateAxioms : AxiomSet :=
    `Classical.choice,
    `Quot.sound,
    `crypto.hkdf_sha256,
-   `curve.PrivateKey.calculate_agreement,
    `curve25519_dalek.scalar.clamp_integer,
    `x25519_dalek.x25519.PublicKey,
    `x25519_dalek.x25519.StaticSecret,
@@ -119,7 +121,11 @@ def honestInitiateAxioms : AxiomSet :=
    `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
    `libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
    `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
-   `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+   `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from,
+   `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+   `x25519_dalek.x25519.StaticSecret.diffie_hellman,
+   `x25519_dalek.x25519.SharedSecret,
+   `x25519_dalek.x25519.SharedSecret.as_bytes]
 
 /-- The closure of Alice's step `aliceStep_ok`. -/
 def aliceStepAxioms : AxiomSet :=
@@ -235,9 +241,7 @@ def callerStepsAxioms : AxiomSet :=
    `Classical.choice,
    `Quot.sound,
    `crypto.hkdf_sha256,
-   `curve.PrivateKey.calculate_agreement,
    `curve.PrivateKey.calculate_signature,
-   `curve.PublicKey.is_torsion_free,
    `curve.PublicKey.verify_signature_for_multipart_message,
    `curve25519_dalek.scalar.clamp_integer,
    `prost.encoding.DecodeContext,
@@ -274,22 +278,28 @@ def callerStepsAxioms : AxiomSet :=
    `proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
    `proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
    `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
-   `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+   `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from,
+   `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+   `x25519_dalek.x25519.StaticSecret.diffie_hellman,
+   `x25519_dalek.x25519.SharedSecret,
+   `x25519_dalek.x25519.SharedSecret.as_bytes,
+   `curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
+   `curve25519_dalek.edwards.EdwardsPoint,
+   `curve25519_dalek.edwards.EdwardsPoint.is_torsion_free]
 
 /-- The closure of Alice's run in one honest run of the callers (`callerAliceSteps_ok`). It is that of
 `aliceStepAxioms`, with `curve.PrivateKey.calculate_signature`, which the hypotheses on Bob's two
 signatures name, and the leaves that `EntryPoints.extracted` reaches through `pqxdh_initiate` and
-`pqxdh_accept`: the HKDF call, the key agreement, the torsion-freeness check and the Kyber1024
-encapsulation and decapsulation. Alice's run does not call `pqxdh_accept`. The proof adds
+`pqxdh_accept`: the HKDF call, the x25519-dalek calls of the key agreement, the curve25519-dalek
+calls of the torsion-freeness check, and the Kyber1024 encapsulation and decapsulation. Alice's run
+does not call `pqxdh_accept`. The proof adds
 none to the leaves of its statement. -/
 def callerAliceStepsAxioms : AxiomSet :=
   [`propext,
    `Classical.choice,
    `Quot.sound,
    `crypto.hkdf_sha256,
-   `curve.PrivateKey.calculate_agreement,
    `curve.PrivateKey.calculate_signature,
-   `curve.PublicKey.is_torsion_free,
    `curve.PublicKey.verify_signature_for_multipart_message,
    `curve25519_dalek.scalar.clamp_integer,
    `uuid.error.Error,
@@ -310,7 +320,14 @@ def callerAliceStepsAxioms : AxiomSet :=
    `libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
    `libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
    `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
-   `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+   `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from,
+   `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+   `x25519_dalek.x25519.StaticSecret.diffie_hellman,
+   `x25519_dalek.x25519.SharedSecret,
+   `x25519_dalek.x25519.SharedSecret.as_bytes,
+   `curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
+   `curve25519_dalek.edwards.EdwardsPoint,
+   `curve25519_dalek.edwards.EdwardsPoint.is_torsion_free]
 
 /-- The closure of the start equations without the two leaves that the extracted dictionaries of the
 prekey records reach. `recordSetupEqAxioms` extends it and is the set of `callerSteps_setup_eq`; no
@@ -323,8 +340,6 @@ def setupEqAxioms : AxiomSet :=
    `spqr.initial_state,
    `alloc.fmt.format,
    `core.hint.must_use,
-   `curve.PrivateKey.calculate_agreement,
-   `curve.PublicKey.is_torsion_free,
    `curve.PublicKey.verify_signature_for_multipart_message,
    `curve25519_dalek.scalar.clamp_integer,
    `prost.encoding.DecodeContext,
@@ -363,7 +378,14 @@ def setupEqAxioms : AxiomSet :=
    `proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
    `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
    `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from,
-   `core.num.error.TryFromIntError.Insts.CoreFmtDebug.fmt]
+   `core.num.error.TryFromIntError.Insts.CoreFmtDebug.fmt,
+   `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+   `x25519_dalek.x25519.StaticSecret.diffie_hellman,
+   `x25519_dalek.x25519.SharedSecret,
+   `x25519_dalek.x25519.SharedSecret.as_bytes,
+   `curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
+   `curve25519_dalek.edwards.EdwardsPoint,
+   `curve25519_dalek.edwards.EdwardsPoint.is_torsion_free]
 
 /-- The closure of the session set-up without the two leaves that the extracted dictionaries of the
 prekey records reach. `recordSessionSetupAxioms` extends it and is the set of
@@ -376,9 +398,7 @@ def sessionSetupAxioms : AxiomSet :=
    `spqr.initial_state,
    `alloc.fmt.format,
    `core.hint.must_use,
-   `curve.PrivateKey.calculate_agreement,
    `curve.PrivateKey.calculate_signature,
-   `curve.PublicKey.is_torsion_free,
    `curve.PublicKey.verify_signature_for_multipart_message,
    `curve25519_dalek.scalar.clamp_integer,
    `prost.encoding.DecodeContext,
@@ -417,7 +437,14 @@ def sessionSetupAxioms : AxiomSet :=
    `proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
    `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
    `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from,
-   `core.num.error.TryFromIntError.Insts.CoreFmtDebug.fmt]
+   `core.num.error.TryFromIntError.Insts.CoreFmtDebug.fmt,
+   `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+   `x25519_dalek.x25519.StaticSecret.diffie_hellman,
+   `x25519_dalek.x25519.SharedSecret,
+   `x25519_dalek.x25519.SharedSecret.as_bytes,
+   `curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
+   `curve25519_dalek.edwards.EdwardsPoint,
+   `curve25519_dalek.edwards.EdwardsPoint.is_torsion_free]
 
 /-- The closure of `generate_clamped` and of `exists_valid_clamped`: the standard axioms,
 curve25519-dalek's `clamp_integer`, and the x25519-dalek leaves of `StaticSecret` and of the
@@ -490,9 +517,7 @@ def recordCallerStepsAxioms : AxiomSet :=
    `Classical.choice,
    `Quot.sound,
    `crypto.hkdf_sha256,
-   `curve.PrivateKey.calculate_agreement,
    `curve.PrivateKey.calculate_signature,
-   `curve.PublicKey.is_torsion_free,
    `curve.PublicKey.verify_signature_for_multipart_message,
    `curve25519_dalek.scalar.clamp_integer,
    `prost.encoding.DecodeContext,
@@ -531,7 +556,14 @@ def recordCallerStepsAxioms : AxiomSet :=
    `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
    `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from,
    `Shared0T.Insts.CoreConvertAsRef.as_ref,
-   `state.signed_prekey.GenericSignedPreKey.deserialize.external]
+   `state.signed_prekey.GenericSignedPreKey.deserialize.external,
+   `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+   `x25519_dalek.x25519.StaticSecret.diffie_hellman,
+   `x25519_dalek.x25519.SharedSecret,
+   `x25519_dalek.x25519.SharedSecret.as_bytes,
+   `curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
+   `curve25519_dalek.edwards.EdwardsPoint,
+   `curve25519_dalek.edwards.EdwardsPoint.is_torsion_free]
 
 
 /-- The closure of the honest run of the callers with prekey records in Bob's stores on any entry

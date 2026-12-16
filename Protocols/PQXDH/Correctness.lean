@@ -8,6 +8,7 @@ import Protocols.PQXDH.Correctness.AccountCheck
 import Protocols.PQXDH.Correctness.KyberWrappers
 import Protocols.PQXDH.Correctness.Refinement
 import Protocols.PQXDH.Correctness.SessionSetup
+import Protocols.PQXDH.Torsion
 
 /-!
 # Correctness of PQXDH on the extracted callers' steps
@@ -26,9 +27,14 @@ both start steps of the Double Ratchet set-up return a session with probability 
 The helper theorems take the contracts `AgreementDerived`, `DerivedCanonical`,
 `KyberEncapsBackend` and `KyberDecaps`, together with the premise that the account check returns on
 both calls of the run. The three main theorems `pqxdh_keyAgreement_correct_extracted`,
-`pqxdh_correct_extracted` and `sessionSetup_returnsSessions` instead take `AgreementDerived`,
-`DerivedCanonical`, the six contracts on `libcrux-ml-kem` 0.0.10 (`Protocols/PQXDH/Contracts.lean`),
-`UuidTryParseTotal`, and `AddressFitsInMemory` for both addresses. Their proofs derive
+`pqxdh_correct_extracted` and `sessionSetup_returnsSessions` instead take the four contracts on
+curve25519-dalek and x25519-dalek (`ClampIntegerContract`, `X25519SecretContract`,
+`X25519AgreementContract` and `EdwardsTorsionContract`), the six contracts on `libcrux-ml-kem`
+0.0.10 (`Protocols/PQXDH/Contracts.lean`), `UuidTryParseTotal`, and `AddressFitsInMemory` for
+both addresses. Their proofs derive `AgreementDerived` using `agreementDerived_of_contracts`
+(`Protocols/PQXDH/Agreement.lean`), `DerivedCanonical` using `derivedCanonical_of_contracts`
+(`Protocols/PQXDH/Torsion.lean`) and `GenerateTotal` using `generateTotal_of_contracts`
+(`Protocols/PQXDH/KeyGen.lean`). They derive
 `KyberEncapsBackend` and `KyberDecaps` using `kyberEncapsBackend_of_libcrux` and
 `kyberDecaps_of_libcrux` (`Protocols/PQXDH/Correctness/KyberWrappers.lean`), and derive the return
 of the account check using `isSameAccount_returns`
@@ -224,18 +230,21 @@ open libsignal_protocol.state in
 /-- **Key agreement of PQXDH on the extracted callers' steps, with records in Bob's stores.** For
 all timestamps `tsS` and `tsK` of Bob's signed and Kyber prekey records, both callers return keys
 with probability `1` in one honest run on the extracted entry points, and with probability at least
-`1 - δ` their joint key records agree and the chain index is `0`. The code premises are the two
-curve25519 contracts `AgreementDerived` and `DerivedCanonical`, the signature and key-generation
-contracts, the HKDF contract for some MAC interface `H`, the six contracts on `libcrux-ml-kem` and
-`UuidTryParseTotal`. The remaining premises are the generator and honest-input premises of
+`1 - δ` their joint key records agree and the chain index is `0`. The code premises are the four
+contracts on curve25519-dalek and x25519-dalek (`ClampIntegerContract`, `X25519SecretContract`,
+`X25519AgreementContract`, `EdwardsTorsionContract`), the signature contracts, the HKDF contract
+for some MAC interface `H`, the six contracts on `libcrux-ml-kem` and `UuidTryParseTotal`. The
+remaining premises are the generator and honest-input premises of
 `callerJointKeyAgreement_extracted`, `AddressFitsInMemory` for both addresses, and the bound `δ` on
-the Kyber correctness error after key generation. The proof derives `KyberEncapsBackend`,
+the Kyber correctness error after key generation. The proof derives `AgreementDerived`,
+`DerivedCanonical` and `GenerateTotal` from the four curve contracts, then `KyberEncapsBackend`,
 `KyberDecaps` and the return of the account check on both calls of the run, then combines
 `callerReturnsKeys_extracted` and `callerJointKeyAgreement_extracted`. -/
 theorem pqxdh_keyAgreement_correct_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
-    (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
-    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hClamp : ClampIntegerContract) (hX : X25519SecretContract)
+    (hXA : X25519AgreementContract) (hT : EdwardsTorsionContract)
+    (hST : SignTotal) (hSV : SignVerify)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
@@ -256,6 +265,9 @@ theorem pqxdh_keyAgreement_correct_extracted (P : Params Rand Msg C IdC IdK) (c 
     rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.extracted c tsS tsK) {true} = 1 ∧
       1 - δ ≤
         rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c tsS tsK) {true} := by
+  have hAgree := agreementDerived_of_contracts hX hXA
+  have hCanon := derivedCanonical_of_contracts hX hT
+  have hG : GenerateTotal := generateTotal_of_contracts hClamp hX
   have hEncB : KyberEncapsBackend := kyberEncapsBackend_of_libcrux hPkFrom hEnc hCtRef
   have hDecB : KyberDecaps := kyberDecaps_of_libcrux hSkFrom hCtFrom hDec
   have hAcctA := isSameAccount_returns hUuid (identityKeyOf c.ikA) c.addrA (identityKeyOf c.ikB)
@@ -378,12 +390,14 @@ the first message, Bob decrypts `m`, the two joint key records agree and the cha
 with probability at least `1 - δ`. The proof couples the delivery run with the model's
 `honestFirstMessageRun` through `callerFirstMessageRun_refines`, shows that the delivery run does
 not fault by `callerRun_noFault`, and transfers `Protocols.Models.PQXDHGen.pqxdh_correct` at the
-requirements of `code_requirements`. The proof derives `KyberEncapsBackend`, `KyberDecaps` and the
-return of the account check in the same way as `pqxdh_keyAgreement_correct_extracted`. -/
+requirements of `code_requirements`. The proof derives `AgreementDerived`, `DerivedCanonical`,
+`GenerateTotal`, `KyberEncapsBackend`, `KyberDecaps` and the return of the account check in the
+same way as `pqxdh_keyAgreement_correct_extracted`. -/
 theorem pqxdh_correct_extracted [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
     (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
-    (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
-    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hClamp : ClampIntegerContract) (hX : X25519SecretContract)
+    (hXA : X25519AgreementContract) (hT : EdwardsTorsionContract)
+    (hST : SignTotal) (hSV : SignVerify)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
@@ -404,6 +418,9 @@ theorem pqxdh_correct_extracted [DecidableEq Msg] (P : Params Rand Msg C IdC IdK
     (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
     1 - δ ≤ rustRuntime.evalDist
       (callerFirstMessageExp P EntryPoints.extracted c tsS tsK m) {true} := by
+  have hAgree := agreementDerived_of_contracts hX hXA
+  have hCanon := derivedCanonical_of_contracts hX hT
+  have hG : GenerateTotal := generateTotal_of_contracts hClamp hX
   have hEncB : KyberEncapsBackend := kyberEncapsBackend_of_libcrux hPkFrom hEnc hCtRef
   have hDecB : KyberDecaps := kyberDecaps_of_libcrux hSkFrom hCtFrom hDec
   have hAcctA := isSameAccount_returns hUuid (identityKeyOf c.ikA) c.addrA (identityKeyOf c.ikB)
@@ -495,12 +512,13 @@ private theorem le_prEvent_signBytes_bind {γ : Type} (P : Params Rand Msg C IdC
 The premises are those of `pqxdh_keyAgreement_correct_extracted` with three changes: the RFC 5869
 contract `HkdfSha256RfcContract H` replaces the 96-byte HKDF contract, the Kyber bound `δ` is
 dropped, and the assumption `InitialStateContract` on `spqr::initial_state` is added. The proof
-derives `KyberEncapsBackend`, `KyberDecaps` and the return of the account check as
-`pqxdh_keyAgreement_correct_extracted` does. -/
+derives `AgreementDerived`, `DerivedCanonical`, `GenerateTotal`, `KyberEncapsBackend`, `KyberDecaps`
+and the return of the account check as `pqxdh_keyAgreement_correct_extracted` does. -/
 theorem sessionSetup_returnsSessions (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
-    (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
-    (hST : SignTotal) (hSV : SignVerify) (hG : GenerateTotal)
+    (hClamp : ClampIntegerContract) (hX : X25519SecretContract)
+    (hXA : X25519AgreementContract) (hT : EdwardsTorsionContract)
+    (hST : SignTotal) (hSV : SignVerify)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256RfcContract H)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
@@ -519,6 +537,9 @@ theorem sessionSetup_returnsSessions (P : Params Rand Msg C IdC IdK) (c : Caller
     (hAddrA : AddressFitsInMemory c.addrA) (hAddrB : AddressFitsInMemory c.addrB)
     (hInit : InitialStateContract) :
     rustRuntime.evalDist (sessionSetupExp P EntryPoints.extracted c tsS tsK) {true} = 1 := by
+  have hAgree := agreementDerived_of_contracts hX hXA
+  have hCanon := derivedCanonical_of_contracts hX hT
+  have hG : GenerateTotal := generateTotal_of_contracts hClamp hX
   have hEncB : KyberEncapsBackend := kyberEncapsBackend_of_libcrux hPkFrom hEnc hCtRef
   have hDecB : KyberDecaps := kyberDecaps_of_libcrux hSkFrom hCtFrom hDec
   have hAcctA := isSameAccount_returns hUuid (identityKeyOf c.ikA) c.addrA (identityKeyOf c.ikB)
