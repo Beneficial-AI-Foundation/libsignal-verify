@@ -14,8 +14,6 @@ import Protocols.ToVCVio.EvalDist.Monad.Basic
 with a stateful oracle implementation, ends in a bad state. The bound depends only on the
 current state and on the remaining budget of counted queries, so adaptive stopping needs no
 extra argument.
-
-The lemma statements and proofs in this file are AI-written.
 -/
 
 open OracleSpec

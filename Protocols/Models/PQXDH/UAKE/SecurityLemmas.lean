@@ -57,7 +57,4 @@ uniform secret that it never sees or a random function, and nothing in that game
 secret with another value. So the PRF premise says nothing about the partnering tests, which
 compare Alice's secret with the secret that Bob decapsulates from a ciphertext that the UAKE
 adversary chooses. The proofs of the IND-CCA cores are deferred as future reduction work.
-
-The contents of this file and the `SecurityLemmas/` directory are
-AI-written.
 -/
