@@ -24,7 +24,6 @@ their other methods, such as the protobuf encoding and the record decoder, as we
 info: 'libsignal_protocol.state.signedRecordInst' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  Shared0T.Insts.CoreConvertAsRef.as_ref,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
@@ -48,10 +47,7 @@ info: 'libsignal_protocol.state.kyberRecordInst' depends on axioms: [propext,
 #print axioms libsignal_protocol.state.kyberRecordInst
 
 /--
-info: 'libsignal_protocol.state.ECKeyPairClamped' depends on axioms: [propext,
- Classical.choice,
- Quot.sound,
- curve25519_dalek.scalar.clamp_integer]
+info: 'libsignal_protocol.state.ECKeyPairClamped' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.state.ECKeyPairClamped
@@ -72,7 +68,6 @@ recall libsignal_protocol.state.signedPreKeyRecord_key_pair_new
 info: 'libsignal_protocol.state.signedPreKeyRecord_key_pair_new' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  Shared0T.Insts.CoreConvertAsRef.as_ref,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
@@ -121,7 +116,6 @@ recall libsignal_protocol.state.preKeyRecord_key_pair_new
 info: 'libsignal_protocol.state.preKeyRecord_key_pair_new' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero]
 -/

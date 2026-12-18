@@ -4,12 +4,14 @@ Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
 import Libsignal.Proofs.Core.Curve.PrivateKey
+import Proofs.Edwards.IsTorsionFree
+import Proofs.Montgomery.ToEdwards
 import Protocols.PQXDH.BranchHelpers
 import Protocols.PQXDH.Contracts
 import Protocols.PQXDH.EdwardsMap
 
 /-!
-# The torsion check and canonical keys from the contracts on curve25519-dalek
+# The torsion check and canonical keys from upstream `curve25519-dalek`
 
 Core's `PublicKey::is_torsion_free` (`rust/core/src/curve.rs:165-174`) converts the bytes of a
 public key to an Edwards point with `MontgomeryPoint::to_edwards` (sign 0) and returns `false`
@@ -19,10 +21,11 @@ set and the encodings of `p` to `2^255 - 1`.
 
 * `scalar_is_in_range_of_lt`: bytes whose little-endian value is below `p` pass the range check.
   This is a property of the extracted code alone.
-* `torsionFreeTotal_of_contracts` proves `TorsionFreeTotal` from `EdwardsTorsionContract`.
+* `torsionFreeTotal` proves `TorsionFreeTotal` directly from upstream's `to_edwards_spec` and
+  `is_torsion_free_spec` (`«64bit-tables»` serial configuration).
 * `derivedCanonical_of_contracts` proves `DerivedCanonical` from `X25519SecretContract` and
-  `EdwardsTorsionContract`: a derived public key has the bytes `X25519(c, 9)`, which
-  `montgomeryToEdwards` maps into the subgroup of order `L`
+  upstream's `to_edwards_spec` and `is_torsion_free_spec`: a derived public key has the bytes
+  `X25519(c, 9)`, which `montgomeryToEdwards` maps into the subgroup of order `L`
   (`montgomeryToEdwards_X25519_basepoint`), and whose value is a canonical encoding, below `p`.
 -/
 
@@ -58,9 +61,19 @@ private theorem p_le_of_rejected (k : Array U8 32#usize) (h0 : 237 ≤ (k.val[0]
 (`rust/core/src/curve.rs:176-186`): bit 255 is clear, and the bytes are not one of the encodings of
 `p` to `2^255 - 1` that the check rejects. -/
 theorem scalar_is_in_range_of_lt (k : Array U8 32#usize)
-    (hk : curve25519.decodeLittleEndian (bytes32 k) < curve25519.p) :
+    (hk : curve25519.decodeLittleEndian k.toVector < curve25519.p) :
     libsignal_core.curve.PublicKey.scalar_is_in_range { key := .DjbPublicKey k } = ok true := by
-  rw [decodeLittleEndian_bytes32] at hk
+  have hsum_eq : curve25519.decodeLittleEndian k.toVector =
+      ∑ i : Fin 32, (k.val[i.val]'(by simp)).val * 256 ^ i.val := by
+    rw [Array.decodeLittleEndian_toVector, Array.asNat_eq_sum]
+    change ∑ i ∈ Finset.range 32, 2 ^ (8 * i) * k[i]!.val = _
+    rw [← Fin.sum_univ_eq_sum_range]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    have hi : i.val < k.val.length := by simp
+    have hk_i : k[i.val]! = k.val[i.val]'hi := by
+      rw [Array.getElem!_Nat_eq, getElem!_pos k.val i.val hi]
+    rw [hk_i, show 2 ^ (8 * i.val) = 256 ^ i.val by rw [pow_mul]; rfl, mul_comm]
+  rw [hsum_eq] at hk
   have h31 : (k.val[31]'(by simp)).val < 128 := by
     have hp : curve25519.p < 128 * 256 ^ 31 := curve25519.p_lt_two_pow_255.trans_eq (by norm_num)
     have hle := Finset.single_le_sum
@@ -128,7 +141,7 @@ private theorem public_key_djb_bytes (hX : X25519SecretContract) {b : Array U8 3
     (h : libsignal_core.curve.PrivateKey.public_key { key := .DjbPrivateKey b } = .ok (.Ok pk)) :
     ∃ c : Array U8 32#usize,
       pk = ⟨.DjbPublicKey
-        (ofBytes32 (curve25519.X25519 (bytes32 c) (curve25519.encodeUCoordinate 9)))⟩ := by
+        (Array.ofVector (curve25519.X25519 c.toVector (curve25519.encodeUCoordinate 9)))⟩ := by
   rw [libsignal_core.curve.PrivateKey.public_key_djb_eq] at h
   simp only [bind_eq_ok_iff] at h
   obtain ⟨c, -, sec, hsec, pk', hpk', a, ha, h⟩ := h
@@ -141,51 +154,60 @@ private theorem public_key_djb_bytes (hX : X25519SecretContract) {b : Array U8 3
   simp only [Result.ok.injEq, core.result.Result.Ok.injEq] at h
   exact ⟨c, h.symm⟩
 
-/-- Under `EdwardsTorsionContract`, the torsion check returns on every public key: `to_edwards`
-returns, `none` gives `false`, and on `some` the call to `EdwardsPoint::is_torsion_free`
-returns. -/
-theorem torsionFreeTotal_of_contracts (hT : EdwardsTorsionContract) : TorsionFreeTotal := by
-  obtain ⟨σ, hto, htf⟩ := hT
+/-- The torsion check returns on every public key: upstream's `to_edwards_spec` returns either
+`none` (giving `false`) or `some q` with `q.OnCurve ∧ q.LimbsLt 52`, which feeds directly into
+upstream's `is_torsion_free_spec`. -/
+theorem torsionFreeTotal : TorsionFreeTotal := by
   rintro ⟨⟨k⟩⟩
-  obtain ⟨o, ho, -⟩ := hto k 0#u8
+  obtain ⟨o, ho, -, hinv⟩ := exists_ok_of_spec
+    (Curve25519Dalek.montgomery.MontgomeryPoint.«64bit-tables».to_edwards_spec k 0#u8)
   simp only [_root_.curve.PublicKey.is_torsion_free,
-    libsignal_core.curve.PublicKey.is_torsion_free, ho, bind_ok]
+    libsignal_core.curve.PublicKey.is_torsion_free,
+    curve25519_dalek.montgomery.MontgomeryPoint.to_edwards, ho, bind_ok]
   cases o with
   | none => exact ⟨false, core.option.Option.is_some_and_none _ _⟩
-  | some P =>
-    obtain ⟨b, hb, -⟩ := htf P
+  | some q =>
+    obtain ⟨hon, hlim⟩ := hinv q rfl
+    obtain ⟨b, hb, -⟩ := exists_ok_of_spec
+      (Curve25519Dalek.edwards.«EdwardsPoint64bit-tables».is_torsion_free_spec q hlim hon)
     refine ⟨b, ?_⟩
     open libsignal_core.curve.PublicKey.is_torsion_free.closure.Insts in
     simp only [core.option.Option.is_some_and_some, CoreOpsFunctionFnOnceTupleEdwardsPointBool,
-      CoreOpsFunctionFnOnceTupleEdwardsPointBool.call_once, hb]
+      CoreOpsFunctionFnOnceTupleEdwardsPointBool.call_once,
+      curve25519_dalek.edwards.EdwardsPoint.is_torsion_free, hb]
 
-/-- Under `X25519SecretContract` and `EdwardsTorsionContract`, a derived public key passes
-`is_canonical`: `DerivedCanonical`. Its bytes are `X25519(c, 9)`; `to_edwards` maps them to a
-point in the subgroup of order `L` (`montgomeryToEdwards_X25519_basepoint`), so the torsion check
-returns `true`, and their value is the canonical encoding of a field element, below `p`
-(`scalar_is_in_range_of_lt`). -/
-theorem derivedCanonical_of_contracts (hX : X25519SecretContract)
-    (hT : EdwardsTorsionContract) : DerivedCanonical := by
-  obtain ⟨σ, hto, htf⟩ := hT
+/-- Under `X25519SecretContract`, a derived public key passes `is_canonical`: `DerivedCanonical`.
+Its bytes are `X25519(c, 9)`; upstream's `to_edwards_spec` maps them to a bounded, on-curve point
+in the subgroup of order `L` (`montgomeryToEdwards_X25519_basepoint`), so upstream's
+`is_torsion_free_spec` returns `true`, and their value is the canonical encoding of a field
+element, below `p` (`scalar_is_in_range_of_lt`). -/
+theorem derivedCanonical_of_contracts (hX : X25519SecretContract) : DerivedCanonical := by
   rintro ⟨⟨b⟩⟩ pk h
   obtain ⟨c, rfl⟩ := public_key_djb_bytes hX h
-  obtain ⟨P, hP, hLP⟩ := montgomeryToEdwards_X25519_basepoint (bytes32 c)
-  set X := curve25519.X25519 (bytes32 c) (curve25519.encodeUCoordinate 9) with hXdef
-  obtain ⟨o, ho, hmap⟩ := hto (ofBytes32 X) 0#u8
-  have hsign : (0#u8 : U8).val = 0 := rfl
-  rw [hsign, bytes32_ofBytes32, hP] at hmap
+  obtain ⟨P, hP, hLP⟩ := montgomeryToEdwards_X25519_basepoint c.toVector
+  set X := curve25519.X25519 c.toVector (curve25519.encodeUCoordinate 9) with hXdef
+  obtain ⟨o, ho, hmap, hinv⟩ := exists_ok_of_spec
+    (Curve25519Dalek.montgomery.MontgomeryPoint.«64bit-tables».to_edwards_spec
+      (Array.ofVector (n := 32#usize) X) 0#u8)
+  rw [Array.toVector_ofVector, show (0#u8 : U8).val = 0 from rfl,
+    montgomeryToEdwards_zero_eq_decodeLenient, hP] at hmap
   obtain ⟨E, rfl, hE⟩ := Option.map_eq_some_iff.mp hmap
-  obtain ⟨t, ht, htiff⟩ := htf E
+  obtain ⟨hon, hlim⟩ := hinv E rfl
+  obtain ⟨t, ht, htiff⟩ := exists_ok_of_spec
+    (Curve25519Dalek.edwards.«EdwardsPoint64bit-tables».is_torsion_free_spec E hlim hon)
   have htt : t = true := htiff.mpr (hE ▸ hLP)
-  have hlt : curve25519.decodeLittleEndian (bytes32 (ofBytes32 X)) < curve25519.p := by
-    rw [bytes32_ofBytes32, hXdef, curve25519.X25519,
+  have hlt : curve25519.decodeLittleEndian (Array.ofVector (n := 32#usize) X).toVector <
+      curve25519.p := by
+    rw [Array.toVector_ofVector, hXdef, curve25519.X25519,
       curve25519.decodeLittleEndian_encodeUCoordinate]
     exact curve25519.encodeU_lt _
   open libsignal_core.curve.PublicKey.is_torsion_free.closure.Insts in
   simp only [libsignal_core.curve.PublicKey.is_canonical,
-    libsignal_core.curve.PublicKey.is_torsion_free, ho, bind_ok,
+    libsignal_core.curve.PublicKey.is_torsion_free,
+    curve25519_dalek.montgomery.MontgomeryPoint.to_edwards, ho, bind_ok,
     core.option.Option.is_some_and_some, CoreOpsFunctionFnOnceTupleEdwardsPointBool,
-    CoreOpsFunctionFnOnceTupleEdwardsPointBool.call_once, ht, htt, ↓reduceIte]
+    CoreOpsFunctionFnOnceTupleEdwardsPointBool.call_once,
+    curve25519_dalek.edwards.EdwardsPoint.is_torsion_free, ht, htt, ↓reduceIte]
   exact scalar_is_in_range_of_lt _ hlt
 
 end Protocols.PQXDH

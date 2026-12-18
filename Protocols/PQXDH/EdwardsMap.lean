@@ -3,9 +3,9 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Curve25519.Montgomery
-import Curve25519.Edwards.Encoding
-import Curve25519.ToEllipticCurve.TwistedEdwards.Lemmas
+import Proofs.Curve25519.Montgomery
+import Proofs.Curve25519.Edwards.Encoding
+import Proofs.Curve25519.ToEllipticCurve.TwistedEdwards.Lemmas
 import Protocols.PQXDH.X25519
 
 /-!
@@ -14,10 +14,11 @@ import Protocols.PQXDH.X25519
 libsignal's torsion check `PublicKey::is_torsion_free` (`rust/core/src/curve.rs:165-174`) turns
 the 32 bytes of an X25519 public key into an Edwards point with curve25519-dalek's
 `MontgomeryPoint::to_edwards` and asks whether that point is torsion-free. `montgomeryToEdwards`
-states what `to_edwards` computes, in the mathematics of the fork's `Curve25519` library: the
-birational map of RFC 7748 §4.1 from the u-coordinate to the y-coordinate, then the lenient point
-decoding of curve25519-dalek's `CompressedEdwardsY::decompress`. The contract
-`EdwardsTorsionContract` of `Protocols/PQXDH/Contracts.lean` relates `to_edwards` to this function.
+states what `to_edwards` computes, in the mathematics of upstream
+`dalek-cryptography/curve25519-dalek`: the birational map of RFC 7748 §4.1 from the u-coordinate to
+the y-coordinate, then the lenient point decoding of curve25519-dalek's
+`CompressedEdwardsY::decompress`. `montgomeryToEdwards_zero_eq_decodeLenient` connects its sign-0
+case to the byte-level expression in upstream's `to_edwards_spec`.
 
 `montgomeryToEdwards_X25519_basepoint` states that on an X25519 public key `X25519(k, 9)` the map
 returns a point in the subgroup of order `L`, through `u_ne_neg_one_of_ne_zero`. Four checks pin
@@ -26,16 +27,16 @@ the function against published values: `u = 9` gives the base point of RFC 8032 
 `u = 0` gives `(0, -1)`, of order 2 (`montgomeryToEdwards_zero`), with either sign
 (`montgomeryToEdwards_zero_sign_one`: dalek's lenient decoding accepts `x = 0` with sign 1).
 
-This module uses only the fork's mathematics and `Protocols.PQXDH.X25519`; it does not import the
-extracted code.
+This module uses only upstream's curve mathematics and `Protocols.PQXDH.X25519`; it does not
+import the extracted code.
 -/
 
 namespace Protocols.PQXDH
 
-/-- What curve25519-dalek's `MontgomeryPoint::to_edwards` computes, in the fork's mathematics:
-reject `u = -1`; map `u` to `y = (u - 1)/(u + 1)` (RFC 7748 §4.1); set bit 255 of the encoding
-of `y` to the low bit of `sign`; decode leniently, as dalek's `decompress` does (RFC 8032 §5.1.3
-without its rejection of `x = 0` with sign bit 1). -/
+/-- What curve25519-dalek's `MontgomeryPoint::to_edwards` computes, in upstream's curve
+mathematics: reject `u = -1`; map `u` to `y = (u - 1)/(u + 1)` (RFC 7748 §4.1); set bit 255 of the
+encoding of `y` to the low bit of `sign`; decode leniently, as dalek's `decompress` does (RFC 8032
+§5.1.3 without its rejection of `x = 0` with sign bit 1). -/
 noncomputable def montgomeryToEdwards (u : Vector UInt8 32) (sign : ℕ) :
     Option curve25519.edwards.Point :=
   let x := curve25519.decodeUCoordinate u
@@ -46,8 +47,31 @@ section Facts
 
 open curve25519
 
+/-- With sign 0, the byte-level expression in upstream's `to_edwards_spec` equals
+`montgomeryToEdwards u 0`. -/
+theorem montgomeryToEdwards_zero_eq_decodeLenient (u : Vector UInt8 32) :
+    (let x := curve25519.decodeUCoordinate u
+     if x = -1 then none
+     else curve25519.decodeLenient
+       ((curve25519.encodeUCoordinate ((x - 1) / (x + 1))).set 31
+         ((curve25519.encodeUCoordinate ((x - 1) / (x + 1)))[31] ^^^ (UInt8.ofNat 0 <<< 7)))) =
+      montgomeryToEdwards u 0 := by
+  dsimp only [montgomeryToEdwards]
+  split_ifs with hx
+  · rfl
+  · have h0 : (UInt8.ofNat 0 <<< 7 : UInt8) = 0 := by decide
+    have hset (v : Vector UInt8 32) : v.set 31 (v[31] ^^^ 0) = v := by
+      apply Vector.ext
+      intro i hi
+      simp only [Vector.getElem_set]
+      split_ifs with h
+      · subst h; simp
+      · rfl
+    rw [h0, hset, curve25519.decodeLenient, curve25519.decodeLittleEndian_encodeUCoordinate]
+    simp
+
 /-- `u = -1` is not the u-coordinate of a nonzero point of the Montgomery curve: there the
-inverse map would give `y = 0` (Lean's `a / 0 = 0`), whose image has `u = 1 ≠ -1`. The fork's
+inverse map would give `y = 0` (Lean's `a / 0 = 0`), whose image has `u = 1 ≠ -1`. Upstream's
 `u` of the point at infinity is `0`; `hQ` is needed by `edwardsToMontgomery_symm_y`. -/
 theorem u_ne_neg_one_of_ne_zero (Q : curve25519.montgomery.Point) (hQ : Q ≠ 0) : Q.u ≠ -1 := by
   intro hu

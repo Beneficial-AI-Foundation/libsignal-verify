@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSES/Apache-2.0.t
 Authors: Alessandro D'Angelo
 -/
 import Libsignal.Translated.Core.Funs
+import Proofs.External.Subtle.Instances
 
 /-! # Spec theorem for `PartialEq for PublicKey`
 
@@ -32,14 +33,6 @@ natural language specs:
 • The comparison returns a Boolean for every pair of public keys.
 -/
 
-/-- A monadic left fold whose function always returns a value returns the pure fold. -/
-private theorem foldlM_ok {α β : Type} (g : β → α → β) (l : List α) (init : β) :
-    List.foldlM (fun x p => (ok (g x p) : Result β)) init l = ok (l.foldl g init) := by
-  induction l generalizing init with
-  | nil => rfl
-  | cons a l ih => simp [List.foldlM_cons, ih]
-
-
 /-- **Spec theorem for `PartialEq for PublicKey`**: the comparison returns. The only key type is
 Djb, so the call compares the 32 key bytes with `subtle`'s `ConstantTimeEq` for slices and converts
 the resulting `Choice` to a Boolean. -/
@@ -48,9 +41,29 @@ theorem eq_ok (a b : curve.PublicKey) :
   unfold Insts.CoreCmpPartialEqPublicKey.eq Insts.SubtleConstantTimeEq.ct_eq
   simp only [key_type, core.cmp.PartialEq.ne.trait_default, core.cmp.PartialEq.ne.default,
     curve.KeyType.Insts.CoreCmpPartialEqKeyType.eq,
-    key_data, Array.Insts.CoreConvertAsRefSlice.as_ref, Slice.Insts.SubtleConstantTimeEq.ct_eq,
-    U8.Insts.SubtleConstantTimeEq.ct_eq, Bool.Insts.CoreConvertFromChoice.from, bind_ok,
-    bind_tc_ok, foldlM_ok]
-  split <;> simp_all
+    key_data, Array.Insts.CoreConvertAsRefSlice.as_ref, bind_ok, bind_tc_ok]
+  split
+  · rename_i hne
+    simp at hne
+  · have hct := Curve25519Dalek.Slice.Insts.SubtleConstantTimeEq.ct_eq_U8_spec
+      (Array.to_slice a.key.1) (Array.to_slice b.key.1)
+    cases hres : Slice.Insts.SubtleConstantTimeEq.ct_eq U8.Insts.SubtleConstantTimeEq
+        (Array.to_slice a.key.1) (Array.to_slice b.key.1) with
+    | ret c =>
+      rw [hres] at hct
+      change Aeneas.Std.WP.spec (ok c) _ at hct
+      rw [Aeneas.Std.WP.spec_ok] at hct
+      have hfrom := Bool.Insts.CoreConvertFromChoice.from_spec c hct.1
+      cases hb : Bool.Insts.CoreConvertFromChoice.from c with
+      | ret r =>
+        refine ⟨r, ?_⟩
+        change (Slice.Insts.SubtleConstantTimeEq.ct_eq U8.Insts.SubtleConstantTimeEq
+          (Array.to_slice a.key.1) (Array.to_slice b.key.1) >>=
+            Bool.Insts.CoreConvertFromChoice.from) = ok r
+        rw [hres, bind_tc_ok, hb]
+      | vis e k => rw [hb] at hfrom; simp at hfrom
+      | div => rw [hb] at hfrom; simp at hfrom
+    | vis e k => rw [hres] at hct; simp at hct
+    | div => rw [hres] at hct; simp at hct
 
 end libsignal_core.curve.PublicKey

@@ -67,8 +67,8 @@ encapsulation, `decapsulate_of_exported` and `isSameAccount_returns`.
 `UuidTryParseTotal` and `AddressFitsInMemory` for both addresses, where the statements of the
 callers' steps take `KyberEncapsBackend`, `KyberDecaps` and the return of the account check. In
 the same way they take the four contracts on curve25519-dalek and x25519-dalek
-(`ClampIntegerContract`, `X25519SecretContract`, `X25519AgreementContract`,
-`EdwardsTorsionContract`), where the callers' steps take `AgreementDerived`, `DerivedCanonical` and
+(`X25519SecretContract`, `X25519AgreementContract`), where the callers' steps take
+`AgreementDerived`, `DerivedCanonical` and
 `GenerateTotal`. The sections "Contracts on curve25519-dalek and x25519-dalek, and `GenerateTotal`",
 "Key agreement from the contracts on x25519-dalek" and "The torsion check and canonical keys from
 the contracts on curve25519-dalek" recall the three proofs. The RFC 7748 test vectors on the
@@ -117,8 +117,6 @@ info: 'Protocols.PQXDH.uakeInitiator_secure_dh' depends on axioms:
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -127,8 +125,6 @@ info: 'Protocols.PQXDH.uakeInitiator_secure_dh' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -178,8 +174,6 @@ info: 'Protocols.PQXDH.uakeInitiator_secure_dh_total' depends on axioms:
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -188,8 +182,6 @@ info: 'Protocols.PQXDH.uakeInitiator_secure_dh_total' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -239,8 +231,6 @@ info: 'Protocols.PQXDH.uakeInitiator_secure_pq' depends on axioms:
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -249,8 +239,6 @@ info: 'Protocols.PQXDH.uakeInitiator_secure_pq' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -305,8 +293,6 @@ info: 'Protocols.PQXDH.uakeInitiator_secure_pq_total' depends on axioms:
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -315,8 +301,6 @@ info: 'Protocols.PQXDH.uakeInitiator_secure_pq_total' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -357,8 +341,6 @@ info: 'Protocols.PQXDH.fullExp_noLostMass' depends on axioms:
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -367,8 +349,6 @@ info: 'Protocols.PQXDH.fullExp_noLostMass' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -402,8 +382,6 @@ info: 'Protocols.PQXDH.coreReturnsKeys_extracted' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -412,8 +390,6 @@ info: 'Protocols.PQXDH.coreReturnsKeys_extracted' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -445,8 +421,6 @@ info: 'Protocols.PQXDH.jointKeyAgreement_extracted' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -455,8 +429,6 @@ info: 'Protocols.PQXDH.jointKeyAgreement_extracted' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -496,8 +468,6 @@ info: 'Protocols.PQXDH.uakeInitiator_agreement_le' depends on axioms:
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -506,8 +476,6 @@ info: 'Protocols.PQXDH.uakeInitiator_agreement_le' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -548,8 +516,6 @@ info: 'Protocols.PQXDH.uakeRecipient_agreement_le' depends on axioms:
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -558,8 +524,6 @@ info: 'Protocols.PQXDH.uakeRecipient_agreement_le' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -601,8 +565,6 @@ info: 'Protocols.PQXDH.wrapperAgreement_uakeInitiator' depends on axioms:
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -611,8 +573,6 @@ info: 'Protocols.PQXDH.wrapperAgreement_uakeInitiator' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -654,8 +614,6 @@ info: 'Protocols.PQXDH.wrapperAgreement_uakeRecipient' depends on axioms:
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -664,8 +622,6 @@ info: 'Protocols.PQXDH.wrapperAgreement_uakeRecipient' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -709,8 +665,6 @@ info: 'Protocols.PQXDH.accept_noncanonical_eq' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  x25519_dalek.x25519.PublicKey,
@@ -718,8 +672,6 @@ info: 'Protocols.PQXDH.accept_noncanonical_eq' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  x25519_dalek.x25519.SharedSecret.as_bytes,
  x25519_dalek.x25519.StaticSecret.diffie_hellman,
@@ -744,8 +696,6 @@ info: 'Protocols.PQXDH.accept_dh1_err_eq' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  x25519_dalek.x25519.PublicKey,
@@ -753,8 +703,6 @@ info: 'Protocols.PQXDH.accept_dh1_err_eq' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  x25519_dalek.x25519.SharedSecret.as_bytes,
  x25519_dalek.x25519.StaticSecret.diffie_hellman,
@@ -781,8 +729,6 @@ info: 'Protocols.PQXDH.accept_dh2_err_eq' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  x25519_dalek.x25519.PublicKey,
@@ -790,8 +736,6 @@ info: 'Protocols.PQXDH.accept_dh2_err_eq' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  x25519_dalek.x25519.SharedSecret.as_bytes,
  x25519_dalek.x25519.StaticSecret.diffie_hellman,
@@ -819,8 +763,6 @@ info: 'Protocols.PQXDH.accept_dh3_err_eq' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  x25519_dalek.x25519.PublicKey,
@@ -828,8 +770,6 @@ info: 'Protocols.PQXDH.accept_dh3_err_eq' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  x25519_dalek.x25519.SharedSecret.as_bytes,
  x25519_dalek.x25519.StaticSecret.diffie_hellman,
@@ -858,8 +798,6 @@ info: 'Protocols.PQXDH.accept_dh4_err_eq' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  x25519_dalek.x25519.PublicKey,
@@ -867,8 +805,6 @@ info: 'Protocols.PQXDH.accept_dh4_err_eq' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  x25519_dalek.x25519.SharedSecret.as_bytes,
  x25519_dalek.x25519.StaticSecret.diffie_hellman,
@@ -894,8 +830,6 @@ info: 'Protocols.PQXDH.accept_decaps_err_eq' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  x25519_dalek.x25519.PublicKey,
@@ -903,8 +837,6 @@ info: 'Protocols.PQXDH.accept_decaps_err_eq' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  x25519_dalek.x25519.SharedSecret.as_bytes,
  x25519_dalek.x25519.StaticSecret.diffie_hellman,
@@ -930,8 +862,6 @@ info: 'Protocols.PQXDH.accept_ok_eq' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  x25519_dalek.x25519.PublicKey,
@@ -939,8 +869,6 @@ info: 'Protocols.PQXDH.accept_ok_eq' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  x25519_dalek.x25519.SharedSecret.as_bytes,
  x25519_dalek.x25519.StaticSecret.diffie_hellman,
@@ -996,8 +924,6 @@ info: 'Protocols.PQXDH.accept_cases' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  x25519_dalek.x25519.PublicKey,
@@ -1005,8 +931,6 @@ info: 'Protocols.PQXDH.accept_cases' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  x25519_dalek.x25519.SharedSecret.as_bytes,
  x25519_dalek.x25519.StaticSecret.diffie_hellman,
@@ -1032,7 +956,6 @@ info: 'Protocols.PQXDH.initiate_dh1_err_eq' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPublicKey,
  x25519_dalek.x25519.PublicKey,
@@ -1066,7 +989,6 @@ info: 'Protocols.PQXDH.initiate_dh2_err_eq' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPublicKey,
  x25519_dalek.x25519.PublicKey,
@@ -1101,7 +1023,6 @@ info: 'Protocols.PQXDH.initiate_dh3_err_eq' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPublicKey,
  x25519_dalek.x25519.PublicKey,
@@ -1138,7 +1059,6 @@ info: 'Protocols.PQXDH.initiate_dh4_err_eq' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPublicKey,
  x25519_dalek.x25519.PublicKey,
@@ -1172,7 +1092,6 @@ info: 'Protocols.PQXDH.initiate_encaps_err_eq' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPublicKey,
  x25519_dalek.x25519.PublicKey,
@@ -1207,7 +1126,6 @@ info: 'Protocols.PQXDH.initiate_ok_eq' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPublicKey,
  x25519_dalek.x25519.PublicKey,
@@ -1262,7 +1180,6 @@ info: 'Protocols.PQXDH.initiate_cases' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPublicKey,
  x25519_dalek.x25519.PublicKey,
@@ -1318,7 +1235,6 @@ info: 'Protocols.PQXDH.initiate_err_rng_eq' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -1359,10 +1275,7 @@ info: 'Protocols.PQXDH.kdfPrefixBytes' depends on axioms:
 info: 'Protocols.PQXDH.acceptCanonical' depends on axioms:
  [propext,
  Classical.choice,
- Quot.sound,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards]
+ Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.acceptCanonical
@@ -1372,7 +1285,6 @@ info: 'Protocols.PQXDH.acceptDh1' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
@@ -1389,7 +1301,6 @@ info: 'Protocols.PQXDH.acceptDh2' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
@@ -1406,7 +1317,6 @@ info: 'Protocols.PQXDH.acceptDh3' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
@@ -1423,7 +1333,6 @@ info: 'Protocols.PQXDH.acceptDh4' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
@@ -1456,7 +1365,6 @@ info: 'Protocols.PQXDH.AcceptAgreements' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
@@ -1473,7 +1381,6 @@ info: 'Protocols.PQXDH.initiateDh1' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
@@ -1490,7 +1397,6 @@ info: 'Protocols.PQXDH.initiateDh2' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
@@ -1507,7 +1413,6 @@ info: 'Protocols.PQXDH.initiateDh3' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
@@ -1524,7 +1429,6 @@ info: 'Protocols.PQXDH.initiateDh4' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
@@ -1557,7 +1461,6 @@ info: 'Protocols.PQXDH.InitiateAgreements' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
@@ -1585,7 +1488,6 @@ info: 'Protocols.PQXDH.initiate_kdfInput_witness' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPublicKey,
  x25519_dalek.x25519.PublicKey,
@@ -1617,8 +1519,6 @@ info: 'Protocols.PQXDH.accept_kdfInput_witness' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  x25519_dalek.x25519.PublicKey,
@@ -1626,8 +1526,6 @@ info: 'Protocols.PQXDH.accept_kdfInput_witness' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  x25519_dalek.x25519.SharedSecret.as_bytes,
  x25519_dalek.x25519.StaticSecret.diffie_hellman,
@@ -1708,7 +1606,6 @@ info: 'Protocols.PQXDH.agreement_of_valid' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
@@ -1780,8 +1677,6 @@ info: 'Protocols.PQXDH.honest_run_ok' depends on axioms:
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -1790,8 +1685,6 @@ info: 'Protocols.PQXDH.honest_run_ok' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -1937,7 +1830,7 @@ recall Protocols.Realization.noError_liftM
     {α : Type} (p : ProbComp α)
     : ∀ e, Except.error e ∉ support (liftM p : RustOracleComp unifSpec α).run
 
-guard_axioms Protocols.Realization.noError_liftM = propextQuotSound
+guard_axioms Protocols.Realization.noError_liftM = standardAxioms
 
 recall Protocols.Realization.noError_bind
     {α β : Type} (x : RustOracleComp unifSpec α) (f : α → RustOracleComp unifSpec β)
@@ -2023,7 +1916,6 @@ info: 'Protocols.PQXDH.initiator_output_eq' depends on axioms:
  Classical.choice,
  Quot.sound,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
@@ -2121,7 +2013,6 @@ info: 'Protocols.PQXDH.kyberKemAfterGenerate' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -2148,7 +2039,6 @@ info: 'Protocols.PQXDH.KyberDeltaCorrectAfterGenerate' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -2179,7 +2069,6 @@ info: 'Protocols.PQXDH.GenerateTotal' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.StaticSecret,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -2197,7 +2086,6 @@ info: 'Protocols.PQXDH.uakeInitiator' depends on axioms:
  Quot.sound,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
@@ -2217,7 +2105,6 @@ info: 'Protocols.PQXDH.uakeRecipient' depends on axioms:
  Quot.sound,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
@@ -2237,7 +2124,6 @@ info: 'Protocols.PQXDH.fullPartnering' depends on axioms:
  Quot.sound,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -2271,8 +2157,6 @@ info: 'Protocols.PQXDH.fullExp' depends on axioms:
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -2281,8 +2165,6 @@ info: 'Protocols.PQXDH.fullExp' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -2308,8 +2190,6 @@ info: 'Protocols.PQXDH.fullAdvantage' depends on axioms:
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
@@ -2318,8 +2198,6 @@ info: 'Protocols.PQXDH.fullAdvantage' depends on axioms:
  x25519_dalek.x25519.StaticSecret,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -2342,16 +2220,12 @@ info: 'Protocols.PQXDH.CoreContracts' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -2375,7 +2249,6 @@ info: 'Protocols.PQXDH.SignatureContracts' depends on axioms:
  Quot.sound,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.StaticSecret,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -2393,16 +2266,12 @@ info: 'Protocols.PQXDH.PartialContracts' depends on axioms:
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -2446,7 +2315,6 @@ info: 'Protocols.PQXDH.jointSigAdvantage' depends on axioms:
  Quot.sound,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
@@ -2463,7 +2331,6 @@ info: 'Protocols.PQXDH.pqxdhODHAdvantage' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
@@ -2542,7 +2409,6 @@ info: 'Protocols.PQXDH.generate_coins_evalDistEq' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.StaticSecret,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -2553,124 +2419,39 @@ info: 'Protocols.PQXDH.generate_coins_evalDistEq' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.generate_coins_evalDistEq
 
-/-! ## Contracts on curve25519-dalek and x25519-dalek, and `GenerateTotal`
+/-! ## Contracts on x25519-dalek, upstream `curve25519-dalek` lemmas, and `GenerateTotal`
 
-The contracts read and write the 32-byte arrays of the extracted code as byte strings of the fork's
-`Curve25519` library with `bytes32` and `ofBytes32`, byte `i` to byte `i`, and state the
-conversion of curve25519-dalek's `to_edwards` with `montgomeryToEdwards`. -/
-
-open Aeneas Aeneas.Std in
-recall Protocols.PQXDH.bytes32 (a : Array U8 32#usize) : Vector UInt8 32 :=
-  Vector.ofFn fun i => UInt8.ofNat (a.val[i.val]'(by simp)).val
-
-/--
-info: 'Protocols.PQXDH.bytes32' depends on axioms:
- [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.bytes32
+The contracts read and write the 32-byte arrays of the extracted code as byte strings via upstream
+`dalek-cryptography/curve25519-dalek`'s `Array.toVector` and `Array.ofVector`.
+`ClampIntegerContract` is proved directly from upstream's `clamp_integer_spec`
+(`clampIntegerContract`). -/
 
 open Aeneas Aeneas.Std in
-recall Protocols.PQXDH.ofBytes32 (v : Vector UInt8 32) : Array U8 32#usize :=
-  Array.from (List.ofFn fun i : Fin 32 => (⟨BitVec.ofNat 8 (v[i]).toNat⟩ : U8)) (by simp)
+recall Protocols.PQXDH.ofVector_injective {n : Usize} :
+    Function.Injective (Array.ofVector : Vector UInt8 n.val → Array U8 n)
 
 /--
-info: 'Protocols.PQXDH.ofBytes32' depends on axioms:
+info: 'Protocols.PQXDH.ofVector_injective' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.ofBytes32
+#print axioms Protocols.PQXDH.ofVector_injective
 
 open Aeneas Aeneas.Std in
-recall Protocols.PQXDH.bytes32_get (a : Array U8 32#usize) (i : Fin 32) :
-    ((bytes32 a)[i]).toNat = (a.val[i.val]'(by simp)).val
+recall Protocols.PQXDH.ofVector_encodeUCoordinate_zero :
+    Array.ofVector (n := 32#usize) (curve25519.encodeUCoordinate 0) =
+      Array.repeat 32#usize 0#u8
 
 /--
-info: 'Protocols.PQXDH.bytes32_get' depends on axioms:
+info: 'Protocols.PQXDH.ofVector_encodeUCoordinate_zero' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.bytes32_get
-
-open Aeneas Aeneas.Std in
-recall Protocols.PQXDH.ofBytes32_get (v : Vector UInt8 32) (i : Fin 32) :
-    ((ofBytes32 v).val[i.val]'(by simp)).val = (v[i]).toNat
-
-/--
-info: 'Protocols.PQXDH.ofBytes32_get' depends on axioms:
- [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.ofBytes32_get
-
-recall Protocols.PQXDH.bytes32_ofBytes32 (v : Vector UInt8 32) : bytes32 (ofBytes32 v) = v
-
-/--
-info: 'Protocols.PQXDH.bytes32_ofBytes32' depends on axioms:
- [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.bytes32_ofBytes32
-
-open Aeneas Aeneas.Std in
-recall Protocols.PQXDH.ofBytes32_bytes32 (a : Array U8 32#usize) : ofBytes32 (bytes32 a) = a
-
-/--
-info: 'Protocols.PQXDH.ofBytes32_bytes32' depends on axioms:
- [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.ofBytes32_bytes32
-
-recall Protocols.PQXDH.ofBytes32_injective : Function.Injective ofBytes32
-
-/--
-info: 'Protocols.PQXDH.ofBytes32_injective' depends on axioms:
- [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.ofBytes32_injective
-
-open Aeneas Aeneas.Std in
-recall Protocols.PQXDH.ofBytes32_encodeUCoordinate_zero :
-    ofBytes32 (curve25519.encodeUCoordinate 0) = Array.repeat 32#usize 0#u8
-
-/--
-info: 'Protocols.PQXDH.ofBytes32_encodeUCoordinate_zero' depends on axioms:
- [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.ofBytes32_encodeUCoordinate_zero
-
-open Aeneas Aeneas.Std in
-recall Protocols.PQXDH.decodeLittleEndian_bytes32 (k : Array U8 32#usize) :
-    curve25519.decodeLittleEndian (bytes32 k) =
-      ∑ i : Fin 32, (k.val[i.val]'(by simp)).val * 256 ^ i.val
-
-/--
-info: 'Protocols.PQXDH.decodeLittleEndian_bytes32' depends on axioms:
- [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.decodeLittleEndian_bytes32
+#print axioms Protocols.PQXDH.ofVector_encodeUCoordinate_zero
 
 recall Protocols.PQXDH.montgomeryToEdwards (u : Vector UInt8 32) (sign : ℕ) :
     Option curve25519.edwards.Point :=
@@ -2687,21 +2468,48 @@ info: 'Protocols.PQXDH.montgomeryToEdwards' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.montgomeryToEdwards
 
+recall Protocols.PQXDH.montgomeryToEdwards_zero_eq_decodeLenient (u : Vector UInt8 32) :
+    (let x := curve25519.decodeUCoordinate u
+     if x = -1 then none
+     else curve25519.decodeLenient
+       ((curve25519.encodeUCoordinate ((x - 1) / (x + 1))).set 31
+         ((curve25519.encodeUCoordinate ((x - 1) / (x + 1)))[31] ^^^ (UInt8.ofNat 0 <<< 7)))) =
+      montgomeryToEdwards u 0
+
+/--
+info: 'Protocols.PQXDH.montgomeryToEdwards_zero_eq_decodeLenient' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.montgomeryToEdwards_zero_eq_decodeLenient
 
 open Aeneas Aeneas.Std Result in
 recall Protocols.PQXDH.ClampIntegerContract : Prop :=
   ∀ b : Array U8 32#usize, curve25519_dalek.scalar.clamp_integer b =
-    .ok (ofBytes32 (curve25519.encodeLittleEndian 32 (curve25519.decodeScalar25519 (bytes32 b))))
+    .ok (Array.ofVector (curve25519.encodeLittleEndian 32
+      (curve25519.decodeScalar25519 b.toVector)))
 
 /--
 info: 'Protocols.PQXDH.ClampIntegerContract' depends on axioms:
  [propext,
  Classical.choice,
- Quot.sound,
- curve25519_dalek.scalar.clamp_integer]
+ Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.ClampIntegerContract
+
+recall Protocols.PQXDH.clampIntegerContract : ClampIntegerContract
+
+/--
+info: 'Protocols.PQXDH.clampIntegerContract' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.clampIntegerContract
 
 open Aeneas Aeneas.Std Result in
 recall Protocols.PQXDH.X25519SecretContract : Prop :=
@@ -2712,7 +2520,7 @@ recall Protocols.PQXDH.X25519SecretContract : Prop :=
     x25519_dalek.x25519.StaticSecret.to_bytes s = .ok x ∧
     x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from s = .ok pk ∧
     x25519_dalek.x25519.PublicKey.as_bytes pk =
-      .ok (ofBytes32 (curve25519.X25519 (bytes32 x) (curve25519.encodeUCoordinate 9)))
+      .ok (Array.ofVector (curve25519.X25519 x.toVector (curve25519.encodeUCoordinate 9)))
 
 /--
 info: 'Protocols.PQXDH.X25519SecretContract' depends on axioms:
@@ -2740,7 +2548,7 @@ recall Protocols.PQXDH.X25519AgreementContract : Prop :=
     x25519_dalek.x25519.PublicKey.as_bytes pk = .ok b →
     ∃ ss, x25519_dalek.x25519.StaticSecret.diffie_hellman s pk = .ok ss ∧
       x25519_dalek.x25519.SharedSecret.as_bytes ss =
-        .ok (ofBytes32 (curve25519.X25519 (bytes32 x) (bytes32 b)))
+        .ok (Array.ofVector (curve25519.X25519 x.toVector b.toVector))
 
 /--
 info: 'Protocols.PQXDH.X25519AgreementContract' depends on axioms:
@@ -2760,27 +2568,6 @@ info: 'Protocols.PQXDH.X25519AgreementContract' depends on axioms:
 #print axioms Protocols.PQXDH.X25519AgreementContract
 
 open Aeneas Aeneas.Std Result in
-recall Protocols.PQXDH.EdwardsTorsionContract : Prop :=
-  ∃ σ : curve25519_dalek.edwards.EdwardsPoint → curve25519.edwards.Point,
-    (∀ (m : libsignal_core.curve25519_dalek.montgomery.MontgomeryPoint) (sign : U8), ∃ o,
-      curve25519_dalek.montgomery.MontgomeryPoint.to_edwards m sign = .ok o ∧
-      o.map σ = montgomeryToEdwards (bytes32 m) sign.val) ∧
-    ∀ P, ∃ b, curve25519_dalek.edwards.EdwardsPoint.is_torsion_free P = .ok b ∧
-      (b = true ↔ curve25519.L • σ P = 0)
-
-/--
-info: 'Protocols.PQXDH.EdwardsTorsionContract' depends on axioms:
- [propext,
- Classical.choice,
- Quot.sound,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards]
--/
-#guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.EdwardsTorsionContract
-
-open Aeneas Aeneas.Std Result in
 recall Protocols.PQXDH.ClampIntegerContract.idem (h : ClampIntegerContract)
     (b : Array U8 32#usize) :
     ∃ c, curve25519_dalek.scalar.clamp_integer b = .ok c ∧
@@ -2790,8 +2577,7 @@ recall Protocols.PQXDH.ClampIntegerContract.idem (h : ClampIntegerContract)
 info: 'Protocols.PQXDH.ClampIntegerContract.idem' depends on axioms:
  [propext,
  Classical.choice,
- Quot.sound,
- curve25519_dalek.scalar.clamp_integer]
+ Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.ClampIntegerContract.idem
@@ -2817,15 +2603,13 @@ info: 'Protocols.PQXDH.X25519SecretContract.derive_total' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.X25519SecretContract.derive_total
 
-recall Protocols.PQXDH.generateTotal_of_contracts (hClamp : ClampIntegerContract)
-    (hX : X25519SecretContract) : GenerateTotal
+recall Protocols.PQXDH.generateTotal_of_contracts (hX : X25519SecretContract) : GenerateTotal
 
 /--
 info: 'Protocols.PQXDH.generateTotal_of_contracts' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.StaticSecret,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -2946,10 +2730,10 @@ recall Protocols.PQXDH.isSameAccount_returns (hUuid : UuidTryParseTotal)
     ∃ b, identity_key.IdentityKey.is_same_account ik addr otherIk otherAddr = .ok b
 
 /--
-info: 'Protocols.PQXDH.isSameAccount_returns' depends on axioms:
- [propext,
+info: 'Protocols.PQXDH.isSameAccount_returns' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
+ RustAx.subtle,
  uuid.error.Error,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
@@ -3160,7 +2944,8 @@ info: 'Protocols.PQXDH.pqrKeyBytes' depends on axioms:
 
 /-! ## X25519 facts
 
-Facts about RFC 7748 `X25519` and clamping, stated with the definitions of the curve25519-dalek fork
+Facts about RFC 7748 `X25519` and clamping, stated with the definitions of
+`dalek-cryptography/curve25519-dalek`
 that `Protocols/PQXDH/X25519.lean` imports. -/
 
 open curve25519 in
@@ -3226,7 +3011,7 @@ info: 'Protocols.PQXDH.agreementDerived_of_contracts' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
+ RustAx.subtle,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
@@ -3241,7 +3026,7 @@ info: 'Protocols.PQXDH.agreementDerived_of_contracts' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.agreementDerived_of_contracts
 
-recall Protocols.PQXDH.agreementTotal_of_contracts (hClamp : ClampIntegerContract)
+recall Protocols.PQXDH.agreementTotal_of_contracts
     (hX : X25519SecretContract) (hXA : X25519AgreementContract) : AgreementTotal
 
 /--
@@ -3249,7 +3034,7 @@ info: 'Protocols.PQXDH.agreementTotal_of_contracts' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
+ RustAx.subtle,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
@@ -3347,7 +3132,7 @@ info: 'Protocols.PQXDH.montgomeryToEdwards_zero_sign_one' depends on axioms:
 
 open Aeneas Aeneas.Std Result in
 recall Protocols.PQXDH.scalar_is_in_range_of_lt (k : Array U8 32#usize)
-    (hk : curve25519.decodeLittleEndian (bytes32 k) < curve25519.p) :
+    (hk : curve25519.decodeLittleEndian k.toVector < curve25519.p) :
     libsignal_core.curve.PublicKey.scalar_is_in_range { key := .DjbPublicKey k } = ok true
 
 /--
@@ -3359,20 +3144,17 @@ info: 'Protocols.PQXDH.scalar_is_in_range_of_lt' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.scalar_is_in_range_of_lt
 
-recall Protocols.PQXDH.derivedCanonical_of_contracts (hX : X25519SecretContract)
-    (hT : EdwardsTorsionContract) : DerivedCanonical
+recall Protocols.PQXDH.derivedCanonical_of_contracts (hX : X25519SecretContract) :
+    DerivedCanonical
 
 /--
 info: 'Protocols.PQXDH.derivedCanonical_of_contracts' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.scalar.clamp_integer,
+ RustAx.subtle,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.StaticSecret,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards,
  x25519_dalek.x25519.PublicKey.as_bytes,
  x25519_dalek.x25519.StaticSecret.to_bytes,
  x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
@@ -3381,20 +3163,17 @@ info: 'Protocols.PQXDH.derivedCanonical_of_contracts' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.derivedCanonical_of_contracts
 
-recall Protocols.PQXDH.torsionFreeTotal_of_contracts (hT : EdwardsTorsionContract) :
-    TorsionFreeTotal
+recall Protocols.PQXDH.torsionFreeTotal : TorsionFreeTotal
 
 /--
-info: 'Protocols.PQXDH.torsionFreeTotal_of_contracts' depends on axioms:
+info: 'Protocols.PQXDH.torsionFreeTotal' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards]
+ RustAx.subtle]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.torsionFreeTotal_of_contracts
+#print axioms Protocols.PQXDH.torsionFreeTotal
 
 
 /-! ## The callers' steps and the session set-up
@@ -3824,8 +3603,7 @@ guard_axioms Protocols.PQXDH.callerJointKeyAgreement_extracted = recordCallerSte
 recall Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
-    (hClamp : ClampIntegerContract) (hX : X25519SecretContract)
-    (hXA : X25519AgreementContract) (hT : EdwardsTorsionContract)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
     (hST : SignTotal) (hSV : SignVerify)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
@@ -3848,7 +3626,7 @@ recall Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted
         rustRuntime.evalDist
           (callerJointKeyExp P EntryPoints.extracted c tsS tsK) {true}
 
-guard_axioms Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted = recordCallerStepsAxioms
+guard_axioms Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted = subtleRecordCallerStepsAxioms
 
 recall Protocols.PQXDH.callerSteps_setup_eq
     {Rand : Type} (rng : rand.rng.Rng Rand) (crng : rand_core_1.CryptoRng Rand)
@@ -3939,8 +3717,7 @@ guard_axioms Protocols.PQXDH.createChain_returns = createChainAxioms
 recall Protocols.PQXDH.sessionSetup_returnsSessions
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
-    (hClamp : ClampIntegerContract) (hX : X25519SecretContract)
-    (hXA : X25519AgreementContract) (hT : EdwardsTorsionContract)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
     (hST : SignTotal) (hSV : SignVerify)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256RfcContract H)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
@@ -3959,7 +3736,7 @@ recall Protocols.PQXDH.sessionSetup_returnsSessions
     (hInit : InitialStateContract) :
     rustRuntime.evalDist (sessionSetupExp P EntryPoints.extracted c tsS tsK) {true} = 1
 
-guard_axioms Protocols.PQXDH.sessionSetup_returnsSessions = recordSessionSetupAxioms
+guard_axioms Protocols.PQXDH.sessionSetup_returnsSessions = subtleRecordSessionSetupAxioms
 
 end CallerSteps
 
@@ -3984,8 +3761,7 @@ open libsignal_protocol
 open libsignal_protocol.state
 open scoped ENNReal
 
-recall Protocols.PQXDH.generate_clamped (hClamp : ClampIntegerContract)
-    (hX : X25519SecretContract)
+recall Protocols.PQXDH.generate_clamped (hX : X25519SecretContract)
     {R : Type} (rng : rand.rng.Rng R) (crng : rand_core_1.CryptoRng R)
     (r r' : R) (kp : ECKeyPair)
     (h : curve.KeyPair.generate rng crng r = .ok (kp, r')) :
@@ -3993,7 +3769,7 @@ recall Protocols.PQXDH.generate_clamped (hClamp : ClampIntegerContract)
 
 guard_axioms Protocols.PQXDH.generate_clamped = generateClampedAxioms
 
-recall Protocols.PQXDH.deserialize_clamped (hClamp : ClampIntegerContract)
+recall Protocols.PQXDH.deserialize_clamped
     (s : Slice U8) (k : ECPriv)
     (h : libsignal_core.curve.PrivateKey.deserialize s = .ok (.Ok k)) :
     ∃ b, k.key = .DjbPrivateKey b ∧ curve25519_dalek.scalar.clamp_integer b = .ok b
@@ -4044,7 +3820,6 @@ recall Protocols.PQXDH.storesRep (s : BobStores) : Protocols.Models.PQXDHGen.Sto
 info: 'Protocols.PQXDH.storesRep' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  Shared0T.Insts.CoreConvertAsRef.as_ref,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
@@ -4118,7 +3893,6 @@ recall Protocols.PQXDH.honestRecordWitness (c : CallerInputs) (tsS tsK : timesta
 info: 'Protocols.PQXDH.honestRecordWitness' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  Shared0T.Insts.CoreConvertAsRef.as_ref,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
@@ -4153,7 +3927,7 @@ open scoped ENNReal
 recall Protocols.PQXDH.callerFirstMessageSent_extracted
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK)
     (c : CallerInputs) (m : Msg)
-    (hClamp : ClampIntegerContract) (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
     (hEnc : KyberEncapsBackend) (hST : SignTotal) (hSV : SignVerify)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
@@ -4166,7 +3940,7 @@ recall Protocols.PQXDH.callerFirstMessageSent_extracted
       (identityKeyOf c.ikB) c.addrB = .ok b) :
     rustRuntime.evalDist (callerFirstMessageSentExp P EntryPoints.extracted c m) {true} = 1
 
-guard_axioms Protocols.PQXDH.callerFirstMessageSent_extracted = callerStepsAxioms
+guard_axioms Protocols.PQXDH.callerFirstMessageSent_extracted = subtleCallerStepsAxioms
 
 recall Protocols.PQXDH.callerRun_ad
     {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)

@@ -41,8 +41,10 @@ axiom core.num.nonzero.NonZero (T : Type) (Clause0_NonZeroInner : Type) : Type
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/edwards.rs', lines 390:0-390:23
     Name pattern: [curve25519_dalek::edwards::EdwardsPoint]
     Visibility: public -/
+-- Bound to upstream `curve25519-dalek` (`«64bit-tables»` serial configuration).
 @[rust_type "curve25519_dalek::edwards::EdwardsPoint"]
-axiom curve25519_dalek.edwards.EdwardsPoint : Type
+abbrev curve25519_dalek.edwards.EdwardsPoint : Type :=
+  Curve25519Dalek.edwards.EdwardsPoint.«64bit-tables»
 
 -- (dropped axiom subtle.Choice; provided by an imported sibling lib)
 

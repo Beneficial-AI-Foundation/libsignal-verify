@@ -1,5 +1,6 @@
 -- [libsignal_core]: external functions.
 import Aeneas
+import Curve25519Dalek.Funs
 import Libsignal.Translated.Core.Types
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
@@ -224,29 +225,35 @@ def alloc.string.String.Insts.CoreOpsDerefDerefStr.deref (s : String) : Result S
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/edwards.rs', lines 1435:4-1435:41
     Name pattern: [curve25519_dalek::edwards::{curve25519_dalek::edwards::EdwardsPoint}::is_torsion_free]
     Visibility: public -/
+-- Bound to upstream `curve25519-dalek` (`«64bit-tables»` serial configuration).
 @[rust_fun
   "curve25519_dalek::edwards::{curve25519_dalek::edwards::EdwardsPoint}::is_torsion_free"]
-axiom curve25519_dalek.edwards.EdwardsPoint.is_torsion_free
-  : curve25519_dalek.edwards.EdwardsPoint → Result Bool
+abbrev curve25519_dalek.edwards.EdwardsPoint.is_torsion_free
+  : curve25519_dalek.edwards.EdwardsPoint → Result Bool :=
+  Curve25519Dalek.edwards.«EdwardsPoint64bit-tables».is_torsion_free
 
 /-- [curve25519_dalek::montgomery::{curve25519_dalek::montgomery::MontgomeryPoint}::to_edwards]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/montgomery.rs', lines 239:4-239:62
     Name pattern: [curve25519_dalek::montgomery::{curve25519_dalek::montgomery::MontgomeryPoint}::to_edwards]
     Visibility: public -/
+-- Bound to upstream `curve25519-dalek` (`«64bit-tables»` serial configuration).
 @[rust_fun
   "curve25519_dalek::montgomery::{curve25519_dalek::montgomery::MontgomeryPoint}::to_edwards"]
-axiom curve25519_dalek.montgomery.MontgomeryPoint.to_edwards
+abbrev curve25519_dalek.montgomery.MontgomeryPoint.to_edwards
   :
   curve25519_dalek.montgomery.MontgomeryPoint → Std.U8 → Result (Option
-    curve25519_dalek.edwards.EdwardsPoint)
+    curve25519_dalek.edwards.EdwardsPoint) :=
+  Curve25519Dalek.montgomery.MontgomeryPoint.to_edwards.«64bit-tables»
 
 /-- [curve25519_dalek::scalar::clamp_integer]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/scalar.rs', lines 1407:0-1407:59
     Name pattern: [curve25519_dalek::scalar::clamp_integer]
     Visibility: public -/
+-- Bound to upstream `curve25519-dalek`.
 @[rust_fun "curve25519_dalek::scalar::clamp_integer"]
-axiom curve25519_dalek.scalar.clamp_integer
-  : Array Std.U8 32#usize → Result (Array Std.U8 32#usize)
+abbrev curve25519_dalek.scalar.clamp_integer
+  : Array Std.U8 32#usize → Result (Array Std.U8 32#usize) :=
+  Curve25519Dalek.scalar.clamp_integer
 
 /-- [derive_more::convert::try_from::{derive_more::convert::try_from::TryFromReprError<T>}::new]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/derive_more-2.1.1/src/convert.rs', lines 29:8-29:42
@@ -275,7 +282,7 @@ def libsignal_core.derive_more.convert.try_from.TryFromReprError.new
 -- returns 1 when they are equal and 0 otherwise. Timing is not modelled.
 @[rust_fun "subtle::{subtle::ConstantTimeEq<i32>}::ct_eq"]
 def I32.Insts.SubtleConstantTimeEq.ct_eq (a b : Std.I32) : Result subtle.Choice :=
-  ok ⟨if a = b then 1#u8 else 0#u8⟩
+  ok (if a = b then 1#u8 else 0#u8)
 
 /-- [uuid::builder::{uuid::Uuid}::from_slice]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/uuid-1.19.0/src/builder.rs', lines 287:4-287:54

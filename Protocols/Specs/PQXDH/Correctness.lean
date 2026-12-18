@@ -81,8 +81,9 @@ A rejection or a fault never counts as success. Each of these makes the event `f
 `Protocols/CONTRACTS.md` reviews the contracts. The bullet of each contract reviewed there gives its
 section number in that file. The proof derives `AgreementDerived` (`agreementDerived_of_contracts`),
 `DerivedCanonical` (`derivedCanonical_of_contracts`) and `GenerateTotal`
-(`generateTotal_of_contracts`) from the four contracts `hClamp`, `hX`, `hXA` and `hT`. The binders
-of `pqxdh_correct_extracted` are, in order:
+(`generateTotal_of_contracts`) from the two x25519-dalek contracts `hX` and `hXA` together with
+upstream `dalek-cryptography/curve25519-dalek`'s `clamp_integer_spec`, `to_edwards_spec` and
+`is_torsion_free_spec`. The binders of `pqxdh_correct_extracted` are, in order:
 
 - `{Rand Msg C IdC IdK : Type}`, `[DecidableEq Msg]`: the generator states, and the plaintexts,
   ciphertexts and prekey identifiers of the parameters.
@@ -93,9 +94,6 @@ of `pqxdh_correct_extracted` are, in order:
   (`CallerInputs`, `Protocols/PQXDH/Correctness/CallerSteps.lean`).
 - `tsS tsK : timestamp.Timestamp`: the timestamps of Bob's signed and Kyber prekey records.
 - `m : Msg`: the plaintext of the first message.
-- `hClamp : ClampIntegerContract`: curve25519-dalek's `clamp_integer` returns the bytes of
-  RFC 7748's `decodeScalar25519` (`ClampIntegerContract`, `Protocols/PQXDH/Contracts.lean`;
-  section 10, "`ClampIntegerContract`").
 - `hX : X25519SecretContract`: x25519-dalek's `StaticSecret` keeps its bytes `x`, and the public
   key derived from it has the bytes `X25519(x, 9)` (`X25519SecretContract`; section 11,
   "`X25519SecretContract`").
@@ -103,10 +101,6 @@ of `pqxdh_correct_extracted` are, in order:
   a secret with bytes `x` and that key returns the bytes `X25519(x, b)`
   (`X25519AgreementContract`, `Protocols/PQXDH/Contracts.lean`; section 16,
   "`X25519AgreementContract`").
-- `hT : EdwardsTorsionContract`: curve25519-dalek's `MontgomeryPoint::to_edwards` computes
-  `montgomeryToEdwards` (`Protocols/PQXDH/EdwardsMap.lean`), and `EdwardsPoint::is_torsion_free`
-  tells whether `L` times the point is the identity (`EdwardsTorsionContract`,
-  `Protocols/PQXDH/Contracts.lean`; section 17, "`EdwardsTorsionContract`").
 - `hST : SignTotal`: for any generator whose two views, as `rand_core::CryptoRng` and as
   `rand::Rng`, satisfy `RngTotal` on a common domain, signing any message with any private key
   from a state in that domain returns a 64-byte signature and a state in that domain (`SignTotal`,
@@ -187,10 +181,11 @@ exactly the names in the set `S` of `Protocols/Specs/AxiomSets.lean`. So the bui
 recalled type or a given body stops being definitionally equal to its source, or if the set of
 axiom names changes. A change that keeps both properties passes these checks.
 
-The closure of `pqxdh_correct_extracted` is `recordCallerStepsAxioms`. This set holds the standard
-axioms and every opaque declaration of the extraction that the theorem depends on, directly or
-through other declarations. These include methods of the extracted dictionaries of the prekey
-records that no step calls. The set holds no `sorryAx`.
+The closure of `pqxdh_correct_extracted` is `subtleRecordCallerStepsAxioms`. This set holds the
+standard axioms, upstream `dalek-cryptography/curve25519-dalek`'s `RustAx.subtle` axiom, and every
+opaque declaration of the extraction that the theorem depends on, directly or through other
+declarations. These include methods of the extracted dictionaries of the prekey records that no step
+calls. The set holds no `sorryAx`.
 -/
 
 open Protocols.PQXDH Protocols.Realization
@@ -269,8 +264,7 @@ guard_axioms Protocols.PQXDH.callerFirstMessageExp = recordCallerRunAxioms
 recall Protocols.PQXDH.pqxdh_correct_extracted
     {Rand Msg C IdC IdK : Type} [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
     (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
-    (hClamp : ClampIntegerContract) (hX : X25519SecretContract)
-    (hXA : X25519AgreementContract) (hT : EdwardsTorsionContract)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
     (hST : SignTotal) (hSV : SignVerify)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
@@ -291,4 +285,4 @@ recall Protocols.PQXDH.pqxdh_correct_extracted
     1 - δ ≤ rustRuntime.evalDist
       (callerFirstMessageExp P EntryPoints.extracted c tsS tsK m) {true}
 
-guard_axioms Protocols.PQXDH.pqxdh_correct_extracted = recordCallerStepsAxioms
+guard_axioms Protocols.PQXDH.pqxdh_correct_extracted = subtleRecordCallerStepsAxioms

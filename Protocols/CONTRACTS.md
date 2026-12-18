@@ -4,16 +4,16 @@ The PQXDH statements of the Full realization rest on contracts: named hypotheses
 the extraction, or about extracted functions whose bodies call opaque leaves. `Protocols/LEDGER.md`
 lists them. This file reviews the contracts that stay assumptions: what each one states, which Rust
 code it stands for, why we believe it, what breaks if it is false, and what would discharge it. It
-also reviews contracts that are now proved from others: `GenerateTotal` (section 8) and the four
-curve25519 contracts `AgreementDerived`, `AgreementTotal`, `TorsionFreeTotal` and
-`DerivedCanonical` (section 7), from the contracts on curve25519-dalek and x25519-dalek, and
-`HkdfSha256Contract`, from `HkdfSha256RfcContract` (section 1). It also reviews
-`InitialStateContract`, a proposed assumption on `spqr::initial_state` (section 12). Sections 10,
-11, 13, 14, 16 and 17 review premises of the three correctness statements
+also reviews contracts that are now proved from others or from upstream `dalek-cryptography/curve25519-dalek`:
+`GenerateTotal` (section 8), the four curve25519 contracts `AgreementDerived`, `AgreementTotal`,
+`TorsionFreeTotal` and `DerivedCanonical` (section 7), `ClampIntegerContract` (section 10, now
+proved unconditionally from upstream), `EdwardsTorsionContract` (section 17, now discharged by
+upstream and removed), and `HkdfSha256Contract`, from `HkdfSha256RfcContract` (section 1). It also
+reviews `InitialStateContract`, a proposed assumption on `spqr::initial_state` (section 12).
+Sections 11, 13, 14 and 16 review the remaining premises of the three correctness statements
 `pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted` and `sessionSetup_returnsSessions`
-in `Protocols/PQXDH/Correctness.lean`: four contracts on curve25519-dalek and x25519-dalek
-(`ClampIntegerContract`, `X25519SecretContract`, `X25519AgreementContract` and
-`EdwardsTorsionContract`), six contracts on `libcrux-ml-kem`, a contract on `uuid`, and a premise on
+in `Protocols/PQXDH/Correctness.lean`: two contracts on x25519-dalek (`X25519SecretContract` and
+`X25519AgreementContract`), six contracts on `libcrux-ml-kem`, a contract on `uuid`, and a premise on
 the length of address names. Section 15 covers the Lean definition of `str::to_owned`, which
 replaced the contract `ToOwnedTotal` (section 2).
 
@@ -46,9 +46,9 @@ definition in `Protocols/PQXDH/Contracts.lean` assumes that the call equals `.ok
 so it allows a panic or non-termination. The total form says that the call returns, and what it
 returns, under its own premises. A fault-or-value form does not always follow from its total form
 (finding 1). `GenerateTotal` has no fault-or-value form (finding 6).
-The four contracts on curve25519-dalek and x25519-dalek (`ClampIntegerContract`,
-`X25519SecretContract`, `X25519AgreementContract` and `EdwardsTorsionContract`) are stated in one
-form, as exact equations. What each gives as a fault-or-value form is in sections 10, 11, 16 and 17.
+The two remaining contracts on x25519-dalek (`X25519SecretContract` and `X25519AgreementContract`)
+and the now-proved `ClampIntegerContract` are stated in one form, as exact equations. What each
+gives as a fault-or-value form is in sections 10, 11 and 16.
 
 Policies and modelling choices (`ECKeyPairValid`, `PQKeyPairShape`, `Adversary.SendsFittingMessages`,
 `P.coins`, `P.ecKeygen`, `P.pqKeygen`, the synthetic AEAD wrapper, the last-resort Kyber prekey,
@@ -809,7 +809,8 @@ reached in those closures. The closures of the callers' steps and the session se
 extraction leaves, such as `prost.message.Message.decode.external` (under `bobStep_ok`) and
 `spqr.initial_state` (section 12). The named sets in `Protocols/Specs/AxiomSets.lean` (including
 `aliceStepAxioms`, `callerStepsAxioms`, `recordBobStepAxioms`, `recordCallerStepsAxioms`,
-`recordCallerRunAxioms`, `recordSetupEqAxioms` and `recordSessionSetupAxioms`) list those closures in
+`recordCallerRunAxioms`, `recordSetupEqAxioms`, `recordSessionSetupAxioms`, `subtleCallerStepsAxioms`,
+`subtleRecordCallerStepsAxioms` and `subtleRecordSessionSetupAxioms`) list those closures in
 full. Bob's stores return prekey records that his step decodes with `key_pair`, so these closures also
 hold the leaves that the extracted dictionaries of the prekey records reach and that no step or run
 calls: `Shared0T.Insts.CoreConvertAsRef.as_ref` and
@@ -831,12 +832,11 @@ not from the extraction.
 | `libcrux_ml_kem.types.MlKemPublicKey`, `libcrux_ml_kem.types.MlKemPrivateKey`, `libcrux_ml_kem.types.MlKemCiphertext` | none needed: an axiom that declares a type claims only that the type exists |
 | `curve.PrivateKey.calculate_signature` | `SignTotal`, `SignVerify` (section 7) |
 | `curve.PublicKey.verify_signature_for_multipart_message` | `VerifyTotal`, and `SignVerify` through `verify_signature` (section 7) |
-| `curve25519_dalek.scalar.clamp_integer` | `ClampIntegerContract` (section 10); the bodies of `public_key`, `generate` and `calculate_agreement` call it, see below |
 | `x25519_dalek.x25519.StaticSecret`, `x25519_dalek.x25519.PublicKey`, `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from`, `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from`, `x25519_dalek.x25519.PublicKey.as_bytes` | `X25519SecretContract` (section 11); the bodies of `public_key` and `generate` call them, and that of `calculate_agreement` calls `StaticSecret::from`, see below |
 | `x25519_dalek.x25519.StaticSecret.to_bytes` | `X25519SecretContract` (section 11); the body of `generate` calls it, see below |
 | `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from` (`x25519-dalek` 3.0.0, `src/x25519.rs:34-39`), `x25519_dalek.x25519.StaticSecret.diffie_hellman` (`:212-214`), `x25519_dalek.x25519.SharedSecret.as_bytes` (`:297-299`) | `X25519AgreementContract` (section 16); the body of `calculate_agreement` calls them, see below |
-| `curve25519_dalek.montgomery.MontgomeryPoint.to_edwards` (`curve25519-dalek` 5.0.0, `src/montgomery.rs:239-268`), `curve25519_dalek.edwards.EdwardsPoint.is_torsion_free` (`src/edwards.rs:1435-1437`) | `EdwardsTorsionContract` (section 17); the body of `is_torsion_free` calls them, see below |
-| `x25519_dalek.x25519.SharedSecret` (`x25519-dalek` 3.0.0, `src/x25519.rs:286`), `curve25519_dalek.edwards.EdwardsPoint` (`curve25519-dalek` 5.0.0, `src/edwards.rs:390`) | none needed for the types; `X25519AgreementContract` and `EdwardsTorsionContract` state what the functions above do on their values (sections 16 and 17) |
+| `x25519_dalek.x25519.SharedSecret` (`x25519-dalek` 3.0.0, `src/x25519.rs:286`) | none needed for the type; `X25519AgreementContract` states what the functions above do on its values (section 16) |
+| `RustAx.subtle` (`ForHumans.Specs.External.Subtle.Contract` in `dalek-cryptography/curve25519-dalek`) | upstream's axiomatized specifications for `subtle` (`From<Choice> for bool`, `ConstantTimeEq`, etc.), replacing our former hand models of `Choice`, `From<Choice> for bool`, and `ConstantTimeEq` for `u8` and `[T]`; enters proofs that call `PublicKey.eq_ok`, `calculate_agreement`, or `is_torsion_free` (`Protocols/LEDGER.md`) |
 | `core.num.niche_types.NonZeroU8Inner`, `core.num.nonzero.NonZero` | none needed, see below |
 
 Eight of the opaque functions in these closures and in the closures of the callers' steps and
@@ -882,37 +882,20 @@ dictionaries of the prekey records reach and which no step or run calls.
   definition that the name abbreviates. Core's translated body of `is_canonical` calls
   `libsignal_core.curve.PublicKey.is_torsion_free`. `initiate` and `kyberKemAfterGenerate` call
   `curve.KeyPair.generate`, the declaration that `GenerateTotal` names.
-- The fourteen declarations of `curve25519-dalek` 5.0.0 and `x25519-dalek` 3.0.0 in the table are
-  items of these outside crates that the extracted bodies of `PrivateKey::public_key`,
-  `KeyPair::generate`, `PrivateKey::calculate_agreement` and `PublicKey::is_torsion_free` call
-  (`rust/Libsignal/Translated/Core/Funs.lean`). `clamp_integer` clamps 32 bytes to an X25519 scalar.
-  `StaticSecret`, `PublicKey` and `SharedSecret` are the secret-key, public-key and shared-secret
-  types of x25519-dalek, and `EdwardsPoint` is the point type of curve25519-dalek, all declared in
-  `rust/Libsignal/Translated/Core/TypesExternal.lean`. `From<[u8; 32]> for StaticSecret`,
-  `StaticSecret::to_bytes`, `From<&StaticSecret> for PublicKey` and `PublicKey::as_bytes` build a
-  secret from bytes, return its bytes, derive its public key and return that key's bytes.
-  `From<[u8; 32]> for PublicKey`, `StaticSecret::diffie_hellman` and `SharedSecret::as_bytes` build
-  a public key from bytes, run the agreement and return the shared bytes.
-  `MontgomeryPoint::to_edwards` maps a u-coordinate and a sign bit to an Edwards point, or to no
-  point (for example for `u = -1`), and `EdwardsPoint::is_torsion_free` tests whether `L` times a
-  point is the identity. These ten
-  functions are declared in `rust/Libsignal/Translated/Core/FunsExternal.lean`. `public_key` calls
-  `clamp_integer`, `StaticSecret::from`, `PublicKey::from(&StaticSecret)` and `as_bytes`, and
-  `generate` calls these and `to_bytes`. `calculate_agreement` calls `clamp_integer`,
-  `StaticSecret::from`, `PublicKey::from([u8; 32])`, `diffie_hellman` and `SharedSecret::as_bytes`,
-  and `is_torsion_free` calls `to_edwards` and `EdwardsPoint::is_torsion_free`. So the closure of
-  `pqxdh_initiate`, which runs agreement, contains the five functions of agreement and their three
-  types, and that of `pqxdh_accept`, which also checks Alice's base key with `is_canonical`,
-  contains these and the two functions of the torsion check with `EdwardsPoint`. The closures of
-  `CoreContracts`, `PartialContracts`, `coreReturnsKeys_extracted` and
-  `jointKeyAgreement_extracted` contain all of them but `StaticSecret.to_bytes`, and that of
-  `SignatureContracts` the six that `public_key` reaches. The closures of `GenerateTotal` and
-  `KyberDeltaCorrectAfterGenerate` contain the seven that `generate` reaches. The closures of the
-  statements that run both `generate` and agreement, such as the four security statements,
-  `fullExp_noLostMass`, both `wrapperAgreement_*`, the three correctness statements and
-  `callerFirstMessageSent_extracted`, contain all fourteen. The four contracts state the facts about
-  them that the proofs use; sections 10, 11, 16 and 17 review them and cite the lines of their
-  source.
+- The ten declarations of `x25519-dalek` 3.0.0 in the table remain opaque items called by the
+  extracted bodies of `PrivateKey::public_key`, `KeyPair::generate`, and
+  `PrivateKey::calculate_agreement` (`rust/Libsignal/Translated/Core/Funs.lean`). The four
+  `curve25519-dalek` declarations (`clamp_integer`, `EdwardsPoint`, `MontgomeryPoint::to_edwards`,
+  and `EdwardsPoint::is_torsion_free`) are no longer opaque: `Core/TypesExternal.lean` and
+  `Core/FunsExternal.lean` bind them as abbreviations of upstream
+  `dalek-cryptography/curve25519-dalek`'s extracted Lean definitions on the serial `64bit-tables`
+  backend, so they do not appear in any axiom closure. `StaticSecret`, `PublicKey`, and
+  `SharedSecret` are declared in `rust/Libsignal/Translated/Core/TypesExternal.lean`, and the seven
+  `x25519-dalek` functions in `rust/Libsignal/Translated/Core/FunsExternal.lean`. `X25519SecretContract`
+  and `X25519AgreementContract` state the facts about them that the proofs use; sections 11 and 16
+  review them and cite the lines of their source, while sections 10 and 17 record how upstream
+  `dalek-cryptography/curve25519-dalek` discharges clamping and the torsion check together with
+  their two recorded scope gaps.
 - The two `key_length` methods of `kem::Public` and `kem::Secret` have extracted definitions
   (`rust/Libsignal/Translated/Protocol/Funs.lean`) that depend on no axiom beyond `propext`,
   `Classical.choice` and `Quot.sound`. So they are not in the closures above. They are fields of
@@ -949,7 +932,7 @@ dictionaries of the prekey records reach and which no step or run calls.
   steps take addresses as inputs and quantify over them. An axiom that declares a type claims only
   that the type exists.
 
-## 10. `ClampIntegerContract`
+## 10. `ClampIntegerContract` (proved from upstream)
 
 **Statement.** `ClampIntegerContract` in `Protocols/PQXDH/Contracts.lean`. For every 32-byte array `b`,
 the call `curve25519_dalek.scalar.clamp_integer b` returns the array whose bytes are the 32
@@ -957,55 +940,46 @@ little-endian bytes of RFC 7748's `decodeScalar25519` of the bytes of `b`:
 
 ```lean
 ∀ b : Array U8 32#usize, curve25519_dalek.scalar.clamp_integer b =
-  .ok (ofBytes32 (curve25519.encodeLittleEndian 32 (curve25519.decodeScalar25519 (bytes32 b))))
+  .ok (Array.ofVector (n := 32#usize)
+    (curve25519.encodeLittleEndian 32 (curve25519.decodeScalar25519 b.toVector)))
 ```
 
-`decodeScalar25519` (RFC 7748 §5), as the curve25519-dalek fork defines it, reads the bytes as a
-little-endian number, clears its bits 0, 1, 2 and 255 and sets bit 254. `bytes32` and `ofBytes32`
-(`Protocols/PQXDH/Curve25519Bytes.lean`) read an Aeneas array as a byte string of the fork and back,
-byte `i` to byte `i`. The earlier form of the contract (the call returns some `c`, and the call on
-`c` returns `c`) follows as `ClampIntegerContract.idem`, by `Protocols.PQXDH.clamp_clamp`
-(`Protocols/PQXDH/X25519.lean`, recalled in `Protocols/Specs/PQXDH.lean`).
+`decodeScalar25519` (RFC 7748 §5), as upstream `dalek-cryptography/curve25519-dalek` defines it
+(`Proofs.Curve25519.X25519`), reads the bytes as a little-endian number, clears its bits 0, 1, 2
+and 255 and sets bit 254. `Array.toVector` and `Array.ofVector` (from upstream's `ForHumans`)
+convert between 32-byte Aeneas arrays and `Vector UInt8 32`. `ClampIntegerContract` is no longer a
+hypothesis: `clampIntegerContract` (`Protocols/PQXDH/Contracts.lean`) proves it unconditionally from
+upstream's `Curve25519Dalek.scalar.clamp_integer_spec` using only Lean's three standard axioms. The
+earlier idempotence form follows as `ClampIntegerContract.idem`, by `Protocols.PQXDH.clamp_clamp`
+(`Protocols/PQXDH/X25519.lean`).
 
-**Stands for.** `clamp_integer` of `curve25519-dalek` 5.0.0 (`src/scalar.rs:1407-1412`), which the
-extraction declares without a body (`rust/Libsignal/Translated/Core/FunsExternal.lean`).
-`curve25519::PrivateKey::new` (`rust/core/src/curve/curve25519.rs:34`) and
-`From<[u8; 32]> for curve25519::PrivateKey` (`curve25519.rs:170-174`) call it, so `KeyPair::generate`,
-`PrivateKey::public_key` and `PrivateKey::calculate_agreement` reach it.
+**Stands for.** `clamp_integer` of `curve25519-dalek` 5.0.0 (`src/scalar.rs:1407-1412`), bound in
+`rust/Libsignal/Translated/Core/FunsExternal.lean` as an abbreviation of upstream
+`Curve25519Dalek.scalar.clamp_integer` (commit `0040d7b0`). `src/scalar.rs`'s `clamp_integer` body
+matches crates.io `curve25519-dalek` 5.0.0 byte-for-byte. `curve25519::PrivateKey::new`
+(`rust/core/src/curve/curve25519.rs:34`) and `From<[u8; 32]> for curve25519::PrivateKey`
+(`curve25519.rs:170-174`) call it, so `KeyPair::generate`, `PrivateKey::public_key` and
+`PrivateKey::calculate_agreement` reach it.
 
 **Checked here.**
 
-- `clamp_integer` is a `const fn` on a `[u8; 32]`. It masks byte 0 with `0b1111_1000`, masks byte 31
-  with `0b0111_1111`, sets bit 6 of byte 31 with `0b0100_0000`, and returns the array. The two
-  indices are constants inside the array, and the operations are bitwise, so the function has no
-  panic path and no loop.
-- On the little-endian value of the array, these three operations clear bits 0, 1, 2 and 255 and
-  set bit 254, which is `decodeScalar25519`.
+- `clamp_integer` is a `const fn` on a `[u8; 32]`. Its body in crates.io 5.0.0 matches commit
+  `0040d7b0` byte-for-byte.
+- Lean proves `clampIntegerContract : ClampIntegerContract` directly from upstream's
+  `Curve25519Dalek.scalar.clamp_integer_spec` (`Protocols/PQXDH/Contracts.lean`), with closure
+  `standardAxioms` (no `RustAx.subtle` and no opaque leaf).
 - Test vectors (`ProtocolsTest/PQXDH/X25519Vectors.lean`). The two input scalars of RFC 7748 §5.2
-  and their clamped values are transcribed from the RFC, not from the fork. With no premise,
-  `clamp_vector₁` and `clamp_vector₂` prove that the right side of the contract on each input is the
-  clamped array (byte 0 `a5 → a0` and byte 31 `c4 → 44`; byte 0 `4b → 48` and byte 31 `0d → 4d`).
-  Under the contract the extracted call returns these arrays (`clamp_integer_vectors`). The X25519
-  vectors cannot catch a wrong clamp, because `X25519` clamps its scalar again.
+  and their clamped values are transcribed from the RFC. With no premise, `clamp_vector₁`,
+  `clamp_vector₂`, and `clamp_integer_vectors` prove that the extracted `clamp_integer` call
+  returns the RFC 7748 clamped arrays.
 
-**From the source.** The fork of curve25519-dalek proves `clamp_integer_spec` for its own Lean
-translation of `clamp_integer`: the call returns, and the value of the result, read as a
-little-endian number, is the RFC 7748 clamp of the value of the input. We did not check that proof.
+**Gaps.** None for `clamp_integer` itself. A statement about the distribution of the generated key
+needs, besides the value of the clamp, the distribution of the drawn bytes (#84).
 
-**Gaps.** Nothing in Lean links our constant `curve25519_dalek.scalar.clamp_integer` to the fork's
-definition. A statement about the distribution of the generated key needs, besides the value of
-the clamp, the distribution of the drawn bytes (#84).
+**Discharge.** Discharged by upstream `dalek-cryptography/curve25519-dalek`'s `clamp_integer_spec`
+(`clampIntegerContract` in `Protocols/PQXDH/Contracts.lean`).
 
-**If false.** `generateTotal_of_contracts` and `agreementTotal_of_contracts` give nothing. The three
-correctness statements, which take the contract, then say nothing about production, and nothing
-supports the hypothesis `GenerateTotal` of the statements that take it (section 8).
-
-**Discharge.** The curve25519-dalek fork's `clamp_integer_spec`, with the link from our constant to
-the fork's function and from the fork's statement on numbers to the equation on bytes.
-
-**Fault-or-value form.** None of its own. Because a Lean function has one value on each input, the
-contract also gives the fault-or-value form: if `clamp_integer b` returns `c`, then `c` is the
-array above.
+**Fault-or-value form.** None of its own; the proved equation gives both totality and exact output.
 
 ## 11. `X25519SecretContract`
 
@@ -1023,14 +997,15 @@ some bytes `x`, `PublicKey::from(&StaticSecret)` on `s` returns a public key `pk
   x25519_dalek.x25519.StaticSecret.to_bytes s = .ok x ∧
   x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from s = .ok pk ∧
   x25519_dalek.x25519.PublicKey.as_bytes pk =
-    .ok (ofBytes32 (curve25519.X25519 (bytes32 x) (curve25519.encodeUCoordinate 9)))
+    .ok (Array.ofVector (n := 32#usize)
+      (curve25519.X25519 x.toVector (curve25519.encodeUCoordinate 9)))
 ```
 
-`X25519` is the function of RFC 7748 §5 as the fork defines it: it clamps the scalar, decodes the
-u-coordinate, runs the Montgomery ladder and encodes the result. `9` is the encoded u-coordinate of
-the base point, so the second clause is RFC 7748 §6.1's `K_A = X25519(a, 9)`. The earlier form of
-the second clause (the derivation and `as_bytes` return) follows as
-`X25519SecretContract.derive_total`.
+`X25519` is the function of RFC 7748 §5 as upstream `dalek-cryptography/curve25519-dalek` defines
+it (`Proofs.Curve25519.X25519`): it clamps the scalar, decodes the u-coordinate, runs the
+Montgomery ladder and encodes the result. `9` is the encoded u-coordinate of the base point, so the
+second clause is RFC 7748 §6.1's `K_A = X25519(a, 9)`. The earlier form of the second clause (the
+derivation and `as_bytes` return) follows as `X25519SecretContract.derive_total`.
 
 **Stands for.** Items of `x25519-dalek` 3.0.0 that the extraction declares without a body
 (`rust/Libsignal/Translated/Core/FunsExternal.lean` and `TypesExternal.lean`): the types
@@ -1050,16 +1025,15 @@ and `PublicKey::as_bytes` (`:50-52`). In libsignal-core, `curve25519::PrivateKey
 - `From<&StaticSecret> for PublicKey` computes
   `EdwardsPoint::mul_base_clamped(secret.0).to_montgomery()`: the u-coordinate of the clamped
   multiple of the Edwards base point.
-- Test vectors (`ProtocolsTest/PQXDH/X25519Vectors.lean`). `X25519_vectors` carries the fork's
-  kernel checks of `X25519` on Alice's and Bob's keys of RFC 7748 §6.1 to the arrays, and under the
-  contracts on `clamp_integer` and x25519-dalek, `alice_rfc7748` shows that libsignal's
+- Test vectors (`ProtocolsTest/PQXDH/X25519Vectors.lean`). `X25519_vectors` carries upstream's
+  kernel checks of `X25519` on Alice's and Bob's keys of RFC 7748 §6.1 to the arrays, and under
+  the x25519-dalek contracts (with `clampIntegerContract`), `alice_rfc7748` shows that libsignal's
   `public_key` returns Alice's public key on her private key.
 
-**From the source.** The fork proves that the u-coordinate of the clamped multiple of the Edwards
-base point is `X25519` on the base point (`curve25519.x25519Nat_basepoint_edwards`); we did not check
-that proof, and the contract trusts that dalek's code computes this point. Assumed, not checked:
-`EdwardsPoint::mul_base_clamped` and `EdwardsPoint::to_montgomery` of `curve25519-dalek` 5.0.0 do not
-panic. We did not read them for panics, as in section 7.
+**From the source.** Upstream `dalek-cryptography/curve25519-dalek` proves that the u-coordinate of
+the clamped multiple of the Edwards base point is `X25519` on the base point
+(`curve25519.x25519Nat_basepoint_edwards`); the contract trusts that `x25519-dalek` calls dalek's
+code and that `EdwardsPoint::mul_base_clamped` and `EdwardsPoint::to_montgomery` do not panic.
 
 **Gaps.** In Lean `StaticSecret` is opaque, so the second clause is stated for every value of that
 type. In Rust a `StaticSecret` is 32 bytes.
@@ -1072,9 +1046,10 @@ the second clause only on secrets that `StaticSecret::from` returns. A failure o
 only on other values of the opaque type would make the contract false and lose these proofs, but
 would say nothing against `GenerateTotal`: `generate` makes no call on such a value.
 
-**Discharge.** An extraction or a verification of `x25519-dalek` 3.0.0, with the fork's
-`x25519Nat_basepoint_edwards`. The fork of curve25519-dalek contains the source of x25519-dalek but
-no Lean translation of it, so a dependency on the fork does not discharge this contract.
+**Discharge.** An extraction or a verification of `x25519-dalek` 3.0.0, with upstream's
+`x25519Nat_basepoint_edwards`. Upstream `dalek-cryptography/curve25519-dalek` contains the source
+of `x25519-dalek` but no Lean translation of it, so importing upstream does not discharge this
+contract.
 
 **Fault-or-value form.** None of its own. The first clause also gives the fault-or-value form of the
 round trip: if `StaticSecret::from` on `x` returns `s`, then `to_bytes` on `s`, when it returns,
@@ -1464,11 +1439,11 @@ and `pk` returns a shared secret `ss`, and `SharedSecret::as_bytes` on `ss` retu
   x25519_dalek.x25519.PublicKey.as_bytes pk = .ok b →
   ∃ ss, x25519_dalek.x25519.StaticSecret.diffie_hellman s pk = .ok ss ∧
     x25519_dalek.x25519.SharedSecret.as_bytes ss =
-      .ok (ofBytes32 (curve25519.X25519 (bytes32 x) (bytes32 b)))
+      .ok (Array.ofVector (n := 32#usize) (curve25519.X25519 x.toVector b.toVector))
 ```
 
 This is the X25519 function of RFC 7748 §5, used as the key agreement of §6.1. `X25519`,
-`bytes32` and `ofBytes32` are as in sections 10 and 11.
+`Array.toVector`, and `Array.ofVector` are as in sections 10 and 11.
 
 **Stands for.** Items of `x25519-dalek` 3.0.0 that the extraction declares without a body
 (`rust/Libsignal/Translated/Core/FunsExternal.lean` and `TypesExternal.lean`): the type
@@ -1488,19 +1463,18 @@ This is the X25519 function of RFC 7748 §5, used as the key agreement of §6.1.
   `src/montgomery.rs:150-162`). `SharedSecret::as_bytes` returns the bytes of the result.
 - Lean proves, in `Protocols/PQXDH/Agreement.lean`, that under `X25519SecretContract` and this
   contract agreement on derived keys is symmetric and not zero (`agreementDerived_of_contracts`),
-  using the fork's `X25519` on the base point (`x25519_basepoint_comm`, `x25519_basepoint_ne_zero`
-  in `Protocols/PQXDH/X25519.lean`), and with `ClampIntegerContract` that agreement returns on every
-  pair of keys (`agreementTotal_of_contracts`).
-- Test vectors (`ProtocolsTest/PQXDH/X25519Vectors.lean`). `X25519_vectors` carries the fork's
+  using upstream's `X25519` on the base point (`x25519_basepoint_comm`, `x25519_basepoint_ne_zero`
+  in `Protocols/PQXDH/X25519.lean`), and (together with `clampIntegerContract`) that agreement
+  returns on every pair of keys (`agreementTotal_of_contracts`).
+- Test vectors (`ProtocolsTest/PQXDH/X25519Vectors.lean`). `X25519_vectors` carries upstream's
   kernel checks of `X25519` on both vectors of RFC 7748 §5.2 and on the shared secret of §6.1 to the
-  arrays. Under the contracts on `clamp_integer` and x25519-dalek, `alice_rfc7748` shows that
-  libsignal's `calculate_agreement` of Alice's private key and Bob's public key returns the shared
-  secret `K` of §6.1, and `calculate_agreement_zero` that agreement of every private key with the
-  all-zero public key returns `InvalidKeyAgreement`. The iterated test of §5.2 (1,000 and 1,000,000
-  iterations) is not run: each iteration is a 255-step ladder, too slow for kernel evaluation, and
-  the library admits no evaluation outside the kernel. The fork runs it in
-  `Curve25519Test.X25519Iterated`. The fork's module of test vectors that these checks reuse,
-  `Curve25519.Proofs.X25519.TestVector`, describes itself as not audited.
+  arrays. Under the two x25519-dalek contracts (and `clampIntegerContract`), `alice_rfc7748` shows
+  that libsignal's `calculate_agreement` of Alice's private key and Bob's public key returns the
+  shared secret `K` of §6.1, and `calculate_agreement_zero` that agreement of every private key with
+  the all-zero public key returns `InvalidKeyAgreement`. The iterated test of §5.2 (1,000 and
+  1,000,000 iterations) is not run: each iteration is a 255-step ladder, too slow for kernel
+  evaluation, and the library admits no evaluation outside the kernel. Upstream's module of test
+  vectors that these checks reuse is `Proofs.Curve25519.TestVectors.X25519`.
 
 **From the source.** Assumed, not checked: `mul_clamped` and its ladder in `curve25519-dalek` 5.0.0
 compute `X25519` and do not panic. We did not read them for panics, as in section 7.
@@ -1512,96 +1486,49 @@ pair of values of those types. The contract says nothing about the time the ladd
 the three correctness statements and `callerFirstMessageSent_extracted`, which take the contract,
 say nothing about production.
 
-**Discharge.** An extraction or a verification of `x25519-dalek` 3.0.0, with the fork's theorems on
+**Discharge.** An extraction or a verification of `x25519-dalek` 3.0.0, with upstream's theorems on
 the Montgomery ladder (`X25519` and `mul_clamped`).
 
 **Fault-or-value form.** None of its own. The first clause gives the fault-or-value form of the
 round trip of the public key, and the second that a returning agreement returns `X25519(x, b)`.
 
-## 17. `EdwardsTorsionContract`
+## 17. `EdwardsTorsionContract` (discharged by upstream and removed)
 
-**Statement.** `EdwardsTorsionContract` in `Protocols/PQXDH/Contracts.lean`. There is a map `σ` from
-dalek's `EdwardsPoint` to the points of the fork's Edwards curve such that, first, for every
-`MontgomeryPoint` `m` and sign byte `sign`, `MontgomeryPoint::to_edwards` on `m` and `sign` returns
-an optional point `o` whose image under `σ` is `montgomeryToEdwards` of the bytes of `m` and the
-value of `sign`; and, second, for every point `P`, `EdwardsPoint::is_torsion_free` on `P` returns a
-Boolean that is `true` exactly when `L` times `σ P` is the identity:
+**Status.** `EdwardsTorsionContract` has been removed from `Protocols/PQXDH/Contracts.lean` and
+dropped from the hypotheses of `pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted`,
+and `sessionSetup_returnsSessions`. `rust/Libsignal/Translated/Core/TypesExternal.lean` and
+`Core/FunsExternal.lean` bind `curve25519_dalek.edwards.EdwardsPoint`,
+`curve25519_dalek.montgomery.MontgomeryPoint.to_edwards`, and
+`curve25519_dalek.edwards.EdwardsPoint.is_torsion_free` directly to upstream
+`dalek-cryptography/curve25519-dalek`'s extracted serial `64bit-tables` definitions (`0040d7b0`).
 
-```lean
-∃ σ : curve25519_dalek.edwards.EdwardsPoint → curve25519.edwards.Point,
-  (∀ (m : libsignal_core.curve25519_dalek.montgomery.MontgomeryPoint) (sign : U8), ∃ o,
-    curve25519_dalek.montgomery.MontgomeryPoint.to_edwards m sign = .ok o ∧
-    o.map σ = montgomeryToEdwards (bytes32 m) sign.val) ∧
-  ∀ P, ∃ b, curve25519_dalek.edwards.EdwardsPoint.is_torsion_free P = .ok b ∧
-    (b = true ↔ curve25519.L • σ P = 0)
-```
+**Proved here.**
 
-`montgomeryToEdwards` (`Protocols/PQXDH/EdwardsMap.lean`) reads `u` from the bytes with bit 255
-cleared, returns nothing for `u = -1`, maps `u` to `y = (u - 1)/(u + 1)` (RFC 7748 §4.1), sets bit
-255 of the encoding of `y` to the sign bit and decodes the result with the fork's lenient decoder.
-`L` is the order of the base point (RFC 8032 §5.1).
+- `Protocols/PQXDH/Torsion.lean` proves `TorsionFreeTotal` unconditionally (`torsionFreeTotal`) and
+  `DerivedCanonical` from `X25519SecretContract` alone (`derivedCanonical_of_contracts`) directly
+  from upstream's `MontgomeryPoint.«64bit-tables».to_edwards_spec` and
+  `«EdwardsPoint64bit-tables».is_torsion_free_spec`, linked to `montgomeryToEdwards`
+  (`Protocols/PQXDH/EdwardsMap.lean`).
+- Test vectors (`ProtocolsTest/PQXDH/X25519Vectors.lean`). With no contract hypothesis,
+  `is_torsion_free_vectors` proves that the extracted `PublicKey::is_torsion_free` accepts the base
+  point (`u = 9`) and rejects the all-zero key (`u = 0`).
 
-**Stands for.** Items of `curve25519-dalek` 5.0.0 that the extraction declares without a body
-(`rust/Libsignal/Translated/Core/FunsExternal.lean` and `TypesExternal.lean`): the type
-`EdwardsPoint` (`src/edwards.rs:390`), `MontgomeryPoint::to_edwards` (`src/montgomery.rs:239-268`,
-with `CompressedEdwardsY::decompress`, `src/edwards.rs:211-219`, `:226-257`) and
-`EdwardsPoint::is_torsion_free` (`src/edwards.rs:1435-1437`, `(self * BASEPOINT_ORDER).is_identity()`).
-In libsignal-core, `PublicKey::is_torsion_free` (`rust/core/src/curve.rs:165-174`) calls them with
-sign 0, and `PublicKey::is_canonical` (`:188-190`) calls `is_torsion_free`. Both are extracted with
-their bodies.
+**Trust and recorded scope gaps.**
 
-**Scope.**
-
-- *Carrier.* The type `EdwardsPoint` stands for dalek's valid points: field limbs within their
-  bounds and coordinates on the curve. dalek keeps this representation invariant, and the contract
-  trusts it. The fork's dalek-level theorems take bounded, on-curve inputs, and its conversion from
-  Montgomery form establishes both; linking this contract to them is tracked in #108.
-- *σ.* One `σ` serves both clauses. It need not be injective or unique. A single `σ` cannot hide a
-  missing point, identify two differently specified outputs, or change the torsion result on a
-  returned point; a uniform renaming of the points (for example negating every point, with a
-  matching `σ`) is invisible to it. A later contract on an operation that observes signs, such as
-  point compression, must use the same `σ`, so it must extend this contract, not add a second
-  existential.
-- *Decoding.* RFC 8032 §5.1.3 rejects `x = 0` with sign bit 1. dalek's `decompress` takes the
-  nonnegative square root and negates it when the sign bit is set, so `x = 0` stays `0` and such an
-  input is accepted: for `u = 0` and sign 1, dalek returns `(0, -1)`, the same point as for sign 0.
-  `montgomeryToEdwards` uses the fork's lenient decoder `decodeLenientNat`, which follows dalek. The
-  sign rule is dalek's, not the RFC's. `PublicKey::is_torsion_free` calls `to_edwards` with sign 0
-  (`rust/core/src/curve.rs:165-174`). `verify_signature` in
-  `rust/core/src/curve/curve25519.rs:118-130` passes the top bit of the last signature byte as the
-  sign. The contract covers every sign.
-- *Sign bit.* `sign << 7` on a `u8` keeps only the low bit of `sign`, and the canonical encoding of
-  `y` is below `2^255`, so the exclusive or sets bit 255 to that bit.
-
-**Checked here.**
-
-- Four checks of `montgomeryToEdwards` in `Protocols/PQXDH/EdwardsMap.lean`: `u = 9` gives the base
-  point (`y = 4/5`, RFC 7748 §4.1) and `u = 0` gives `(0, -1)` with sign 0
-  (`montgomeryToEdwards_nine`, `montgomeryToEdwards_zero`); with sign 1, `u = 9` gives the negative of
-  the base point and `u = 0` the same point as with sign 0 (`montgomeryToEdwards_nine_sign_one`,
-  `montgomeryToEdwards_zero_sign_one`). The two sign-1 checks are independent of the torsion test,
-  which cannot tell `P` from `-P`.
-- Lean proves, in `Protocols/PQXDH/Torsion.lean`, that the torsion check returns on every key
-  (`torsionFreeTotal_of_contracts`), and, with `X25519SecretContract`, that a derived key passes
-  `is_canonical` (`derivedCanonical_of_contracts`): `montgomeryToEdwards` maps `X25519(c, 9)` to a
-  multiple of the base point (`montgomeryToEdwards_X25519_basepoint`), and its encoding is below
-  `2^255 - 19` (`scalar_is_in_range_of_lt`).
-- Test vectors (`ProtocolsTest/PQXDH/X25519Vectors.lean`). Under the contract,
-  `is_torsion_free_vectors` shows that the torsion check accepts the key `9` (the base point) and
-  rejects the all-zero key (a point of order 2).
-
-**From the source.** Assumed, not checked: `to_edwards`, `decompress`, the scalar multiplication by
-`BASEPOINT_ORDER` and `is_identity` of `curve25519-dalek` 5.0.0 compute what the contract says and do
-not panic. We did not read them for panics, as in section 7.
-
-**Gaps.** See "Scope". The contract says nothing about other operations on `EdwardsPoint`.
-
-**If false.** `torsionFreeTotal_of_contracts` and `derivedCanonical_of_contracts` give nothing, and
-the three correctness statements, which take the contract, say nothing about production. The
-sender `callerFirstMessageSent_extracted` does not take it.
-
-**Discharge.** The fork's dalek-level theorems on `to_edwards` and `is_torsion_free`, with a link
-from the opaque `EdwardsPoint` to the fork's representation of points (#108).
-
-**Fault-or-value form.** None of its own. If `to_edwards` or `is_torsion_free` returns, the returned
-value is the one above.
+- *Upstream `RustAx.subtle`.* Upstream's `to_edwards_spec` and `is_torsion_free_spec` depend on
+  upstream's `RustAx.subtle` axiom (`ForHumans.Specs.External.Subtle.Contract`), which enters the
+  closures of `torsionFreeTotal`, `derivedCanonical_of_contracts`, `is_torsion_free_vectors`, and
+  the three correctness theorems.
+- *Source-match gap (`src/backend/serial/u64/field.rs`).* `Cargo.lock` pins crates.io
+  `curve25519-dalek` 5.0.0, whereas upstream commit `0040d7b0` extracts
+  `src/backend/serial/u64/field.rs` after a non-functional refactor (`square_limbs`,
+  `SIXTEEN_P`/`p_times`). All other reachable source files (`src/montgomery.rs`, `src/edwards.rs`,
+  `src/constants.rs`, `src/backend/serial/u64/{constants,scalar}.rs`,
+  `src/backend/serial/curve_models/mod.rs`) match crates.io 5.0.0 byte-for-byte on the reachable
+  functions. This gap closes when libsignal moves to `curve25519-dalek` 5.1.0.
+- *Backend assumption (`x86_64` AVX2/IFMA SIMD).* `EdwardsPoint::is_torsion_free` computes
+  `(self * BASEPOINT_ORDER).is_identity()`. On `x86_64` with AVX2/IFMA enabled,
+  `curve25519-dalek` dispatches `variable_base_mul` to its AVX2/IFMA SIMD backend, whereas
+  upstream's Lean extraction and proofs target the serial `64bit-tables` backend. Our binding
+  assumes that the AVX2/IFMA `variable_base_mul` path agrees with the serial `64bit-tables` code
+  that upstream proves.

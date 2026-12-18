@@ -9,30 +9,37 @@ weak.linter.mathlibStandardSet = true
 weak.linter.style.header = false
 maxRecDepth = 10000
 
-# The curve25519-dalek fork at the last commit of its main that builds on our Lean and Mathlib
-# pins. Its own manifest names an older Aeneas (nightly-2026.10.30-de16f3c). Our manifest
-# overrides that with the Aeneas below. We import its curve mathematics (the library Curve25519
-# and the package EllipticCurve that it requires), not its dalek-level theorems. This
-# repository builds only Curve25519.X25519, Curve25519.Montgomery, Curve25519.Edwards.Encoding
-# and Curve25519.ToEllipticCurve.TwistedEdwards.Lemmas of the fork, and, for ProtocolsTest only,
-# Curve25519.Proofs.X25519.TestVector, with the modules of Curve25519 and EllipticCurve that
-# they import. None of these imports Aeneas.
+# Upstream EllipticCurve at the Lean v4.36.0 / Mathlib v4.36.0 commit, overriding
+# curve25519-dalek's older pin (4015c7cfab).
+[[require]]
+name = "EllipticCurve"
+git = "https://github.com/Beneficial-AI-Foundation/elliptic-curve.git"
+rev = "17946d26a5135c74a936e50dae6b68ca8ec818fa"
+
+# Upstream dalek-cryptography/curve25519-dalek (Lean verification in curve25519-dalek/lean):
+# supplies RFC 7748/8032 curve definitions (Proofs.Curve25519.*), the extracted serial
+# 64bit-tables definitions and proofs for scalar::clamp_integer, MontgomeryPoint::to_edwards,
+# EdwardsPoint, and EdwardsPoint::is_torsion_free, plus the shared subtle and Option::Try
+# models (ForHumans.Specs.External.*). Our manifest overrides its Aeneas, Mathlib, and
+# EllipticCurve pins with the v4.36.0 stack below.
 [[require]]
 name = "curve25519-dalek"
-git = "https://github.com/Beneficial-AI-Foundation/curve25519-dalek-fork.git"
-rev = "19c37220267548d72b57b0cac065e21f0d4c8f4e"
+git = "https://github.com/dalek-cryptography/curve25519-dalek.git"
+subDir = "curve25519-dalek/lean"
+rev = "0040d7b05578ea801be17184cf0017e4bc365f54"
 
+# Aeneas v4.36.0-compatible release (nightly-2026.11.21-2e3d448); matches rust/aeneas-config.yml.
 [[require]]
 name = "aeneas"
 git = "https://github.com/AeneasVerif/aeneas.git"
 subDir = "backends/lean"
-rev = "nightly-2026.11.03-ab34bd2"
+rev = "nightly-2026.11.21-2e3d448"
 
-# VCVio tag v4.35.0.
+# VCVio tag v4.36.0.
 [[require]]
 name = "VCVio"
 git = "https://github.com/Verified-zkEVM/VCV-io"
-rev = "88efe9715a9fa9e7d89635c38cf70259836766c2"
+rev = "8781becff83faa559bfd1f1abf376d6e3ecd8f2d"
 
 # The Aeneas translations + their shared externals (Libsignal.Translated.*), the
 # hand-written specifications / proofs (Libsignal.Proofs.*) and their spec summaries

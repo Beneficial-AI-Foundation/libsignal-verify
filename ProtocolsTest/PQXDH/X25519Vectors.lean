@@ -3,7 +3,7 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Curve25519.Proofs.X25519.TestVector
+import Proofs.Curve25519.TestVectors.X25519
 import Protocols.PQXDH.Agreement
 import Protocols.PQXDH.Torsion
 
@@ -14,17 +14,18 @@ The RFC 7748 test vectors of X25519 (§5.2, §6.1), checked on the arrays that t
 passes. Every literal is transcribed from RFC 7748, twice: as an Aeneas array and as a byte string
 in the RFC's byte order.
 
-* `bytes32_literals`: `bytes32` reads each array as its byte string (byte order).
-* `clamp_vector₁`, `clamp_vector₂`: the right side of `ClampIntegerContract` on the §5.2 scalars;
-  `clamp_integer_vectors`: what `clamp_integer` returns on them under that contract.
-* `X25519_vectors`: the fork's kernel checks of `X25519` (`curve25519.Proofs.X25519_vector₁` and
+* `toVector_literals`: `Array.toVector` reads each array as its byte string (byte order).
+* `clamp_vector₁`, `clamp_vector₂`: the RFC 7748 §5.2 clamped scalars; `clamp_integer_vectors`:
+  what upstream `curve25519-dalek`'s `clamp_integer` returns on them, with no contract premise.
+* `X25519_vectors`: upstream's kernel checks of `X25519` (`curve25519.Proofs.X25519_vector₁` and
   the others) carried to the arrays.
-* `alice_rfc7748`: under the contracts on `clamp_integer` and x25519-dalek, `public_key` returns
-  Alice's public key and `calculate_agreement` with Bob's public key returns the shared secret.
+* `alice_rfc7748`: under the two x25519-dalek contracts (and upstream's `clamp_integer_spec`),
+  `public_key` returns Alice's public key and `calculate_agreement` with Bob's public key returns
+  the shared secret.
 * `calculate_agreement_zero`: under the same contracts, agreement of every private key with the
   all-zero public key returns `InvalidKeyAgreement`.
-* `is_torsion_free_vectors`: under `EdwardsTorsionContract`, the torsion check accepts the key
-  `9` and rejects the all-zero key.
+* `is_torsion_free_vectors`: with no contract premise (from upstream's `to_edwards_spec` and
+  `is_torsion_free_spec`), the torsion check accepts the key `9` and rejects the all-zero key.
 
 The iterated test of RFC 7748 §5.2 after 1,000 and 1,000,000 iterations is not run. Each iteration
 is a 255-step ladder; the kernel evaluates one (`decide +kernel`), but 1,000 are too slow for kernel
@@ -184,38 +185,41 @@ def nineBytes : Vector UInt8 32 :=
 
 /-! ## Byte order -/
 
-/-- `bytes32` of an array literal is `v` when the bytes agree, index by index. -/
-private theorem bytes32_make {l : List U8} {hl : l.length = (32#usize).val} {v : Vector UInt8 32}
+/-- `Array.toVector` of an array literal is `v` when the bytes agree, index by index. -/
+private theorem toVector_make {l : List U8} {hl : l.length = (32#usize).val} {v : Vector UInt8 32}
     (h : ∀ i : Fin 32, (l[i.val]'(by simp [hl])).val = (v[i]).toNat) :
-    bytes32 (Array.make 32#usize l hl) = v := by
+    (Array.make 32#usize l hl).toVector = v := by
   apply Vector.ext
   intro i hi
   rw [← UInt8.toNat_inj]
-  have hg := bytes32_get (Array.make 32#usize l hl) ⟨i, hi⟩
-  simp only [Array.make_val] at hg
+  have hg := Array.toNat_getElem_toVector (Array.make 32#usize l hl) i hi
+  have hi' : i < l.length := hl.symm ▸ hi
+  have hget : (Array.make 32#usize l hl)[i]! = l[i]'hi' := by
+    rw [Array.getElem!_Nat_eq, Array.make_val, getElem!_pos l i hi']
+  rw [hget] at hg
   simpa using hg.trans (h ⟨i, hi⟩)
 
-private theorem ofBytes32_eq_of_bytes32 {a : Array U8 32#usize} {v : Vector UInt8 32}
-    (h : bytes32 a = v) : ofBytes32 v = a := by
-  rw [← h, ofBytes32_bytes32]
+private theorem ofVector_eq_of_toVector {a : Array U8 32#usize} {v : Vector UInt8 32}
+    (h : a.toVector = v) : Array.ofVector (n := 32#usize) v = a := by
+  rw [← h, Array.ofVector_toVector]
 
-/-- Each array above reads, through `bytes32`, as the byte string the RFC prints, in the RFC's
-byte order. -/
-theorem bytes32_literals :
-    bytes32 scalar₁ = scalar₁Bytes ∧ bytes32 u₁ = u₁Bytes ∧ bytes32 out₁ = out₁Bytes ∧
-      bytes32 clamped₁ = clamped₁Bytes ∧ bytes32 scalar₂ = scalar₂Bytes ∧ bytes32 u₂ = u₂Bytes ∧
-      bytes32 out₂ = out₂Bytes ∧ bytes32 clamped₂ = clamped₂Bytes ∧
-      bytes32 alicePrivate = alicePrivateBytes ∧ bytes32 alicePublic = alicePublicBytes ∧
-      bytes32 bobPrivate = bobPrivateBytes ∧ bytes32 bobPublic = bobPublicBytes ∧
-      bytes32 shared = sharedBytes ∧ bytes32 nine = nineBytes := by
-  and_intros <;> exact bytes32_make fun i => by fin_cases i <;> decide
+/-- Each array above reads, through `Array.toVector`, as the byte string the RFC prints, in the
+RFC's byte order. -/
+theorem toVector_literals :
+    scalar₁.toVector = scalar₁Bytes ∧ u₁.toVector = u₁Bytes ∧ out₁.toVector = out₁Bytes ∧
+      clamped₁.toVector = clamped₁Bytes ∧ scalar₂.toVector = scalar₂Bytes ∧
+      u₂.toVector = u₂Bytes ∧ out₂.toVector = out₂Bytes ∧ clamped₂.toVector = clamped₂Bytes ∧
+      alicePrivate.toVector = alicePrivateBytes ∧ alicePublic.toVector = alicePublicBytes ∧
+      bobPrivate.toVector = bobPrivateBytes ∧ bobPublic.toVector = bobPublicBytes ∧
+      shared.toVector = sharedBytes ∧ nine.toVector = nineBytes := by
+  and_intros <;> exact toVector_make fun i => by fin_cases i <;> decide
 
 /--
-info: 'Protocols.PQXDH.X25519Vectors.bytes32_literals' depends on axioms:
+info: 'Protocols.PQXDH.X25519Vectors.toVector_literals' depends on axioms:
  [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms bytes32_literals
+#print axioms toVector_literals
 
 /-! ## Clamping (RFC 7748 §5)
 
@@ -224,26 +228,27 @@ prints; (c) the 32 little-endian bytes of that integer are the clamped string; (
 clamped array. Hence the right side of `ClampIntegerContract` on the scalar is the clamped array. -/
 
 private theorem clamp_steps {K C : Array U8 32#usize} {k c : Vector UInt8 32} {N : ℕ}
-    (ha : bytes32 K = k) (hb : curve25519.decodeScalar25519 k = N)
-    (hc : curve25519.encodeLittleEndian 32 N = c) (hd : ofBytes32 c = C) :
-    bytes32 K = k ∧ curve25519.decodeScalar25519 k = N ∧ curve25519.encodeLittleEndian 32 N = c ∧
-      ofBytes32 c = C ∧
-      ofBytes32 (curve25519.encodeLittleEndian 32 (curve25519.decodeScalar25519 (bytes32 K))) = C :=
+    (ha : K.toVector = k) (hb : curve25519.decodeScalar25519 k = N)
+    (hc : curve25519.encodeLittleEndian 32 N = c) (hd : Array.ofVector (n := 32#usize) c = C) :
+    K.toVector = k ∧ curve25519.decodeScalar25519 k = N ∧ curve25519.encodeLittleEndian 32 N = c ∧
+      Array.ofVector (n := 32#usize) c = C ∧
+      Array.ofVector (n := 32#usize) (curve25519.encodeLittleEndian 32
+        (curve25519.decodeScalar25519 K.toVector)) = C :=
   ⟨ha, hb, hc, hd, by rw [ha, hb, hc, hd]⟩
 
 /-- RFC 7748 §5.2, clamping of the first scalar in four steps, with no premise. -/
 theorem clamp_vector₁ :
-    bytes32 scalar₁ = scalar₁Bytes ∧
+    scalar₁.toVector = scalar₁Bytes ∧
       curve25519.decodeScalar25519 scalar₁Bytes =
         31029842492115040904895560451863089656472772604678260265531221036453811406496 ∧
       curve25519.encodeLittleEndian 32
           31029842492115040904895560451863089656472772604678260265531221036453811406496 =
         clamped₁Bytes ∧
-      ofBytes32 clamped₁Bytes = clamped₁ ∧
-      ofBytes32 (curve25519.encodeLittleEndian 32
-        (curve25519.decodeScalar25519 (bytes32 scalar₁))) = clamped₁ := by
-  obtain ⟨hs, -, -, hc, -, -, -, -, -, -, -, -, -, -⟩ := bytes32_literals
-  exact clamp_steps hs (by decide +kernel) (by decide +kernel) (ofBytes32_eq_of_bytes32 hc)
+      Array.ofVector (n := 32#usize) clamped₁Bytes = clamped₁ ∧
+      Array.ofVector (n := 32#usize) (curve25519.encodeLittleEndian 32
+        (curve25519.decodeScalar25519 scalar₁.toVector)) = clamped₁ := by
+  obtain ⟨hs, -, -, hc, -, -, -, -, -, -, -, -, -, -⟩ := toVector_literals
+  exact clamp_steps hs (by decide +kernel) (by decide +kernel) (ofVector_eq_of_toVector hc)
 
 /--
 info: 'Protocols.PQXDH.X25519Vectors.clamp_vector₁' depends on axioms:
@@ -254,17 +259,17 @@ info: 'Protocols.PQXDH.X25519Vectors.clamp_vector₁' depends on axioms:
 
 /-- RFC 7748 §5.2, clamping of the second scalar in four steps, with no premise. -/
 theorem clamp_vector₂ :
-    bytes32 scalar₂ = scalar₂Bytes ∧
+    scalar₂.toVector = scalar₂Bytes ∧
       curve25519.decodeScalar25519 scalar₂Bytes =
         35156891815674817266734212754503633747128614016119564763269015315466259359304 ∧
       curve25519.encodeLittleEndian 32
           35156891815674817266734212754503633747128614016119564763269015315466259359304 =
         clamped₂Bytes ∧
-      ofBytes32 clamped₂Bytes = clamped₂ ∧
-      ofBytes32 (curve25519.encodeLittleEndian 32
-        (curve25519.decodeScalar25519 (bytes32 scalar₂))) = clamped₂ := by
-  obtain ⟨-, -, -, -, hs, -, -, hc, -, -, -, -, -, -⟩ := bytes32_literals
-  exact clamp_steps hs (by decide +kernel) (by decide +kernel) (ofBytes32_eq_of_bytes32 hc)
+      Array.ofVector (n := 32#usize) clamped₂Bytes = clamped₂ ∧
+      Array.ofVector (n := 32#usize) (curve25519.encodeLittleEndian 32
+        (curve25519.decodeScalar25519 scalar₂.toVector)) = clamped₂ := by
+  obtain ⟨-, -, -, -, hs, -, -, hc, -, -, -, -, -, -⟩ := toVector_literals
+  exact clamp_steps hs (by decide +kernel) (by decide +kernel) (ofVector_eq_of_toVector hc)
 
 /--
 info: 'Protocols.PQXDH.X25519Vectors.clamp_vector₂' depends on axioms:
@@ -274,44 +279,47 @@ info: 'Protocols.PQXDH.X25519Vectors.clamp_vector₂' depends on axioms:
 #print axioms clamp_vector₂
 
 
-/-- Under `ClampIntegerContract`, curve25519-dalek's `clamp_integer` returns the clamped RFC 7748
-§5.2 scalars. -/
-theorem clamp_integer_vectors (hClamp : ClampIntegerContract) :
+/-- Upstream `curve25519-dalek`'s `clamp_integer` returns the clamped RFC 7748 §5.2 scalars, with
+no contract premise. -/
+theorem clamp_integer_vectors :
     curve25519_dalek.scalar.clamp_integer scalar₁ = .ok clamped₁ ∧
       curve25519_dalek.scalar.clamp_integer scalar₂ = .ok clamped₂ :=
-  ⟨(hClamp scalar₁).trans (congrArg _ clamp_vector₁.2.2.2.2),
-    (hClamp scalar₂).trans (congrArg _ clamp_vector₂.2.2.2.2)⟩
+  ⟨(clampIntegerContract scalar₁).trans (congrArg _ clamp_vector₁.2.2.2.2),
+    (clampIntegerContract scalar₂).trans (congrArg _ clamp_vector₂.2.2.2.2)⟩
 
 /--
 info: 'Protocols.PQXDH.X25519Vectors.clamp_integer_vectors' depends on axioms:
- [propext, Classical.choice, Quot.sound, curve25519_dalek.scalar.clamp_integer]
+ [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms clamp_integer_vectors
 
 /-! ## X25519 on the arrays (RFC 7748 §5.2, §6.1) -/
 
-/-- The fork's checks of `X25519` on the RFC 7748 vectors, carried to the arrays: both §5.2
+/-- Upstream's checks of `X25519` on the RFC 7748 vectors, carried to the arrays: both §5.2
 vectors, Alice's and Bob's public keys and the shared secret `K` of §6.1. -/
 theorem X25519_vectors :
-    ofBytes32 (curve25519.X25519 (bytes32 scalar₁) (bytes32 u₁)) = out₁ ∧
-      ofBytes32 (curve25519.X25519 (bytes32 scalar₂) (bytes32 u₂)) = out₂ ∧
-      ofBytes32 (curve25519.X25519 (bytes32 alicePrivate) (bytes32 nine)) = alicePublic ∧
-      ofBytes32 (curve25519.X25519 (bytes32 bobPrivate) (bytes32 nine)) = bobPublic ∧
-      ofBytes32 (curve25519.X25519 (bytes32 alicePrivate) (bytes32 bobPublic)) = shared := by
+    Array.ofVector (n := 32#usize) (curve25519.X25519 scalar₁.toVector u₁.toVector) = out₁ ∧
+      Array.ofVector (n := 32#usize) (curve25519.X25519 scalar₂.toVector u₂.toVector) = out₂ ∧
+      Array.ofVector (n := 32#usize) (curve25519.X25519 alicePrivate.toVector nine.toVector) =
+        alicePublic ∧
+      Array.ofVector (n := 32#usize) (curve25519.X25519 bobPrivate.toVector nine.toVector) =
+        bobPublic ∧
+      Array.ofVector (n := 32#usize) (curve25519.X25519 alicePrivate.toVector bobPublic.toVector) =
+        shared := by
   obtain ⟨hs₁, hu₁, ho₁, -, hs₂, hu₂, ho₂, -, hap, haP, hbp, hbP, hK, h9⟩ :=
-    bytes32_literals
+    toVector_literals
   simp only [hs₁, hu₁, hs₂, hu₂, hap, hbp, h9, hbP]
-  exact ⟨(congrArg ofBytes32 curve25519.Proofs.X25519_vector₁).trans
-      (ofBytes32_eq_of_bytes32 ho₁),
-    (congrArg ofBytes32 curve25519.Proofs.X25519_vector₂).trans
-      (ofBytes32_eq_of_bytes32 ho₂),
-    (congrArg ofBytes32 curve25519.Proofs.X25519_alice_public).trans
-      (ofBytes32_eq_of_bytes32 haP),
-    (congrArg ofBytes32 curve25519.Proofs.X25519_bob_public).trans
-      (ofBytes32_eq_of_bytes32 hbP),
-    (congrArg ofBytes32 curve25519.Proofs.X25519_shared_secret).trans
-      (ofBytes32_eq_of_bytes32 hK)⟩
+  exact ⟨(congrArg (Array.ofVector (n := 32#usize)) curve25519.Proofs.X25519_vector₁).trans
+      (ofVector_eq_of_toVector ho₁),
+    (congrArg (Array.ofVector (n := 32#usize)) curve25519.Proofs.X25519_vector₂).trans
+      (ofVector_eq_of_toVector ho₂),
+    (congrArg (Array.ofVector (n := 32#usize)) curve25519.Proofs.X25519_alice_public).trans
+      (ofVector_eq_of_toVector haP),
+    (congrArg (Array.ofVector (n := 32#usize)) curve25519.Proofs.X25519_bob_public).trans
+      (ofVector_eq_of_toVector hbP),
+    (congrArg (Array.ofVector (n := 32#usize)) curve25519.Proofs.X25519_shared_secret).trans
+      (ofVector_eq_of_toVector hK)⟩
 
 /--
 info: 'Protocols.PQXDH.X25519Vectors.X25519_vectors' depends on axioms:
@@ -322,15 +330,15 @@ info: 'Protocols.PQXDH.X25519Vectors.X25519_vectors' depends on axioms:
 
 /-! ## The extracted code on the vectors -/
 
-private theorem encodeUCoordinate_nine : curve25519.encodeUCoordinate 9 = bytes32 nine := by
+private theorem encodeUCoordinate_nine : curve25519.encodeUCoordinate 9 = nine.toVector := by
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, h9⟩ :=
-    bytes32_literals
+    toVector_literals
   rw [h9, curve25519.encodeUCoordinate, curve25519.encodeU_nine]
   decide +kernel
 
-private theorem bytes32_zero :
-    bytes32 (Array.repeat 32#usize 0#u8) = curve25519.encodeUCoordinate 0 := by
-  rw [← ofBytes32_encodeUCoordinate_zero, bytes32_ofBytes32]
+private theorem toVector_zero :
+    (Array.repeat 32#usize 0#u8).toVector = curve25519.encodeUCoordinate 0 := by
+  rw [← ofVector_encodeUCoordinate_zero, Array.toVector_ofVector]
 
 /-- Clamping the scalar first does not change `X25519`: `decodeScalar25519` of a clamped string is
 the clamped value itself. -/
@@ -353,46 +361,52 @@ private theorem calculate_agreement_djb (hX : X25519SecretContract)
     (hc : curve25519_dalek.scalar.clamp_integer b = .ok c) (a : Array U8 32#usize) :
     libsignal_core.curve.PrivateKey.calculate_agreement { key := .DjbPrivateKey b }
         { key := .DjbPublicKey a } =
-      .ok (if ofBytes32 (curve25519.X25519 (bytes32 c) (bytes32 a)) = Array.repeat 32#usize 0#u8
+      .ok (if Array.ofVector (n := 32#usize) (curve25519.X25519 c.toVector a.toVector) =
+          Array.repeat 32#usize 0#u8
         then .Err .InvalidKeyAgreement
-        else .Ok (ofBytes32 (curve25519.X25519 (bytes32 c) (bytes32 a))).to_slice) := by
+        else .Ok (Array.ofVector (n := 32#usize)
+          (curve25519.X25519 c.toVector a.toVector)).to_slice) := by
   obtain ⟨sec, hsec, hbytes⟩ := hX.1 c
   obtain ⟨pk, hpk, hpkb⟩ := hXA.1 a
   obtain ⟨ss, hss, hssb⟩ := hXA.2 sec pk c a hbytes hpkb
   have hslice (v w : Array U8 32#usize) : v.to_slice = w.to_slice ↔ v = w := by
     rw [Slice.eq_iff, Array.val_to_slice, Array.val_to_slice, Array.eq_iff]
+  have hfrom (ch : subtle.Choice) (hch : ch.IsValid) :
+      Bool.Insts.CoreConvertFromChoice.from ch = ok (ch != 0#u8) := by
+    obtain ⟨r, hr, hreq⟩ := exists_ok_of_spec (Bool.Insts.CoreConvertFromChoice.from_spec ch hch)
+    exact hr.trans (congrArg ok hreq)
   simp only [libsignal_core.curve.PrivateKey.calculate_agreement,
     libsignal_core.curve.curve25519.PrivateKey.Insts.CoreConvertFromArrayU832.from,
     libsignal_core.curve.curve25519.PrivateKey.calculate_agreement, hc, hsec, hpk, hss, hssb,
     bind_ok, lift]
   rw [Slice.Insts.SubtleConstantTimeEq.ct_eq_u8_slice _ _ (by simp)]
-  by_cases hz : ofBytes32 (curve25519.X25519 (bytes32 c) (bytes32 a)) = Array.repeat 32#usize 0#u8
-  · simp [hz, Bool.Insts.CoreConvertFromChoice.from]
-  · simp [hz, hslice, Bool.Insts.CoreConvertFromChoice.from]
+  by_cases hz : Array.ofVector (n := 32#usize) (curve25519.X25519 c.toVector a.toVector) =
+      Array.repeat 32#usize 0#u8
+  · simp [hz, hfrom 1#u8 (Or.inr rfl)]
+  · simp [hz, hslice, hfrom 0#u8 (Or.inl rfl)]
 
-/-- RFC 7748 §6.1 end to end, under the contracts on `clamp_integer` and x25519-dalek: libsignal's
+/-- RFC 7748 §6.1 under the x25519-dalek contracts and upstream's `clamp_integer_spec`: libsignal's
 `public_key` on Alice's private key returns Alice's public key, and `calculate_agreement` of
 Alice's private key and Bob's public key returns the 32 bytes of the shared secret `K`. -/
-theorem alice_rfc7748 (hClamp : ClampIntegerContract) (hX : X25519SecretContract)
-    (hXA : X25519AgreementContract) :
+theorem alice_rfc7748 (hX : X25519SecretContract) (hXA : X25519AgreementContract) :
     curve.PrivateKey.public_key { key := .DjbPrivateKey alicePrivate } =
         .ok (.Ok { key := .DjbPublicKey alicePublic }) ∧
       curve.PrivateKey.calculate_agreement { key := .DjbPrivateKey alicePrivate }
           { key := .DjbPublicKey bobPublic } = .ok (.Ok shared.to_slice) := by
-  have hc := hClamp alicePrivate
-  have hcb := bytes32_ofBytes32
-    (curve25519.encodeLittleEndian 32 (curve25519.decodeScalar25519 (bytes32 alicePrivate)))
+  have hc := clampIntegerContract alicePrivate
+  have hcb := Array.toVector_ofVector (n := 32#usize)
+    (curve25519.encodeLittleEndian 32 (curve25519.decodeScalar25519 alicePrivate.toVector))
   have hne : shared ≠ Array.repeat 32#usize 0#u8 := by
     intro h
-    have h' := congrArg bytes32 h
+    have h' := congrArg Aeneas.Std.Array.toVector h
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hK, -⟩ :=
-      bytes32_literals
-    rw [hK, ← ofBytes32_encodeUCoordinate_zero, bytes32_ofBytes32,
+      toVector_literals
+    rw [hK, ← ofVector_encodeUCoordinate_zero, Array.toVector_ofVector,
       curve25519.encodeUCoordinate, curve25519.encodeU_zero] at h'
     exact absurd h' (by decide +kernel)
   refine ⟨?_, ?_⟩
-  · obtain ⟨sec, hsec, hbytes⟩ := hX.1 (ofBytes32
-      (curve25519.encodeLittleEndian 32 (curve25519.decodeScalar25519 (bytes32 alicePrivate))))
+  · obtain ⟨sec, hsec, hbytes⟩ := hX.1 (Array.ofVector (n := 32#usize)
+      (curve25519.encodeLittleEndian 32 (curve25519.decodeScalar25519 alicePrivate.toVector)))
     obtain ⟨x, pk, hx, hpk, ha⟩ := hX.2 sec
     obtain rfl := Result.ok_injective (hbytes.symm.trans hx)
     simp only [_root_.curve.PrivateKey.public_key,
@@ -403,7 +417,7 @@ theorem alice_rfc7748 (hClamp : ClampIntegerContract) (hX : X25519SecretContract
 
 /--
 info: 'Protocols.PQXDH.X25519Vectors.alice_rfc7748' depends on axioms:
- [propext, Classical.choice, Quot.sound, curve25519_dalek.scalar.clamp_integer,
+ [propext, Classical.choice, Quot.sound, RustAx.subtle,
  x25519_dalek.x25519.PublicKey, x25519_dalek.x25519.SharedSecret, x25519_dalek.x25519.StaticSecret,
  x25519_dalek.x25519.PublicKey.as_bytes, x25519_dalek.x25519.SharedSecret.as_bytes,
  x25519_dalek.x25519.StaticSecret.diffie_hellman, x25519_dalek.x25519.StaticSecret.to_bytes,
@@ -414,10 +428,10 @@ info: 'Protocols.PQXDH.X25519Vectors.alice_rfc7748' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms alice_rfc7748
 
-/-- RFC 7748 §6.1 rejection, under the contracts on `clamp_integer` and x25519-dalek: on every
-private key, agreement with the all-zero public key returns `InvalidKeyAgreement`, since `X25519`
-of any scalar and the u-coordinate `0` is `0`. -/
-theorem calculate_agreement_zero (hClamp : ClampIntegerContract) (hX : X25519SecretContract)
+/-- RFC 7748 §6.1 rejection, under the x25519-dalek contracts and upstream's `clamp_integer_spec`:
+on every private key, agreement with the all-zero public key returns `InvalidKeyAgreement`, since
+`X25519` of any scalar and the u-coordinate `0` is `0`. -/
+theorem calculate_agreement_zero (hX : X25519SecretContract)
     (hXA : X25519AgreementContract) (sk : ECPriv) :
     curve.PrivateKey.calculate_agreement sk { key := .DjbPublicKey (Array.repeat 32#usize 0#u8) } =
       .ok (.Err .InvalidKeyAgreement) := by
@@ -427,12 +441,13 @@ theorem calculate_agreement_zero (hClamp : ClampIntegerContract) (hX : X25519Sec
     rw [curve25519.X25519_eq_u_nsmul k _ 0 (by
       rw [MontgomeryModel.u_zero, curve25519.decodeUCoordinate_encodeUCoordinate]),
       smul_zero, MontgomeryModel.u_zero]
-  simp only [_root_.curve.PrivateKey.calculate_agreement, calculate_agreement_djb hX hXA (hClamp b),
-    bytes32_zero, hx, ofBytes32_encodeUCoordinate_zero, ↓reduceIte]
+  simp only [_root_.curve.PrivateKey.calculate_agreement,
+    calculate_agreement_djb hX hXA (clampIntegerContract b),
+    toVector_zero, hx, ofVector_encodeUCoordinate_zero, ↓reduceIte]
 
 /--
 info: 'Protocols.PQXDH.X25519Vectors.calculate_agreement_zero' depends on axioms:
- [propext, Classical.choice, Quot.sound, curve25519_dalek.scalar.clamp_integer,
+ [propext, Classical.choice, Quot.sound, RustAx.subtle,
  x25519_dalek.x25519.PublicKey, x25519_dalek.x25519.SharedSecret, x25519_dalek.x25519.StaticSecret,
  x25519_dalek.x25519.PublicKey.as_bytes, x25519_dalek.x25519.SharedSecret.as_bytes,
  x25519_dalek.x25519.StaticSecret.diffie_hellman, x25519_dalek.x25519.StaticSecret.to_bytes,
@@ -443,38 +458,41 @@ info: 'Protocols.PQXDH.X25519Vectors.calculate_agreement_zero' depends on axioms
 #guard_msgs (whitespace := lax) in
 #print axioms calculate_agreement_zero
 
-/-- The torsion check, end to end under `EdwardsTorsionContract`: the key with the bytes `9`, then
-31 zero bytes (the base point) is torsion-free, and the all-zero key (a point of order 2) is not. -/
-theorem is_torsion_free_vectors (hT : EdwardsTorsionContract) :
+/-- The torsion check, with no contract premise (from upstream `curve25519-dalek`'s
+`to_edwards_spec` and `is_torsion_free_spec`): the key with the bytes `9`, then 31 zero bytes (the
+base point) is torsion-free, and the all-zero key (a point of order 2) is not. -/
+theorem is_torsion_free_vectors :
     curve.PublicKey.is_torsion_free { key := .DjbPublicKey nine } = .ok true ∧
       curve.PublicKey.is_torsion_free { key := .DjbPublicKey (Array.repeat 32#usize 0#u8) } =
         .ok false := by
-  obtain ⟨σ, hto, htf⟩ := hT
   have hcheck (k : Array U8 32#usize) (P : curve25519.edwards.Point)
-      (hP : montgomeryToEdwards (bytes32 k) 0 = some P) : ∃ t,
+      (hP : montgomeryToEdwards k.toVector 0 = some P) : ∃ t,
         curve.PublicKey.is_torsion_free { key := .DjbPublicKey k } = .ok t ∧
           (t = true ↔ curve25519.L • P = 0) := by
-    obtain ⟨o, ho, hmap⟩ := hto k 0#u8
-    rw [show ((0#u8 : U8).val) = 0 from rfl, hP] at hmap
+    obtain ⟨o, ho, hmap, hinv⟩ := exists_ok_of_spec
+      (Curve25519Dalek.montgomery.MontgomeryPoint.«64bit-tables».to_edwards_spec k 0#u8)
+    rw [show ((0#u8 : U8).val) = 0 from rfl, montgomeryToEdwards_zero_eq_decodeLenient, hP] at hmap
     obtain ⟨E, rfl, hE⟩ := Option.map_eq_some_iff.mp hmap
-    obtain ⟨t, ht, htiff⟩ := htf E
+    obtain ⟨hon, hlim⟩ := hinv E rfl
+    obtain ⟨t, ht, htiff⟩ := exists_ok_of_spec
+      (Curve25519Dalek.edwards.«EdwardsPoint64bit-tables».is_torsion_free_spec E hlim hon)
     refine ⟨t, ?_, hE ▸ htiff⟩
     open libsignal_core.curve.PublicKey.is_torsion_free.closure.Insts in
     simp only [_root_.curve.PublicKey.is_torsion_free,
-      libsignal_core.curve.PublicKey.is_torsion_free, ho, bind_ok,
+      libsignal_core.curve.PublicKey.is_torsion_free,
+      curve25519_dalek.montgomery.MontgomeryPoint.to_edwards, ho, bind_ok,
       core.option.Option.is_some_and_some, CoreOpsFunctionFnOnceTupleEdwardsPointBool,
-      CoreOpsFunctionFnOnceTupleEdwardsPointBool.call_once, ht]
+      CoreOpsFunctionFnOnceTupleEdwardsPointBool.call_once,
+      curve25519_dalek.edwards.EdwardsPoint.is_torsion_free, ht]
   obtain ⟨t, ht, htiff⟩ := hcheck nine _ (encodeUCoordinate_nine ▸ montgomeryToEdwards_nine)
   obtain ⟨P, hP, -, -, hLP⟩ := montgomeryToEdwards_zero
-  obtain ⟨t', ht', htiff'⟩ := hcheck _ P (bytes32_zero ▸ hP)
+  obtain ⟨t', ht', htiff'⟩ := hcheck _ P (toVector_zero ▸ hP)
   refine ⟨ht.trans (congrArg _ (htiff.mpr curve25519.L_nsmul_basepoint)), ht'.trans ?_⟩
   exact congrArg _ (Bool.eq_false_iff.mpr fun h => hLP (htiff'.mp h))
 
 /--
 info: 'Protocols.PQXDH.X25519Vectors.is_torsion_free_vectors' depends on axioms:
- [propext, Classical.choice, Quot.sound, curve25519_dalek.edwards.EdwardsPoint,
- curve25519_dalek.edwards.EdwardsPoint.is_torsion_free,
- curve25519_dalek.montgomery.MontgomeryPoint.to_edwards]
+ [propext, Classical.choice, Quot.sound, RustAx.subtle]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms is_torsion_free_vectors

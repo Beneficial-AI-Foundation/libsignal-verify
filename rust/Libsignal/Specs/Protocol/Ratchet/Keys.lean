@@ -29,7 +29,6 @@ info: 'libsignal_protocol.ratchet.keys.RootKey.create_chain_ok' depends on axiom
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,

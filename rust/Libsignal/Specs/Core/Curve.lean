@@ -51,7 +51,6 @@ info: 'libsignal_core.curve.PrivateKey.public_key_djb_eq' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.StaticSecret,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -81,7 +80,6 @@ info: 'libsignal_core.curve.KeyPair.readClampDerive' depends on axioms:
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.StaticSecret,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -103,7 +101,6 @@ info: 'libsignal_core.curve.KeyPair.generate_eq_readClampDerive' depends on axio
  [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.StaticSecret,
  x25519_dalek.x25519.PublicKey.as_bytes,
@@ -124,7 +121,8 @@ recall libsignal_core.curve.PublicKey.eq_ok (a b : curve.PublicKey) :
 info: 'libsignal_core.curve.PublicKey.eq_ok' depends on axioms:
  [propext,
  Classical.choice,
- Quot.sound]
+ Quot.sound,
+ RustAx.subtle]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_core.curve.PublicKey.eq_ok

@@ -27,7 +27,7 @@ info: 'I32.Insts.SubtleConstantTimeEq.ct_eq' depends on axioms:
 open Aeneas Aeneas.Std Result in
 recall I32.Insts.SubtleConstantTimeEq.ct_eq_spec (a b : Std.I32) :
     ∃ c, I32.Insts.SubtleConstantTimeEq.ct_eq a b = ok c ∧
-      (c.val = 1#u8 ↔ a = b) ∧ (c.val = 0#u8 ↔ a ≠ b)
+      (c = 1#u8 ↔ a = b) ∧ (c = 0#u8 ↔ a ≠ b)
 
 /--
 info: 'I32.Insts.SubtleConstantTimeEq.ct_eq_spec' depends on axioms:
@@ -40,7 +40,7 @@ info: 'I32.Insts.SubtleConstantTimeEq.ct_eq_spec' depends on axioms:
 
 open Aeneas Aeneas.Std Result in
 recall I32.Insts.SubtleConstantTimeEq.ct_eq_zero_one :
-    I32.Insts.SubtleConstantTimeEq.ct_eq 0#i32 1#i32 = ok ⟨0#u8⟩
+    I32.Insts.SubtleConstantTimeEq.ct_eq 0#i32 1#i32 = ok 0#u8
 
 /--
 info: 'I32.Insts.SubtleConstantTimeEq.ct_eq_zero_one' depends on axioms:
@@ -54,13 +54,14 @@ info: 'I32.Insts.SubtleConstantTimeEq.ct_eq_zero_one' depends on axioms:
 open Aeneas Aeneas.Std Result libsignal_core in
 recall Slice.Insts.SubtleConstantTimeEq.ct_eq_u8_slice (s t : Slice U8) (h : s.length = t.length) :
     Slice.Insts.SubtleConstantTimeEq.ct_eq U8.Insts.SubtleConstantTimeEq s t =
-      ok ⟨if s = t then 1#u8 else 0#u8⟩
+      ok (if s = t then 1#u8 else 0#u8)
 
 /--
 info: 'Slice.Insts.SubtleConstantTimeEq.ct_eq_u8_slice' depends on axioms:
  [propext,
  Classical.choice,
- Quot.sound]
+ Quot.sound,
+ RustAx.subtle]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Slice.Insts.SubtleConstantTimeEq.ct_eq_u8_slice

@@ -56,7 +56,6 @@ info: 'libsignal_protocol.ratchet.initialize_initiator_session_ok' depends on ax
  spqr.initial_state,
  alloc.fmt.format,
  core.hint.must_use,
- curve25519_dalek.scalar.clamp_integer,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,

@@ -246,11 +246,11 @@ theorem bobStep_kyberBadTag (E : EntryPoints Rand)
     CallerM.run_bind_ok _ _ _ _ _ (CallerM.run_liftM _ _ kyberBadTag_key_pair _)]
   exact run_liftExcept_error_bind _ _ _
 
-/-- Under `ClampIntegerContract` and `X25519SecretContract`, some curve25519 key pair is valid and
-clamped. -/
-theorem exists_valid_clamped (hClamp : ClampIntegerContract) (hX : X25519SecretContract) :
+/-- Under `X25519SecretContract` and upstream's `clamp_integer_spec` (`clampIntegerContract`),
+some curve25519 key pair is valid and clamped. -/
+theorem exists_valid_clamped (hX : X25519SecretContract) :
     ∃ kp : ECKeyPair, ECKeyPairValid kp ∧ ECKeyPairClamped kp := by
-  obtain ⟨c, hc, hcc⟩ := hClamp.idem (Array.repeat 32#usize 0#u8)
+  obtain ⟨c, hc, hcc⟩ := clampIntegerContract.idem (Array.repeat 32#usize 0#u8)
   obtain ⟨sec, hsec, hbytes⟩ := hX.1 c
   obtain ⟨pk, a, hpk, ha⟩ := hX.derive_total sec
   have hpub : _root_.curve.PrivateKey.public_key { key := .DjbPrivateKey c } =

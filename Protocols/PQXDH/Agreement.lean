@@ -5,6 +5,7 @@ Authors: Alessandro D'Angelo
 -/
 import Libsignal.Proofs.Core.Curve.PrivateKey
 import Libsignal.Proofs.Subtle.ConstantTimeEq
+import Proofs.External.Subtle.Contract
 import Protocols.PQXDH.BranchHelpers
 import Protocols.PQXDH.Contracts
 import Protocols.PQXDH.X25519
@@ -24,12 +25,13 @@ all zero, otherwise the 32 bytes.
   `X25519(c₂, X25519(c₁, 9))`, which are equal (`x25519_basepoint_comm`) and not the encoding of
   `0` (`x25519_basepoint_ne_zero`). The clamp is read off the successful `public_key` calls, so
   no contract on `clamp_integer` is needed.
-* `agreementTotal_of_contracts` proves `AgreementTotal` from `ClampIntegerContract`,
-  `X25519SecretContract` and `X25519AgreementContract`: on every pair of keys the call returns
-  either 32 bytes or `InvalidKeyAgreement`.
+* `agreementTotal_of_contracts` proves `AgreementTotal` from `X25519SecretContract`,
+  `X25519AgreementContract` and upstream's `clamp_integer_spec` (`clampIntegerContract`): on every
+  pair of keys the call returns either 32 bytes or `InvalidKeyAgreement`.
 
-The comparison with zero uses `subtle`'s `ConstantTimeEq` for byte slices, through its model and
-`Slice.Insts.SubtleConstantTimeEq.ct_eq_u8_slice`.
+The comparison with zero uses upstream `dalek-cryptography/curve25519-dalek`'s `subtle` contracts
+(`RustAx.subtle`), through `Slice.Insts.SubtleConstantTimeEq.ct_eq_u8_slice` and
+`Bool.Insts.CoreConvertFromChoice.from_spec`.
 -/
 
 open Aeneas Aeneas.Std Result
@@ -43,7 +45,7 @@ private theorem public_key_djb_bytes (hX : X25519SecretContract) {b : Array U8 3
     (h : libsignal_core.curve.PrivateKey.public_key { key := .DjbPrivateKey b } = .ok (.Ok pk)) :
     ∃ c, curve25519_dalek.scalar.clamp_integer b = .ok c ∧
       pk = ⟨.DjbPublicKey
-        (ofBytes32 (curve25519.X25519 (bytes32 c) (curve25519.encodeUCoordinate 9)))⟩ := by
+        (Array.ofVector (curve25519.X25519 c.toVector (curve25519.encodeUCoordinate 9)))⟩ := by
   rw [libsignal_core.curve.PrivateKey.public_key_djb_eq] at h
   simp only [bind_eq_ok_iff] at h
   obtain ⟨c, hc, sec, hsec, pk', hpk', a, ha, h⟩ := h
@@ -64,22 +66,29 @@ private theorem calculate_agreement_djb (hX : X25519SecretContract)
     (hc : curve25519_dalek.scalar.clamp_integer b = .ok c) (a : Array U8 32#usize) :
     libsignal_core.curve.PrivateKey.calculate_agreement { key := .DjbPrivateKey b }
         { key := .DjbPublicKey a } =
-      .ok (if ofBytes32 (curve25519.X25519 (bytes32 c) (bytes32 a)) = Array.repeat 32#usize 0#u8
+      .ok (if Array.ofVector (n := 32#usize) (curve25519.X25519 c.toVector a.toVector) =
+          Array.repeat 32#usize 0#u8
         then .Err .InvalidKeyAgreement
-        else .Ok (ofBytes32 (curve25519.X25519 (bytes32 c) (bytes32 a))).to_slice) := by
+        else .Ok (Array.ofVector (n := 32#usize)
+          (curve25519.X25519 c.toVector a.toVector)).to_slice) := by
   obtain ⟨sec, hsec, hbytes⟩ := hX.1 c
   obtain ⟨pk, hpk, hpkb⟩ := hXA.1 a
   obtain ⟨ss, hss, hssb⟩ := hXA.2 sec pk c a hbytes hpkb
   have hslice (v w : Array U8 32#usize) : v.to_slice = w.to_slice ↔ v = w := by
     rw [Slice.eq_iff, Array.val_to_slice, Array.val_to_slice, Array.eq_iff]
+  have hfrom (ch : subtle.Choice) (hch : ch.IsValid) :
+      Bool.Insts.CoreConvertFromChoice.from ch = ok (ch != 0#u8) := by
+    obtain ⟨r, hr, hreq⟩ := exists_ok_of_spec (Bool.Insts.CoreConvertFromChoice.from_spec ch hch)
+    exact hr.trans (congrArg ok hreq)
   simp only [libsignal_core.curve.PrivateKey.calculate_agreement,
     libsignal_core.curve.curve25519.PrivateKey.Insts.CoreConvertFromArrayU832.from,
     libsignal_core.curve.curve25519.PrivateKey.calculate_agreement, hc, hsec, hpk, hss, hssb,
     bind_ok, lift]
   rw [Slice.Insts.SubtleConstantTimeEq.ct_eq_u8_slice _ _ (by simp)]
-  by_cases hz : ofBytes32 (curve25519.X25519 (bytes32 c) (bytes32 a)) = Array.repeat 32#usize 0#u8
-  · simp [hz, Bool.Insts.CoreConvertFromChoice.from]
-  · simp [hz, hslice, Bool.Insts.CoreConvertFromChoice.from]
+  by_cases hz : Array.ofVector (n := 32#usize) (curve25519.X25519 c.toVector a.toVector) =
+      Array.repeat 32#usize 0#u8
+  · simp [hz, hfrom 1#u8 (Or.inr rfl)]
+  · simp [hz, hslice, hfrom 0#u8 (Or.inl rfl)]
 
 /-- Under `X25519SecretContract` and `X25519AgreementContract`, agreement between derived keys
 succeeds on both sides with the same 32 bytes: `AgreementDerived`. -/
@@ -88,24 +97,26 @@ theorem agreementDerived_of_contracts (hX : X25519SecretContract)
   rintro ⟨⟨b₁⟩⟩ ⟨⟨b₂⟩⟩ pk₁ pk₂ h₁ h₂
   obtain ⟨c₁, hc₁, rfl⟩ := public_key_djb_bytes hX h₁
   obtain ⟨c₂, hc₂, rfl⟩ := public_key_djb_bytes hX h₂
-  have hne : ofBytes32 (curve25519.X25519 (bytes32 c₁)
-      (curve25519.X25519 (bytes32 c₂) (curve25519.encodeUCoordinate 9))) ≠
+  have hne : Array.ofVector (n := 32#usize) (curve25519.X25519 c₁.toVector
+      (curve25519.X25519 c₂.toVector (curve25519.encodeUCoordinate 9))) ≠
       Array.repeat 32#usize 0#u8 := by
-    rw [← ofBytes32_encodeUCoordinate_zero]
-    exact ofBytes32_injective.ne (x25519_basepoint_ne_zero _ _)
+    rw [← ofVector_encodeUCoordinate_zero]
+    exact ofVector_injective.ne (x25519_basepoint_ne_zero _ _)
   simp only [_root_.curve.PrivateKey.calculate_agreement]
-  rw [calculate_agreement_djb hX hXA hc₁, calculate_agreement_djb hX hXA hc₂, bytes32_ofBytes32,
-    bytes32_ofBytes32, x25519_basepoint_comm (bytes32 c₂) (bytes32 c₁)]
+  rw [calculate_agreement_djb hX hXA hc₁, calculate_agreement_djb hX hXA hc₂,
+    Array.toVector_ofVector, Array.toVector_ofVector,
+    x25519_basepoint_comm c₂.toVector c₁.toVector]
   simp only [hne, ↓reduceIte]
   exact ⟨_, by simp, rfl, rfl⟩
 
-/-- Under `ClampIntegerContract`, `X25519SecretContract` and `X25519AgreementContract`, agreement
-returns on every pair of keys, either 32 bytes or `InvalidKeyAgreement`: `AgreementTotal`. -/
-theorem agreementTotal_of_contracts (hClamp : ClampIntegerContract) (hX : X25519SecretContract)
+/-- Under `X25519SecretContract`, `X25519AgreementContract` and upstream's `clamp_integer_spec`
+(`clampIntegerContract`), agreement returns on every pair of keys, either 32 bytes or
+`InvalidKeyAgreement`: `AgreementTotal`. -/
+theorem agreementTotal_of_contracts (hX : X25519SecretContract)
     (hXA : X25519AgreementContract) : AgreementTotal := by
   rintro ⟨⟨b⟩⟩ ⟨⟨a⟩⟩
   simp only [_root_.curve.PrivateKey.calculate_agreement]
-  rw [calculate_agreement_djb hX hXA (hClamp b)]
+  rw [calculate_agreement_djb hX hXA (clampIntegerContract b)]
   split_ifs <;> simp
 
 end Protocols.PQXDH

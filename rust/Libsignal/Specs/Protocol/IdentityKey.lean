@@ -29,6 +29,7 @@ info: 'libsignal_protocol.identity_key.IdentityKey.is_same_account_returns' depe
  [propext,
  Classical.choice,
  Quot.sound,
+ RustAx.subtle,
  uuid.error.Error,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
