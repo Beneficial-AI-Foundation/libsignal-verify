@@ -26,8 +26,6 @@ XEdDSA lacks SUF-CMA because its signature encoding is not unique: libsignal's v
 message without the key, which is EUF-CMA. The joint form adds the oracle for the second use.
 Bao, Pan and Zeng analyse XEdDSA under a related notion with a Diffie-Hellman decision oracle
 (Section 5.1, Theorem 5 of "Better Security Proofs for X3DH and XHMQV").
-
-The definitions in this file are AI-written.
 -/
 
 open OracleSpec OracleComp

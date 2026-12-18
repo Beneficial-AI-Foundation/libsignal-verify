@@ -15,7 +15,7 @@ outputs-only-at-completion facts for the four model parties, unconditional
 facts that their output functions are pure, and transcript-length
 characterizations of honest runs started from `setup`.
 The length lemmas are also used by the Aeneas instantiations'
-well-formedness proofs. The proofs in this file are AI-written.
+well-formedness proofs.
 
 The two length lemmas assume `hkem` (perfect KEM correctness), an idealization, because
 production Kyber decapsulates wrongly with a small probability.

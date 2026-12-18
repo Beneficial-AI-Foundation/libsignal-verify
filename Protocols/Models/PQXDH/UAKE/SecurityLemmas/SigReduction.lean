@@ -31,7 +31,7 @@ of sessions. The file proves no resource bound for the reduction (#41).
 The parties `recipientSim` and `initiatorSim` and the computations `setupSim`, `publishSim` and
 `acceptSim` copy the code of `setup`, `publish`, `accept`, `recipient` and `initiator` from the
 Galois model, with oracle queries in place of the identity secret. The other definitions and the
-proofs in this file are new here and AI-written.
+proofs in this file are new here.
 -/
 
 open OracleSpec OracleComp AKE AKE.UAKE
