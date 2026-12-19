@@ -758,8 +758,8 @@ Lean from `X25519SecretContract` (section 11) and the proved `clampIntegerContra
 
 - `generate_eq_readClampDerive` rewrites `generate` as one `fill_bytes` on a zeroed 32-byte buffer,
   then `clamp_integer`, `StaticSecret::from`, `PublicKey::from`, `as_bytes` and `to_bytes`. On a
-  state in `Dom`, `fill_bytes` returns a state in `Dom`, and the two contracts say that each later
-  call returns. So `generate` returns, with the state that `fill_bytes` returned.
+  state in `Dom`, `fill_bytes` returns a state in `Dom`, and `clampIntegerContract` and
+  `X25519SecretContract` say that each later call returns. So `generate` returns, with the state that `fill_bytes` returned.
 - The private half holds the clamped bytes `c`, because `to_bytes` gives back the bytes that
   `StaticSecret::from` stored. `public_key_djb_eq` rewrites `PrivateKey::public_key` on `c` as the
   same sequence of calls, which clamps `c` again. `clamp_integer` returns `c` on `c`, so
@@ -971,7 +971,7 @@ matches crates.io `curve25519-dalek` 5.0.0 byte-for-byte. `curve25519::PrivateKe
 **Checked here.**
 
 - `clamp_integer` is a `const fn` on a `[u8; 32]`. Its body in crates.io 5.0.0 matches commit
-  `0040d7b0` byte-for-byte.
+  `0040d7b0` byte-for-byte, and no upstream translation patch changes it.
 - Lean proves `clampIntegerContract : ClampIntegerContract` directly from upstream's
   `Curve25519Dalek.scalar.clamp_integer_spec` (`Protocols/PQXDH/Contracts.lean`), with closure
   `standardAxioms` (no `RustAx.subtle` and no opaque leaf).

@@ -32,7 +32,8 @@ A contract states what such a leaf does on an explicit domain: which values or e
 and that it terminates without panicking. Each contract is a proposition that a theorem takes as a
 named hypothesis. A `Result` type allows a panic and a loop, and a contract excludes them only
 where it says so. Each contract cites the Rust code it describes. We read that code but did not
-verify it, so every contract is trusted and has its own row in `Protocols/LEDGER.md`.
+check it in Lean, so a contract is trusted unless a theorem proves it, as `clampIntegerContract`
+proves `ClampIntegerContract` from upstream. Each has its own row in `Protocols/LEDGER.md`.
 
 Core's `KeyPair::generate`, `PrivateKey::public_key`, `PrivateKey::calculate_agreement` and
 `PublicKey::is_torsion_free` are extracted with their bodies, and `GenerateTotal` and the contracts
