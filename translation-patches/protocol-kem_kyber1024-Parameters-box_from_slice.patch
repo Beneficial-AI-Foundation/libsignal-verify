@@ -1,0 +1,29 @@
+Translation patch: libsignal_protocol::kem::kyber1024::Parameters::encapsulate and libsignal_protocol::kem::kyber1024::Parameters::decapsulate (box from slice)
+
+Change: the three `x.as_ref().into()` conversions to `Box<[u8]>` (shared secret and ciphertext in `encapsulate`, shared secret in `decapsulate`) become `Box::from(x.as_ref().to_vec())`.
+Why: Aeneas's Lean standard library models `<[T]>::to_vec` and `From<Vec<T>> for Box<[T]>`, but not `From<&[T]> for Box<[T]>`. Without this patch the two bodies call `BoxSlice.Insts.CoreConvertFromShared0Slice.from`, which the extraction declares as an axiom (as in protocol-kem-box_from_slice.patch).
+Behaviour: same values. `From<&[T]> for Box<[T]>` clones each element of the slice into a new box. `to_vec` clones each element into a vector, and `Box::from(vec)` turns that vector into a box. For `u8` the clone is a copy that cannot panic.
+
+diff --git a/rust/protocol/src/kem/kyber1024.rs b/rust/protocol/src/kem/kyber1024.rs
+--- a/rust/protocol/src/kem/kyber1024.rs
++++ b/rust/protocol/src/kem/kyber1024.rs
+@@ -36,7 +36,10 @@
+         let kyber_pk =
+             MlKem1024PublicKey::try_from(pub_key.as_ref()).map_err(|_| BadKEMKeyLength)?;
+         let (kyber_ct, kyber_ss) = kyber1024::encapsulate(&kyber_pk, csprng.random());
+-        Ok((kyber_ss.as_ref().into(), kyber_ct.as_ref().into()))
++        Ok((
++            Box::from(kyber_ss.as_ref().to_vec()),
++            Box::from(kyber_ct.as_ref().to_vec()),
++        ))
+     }
+ 
+     fn decapsulate(
+@@ -50,6 +53,6 @@
+             .map_err(|_| DecapsulateError::BadCiphertext)?;
+         let kyber_ss = kyber1024::decapsulate(&kyber_sk, &kyber_ct);
+ 
+-        Ok(kyber_ss.as_ref().into())
++        Ok(Box::from(kyber_ss.as_ref().to_vec()))
+     }
+ }

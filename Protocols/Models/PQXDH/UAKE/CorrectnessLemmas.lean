@@ -13,7 +13,7 @@ import Protocols.Models.PQXDH.UAKE.Defs
 
 Supporting lemmas for `Correctness.lean`: probability-to-support reductions,
 round-trip facts for the abstract primitives, and characterizations of the
-support of an honest protocol run. The proofs in this file are AI-written.
+support of an honest protocol run.
 
 The lemmas that assume `hkem` (perfect KEM correctness) use an idealization, because
 production Kyber decapsulates wrongly with a small probability.

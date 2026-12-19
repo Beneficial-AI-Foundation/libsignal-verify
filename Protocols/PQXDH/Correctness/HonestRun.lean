@@ -124,7 +124,8 @@ valid, that Bob's Kyber key pair has the Kyber1024 shape, and that the generator
 state `r'`, and the decapsulation of `ct` returns a secret `ss'`. `pqxdh_initiate` returns its
 keys `hkA` with `ct` and `r'`, and `pqxdh_accept` on `ct` returns its keys `hkB`. The chain index
 of `hkB` is `0`, and the two keys are equal when the two secrets are equal. -/
-theorem honest_run_ok (hC : CoreContracts) (H : crypto.HmacSha256)
+theorem honest_run_ok (hAgree : AgreementDerived) (hCanon : DerivedCanonical)
+    (hEncB : KyberEncapsBackend) (hDecB : KyberDecaps) (H : crypto.HmacSha256)
     (hH : crypto.HkdfSha256Contract H) {Rand : Type} (rng : rand.rng.Rng Rand)
     (crng : rand_core_1.CryptoRng Rand) (Dom : Rand → Prop)
     (hRng : RngTotal crng.RngCoreInst Dom) (ikA ikB spkB ekA : ECKeyPair)
@@ -156,9 +157,9 @@ theorem honest_run_ok (hC : CoreContracts) (H : crypto.HmacSha256)
             self_session := false } = .ok (.Ok hkB) ∧
       hkB.chain_key.index = 0#u32 ∧ (ss' = ss → hkA = hkB) := by
   obtain ⟨-, -, hpkL, hskL⟩ := hpq
-  obtain ⟨d1, hd1l, hI1, hR1⟩ := agreement_of_valid hC.agreementDerived hikA hspkB
-  obtain ⟨d2, hd2l, hI2, hR2⟩ := agreement_of_valid hC.agreementDerived hekA hikB
-  obtain ⟨d3, hd3l, hI3, hR3⟩ := agreement_of_valid hC.agreementDerived hekA hspkB
+  obtain ⟨d1, hd1l, hI1, hR1⟩ := agreement_of_valid hAgree hikA hspkB
+  obtain ⟨d2, hd2l, hI2, hR2⟩ := agreement_of_valid hAgree hekA hikB
+  obtain ⟨d3, hd3l, hI3, hR3⟩ := agreement_of_valid hAgree hekA hspkB
   obtain ⟨d4, hd4l, hI4, hR4⟩ : ∃ d4 : Option (Slice U8), (∀ d ∈ d4, d.length = 32) ∧
       (match opkB with
         | none => d4 = none
@@ -170,16 +171,16 @@ theorem honest_run_ok (hC : CoreContracts) (H : crypto.HmacSha256)
             .ok (.Ok d) ∧ d4 = some d) := by
     rcases opkB with _ | opk
     · exact ⟨none, by simp, rfl, rfl⟩
-    · obtain ⟨s, hs, h1, h2⟩ := agreement_of_valid hC.agreementDerived hekA (hopkB opk rfl)
+    · obtain ⟨s, hs, h1, h2⟩ := agreement_of_valid hAgree hekA (hopkB opk rfl)
       refine ⟨some s, ?_, ⟨s, h1, rfl⟩, ⟨s, h2, rfl⟩⟩
       intro d hd
       simp only [Option.mem_def, Option.some.injEq] at hd
       subst hd
       exact hs
   obtain ⟨ss, ct0, ct, r', henc, hss, hct0, hct⟩ :=
-    encapsulate_ok hC.kyberEncapsBackend crng Dom hRng pqpkB.public_key r hpkL hr
+    encapsulate_ok hEncB crng Dom hRng pqpkB.public_key r hpkL hr
   obtain ⟨ss', hdec, hss'⟩ :=
-    decapsulate_serialized_ok hC.kyberDecaps pqpkB.secret_key ct ct0 hskL hct hct0
+    decapsulate_serialized_ok hDecB pqpkB.secret_key ct ct0 hskL hct hct0
   obtain ⟨kmA, hkA, hkmA, hderA, -⟩ :=
     kdfInput_derive_ok H hH d1 d2 d3 ss d4 hd1l hd2l hd3l hd4l hss
   obtain ⟨kmB, hkB, hkmB, hderB, hidxB⟩ :=
@@ -191,7 +192,7 @@ theorem honest_run_ok (hC : CoreContracts) (H : crypto.HmacSha256)
     · exact hI4
     · exact hI4
   · refine accept_ok_eq _ d1 d2 d3 ss' kmB d4 hkB
-      (hC.derivedCanonical ekA.private_key ekA.public_key hekA) ?_ hdec hkmB hderB
+      (hCanon ekA.private_key ekA.public_key hekA) ?_ hdec hkmB hderB
     refine ⟨hR1, hR2, hR3, ?_⟩
     rcases opkB with _ | opk
     · exact hR4

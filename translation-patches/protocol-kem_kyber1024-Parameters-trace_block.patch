@@ -1,0 +1,25 @@
+Translation patch: libsignal_protocol::kem::kyber1024::Parameters::encapsulate and libsignal_protocol::kem::kyber1024::Parameters::decapsulate
+
+Change: under the `extraction` feature, the `let _trace = libsignal_debug::trace_block!(..)` line of each function is compiled out (`#[cfg(not(feature = "extraction"))]`).
+Why: `trace_block!` expands to an inline `const { Section::from_cstr(..) }` block. With the line in place, Aeneas stops with `Fatal error: exception Failure("Expected a primitive constant")` in `InterpStatements.eval_global_as_fresh_symbolic_value` (Aeneas ab34bd28458a08c150b7cbf1873e59af74588138, Charon 7b462d9159db2ed3015162352183906a30bfafc6).
+Behaviour: unchanged in the production build, which does not enable the `extraction` feature. The guard only marks a tracing section; it computes nothing that the functions return.
+
+diff --git a/rust/protocol/src/kem/kyber1024.rs b/rust/protocol/src/kem/kyber1024.rs
+--- a/rust/protocol/src/kem/kyber1024.rs
++++ b/rust/protocol/src/kem/kyber1024.rs
+@@ -32,6 +32,7 @@
+         pub_key: &KeyMaterial<Public>,
+         csprng: &mut R,
+     ) -> Result<(Box<[u8]>, Box<[u8]>), BadKEMKeyLength> {
++        #[cfg(not(feature = "extraction"))]
+         let _trace = libsignal_debug::trace_block!("Parameters::encapsulate");
+         let kyber_pk =
+             MlKem1024PublicKey::try_from(pub_key.as_ref()).map_err(|_| BadKEMKeyLength)?;
+@@ -43,6 +44,7 @@
+         secret_key: &KeyMaterial<Secret>,
+         ciphertext: &[u8],
+     ) -> Result<Box<[u8]>, DecapsulateError> {
++        #[cfg(not(feature = "extraction"))]
+         let _trace = libsignal_debug::trace_block!("Parameters::decapsulate");
+         let kyber_sk = MlKem1024PrivateKey::try_from(secret_key.as_ref())
+             .map_err(|_| DecapsulateError::BadKeyLength)?;

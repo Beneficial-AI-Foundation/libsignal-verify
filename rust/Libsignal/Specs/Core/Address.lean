@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alessandro D'Angelo
 -/
 import Libsignal.Proofs.Core.Address.ServiceIdBinary
+import Libsignal.Proofs.Core.Address.ParseFromServiceIdString
+import Libsignal.Proofs.Core.Address.ServiceIdEq
 
 /-!
 # Spec summary: `rust/core/src/address.rs`
@@ -97,3 +99,83 @@ info: 'libsignal_core.address.ServiceId.service_id_binary_spec' depends on axiom
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_core.address.ServiceId.service_id_binary_spec
+
+/-! ## `strip_pni_prefix` -/
+
+open Aeneas Aeneas.Std Result in
+recall libsignal_core.address.pni_isUTF8FirstByte (b : ByteArray) (hv : b.IsValidUTF8)
+    (h4 : 4 < b.size) (h0 : b[0] = 80) (h1 : b[1] = 78) (h2 : b[2] = 73) (h3 : b[3] = 58) :
+    (b[4]'h4).IsUTF8FirstByte
+
+/--
+info: 'libsignal_core.address.pni_isUTF8FirstByte' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_core.address.pni_isUTF8FirstByte
+
+open Aeneas Aeneas.Std Result in
+recall libsignal_core.address.strip_pni_prefix_ok (x : Str)
+    (hv : (⟨⟨x.val.map (fun b => UInt8.ofNat b.val)⟩⟩ : ByteArray).IsValidUTF8) :
+    ∃ o, libsignal_core.address.strip_pni_prefix x = ok o
+
+/--
+info: 'libsignal_core.address.strip_pni_prefix_ok' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_core.address.strip_pni_prefix_ok
+
+/-! ## `ServiceId::parse_from_service_id_string` -/
+
+open Aeneas Aeneas.Std Result libsignal_core.address in
+recall libsignal_core.address.try_parse_hyphenated_ok
+    (hUuid : ∀ s : Str, ∃ r, uuid.parser.Uuid.try_parse s = ok r) (x : Str) :
+    ∃ o, ServiceId.parse_from_service_id_string.try_parse_hyphenated x = ok o
+
+/--
+info: 'libsignal_core.address.try_parse_hyphenated_ok' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ uuid.error.Error,
+ uuid.parser.Uuid.try_parse]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_core.address.try_parse_hyphenated_ok
+
+open Aeneas Aeneas.Std Result libsignal_core.address in
+recall libsignal_core.address.parse_from_service_id_string_ok
+    (hUuid : ∀ s : Str, ∃ r, uuid.parser.Uuid.try_parse s = ok r) (x : Str)
+    (hv : (⟨⟨x.val.map (fun b => UInt8.ofNat b.val)⟩⟩ : ByteArray).IsValidUTF8) :
+    ∃ o, ServiceId.parse_from_service_id_string x = ok o
+
+/--
+info: 'libsignal_core.address.parse_from_service_id_string_ok' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ uuid.error.Error,
+ uuid.parser.Uuid.try_parse]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_core.address.parse_from_service_id_string_ok
+
+/-! ## `PartialEq for ServiceId` -/
+
+open Aeneas Aeneas.Std Result libsignal_core.address in
+recall libsignal_core.address.ServiceId.eq_ok (a b : ServiceId) :
+    ∃ r, ServiceId.Insts.CoreCmpPartialEqServiceId.eq a b = ok r
+
+/--
+info: 'libsignal_core.address.ServiceId.eq_ok' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_core.address.ServiceId.eq_ok

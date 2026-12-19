@@ -1,0 +1,28 @@
+Translation patch: libsignal_protocol::kem::kyber1024::Parameters::encapsulate and libsignal_protocol::kem::kyber1024::Parameters::decapsulate (key bytes by dereference)
+
+Change: the key bytes passed to `MlKem1024PublicKey::try_from` and `MlKem1024PrivateKey::try_from` are borrowed with `&**pub_key` and `&**secret_key` instead of `pub_key.as_ref()` and `secret_key.as_ref()`.
+Why: `KeyMaterial` dereferences to `[u8]`, so `.as_ref()` resolves to `<[u8] as AsRef<[u8]>>::as_ref`. Aeneas's Lean standard library does not model that impl, and the extraction declares `Slice.Insts.CoreConvertAsRefSlice.as_ref` as an axiom, which would enter the axioms of both functions.
+Behaviour: same bytes. `<[T] as AsRef<[T]>>::as_ref` returns its argument, and `&**key` borrows the same slice through the same `Deref` impl.
+Applies after: protocol-kem_kyber1024-Parameters-box_from_slice.patch, protocol-kem_kyber1024-Parameters-encapsulate-random.patch, protocol-kem_kyber1024-Parameters-trace_block.patch (the hunks' context lines come from them).
+
+diff --git a/rust/protocol/src/kem/kyber1024.rs b/rust/protocol/src/kem/kyber1024.rs
+--- a/rust/protocol/src/kem/kyber1024.rs
++++ b/rust/protocol/src/kem/kyber1024.rs
+@@ -35,7 +35,7 @@
+         #[cfg(not(feature = "extraction"))]
+         let _trace = libsignal_debug::trace_block!("Parameters::encapsulate");
+         let kyber_pk =
+-            MlKem1024PublicKey::try_from(pub_key.as_ref()).map_err(|_| BadKEMKeyLength)?;
++            MlKem1024PublicKey::try_from(&**pub_key).map_err(|_| BadKEMKeyLength)?;
+         let mut randomness = [0u8; SHARED_SECRET_SIZE];
+         for i in 0..randomness.len() {
+             randomness[i] = csprng.next_u32() as u8;
+@@ -53,7 +53,7 @@
+     ) -> Result<Box<[u8]>, DecapsulateError> {
+         #[cfg(not(feature = "extraction"))]
+         let _trace = libsignal_debug::trace_block!("Parameters::decapsulate");
+-        let kyber_sk = MlKem1024PrivateKey::try_from(secret_key.as_ref())
++        let kyber_sk = MlKem1024PrivateKey::try_from(&**secret_key)
+             .map_err(|_| DecapsulateError::BadKeyLength)?;
+         let kyber_ct = MlKem1024Ciphertext::try_from(ciphertext)
+             .map_err(|_| DecapsulateError::BadCiphertext)?;

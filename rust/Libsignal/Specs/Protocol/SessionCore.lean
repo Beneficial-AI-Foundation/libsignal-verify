@@ -100,11 +100,9 @@ info: 'libsignal_protocol.session_core.reuse_matching_session_new_fresh' depends
  prost.encoding.DecodeContext,
  prost.error.DecodeError,
  prost.error.EncodeError,
- I32.Insts.SubtleConstantTimeEq.ct_eq,
  Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
  Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
  Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
- Str.Insts.AllocBorrowToOwnedString.to_owned,
  alloc.vec.Vec.pop,
  alloc.vec.Vec.remove,
  bytes.buf.uninit_slice.UninitSlice,
@@ -136,7 +134,6 @@ info: 'libsignal_protocol.session_core.reject_pre_kyber_version_x3dh' depends on
  [propext,
  Classical.choice,
  Quot.sound,
- Str.Insts.AllocBorrowToOwnedString.to_owned,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero]
 -/
@@ -154,7 +151,6 @@ info: 'libsignal_protocol.session_core.reject_pre_kyber_version_ok' depends on a
  [propext,
  Classical.choice,
  Quot.sound,
- Str.Insts.AllocBorrowToOwnedString.to_owned,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero]
 -/
@@ -174,7 +170,6 @@ info: 'libsignal_protocol.session_core.required_kyber_pre_key_id_some' depends o
  [propext,
  Classical.choice,
  Quot.sound,
- Str.Insts.AllocBorrowToOwnedString.to_owned,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero]
 -/
@@ -195,7 +190,6 @@ info: 'libsignal_protocol.session_core.required_kyber_pre_key_id_none' depends o
  [propext,
  Classical.choice,
  Quot.sound,
- Str.Insts.AllocBorrowToOwnedString.to_owned,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero]
 -/
@@ -216,7 +210,6 @@ info: 'libsignal_protocol.session_core.required_kyber_ciphertext_some' depends o
  [propext,
  Classical.choice,
  Quot.sound,
- Str.Insts.AllocBorrowToOwnedString.to_owned,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero]
 -/
@@ -323,25 +316,21 @@ info: 'libsignal_protocol.session_core.start_initiator_session_eq' depends on ax
  core.hint.must_use,
  curve.PrivateKey.calculate_agreement,
  curve25519_dalek.scalar.clamp_integer,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPublicKey,
  uuid.error.Error,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.StaticSecret,
- I32.Insts.SubtleConstantTimeEq.ct_eq,
  alloc.vec.Vec.remove,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- core.result.Result.ok,
- core.str.Str.as_bytes,
- core.str.Str.len,
- core.str.Str.split_at,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
  uuid.parser.Uuid.try_parse,
  x25519_dalek.x25519.PublicKey.as_bytes,
  x25519_dalek.x25519.StaticSecret.to_bytes,
  spqr.Error.Insts.CoreFmtDisplay.fmt,
- alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
- core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
- core.option.Option.Insts.CoreOpsTry_traitTry.branch,
- kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.encapsulate,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
  x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from,
  core.num.error.TryFromIntError.Insts.CoreFmtDebug.fmt]
@@ -391,21 +380,16 @@ info: 'libsignal_protocol.session_core.start_responder_session_eq' depends on ax
  core.hint.must_use,
  curve.PrivateKey.calculate_agreement,
  curve.PublicKey.is_torsion_free,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
  uuid.error.Error,
- I32.Insts.SubtleConstantTimeEq.ct_eq,
- Str.Insts.AllocBorrowToOwnedString.to_owned,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- core.result.Result.ok,
- core.str.Str.as_bytes,
- core.str.Str.len,
- core.str.Str.split_at,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  uuid.parser.Uuid.try_parse,
  spqr.Error.Insts.CoreFmtDisplay.fmt,
- alloc.string.String.Insts.CoreOpsDerefDerefStr.deref,
- core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual,
- core.option.Option.Insts.CoreOpsTry_traitTry.branch,
- kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.decapsulate,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
  core.num.error.TryFromIntError.Insts.CoreFmtDebug.fmt]
 -/
 #guard_msgs (whitespace := lax) in
