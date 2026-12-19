@@ -1857,7 +1857,7 @@ noncomputable def state.signed_prekey.GenericSignedPreKey.deserialize.default
     (Clause0_Clause0_PublicKey := Clause0_Clause0_PublicKey)
     (Clause0_Clause0_PrivateKey := Clause0_Clause0_PrivateKey)
 
-/-- [libsignal_protocol::state::session::{libsignal_protocol::state::session::UnacknowledgedPreKeyMessageItems<'a>}::new::{impl core::ops::function::FnOnce<(&'_2 libsignal_protocol::proto::storage::session_structure::PendingKyberPreKey,), (libsignal_protocol::state::kyber_prekey::KyberPreKeyId, &'_3 [u8])> for libsignal_protocol::state::session::{libsignal_protocol::state::session::UnacknowledgedPreKeyMessageItems<'a>}::new::{closure}<'a, '_1, '_2, '_3>}::call_once]:
+/-- [libsignal_protocol::state::session::{libsignal_protocol::state::session::UnacknowledgedPreKeyMessageItems<'a>}::new::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::proto::storage::session_structure::PendingKyberPreKey,), (libsignal_protocol::state::kyber_prekey::KyberPreKeyId, &'_2 [u8])> for libsignal_protocol::state::session::{libsignal_protocol::state::session::UnacknowledgedPreKeyMessageItems<'a>}::new::{closure}<'a, '_1, '_2>}::call_once]:
     Source: 'rust/protocol/src/state/session.rs', lines 63:17-63:85 -/
 axiom
   state.session.UnacknowledgedPreKeyMessageItems.new.closure.Insts.CoreOpsFunctionFnOnceTupleShared0PendingKyberPreKeyPairKyberPreKeyIdShared1SliceU8.call_once

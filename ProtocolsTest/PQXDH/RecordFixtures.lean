@@ -18,8 +18,8 @@ that the step decodes with the extracted `key_pair`, and the premises on clamped
   with the length `31`.
 - `bobStep_kyberBadTag`: when the signed prekey record decodes to a key pair, a Kyber prekey record
   whose public key is the single byte `0` makes the step return the error `BadKEMKeyType 0`.
-- `exists_valid_clamped`: under the contracts on `clamp_integer` and on x25519-dalek's
-  `StaticSecret`, some curve25519 key pair is both valid (`ECKeyPairValid`) and clamped
+- `exists_valid_clamped`: under the contract on x25519-dalek's `StaticSecret`, and with the proved
+  `clampIntegerContract`, some curve25519 key pair is both valid (`ECKeyPairValid`) and clamped
   (`ECKeyPairClamped`), so the premises on clamped keys can hold together with the premises on
   valid keys.
 -/

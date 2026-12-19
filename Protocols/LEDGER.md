@@ -36,7 +36,9 @@ and `lake build` fails when one changes. The checks are in:
   recalled with its body and checked against a named set of `Protocols/Specs/AxiomSets.lean`;
 - `Protocols/Specs/PQXDH.lean`: the equal distributions of `KeyPair::generate` on `P.coins` and
   `readClampDerive`, the contracts on x25519-dalek (`X25519SecretContract`,
-  `X25519AgreementContract`), the proved `ClampIntegerContract` (`clampIntegerContract`), the map
+  `X25519AgreementContract`) and the lemma `x25519_conversion_eq`, which equates the index-by-index
+  byte conversions with upstream's `Array.toVector` and `Array.ofVector` in both contracts, the
+  proved `ClampIntegerContract` (`clampIntegerContract`), the map
   `montgomeryToEdwards`, the proofs of `GenerateTotal`, `AgreementDerived`, `AgreementTotal`,
   `TorsionFreeTotal` and `DerivedCanonical` from them and upstream `dalek-cryptography/curve25519-dalek`,
   the key-derivation mirror, the branch equations of the two entry
@@ -258,7 +260,10 @@ calls of the run. The three statements `pqxdh_keyAgreement_correct_extracted`,
 `UuidTryParseTotal` and `AddressFitsInMemory` for both addresses. Their proofs derive the replaced
 premises using `kyberEncapsBackend_of_libcrux` and `kyberDecaps_of_libcrux`
 (`Protocols/PQXDH/Correctness/KyberWrappers.lean`) and `isSameAccount_returns`
-(`Protocols/PQXDH/Correctness/AccountCheck.lean`), and their closures are unchanged. The three statements and `callerFirstMessageSent_extracted` also replace `AgreementDerived`,
+(`Protocols/PQXDH/Correctness/AccountCheck.lean`). `isSameAccount_returns` depends on upstream's
+`RustAx.subtle` through its `subtle` specifications (section "Upstream
+`dalek-cryptography/curve25519-dalek` trust and recorded scope gaps"). The three statements and
+`callerFirstMessageSent_extracted` also replace `AgreementDerived`,
 `DerivedCanonical` and `GenerateTotal` (the sender only the first and the last) with the two
 contracts on x25519-dalek (`X25519SecretContract` and `X25519AgreementContract`), deriving them
 using `agreementDerived_of_contracts` (`Protocols/PQXDH/Agreement.lean`),
@@ -460,8 +465,8 @@ and carries two recorded scope gaps:
 | Item | Kind | Describes | Status |
 | --- | --- | --- | --- |
 | `RustAx.subtle` (`ForHumans.Specs.External.Subtle.Contract` in `dalek-cryptography/curve25519-dalek`) | upstream axiom | upstream's axiomatized specifications for `subtle` (`From<Choice> for bool`, `ConstantTimeEq` for `u8` and `[T]`, `Choice` bitwise ops, `ConditionallySelectable`, etc.), replacing our former hand-written models of `Choice`, `From<Choice> for bool`, and `ConstantTimeEq` for `u8` and `[T]`. Enters the closures of theorems whose proofs use upstream's `subtle` specs (`subtleCallerStepsAxioms`, `subtleRecordCallerStepsAxioms`, `subtleRecordSessionSetupAxioms`, `isSameAccount_returns`, `PublicKey.eq_ok`, `ct_eq_u8_slice`, `agreementDerived_of_contracts`, `agreementTotal_of_contracts`, `torsionFreeTotal`, `derivedCanonical_of_contracts`, and the X25519 vector proofs). `clampIntegerContract` does not depend on `RustAx.subtle` | upstream trust boundary; closes when upstream extracts and proves `subtle` |
-| `src/backend/serial/u64/field.rs` refactor difference against crates.io `curve25519-dalek` 5.0.0 | source-match gap | `Cargo.lock` pins crates.io `curve25519-dalek` 5.0.0 (`4053a6c1` era), whereas upstream Lean proofs at `0040d7b0` extract `src/backend/serial/u64/field.rs` after a non-functional refactor (`square_limbs`, `SIXTEEN_P`/`p_times`). All other reachable source files (`src/scalar.rs`, `src/montgomery.rs`, `src/edwards.rs`, `src/constants.rs`, `src/backend/serial/u64/{constants,scalar}.rs`, `src/backend/serial/curve_models/mod.rs`) match byte-for-byte on the reachable functions. The previous fork commit `19c37220` had the same `u64/field.rs` difference | closes when libsignal moves to `curve25519-dalek` 5.1.0 |
-| `x86_64` SIMD dispatch in `EdwardsPoint::is_torsion_free` | backend assumption | `is_torsion_free` computes `(self * BASEPOINT_ORDER).is_identity()`. On `x86_64` with AVX2/IFMA enabled, `curve25519-dalek` dispatches `variable_base_mul` to its AVX2/IFMA SIMD backend, whereas upstream's Lean extraction and proofs target the serial `64bit-tables` backend (`«64bit-tables»`). Our binding assumes that the AVX2/IFMA `variable_base_mul` path agrees with the proved serial `64bit-tables` implementation | assumed; closes if upstream proves the SIMD backend or production builds with the serial backend |
+| `src/backend/serial/u64/field.rs` refactor difference against crates.io `curve25519-dalek` 5.0.0 | source-match gap | `Cargo.lock` pins crates.io `curve25519-dalek` 5.0.0 (git commit `07bef73f`, from the crate's `.cargo_vcs_info.json`), whereas upstream Lean proofs at `0040d7b0` extract `src/backend/serial/u64/field.rs` after a non-functional refactor (`square_limbs`, `SIXTEEN_P`/`p_times`). In the other reachable source files (`src/scalar.rs`, `src/montgomery.rs`, `src/edwards.rs`, `src/constants.rs`, `src/backend/serial/u64/{constants,scalar}.rs`, `src/backend/serial/curve_models.rs`), the reachable serial Rust bodies are the same text in both trees, compared before upstream's translation patches (`variable_base-mul.patch`, for example, renames one parameter). The SIMD backend is outside this comparison. The previous fork commit `19c37220` had the same `u64/field.rs` difference | closes when libsignal moves to `curve25519-dalek` 5.1.0; this does not close the SIMD assumption below |
+| `x86_64` SIMD dispatch in `EdwardsPoint::is_torsion_free` | backend assumption | `is_torsion_free` computes `(self * BASEPOINT_ORDER).is_identity()` through `variable_base_mul`. A build on `x86_64` with the SIMD backend enabled selects, at run time, the AVX2 path or the AVX-512 IFMA/VL path when the CPU supports it, and the serial path otherwise (`src/backend.rs:55-75,253-263` in 5.0.0). Upstream's Lean extraction and proofs cover the serial `64bit-tables` backend (`«64bit-tables»`) only. Our binding assumes that the SIMD `variable_base_mul` paths, where a build takes them, give the same results as the proved serial implementation | assumed; closes if upstream proves the SIMD backend or production builds with the serial backend |
 
 ## Modelling choices of the abstract model
 

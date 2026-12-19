@@ -20,12 +20,13 @@ import Protocols.PQXDH.EdwardsMap
 # Contracts for the opaque leaves of the PQXDH entry points
 
 The extraction leaves opaque the primitives that `pqxdh_initiate` and `pqxdh_accept` call:
-curve25519 signatures, the calls into curve25519-dalek and x25519-dalek, the Kyber1024 backend and
-the random-number generator. The hand-maintained external files declare them without a body, so
-Lean knows only their types. The
-allocation of a string, `<str as ToOwned>::to_owned`, has a Lean definition in
-`rust/Libsignal/Translated/Protocol/FunsExternal.lean` and needs no contract. On every string
-literal, it returns that string (`Str.Insts.AllocBorrowToOwnedString.to_owned_toStr`).
+curve25519 signatures, the calls into x25519-dalek, the Kyber1024 backend and the random-number
+generator. The hand-maintained external files declare them without a body, so Lean knows only
+their types. The calls into curve25519-dalek are not opaque: they are bound to upstream's
+translated definitions (below). The allocation of a string, `<str as ToOwned>::to_owned`, has a
+Lean definition in `rust/Libsignal/Translated/Protocol/FunsExternal.lean` and needs no contract.
+On every string literal, it returns that string
+(`Str.Insts.AllocBorrowToOwnedString.to_owned_toStr`).
 
 A contract states what such a leaf does on an explicit domain: which values or errors it returns,
 and that it terminates without panicking. Each contract is a proposition that a theorem takes as a
@@ -104,8 +105,8 @@ the part of `KyberPartial` for encapsulation on a 1568-byte key. These two parts
 assumptions. For HKDF the implication is proved (`hkdfSha256Partial_of_contract`).
 `PartialContracts` bundles the fault-or-value forms. The security statements take these, because
 they count every faulted run in the term `Pr[⊥]`. `generate` has no fault-or-value form yet, so
-`PartialContracts` does not cover it. The four contracts on curve25519-dalek and x25519-dalek are
-stated in one form only.
+`PartialContracts` does not cover it. The two contracts on x25519-dalek and the proved
+`ClampIntegerContract` are stated in one form only.
 -/
 
 open Aeneas Aeneas.Std Result
@@ -376,7 +377,7 @@ curve25519 agreement and checks, and the Kyber1024 backend. The four theorems of
 this bundle. `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` take `PartialContracts`
 instead. The statements on the extracted callers' steps take only the fields they use, as separate
 premises; the three main correctness theorems derive the curve25519 fields among them from the
-contracts on curve25519-dalek and x25519-dalek. -/
+two contracts on x25519-dalek and upstream `dalek-cryptography/curve25519-dalek`'s theorems. -/
 structure CoreContracts : Prop where
   /-- Agreement on derived keys; see `AgreementDerived`. -/
   agreementDerived : AgreementDerived

@@ -2338,8 +2338,7 @@ can call `key_length`, neither appears in the axiom sets.
 The XEdDSA signer and verifier are libsignal's own algorithm. The signing contracts
 ({bpref "pqxdh_sign_total"}[], `SignTotal`, and {bpref "pqxdh_sign_verify"}[], `SignVerify`)
 assume that signing succeeds on the generator's domain and that matching signatures verify. Their
-Rust bodies have no Lean proofs
-([issue #108](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/108)).
+Rust bodies have no Lean proofs.
 
 ## What the theorems do not prove
 
@@ -2370,17 +2369,17 @@ together. In particular, the theorems of this chapter do not prove any of the fo
 * Unclamped stored prekeys: a stored prekey record whose private bytes are not clamped (which
   libsignal accepts and clamps on decode) lies outside these statements.
 * Unproved Rust leaves: the contracts on the opaque leaves, including `x25519-dalek` 3.0.0 and the
-  XEdDSA signer and verifier
-  ([issue #108](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/108)), remain
-  hypotheses.
+  XEdDSA signer and verifier, remain hypotheses.
 * Upstream `curve25519-dalek` source and backend scope: the bindings for `clamp_integer`,
   `MontgomeryPoint::to_edwards`, `EdwardsPoint`, and `EdwardsPoint::is_torsion_free` link against
   upstream `dalek-cryptography/curve25519-dalek` commit `0040d7b0` on its serial `64bit-tables`
-  backend, leaving two recorded scope gaps (`Protocols/LEDGER.md`): (a) a refactor difference in
-  `src/backend/serial/u64/field.rs` (`square_limbs`, `SIXTEEN_P`/`p_times`) against crates.io
-  `curve25519-dalek` 5.0.0, which closes when libsignal moves to `curve25519-dalek` 5.1.0, and
-  (b) on `x86_64`, `is_torsion_free` dispatches `variable_base_mul` to the AVX2/IFMA SIMD backend,
-  which is assumed to agree with the serial `64bit-tables` backend proved upstream.
+  backend, leaving two separate recorded scope gaps (`Protocols/LEDGER.md`): (a) a refactor
+  difference in `src/backend/serial/u64/field.rs` (`square_limbs`, `SIXTEEN_P`/`p_times`) against
+  crates.io `curve25519-dalek` 5.0.0, which closes when libsignal moves to `curve25519-dalek`
+  5.1.0, and (b) a build on `x86_64` with the SIMD backend enabled can run `variable_base_mul`,
+  which `is_torsion_free` calls, on the AVX2 or AVX-512 IFMA/VL path when the CPU supports it, and
+  otherwise falls back to the serial path. The SIMD paths are assumed to give the same results as
+  the serial `64bit-tables` code proved upstream. Moving to 5.1.0 closes (a) only.
 
 The first two sections of this chapter cover the reported in-scope top-level declarations reached
 from model first-message correctness ({bpref "pqxdhgen_correct"}[], `pqxdh_correct`) and extracted

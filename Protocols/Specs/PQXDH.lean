@@ -66,14 +66,15 @@ encapsulation, `decapsulate_of_exported` and `isSameAccount_returns`.
 `pqxdh_keyAgreement_correct_extracted` and `sessionSetup_returnsSessions` take those contracts,
 `UuidTryParseTotal` and `AddressFitsInMemory` for both addresses, where the statements of the
 callers' steps take `KyberEncapsBackend`, `KyberDecaps` and the return of the account check. In
-the same way they take the four contracts on curve25519-dalek and x25519-dalek
-(`X25519SecretContract`, `X25519AgreementContract`), where the callers' steps take
-`AgreementDerived`, `DerivedCanonical` and
-`GenerateTotal`. The sections "Contracts on curve25519-dalek and x25519-dalek, and `GenerateTotal`",
-"Key agreement from the contracts on x25519-dalek" and "The torsion check and canonical keys from
-the contracts on curve25519-dalek" recall the three proofs. The RFC 7748 test vectors on the
-extracted curve25519 code are in `ProtocolsTest/PQXDH/X25519Vectors.lean`, and the four checks of
-`montgomeryToEdwards` are in `Protocols/PQXDH/EdwardsMap.lean`.
+the same way they take the two contracts on x25519-dalek (`X25519SecretContract`,
+`X25519AgreementContract`), where the callers' steps take `AgreementDerived`, `DerivedCanonical`
+and `GenerateTotal`. Clamping (`clampIntegerContract`) and the totality of the torsion check
+(`torsionFreeTotal`) are proved from upstream `dalek-cryptography/curve25519-dalek` with no
+premise. The sections "Contracts on x25519-dalek, upstream `curve25519-dalek` lemmas, and
+`GenerateTotal`", "Key agreement from the contracts on x25519-dalek" and "The torsion check and
+canonical keys from upstream `curve25519-dalek`" recall the three proofs. The RFC 7748 test
+vectors on the extracted curve25519 code are in `ProtocolsTest/PQXDH/X25519Vectors.lean`, and the
+four checks of `montgomeryToEdwards` are in `Protocols/PQXDH/EdwardsMap.lean`.
 `ProtocolsTest/PQXDH/PremiseFixtures.lean` checks `str::to_owned`, the premise
 `AddressFitsInMemory` and the extracted Kyber wrappers.
 
@@ -2453,6 +2454,30 @@ info: 'Protocols.PQXDH.ofVector_encodeUCoordinate_zero' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.ofVector_encodeUCoordinate_zero
 
+open Aeneas Aeneas.Std in
+recall Protocols.PQXDH.x25519_conversion_eq :
+    let bytes32 := fun (a : Array U8 32#usize) =>
+      Vector.ofFn fun i : Fin 32 => UInt8.ofNat (a.val[i.val]'(by simp)).val
+    let ofBytes32 := fun (v : Vector UInt8 32) =>
+      (Array.from (List.ofFn fun i : Fin 32 =>
+        (⟨BitVec.ofNat 8 (v[i]).toNat⟩ : U8)) (by simp) : Array U8 32#usize)
+    (∀ a, bytes32 a = a.toVector) ∧
+    (∀ v, ofBytes32 v = Array.ofVector (n := 32#usize) v) ∧
+    (∀ x, ofBytes32 (curve25519.X25519 (bytes32 x) (curve25519.encodeUCoordinate 9)) =
+      Array.ofVector (n := 32#usize)
+        (curve25519.X25519 x.toVector (curve25519.encodeUCoordinate 9))) ∧
+    (∀ x b, ofBytes32 (curve25519.X25519 (bytes32 x) (bytes32 b)) =
+      Array.ofVector (n := 32#usize) (curve25519.X25519 x.toVector b.toVector))
+
+/--
+info: 'Protocols.PQXDH.x25519_conversion_eq' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.x25519_conversion_eq
+
 recall Protocols.PQXDH.montgomeryToEdwards (u : Vector UInt8 32) (sign : ℕ) :
     Option curve25519.edwards.Point :=
   let x := curve25519.decodeUCoordinate u
@@ -2999,9 +3024,9 @@ info: 'Protocols.PQXDH.clamp_clamp' depends on axioms:
 
 /-! ## Key agreement from the contracts on x25519-dalek
 
-`AgreementDerived` and `AgreementTotal` proved from the contracts on curve25519-dalek's
-`clamp_integer` and on x25519-dalek's `StaticSecret`, `PublicKey` and Diffie-Hellman agreement. The
-dependencies are those calls; the torsion check is not among them. -/
+`AgreementDerived` and `AgreementTotal` proved from the contracts on x25519-dalek's
+`StaticSecret`, `PublicKey` and Diffie-Hellman agreement. `AgreementTotal` also uses the proved
+`clampIntegerContract`. The dependencies are those calls; the torsion check is not among them. -/
 
 recall Protocols.PQXDH.agreementDerived_of_contracts (hX : X25519SecretContract)
     (hXA : X25519AgreementContract) : AgreementDerived
@@ -3049,11 +3074,13 @@ info: 'Protocols.PQXDH.agreementTotal_of_contracts' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.agreementTotal_of_contracts
 
-/-! ## The torsion check and canonical keys from the contracts on curve25519-dalek
+/-! ## The torsion check and canonical keys from upstream `curve25519-dalek`
 
-`montgomeryToEdwards` on an X25519 public key, four checks of it against published values, the range
-check on bytes below `p`, and `TorsionFreeTotal` and `DerivedCanonical` proved from the contracts.
-The `montgomeryToEdwards` facts and the range check depend on no call outside libsignal. -/
+`montgomeryToEdwards` on an X25519 public key, four checks of it against published values, the
+range check on bytes below `p`, `TorsionFreeTotal` proved with no premise from upstream's theorems
+on `to_edwards` and `is_torsion_free`, and `DerivedCanonical` proved from `X25519SecretContract`
+and the same upstream theorems. The `montgomeryToEdwards` facts and the range check depend on no
+call outside libsignal. -/
 
 recall Protocols.PQXDH.u_ne_neg_one_of_ne_zero (Q : curve25519.montgomery.Point) (hQ : Q ≠ 0) :
     Q.u ≠ -1

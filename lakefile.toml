@@ -16,7 +16,7 @@ name = "EllipticCurve"
 git = "https://github.com/Beneficial-AI-Foundation/elliptic-curve.git"
 rev = "17946d26a5135c74a936e50dae6b68ca8ec818fa"
 
-# Upstream dalek-cryptography/curve25519-dalek (Lean verification in curve25519-dalek/lean):
+# Upstream `dalek-cryptography/curve25519-dalek` (Lean verification in curve25519-dalek/lean):
 # supplies RFC 7748/8032 curve definitions (Proofs.Curve25519.*), the extracted serial
 # 64bit-tables definitions and proofs for scalar::clamp_integer, MontgomeryPoint::to_edwards,
 # EdwardsPoint, and EdwardsPoint::is_torsion_free, plus the shared subtle and Option::Try
