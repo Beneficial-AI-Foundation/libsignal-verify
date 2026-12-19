@@ -873,16 +873,16 @@ theorem bind_eqd_pure {α β : Type} (mx : ProbComp α) (f : α → ProbComp β)
     (EvalDistEq.bind_const mx _)
 
 /-- **`prfHitRed` with the opening `i` before the gate.** If, for every outcome of the setup draws
-of `prfHitRed`, the gate of the opening `i` never fires in the per-slot PRF world whose pair is
-drawn at the opening `i`, then the run of `prfHitRed` with the opening `i` and a slot pair
-`(pk, sk)` of the key generation outputs `false` with probability `1`. -/
+of `prfHitRed`, the signed-prekey signature included, the gate of the opening `i` never fires in
+the per-slot PRF world whose pair is drawn at the opening `i`, then the run of `prfHitRed` with the
+opening `i` and a slot pair `(pk, sk)` of `o.pqKeys` outputs `false` with probability `1`. -/
 theorem unopened_hit (valid : EC t → Prop) (shape : PQ t → Prop) (cipher : t.CT → Prop)
     (h : ModelReqs o valid shape good cipher) (hEnc : ∀ k, good (enc k)) (k : κ) (real : Bool)
     (i : ℕ) (hi : kind = .lastResort → i = 0) (pk : t.PK) (sk : t.SK)
     (hpk : (pk, sk) ∈ support o.pqKeys) (freshIn : List (GIn t) → GIn t)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (hng : ∀ ikA ∈ support o.ecKeys, ∀ ikB ∈ support o.ecKeys, ∀ spk ∈ support o.ecKeys,
-      ∀ σspk, ∀ lr ∈ support (lrRed o kind pk sk ikB),
+      ∀ σspk ∈ support (o.sign ikB.2 (o.encodeEC spk.1)), ∀ lr ∈ support (lrRed o kind pk sk ikB),
       ∀ r ∈ support (runH (prm := prm) (H1 o ae prm hasOPK kind (!real) (edP enc k real) i false
         none ⟨ikA, ikB.1, msg⟩ ⟨ikB, spk, σspk, lr⟩) ⟨ikA, ikB.1, msg⟩ ⟨ikB, spk, σspk, lr⟩
         (A.challenge ⟨ikA, ikB.1, msg⟩ none) A.post), ¬GFired kind i r.sPo.2) :
@@ -892,14 +892,14 @@ theorem unopened_hit (valid : EC t → Prop) (shape : PQ t → Prop) (cipher : t
   refine bind_eqd_pure _ _ _ fun ikA hikA => ?_
   refine bind_eqd_pure _ _ _ fun ikB hikB => ?_
   refine bind_eqd_pure _ _ _ fun spk hspk => ?_
-  refine bind_eqd_pure _ _ _ fun σspk _ => ?_
+  refine bind_eqd_pure _ _ _ fun σspk hσ => ?_
   refine bind_eqd_pure _ _ _ fun lr hlr => ?_
   obtain ⟨hlr1, hlr2⟩ := lrRed_mem o kind pk sk ikB lr hlr
   exact (unopened_run o ae prm msg hasOPK kind good enc valid shape cipher h hEnc k real i hi pk sk
     hpk ⟨ikA, ikB.1, msg⟩ ⟨ikB, spk, σspk, lr⟩ (h.ecValid ikA hikA) (h.ecValid ikB hikB)
     (h.ecValid spk hspk) (fun hk => by obtain ⟨σ, hσ⟩ := hlr1 hk; exact ⟨σ, hσ⟩) hlr2
     (A.challenge ⟨ikA, ikB.1, msg⟩ none) A.post freshIn
-    (hng ikA hikA ikB hikB spk hspk σspk lr hlr)).2.2.2
+    (hng ikA hikA ikB hikB spk hspk σspk hσ lr hlr)).2.2.2
 
 end Unopened
 
