@@ -25,6 +25,8 @@ same associated data. The equation `aliceAD a = bobAD b` for the two views of a 
 run is not a premise of `pqxdh_correct`. Adding Bob's Kyber prekey `PQPK_B` to the associated data
 follows the optional generic-KEM variant of the Signal PQXDH specification (§3.3 and §4.12), and the
 triple is left unencoded, because the wire encoding of the associated data lies outside the model.
+`aliceAD` and `bobAD` are defined in `Protocols/Models/PQXDHGen/Construction.lean`, where the UAKE
+experiment of the model also uses them.
 
 `firstMessage ae key m a b` encrypts `m` from the view `a` of Alice and decrypts the ciphertext
 from the view `b` of Bob. It returns Alice's view, and Bob's view with the decrypted message if
@@ -69,16 +71,6 @@ namespace Protocols.Models.PQXDHGen
 noncomputable section
 
 variable {t : Types} {Msg κ C : Type}
-
-/-- The associated data of Alice's first message: her identity public key, Bob's identity key and
-Bob's Kyber prekey, as her view records them. -/
-def aliceAD (a : AView t) : t.Pub × t.Pub × t.PK :=
-  (a.params.identity.1, a.params.remote, a.params.kyber)
-
-/-- The associated data that Bob builds to decrypt the first message: Alice's identity key, his
-identity public key and the public half of his Kyber prekey pair, as his view records them. -/
-def bobAD (b : BView t) : t.Pub × t.Pub × t.PK :=
-  (b.params.remote, b.params.identity.1, b.params.kyber.1)
 
 /-- The first message from the views `a` of Alice and `b` of Bob. Alice encrypts `m` under the key
 of her handshake with her associated data, and Bob decrypts the ciphertext under the key of his

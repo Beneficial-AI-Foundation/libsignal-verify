@@ -6,7 +6,9 @@ Authors: Jin Xing Lim
 
 import Protocols.Models.PQXDH
 import Protocols.Models.PQXDHGen.Correctness
-import Protocols.Models.PQXDHGen.UAKE
+import Protocols.Models.PQXDHGen.Security
+import Protocols.Models.PQXDHGen.Security.Fixtures
+import Protocols.Models.PQXDHGen.Security.QueryBounds
 import Protocols.PQXDH.Correctness
 import Protocols.PQXDH.Correctness.AccountCheck
 import Protocols.PQXDH.Correctness.Full
