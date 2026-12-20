@@ -35,7 +35,8 @@ VCV-io that the later chapters use. VCV-io keeps three notions apart.
 2. A query implementation answers the queries inside a monad. Running a computation
    with an implementation gives a computation in that monad.
 3. A probability semantics turns a computation into a measure on its outputs. Failure
-   is the mass that the measure does not have.
+   measures the mass that is missing after we replace every successful output by the
+   same point.
 
 The first four sections follow this order. The fifth section defines runtimes and the
 advantages of an adversary against a UAKE scheme. Its last four cards use the UAKE
@@ -105,7 +106,7 @@ Equivalently, $`\mathrm{Free}_P(\alpha)` is the least solution of
 $`T \cong \alpha + P(T)`. A path from the root to a leaf chooses one answer at every node
 on the way, so it is a transcript of the interaction. In Lean, the type is cslib's
 `PFunctor.FreeM`. VCV-io reaches it through
-[PolyFun](https://github.com/Verified-zkEVM/PolyFun/tree/ef4c157b3c6775fb55864303d96f9b400428d5f0),
+[PolyFun](https://github.com/Verified-zkEVM/PolyFun/tree/528b3b1fda285487e55704409bd1b058dc18fcad),
 which re-exports it.
 
 ::::definition "free_bind" (lean := "PFunctor.FreeM.bind") (uses := "free_monad")
@@ -435,8 +436,9 @@ semantics $`\mathcal{D}(t) = [\![t]\!]` (`PFunctor.FreeM.evalDist_eq_denote`). I
 particular, every probabilistic computation $`x` has a measure $`\mathcal{D}(x)`, and the
 later chapters use this semantics.
 
-Failure is the mass that a measure lacks. For a measure $`\mu` on a measurable space
-$`\alpha` with $`\mu(\alpha) \le 1`, the _defect_ of $`\mu` is
+Failure measures the mass that is missing after we replace every successful output by the
+same point. The mass that a measure lacks is its defect. For a measure $`\mu` on a
+measurable space $`\alpha` with $`\mu(\alpha) \le 1`, the _defect_ of $`\mu` is
 $`\mathrm{defect}(\mu) := 1 - \mu(\alpha)`. In Lean, the defect is `Measure.defect`. A
 one-point space $`\{\ast\}` has only the measurable sets $`\emptyset` and $`\{\ast\}`, so
 a measure on it is given by its total mass.
@@ -464,10 +466,12 @@ every measurable space $`\alpha` (`prFail_eq_defect` and `prFail_eq_one_sub_eval
 In Lean, the second condition is the class `LawfulEvalDistSemantics`. Oracle computations
 satisfy both conditions.
 
-The lemma `prFail_def` needs both conditions too. In Lean, the truth values are the type
-`Prop`, and for a lawful monad $`m` with a lawful semantics the lemma states
+The definition of `prFail` allows input types in every universe. The lemma `prFail_def`
+is for `m : Type → Type v`, a monad that sends each type in the universe `Type` to a type
+in some universe `Type v`. For such $`m` under the same two conditions, `prFail_def` gives
 `prFail mx = 1 - Pr{let _ ← mx}[True]`, where `Pr{…}[…]` is VCV-io's notation for the
-probability of an event.
+probability of an event. Here the event returns the proposition `True` on every successful
+run, so its probability is the total probability of success.
 
 ::::theorem "oracle_comp_lossless" (lean := "OracleComp.prFail_eq_zero") (uses := "pr_fail, oracle_comp")
 :::LibsignalVerifyBlueprint.pair OracleComp.prFail_eq_zero (part := "signature") -docstrings
