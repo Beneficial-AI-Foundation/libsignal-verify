@@ -6,7 +6,9 @@ import VCVio.OracleComp.OracleSpec
 import VCVio.OracleComp.OracleComp
 import VCVio.OracleComp.ProbComp.Basic
 import VCVio.OracleComp.SimSemantics.SimulateQ
-import VCVio.EvalDist.PFunctorMeasure.Core
+import PolyFun.PFunctor.Free.Measure.EvalDist
+import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
+import VCVio.EvalDist.Defs.Measure.Core
 import VCVio.EvalDist.ProbabilityNotation
 import VCVio.OracleComp.EvalDist.Measure
 import VCVio.OracleComp.ProbCompLift
@@ -24,7 +26,7 @@ tag := "vcvio"
 %%%
 
 The PQXDH model in this repository is written in
-[VCV-io](https://github.com/Verified-zkEVM/VCV-io/tree/88efe9715a9fa9e7d89635c38cf70259836766c2),
+[VCV-io](https://github.com/Verified-zkEVM/VCV-io/tree/8781becff83faa559bfd1f1abf376d6e3ecd8f2d),
 a Lean framework for cryptographic proofs. This chapter introduces the parts of
 VCV-io that the later chapters use. VCV-io keeps three notions apart.
 
@@ -41,7 +43,7 @@ security experiment, which the next chapter defines.
 
 The cards in the first four sections, and the first three cards of the fifth section, show
 upstream code at the pinned commits of VCV-io and
-[cslib](https://github.com/leanprover/cslib/tree/5b56df99362532c46e1175381fbbdd755bd56030).
+[cslib](https://github.com/leanprover/cslib/tree/22b39634cb3dc80d829683ad1f65c5680b722309).
 The exceptions are the cards labelled "Book example" in the second and fourth sections. They
 show `ProbTrees.lean`, a small file of this book with three programs, their trees and their
 laws. The last four cards of the fifth section come from this repository.
