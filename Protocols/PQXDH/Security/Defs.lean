@@ -270,7 +270,7 @@ through it under GapDH, for efficient adversaries in a cyclic group with uniform
 theorem does not cover this adaptation, which is a separate premise, and this file establishes no
 reduction for it. The paper also shows that algebraic black-box reductions in the standard model
 are implausible even for weaker variants. Like every premise here, `pqxdhODHAdvantage` ranges over
-adversaries without a resource bound (#41). -/
+adversaries without a resource bound. -/
 def pqxdhODHAdvantage (H : crypto.HmacSha256) (P : Params Rand Msg C IdC IdK)
     (A : PqxdhODHAdversary) : ℝ :=
   |(Pr{let b ← pqxdhODHExp H P A true}[b = true]).toReal -
@@ -296,7 +296,7 @@ here:
 * the correctness of libcrux's Kyber against the Kyber specification, which belongs to libcrux
   and Cryspen;
 * the IND-CCA security of Kyber itself, a hardness assumption;
-* ML-KEM Braid, which belongs to SPQR-verify. Its model in secure-messaging PR #397 is passive
+* ML-KEM Braid, which belongs to SPQR-verify. The secure-messaging model of ML-KEM Braid is passive
   and IND-CPA on ML-KEM, so it does not plug in here. -/
 def KyberBridge (P : Params Rand Msg C IdC IdK)
     (K : KEMScheme ProbComp Key PQPub PQPriv (Slice U8)) : Prop :=
