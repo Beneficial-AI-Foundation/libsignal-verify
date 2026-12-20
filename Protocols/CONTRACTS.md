@@ -46,6 +46,12 @@ returns, under its own premises. A fault-or-value form does not always follow fr
 `ClampIntegerContract` and `X25519SecretContract` are stated in one form. What each gives as a
 fault-or-value form is in sections 10 and 11.
 
+The security bounds of the Full realization are six. The two bounds with the fault term,
+`uakeInitiator_secure_dh` and `uakeInitiator_secure_pq`, count faults in `Pr[⊥]`. Their two
+`_total` corollaries drop that term, and the headline theorems `pqxdh_secure_dh_extracted` and
+`pqxdh_secure_pq_extracted` restate the corollaries with the same premises. Where this file says
+that the `_total` corollaries take a contract or a premise, the two headline theorems take it too.
+
 Policies and modelling choices (`ECKeyPairValid`, `PQKeyPairShape`, `Adversary.SendsFittingMessages`,
 `P.coins`, `P.ecKeygen`, `P.pqKeygen`, the synthetic AEAD wrapper, the last-resort Kyber prekey,
 `KyberPrekeyKind`) are not contracts, and neither are the limits of the model, such as the missing
@@ -99,7 +105,7 @@ numbers in that patched copy. This file cites the committed tree unless it says 
    it, which we checked. See section 1.
 5. **Stale citation.** The docstring of `RngTotal` cites `rand_core` 0.9.3. `Cargo.lock` pins 0.9.5.
    The cited lines are the same in both versions.
-6. **The security statements reach `generate` with no premise on it.** `uakeInitiator_secure_dh` and
+6. **The two security bounds with the fault term reach `generate` with no premise on it.** `uakeInitiator_secure_dh` and
    `uakeInitiator_secure_pq` run Core's extracted `curve.KeyPair.generate`, and their closures contain
    the outside items that its body calls (section 9). These statements take neither `GenerateTotal`
    nor a fault-or-value form of it, because `PartialContracts` has none. They count the faults of
@@ -297,11 +303,14 @@ with inputs in the domain, `HkdfSha256Contract` fails too.
 fails for HMAC-SHA256, this hypothesis fails for that `H`. The two theorems then say nothing about
 production: neither that the derivation returns, nor that the root key, the chain key and the pqr key
 are bytes 0 to 32, 32 to 64 and 64 to 96 of the HKDF output. The same hypothesis fails in
-`deriveKeysTotal` and in every Full statement that takes the contract: `coreReturnsKeys_extracted`,
-`jointKeyAgreement_extracted`, both `wrapperAgreement_*`, `fullExp_noLostMass` and the two `_total`
-corollaries. The security statements take the fault-or-value form `HkdfSha256Partial` through
-`PartialContracts`. If the helper returns anything else (an error, another length or other bytes),
-that hypothesis fails too, and the security statements say nothing about production's key derivation.
+`deriveKeysTotal` and in every Full statement that takes the contract, such as
+`coreReturnsKeys_extracted`, `jointKeyAgreement_extracted`, both `wrapperAgreement_*`,
+`fullExp_noLostMass`, the two `_total` corollaries and their restatements
+`pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted`. All six security bounds take the
+fault-or-value form `HkdfSha256Partial` through `PartialContracts`, and the two bounds with the
+fault term take only that form. If the helper returns anything else (an error, another length or
+other bytes), that hypothesis fails too, and the security bounds say nothing about production's key
+derivation.
 Each caller passes the result of its own call to `expect`. The `expect` in `derive_with_label`
 panics only if its call, with no salt and a 96-byte buffer, returns an error. The `expect` in
 `create_chain` panics only if its call, with the 32-byte root key as salt and a 64-byte buffer,
@@ -680,8 +689,9 @@ signatures or keys give `false`.
 **If false.** The statements of the Full realization that both return keys, the agreement
 statements and `fullExp_noLostMass` take `CoreContracts` and, for the wrapper, `SignatureContracts`.
 The three correctness statements of `Protocols/PQXDH/Correctness.lean` take `AgreementDerived` and
-`DerivedCanonical` as separate premises, with `SignTotal`, `SignVerify` and `GenerateTotal`. The security
-statements take the fault-or-value forms. Both `wrapperAgreement_*`, `fullExp_noLostMass` and the
+`DerivedCanonical` as separate premises, with `SignTotal`, `SignVerify` and `GenerateTotal`. The two
+security bounds with the fault term take only the fault-or-value forms, and the two `_total`
+corollaries take both forms. Both `wrapperAgreement_*`, `fullExp_noLostMass` and the
 two `_total` corollaries also take `GenerateTotal` (section 8), and `coreReturnsKeys_extracted` and
 `jointKeyAgreement_extracted` do not.
 
@@ -772,8 +782,13 @@ entry points (`pqxdh_initiate` and `pqxdh_accept`) and the original Full stateme
 closure is frozen when a `#guard_msgs` check on its `#print axioms` output, or a `guard_axioms`
 check against a named set of `Protocols/Specs/AxiomSets.lean`, fixes it, so that `lake build` fails
 when it changes. For the core entry points and the original Full statements, the checks are those of
-the three spec summaries named under "Scope and conventions". No other axiom of the extraction is
-reached in those closures. The closures of the callers' steps and the session set-up reach more
+the three spec summaries named under "Scope and conventions", with one exception. The two bounds
+with the fault term and their two `_total` corollaries have no check of their own, in
+`Protocols/Specs/PQXDH.lean` or elsewhere. The closure of each of these four is
+contained in the closure of the headline theorem that uses or restates it, and the test file
+`ProtocolsTest/PQXDH/SecurityAxioms.lean`, which is not a spec summary, checks the closures of the
+two headlines `pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted`. No other axiom of the
+extraction is reached in those closures. The closures of the callers' steps and the session set-up reach more
 extraction leaves, such as `prost.message.Message.decode.external` (under `bobStep_ok`) and
 `spqr.initial_state` (section 12). The named sets in `Protocols/Specs/AxiomSets.lean` (including
 `aliceStepAxioms`, `callerStepsAxioms`, `recordBobStepAxioms`, `recordCallerStepsAxioms`,

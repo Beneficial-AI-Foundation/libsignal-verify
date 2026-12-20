@@ -53,8 +53,11 @@ fault-or-value forms, except two parts, which are stated for every generator, wh
 `KyberEncapsBackend` assume a total generator (`RngTotal`): the first part of `SignaturePartial` and
 the part of `KyberPartial` for encapsulation on a 1568-byte key. These two parts are separate
 assumptions. For HKDF the implication is proved (`hkdfSha256Partial_of_contract`).
-`PartialContracts` bundles the fault-or-value forms. The security statements take these, because
-they count every faulted run in the term `Pr[⊥]`. `generate` has no fault-or-value form yet, so
+`PartialContracts` bundles the fault-or-value forms. The two security bounds with the fault term,
+`uakeInitiator_secure_dh` and `uakeInitiator_secure_pq`, take these, because they count every
+faulted run in the term `Pr[⊥]`. The two `_total` corollaries and the headline theorems
+`pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted` take them too, together with the total
+forms, and their bounds have no such term. `generate` has no fault-or-value form yet, so
 `PartialContracts` does not cover it. `ClampIntegerContract` and `X25519SecretContract` are stated
 in one form only.
 -/
@@ -344,7 +347,10 @@ end Partial
 
 /-- The fault-or-value contracts on the opaque leaves that the Full realization calls, for the
 MAC interface `H`, except Core's `generate`, which has only the total form `GenerateTotal`. They
-are the premises of the security statements, which count faults separately. -/
+are premises of every security bound. The two bounds with the fault term,
+`uakeInitiator_secure_dh` and `uakeInitiator_secure_pq`, count faults separately, in `Pr[⊥]`. The
+two `_total` corollaries and the headline theorems that restate them also take the total forms and
+drop that term. -/
 structure PartialContracts (H : crypto.HmacSha256) : Prop where
   /-- See `AgreementPartial`. -/
   agreement : AgreementPartial

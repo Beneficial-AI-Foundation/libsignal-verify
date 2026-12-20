@@ -22,7 +22,10 @@ DH statement adds the oracle Diffie-Hellman game on the protocol's own Diffie-He
 key derivation (`pqxdhODHAdvantage`). The PQ statement adds the key derivation as a pseudorandom
 function keyed by the Kyber secret (`kdfPRF`), and the bridge from an abstract KEM to the
 extracted Kyber calls (`KyberBridge`). `Adversary.SendsFittingMessages` is a premise of
-`fullExp_noLostMass` only.
+`fullExp_noLostMass`, of the corollaries `uakeInitiator_secure_dh_total` and
+`uakeInitiator_secure_pq_total`, and of the headline theorems `pqxdh_secure_dh_extracted` and
+`pqxdh_secure_pq_extracted`. The two bounds with the fault term, `uakeInitiator_secure_dh` and
+`uakeInitiator_secure_pq`, do not take it, because they count faults in `Pr[⊥]`.
 -/
 
 open OracleSpec OracleComp AKE AKE.UAKE ENNReal
@@ -323,8 +326,11 @@ def FitsInMemory : FullMessage C IdC IdK → Prop
 open Classical in
 /-- The adversary sends only messages that fit in memory, in both of its stages. A bundle with a
 Kyber key of the largest `usize` length makes the serialization in Alice's signature check
-overflow, a fault that cannot occur in production. `fullExp_noLostMass` takes this premise. The
-security bounds do not take it. -/
+overflow, a fault that cannot occur in production. `fullExp_noLostMass`, the two `_total`
+corollaries and the two headline theorems `pqxdh_secure_dh_extracted` and
+`pqxdh_secure_pq_extracted` take this premise. The two bounds with the fault term,
+`uakeInitiator_secure_dh` and `uakeInitiator_secure_pq`, do not take it: such a fault only
+enlarges their term `Pr[⊥]`. -/
 def Adversary.SendsFittingMessages {K UK TK : Type}
     {proto : UAKE.Scheme (RustOracleComp unifSpec) K UK TK (FullMessage C IdC IdK)}
     (A : UAKE.Adversary proto) : Prop :=

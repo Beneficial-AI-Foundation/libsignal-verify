@@ -17,9 +17,9 @@ This file freezes `Protocols.PQXDH.pqxdh_correct_extracted` of
 - `JointKeys.ofHandshakeKeys` and `syntheticAeadRoles`, in `Protocols/PQXDH/Defs.lean`, which the
   run and the event use for the keys.
 
-`Protocols/Specs/PQXDH.lean` freezes the other statements of the Full realization. Its section
-"Prekey records in Bob's stores" recalls the honest run `callerRun`, the run `callerRunWith` that
-`callerRun` instantiates, `bobSteps` and `honestBobStores`.
+`Protocols/Specs/PQXDH.lean` freezes other statements of the Full realization, including the
+prekey records. Its section "Prekey records in Bob's stores" recalls the honest run `callerRun`,
+the run `callerRunWith` that `callerRun` instantiates, `bobSteps` and `honestBobStores`.
 
 ## The claim
 

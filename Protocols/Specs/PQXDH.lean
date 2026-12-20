@@ -17,20 +17,27 @@ import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.DistAdvantage
 /-!
 # Spec summary: the Full realization of PQXDH
 
-This file freezes the headline statements of the Full realization. Each theorem is restated with
-`recall`, which checks that the restatement is definitionally equal to the declared statement.
-Each theorem and central definition also has a check on the constants it depends on, a
+This file freezes the statements of the Full realization that it restates with `recall`, which
+checks that the restatement is definitionally equal to the declared statement. Each of these
+theorems and each central definition here also has a check on the constants it depends on, a
 `#guard_msgs` check on `#print axioms` or a `guard_axioms` check against a named set of
-`Protocols/Specs/AxiomSets.lean`. The build fails if a statement or its trust changes. A reader can
-check the statements here, together with the definitions they mention, without reading the proofs.
+`Protocols/Specs/AxiomSets.lean`. The build fails if one of these statements or its trust changes.
+A reader can check these statements, together with the definitions they mention, without reading
+the proofs. The security bounds are not among them (see below).
 
 The dependencies of a statement are the opaque leaves of the extracted code that its definitions
 mention (for example `curve.PrivateKey.calculate_agreement`), and the stub marker when the proof, or
-a proof it uses, is a stub. In this file `fullExp_noLostMass` carries the marker.
-`Protocols/LEDGER.md` lists the security placeholders apart from the admitted hops of the abstract
-model. The security theorems are not restated here: `Protocols/PQXDH/Security.lean` holds the two
-headline statements, and `ProtocolsTest/PQXDH/SecurityAxioms.lean` checks their dependencies.
+a proof it uses, is a stub. In this file `fullExp_noLostMass` carries the marker, and
 `pqxdh_keyAgreement_correct_extracted` and its two component theorems do not carry it.
+`Protocols/LEDGER.md` lists the security placeholders apart from the admitted hops of the abstract
+model.
+
+The security bounds are not restated here, and no check in this file covers them.
+`Protocols/PQXDH/Security.lean` holds the two headline statements, and
+`Protocols/PQXDH/Security/Full.lean` the two bounds with the fault term and the two corollaries
+that the headlines restate. `ProtocolsTest/PQXDH/SecurityAxioms.lean` checks the dependencies of
+the two headlines and of the two headlines of the model, and nothing else: a change to a security
+bound that keeps its dependencies need not fail any check.
 
 The fault fixtures are in `ProtocolsTest/PQXDH/FaultFixtures.lean` and
 `ProtocolsTest/PQXDH/CallerFaultFixtures.lean`, and carry their own dependency checks. They show
