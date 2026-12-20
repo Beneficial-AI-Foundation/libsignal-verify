@@ -29,10 +29,11 @@ The file covers:
   `rust/Libsignal/Translated/Protocol/FunsExternal.lean`, a hand model of `str::to_owned`;
 - the opaque declarations of the extraction that the PQXDH statements of the Full realization reach.
   These are the axioms of the extraction among those that the `#guard_msgs` checks of
-  `rust/Libsignal/Specs/Protocol/Pqxdh.lean`, `rust/Libsignal/Specs/Protocol/Kem.lean` and the
-  Full-realization sections of `Protocols/Specs/PQXDH.lean` print. The checks also
-  print `propext`, `Classical.choice` and `Quot.sound`, and five checks in `Protocols/Specs/PQXDH.lean`
-  print `sorryAx`. None of these comes from the extraction (section 9). The `guard_axioms` checks of
+  `rust/Libsignal/Specs/Protocol/Pqxdh.lean`, `rust/Libsignal/Specs/Protocol/Kem.lean`, the
+  Full-realization sections of `Protocols/Specs/PQXDH.lean` and `ProtocolsTest/PQXDH/SecurityAxioms.lean`
+  print. The checks also print `propext`, `Classical.choice` and `Quot.sound`, and three checks print
+  `sorryAx`: one in `Protocols/Specs/PQXDH.lean` and two in `ProtocolsTest/PQXDH/SecurityAxioms.lean`.
+  None of these comes from the extraction (section 9). The `guard_axioms` checks of
   the section on the callers' steps and the session set-up in `Protocols/Specs/PQXDH.lean` name more
   leaves of the extraction in their sets, such as the `prost` message functions. This file reviews
   only `spqr.initial_state` among them (section 12).
@@ -371,8 +372,8 @@ statements hold for every generator that satisfies `RngTotal`.
 return keys, the agreement statements and `fullExp_noLostMass` depend on it. The two fault-counting
 security statements, `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq`, do not take it: they
 count faults in `Pr[⊥]`. The two `_total` corollaries take `RngTotal` for both views of the
-generator, on a domain that contains the states from `P.coins` (`Protocols/PQXDH/Security.lean`), so
-they depend on it.
+generator, on a domain that contains the states from `P.coins` (`Protocols/PQXDH/Security/Full.lean`),
+so they and the two headlines of `Protocols/PQXDH/Security.lean` that restate them depend on it.
 
 **Discharge.** The draws from `P.coins` stay a modelling choice for the correctness statements. How
 they relate to a caller's generator across sessions belongs to the Full-side security experiment
@@ -782,10 +783,12 @@ hold the leaves that the extracted dictionaries of the prekey records reach and 
 calls: `Shared0T.Insts.CoreConvertAsRef.as_ref` and
 `state.signed_prekey.GenericSignedPreKey.deserialize.external`. No contract speaks of them, and the
 statements assume nothing about what they return. Besides these declarations, those closures contain `propext`,
-`Classical.choice` and `Quot.sound`. Among the Full realization statements, five closures in
-`Protocols/Specs/PQXDH.lean` also contain `sorryAx`: those of `uakeInitiator_secure_dh`,
-`uakeInitiator_secure_pq`, their two `_total` corollaries and `fullExp_noLostMass`. This `sorryAx`
-comes from the admitted statements that `Protocols/LEDGER.md` lists under "Security placeholders",
+`Classical.choice` and `Quot.sound`. Among the Full realization statements, seven closures also
+contain `sorryAx`: those of `uakeInitiator_secure_dh`, `uakeInitiator_secure_pq`, their two `_total`
+corollaries, `fullExp_noLostMass`, and `pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted`,
+which restate the corollaries. `Protocols/Specs/PQXDH.lean` checks the closure of
+`fullExp_noLostMass`, and `ProtocolsTest/PQXDH/SecurityAxioms.lean` those of the two headlines. This
+`sorryAx` comes from the admitted statements that `Protocols/LEDGER.md` lists under "Security placeholders",
 not from the extraction.
 
 | Declaration | Covered by |
@@ -856,7 +859,8 @@ dictionaries of the prekey records reach and which no step or run calls.
   and `generate` calls all seven, `to_bytes` through `private_key_bytes`. So the closures of
   `CoreContracts`, `SignatureContracts`, `PartialContracts`, `coreReturnsKeys_extracted` and
   `jointKeyAgreement_extracted` contain all of them but `StaticSecret.to_bytes`, and the closures of
-  the statements that run `generate`, such as the four security statements, `fullExp_noLostMass`,
+  the statements that run `generate`, such as the two security statements with the fault term, their
+  two `_total` corollaries and the two headlines that restate these, `fullExp_noLostMass`,
   both `wrapperAgreement_*`, `GenerateTotal` and `KyberDeltaCorrectAfterGenerate`, contain all
   seven. The closures of `pqxdh_initiate` and `pqxdh_accept` contain none of them.
   `ClampIntegerContract` and `X25519SecretContract` state the facts about them that the proof of

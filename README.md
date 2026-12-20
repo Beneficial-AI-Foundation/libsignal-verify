@@ -15,8 +15,10 @@ repository focuses on PQXDH, as part of the work that Galois started in
 
 The Lean development states and proves specifications for selected Rust code translated by Aeneas.
 The development also defines models of PQXDH and proves correctness and well-formedness theorems for
-the abstract model. The security theorems depend on admitted lemmas or stubs. The correctness and
-security of the production handshake remain open. The blueprint book and
+the abstract model. The security theorems of the abstract model depend on admitted lemmas, and those
+of the realization on the extracted code depend on stubs; the security bounds of the model with
+fallible primitives are proved. The correctness and security of the production handshake remain
+open. The blueprint book and
 [`Protocols/LEDGER.md`](Protocols/LEDGER.md) record what the development assumes and what remains
 open.
 

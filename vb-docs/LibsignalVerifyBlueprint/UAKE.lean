@@ -1308,6 +1308,6 @@ a standard assumption to it.
 
 In Lean, this premise appears as `hodh : ∀ D : PqxdhODHAdversary, pqxdhODHAdvantage H P D ≤ εodh`
 in the placeholder security theorem `Protocols.PQXDH.uakeInitiator_secure_dh`
-(`Protocols/PQXDH/Security.lean`,
+(`Protocols/PQXDH/Security/Full.lean`,
 [issue #79](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/79)). The
 remark on unbounded adversaries at the start of this chapter applies to it as well.
