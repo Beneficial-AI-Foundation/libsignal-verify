@@ -1,0 +1,109 @@
+/-
+Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
+Released under the terms of the LICENSE file in the project root.
+Authors: Alessandro D'Angelo
+-/
+import Protocols.Models.PQXDHGen.Security
+import Protocols.PQXDH.Security
+
+/-!
+# Axiom checks: the four security theorems
+
+This file freezes the axiom closures of the four headline security theorems. The two theorems of
+the model with fallible primitives, `pqxdh_secure_dh` and `pqxdh_secure_pq`
+(`Protocols/Models/PQXDHGen/Security.lean`), depend on the three standard axioms only. The two
+theorems of the Full realization, `pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted`
+(`Protocols/PQXDH/Security.lean`), also depend on `sorryAx`, from the stubs that
+`Protocols/LEDGER.md` lists under "Security placeholders", and on the opaque declarations of the
+extraction that `Protocols/CONTRACTS.md` reviews. Each theorem has a `#guard_msgs` check on
+`#print axioms`, and the build fails when a closure changes. The file does not restate the
+statements: the two `Security.lean` files hold them.
+-/
+
+/-! ## Model with fallible primitives -/
+
+/--
+info: 'Protocols.Models.PQXDHGen.pqxdh_secure_dh' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Models.PQXDHGen.pqxdh_secure_dh
+
+/--
+info: 'Protocols.Models.PQXDHGen.pqxdh_secure_pq' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Models.PQXDHGen.pqxdh_secure_pq
+
+/-! ## Full realization -/
+
+/--
+info: 'Protocols.PQXDH.pqxdh_secure_dh_extracted' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_agreement,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.pqxdh_secure_dh_extracted
+
+/--
+info: 'Protocols.PQXDH.pqxdh_secure_pq_extracted' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_agreement,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.is_torsion_free,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ curve25519_dalek.scalar.clamp_integer,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.pqxdh_secure_pq_extracted

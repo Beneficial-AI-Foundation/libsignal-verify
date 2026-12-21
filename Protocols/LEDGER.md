@@ -37,7 +37,8 @@ and `lake build` fails when one changes. The checks are in:
   `readClampDerive`, the contracts on curve25519-dalek and x25519-dalek and the proof of
   `GenerateTotal` from them, the key-derivation mirror, the branch equations of the two entry
   points, the lemmas of one honest run, the two wrapper agreement lemmas, the statements of the Full
-  realization and the four facts about X25519 and clamping of `Protocols/PQXDH/X25519.lean`,
+  realization (of its security statements, only `fullExp_noLostMass`), the four facts about X25519
+  and clamping of `Protocols/PQXDH/X25519.lean`,
   `pqxdh_keyAgreement_correct_extracted` and the statements of the callers' steps, which take Bob's
   stores as prekey records, and of the session set-up with their four lift theorems
   (`Protocols.Realization.refines_step`, `refines_draw`, `refines_bind` and `refines_event`), and
@@ -94,6 +95,11 @@ and `lake build` fails when one changes. The checks are in:
 - `ProtocolsTest/PQXDH/RecordFixtures.lean`: the three fixtures on Bob's step with prekey records,
   `bobStep_signed31`, `bobStep_kyberBadTag` and `exists_valid_clamped`. The file has no summary, and
   its checks are at its end;
+- `ProtocolsTest/PQXDH/SecurityAxioms.lean`: the four headline security theorems,
+  `Protocols.Models.PQXDHGen.pqxdh_secure_dh` and `Protocols.Models.PQXDHGen.pqxdh_secure_pq`, whose
+  closures are the three standard axioms, and `Protocols.PQXDH.pqxdh_secure_dh_extracted` and
+  `Protocols.PQXDH.pqxdh_secure_pq_extracted`, whose closures also contain `sorryAx` from the security
+  placeholders below. The statements themselves are not restated;
 - `ProtocolsTest/Models/PQXDHGen/Fixtures.lean`: every theorem of the file that is not private, the
   fixtures of the model with fallible primitives and of the lift of
   `Protocols/Realization/FaultRefinement.lean`. The file has no summary, and its checks are at its
@@ -157,7 +163,7 @@ in the statements themselves, inherited from PQXDH-model, carry the label `defer
 ## Security placeholders
 
 These statements of the Full realization are stubs by design, apart from the admitted hops above. All are in
-`Protocols/PQXDH/Security.lean`. They cover Bob's sessions with one-time Kyber prekeys only, and they await a
+`Protocols/PQXDH/Security/Full.lean`. They cover Bob's sessions with one-time Kyber prekeys only, and they await a
 restatement. The restatement will:
 
 - move them to a Full-side experiment with a replay store for the last-resort Kyber prekey and a step of Alice
@@ -174,7 +180,8 @@ restatement. The restatement will:
 
 The corollaries `uakeInitiator_secure_dh_total` and `uakeInitiator_secure_pq_total` are proved from these and
 need no stub of their own. They take `GenerateTotal`, and they are pending restatement with the statements
-above.
+above. `pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted` in `Protocols/PQXDH/Security.lean` restate
+the two corollaries.
 
 Until the restatement, these statements differ from production in three ways.
 
