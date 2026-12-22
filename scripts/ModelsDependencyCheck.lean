@@ -83,7 +83,7 @@ def failingHeaders : List (String × String) := [
   ("realisation", "import Protocols.PQXDH.Scheme\n"),
   ("other-protocol", "import Protocols.X3DH.Scheme\n"),
   ("horizontal", "import Protocols.Realization.RustOracleComp\n"),
-  ("specs", "import Protocols.Specs.PQXDH\n"),
+  ("realisation-correctness", "import Protocols.PQXDH.Correctness\n"),
   ("umbrella", "import Protocols\n"),
   ("near-prefix", "import Protocols.ModelsX.A\n"),
   ("public", "module\n\npublic import Protocols.PQXDH.Defs\n"),

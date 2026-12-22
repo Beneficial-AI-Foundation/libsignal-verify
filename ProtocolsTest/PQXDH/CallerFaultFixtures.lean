@@ -7,7 +7,7 @@ import Protocols.PQXDH.Correctness
 import Protocols.PQXDH.Correctness.CallerSteps
 import Protocols.PQXDH.Correctness.Refinement
 import Protocols.PQXDH.Correctness.SessionSetup
-import Protocols.Specs.AxiomSets
+import ProtocolsTest.AxiomSets
 import ProtocolsTest.PQXDH.FaultFixtures
 
 /-!

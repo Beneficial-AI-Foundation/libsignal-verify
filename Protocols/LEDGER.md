@@ -20,53 +20,31 @@ the admission counts of the State table. The command is at the end.
 ## Axiom closures
 
 This ledger does not record axiom closures. A `#guard_msgs` check on `#print axioms`, or a
-`guard_axioms` check against a named set of `Protocols/Specs/AxiomSets.lean`, freezes each closure,
-and `lake build` fails when one changes. The checks are in:
+`guard_axioms` check against a named set of `ProtocolsTest/AxiomSets.lean`, freezes each closure,
+and `lake build` fails when one changes. The checks do not restate the statements: the
+`Correctness.lean` and `Security.lean` files of each protocol folder hold the headline statements.
+The checks are in:
 
-- `Protocols/Specs/Models/PQXDH.lean`: the six endpoint theorems of the abstract model and its
-  security hops;
-- `Protocols/Specs/Models/PQXDHGen.lean`: `pqxdh_keyAgreement_correct` for the model with fallible
-  primitives and its components `honest_returnsKeys` and `honest_joint`, and two statements on the
-  first message, `honestRun_ad` and `honest_firstMessageSent`, each of whose closures is
-  `standardAxioms`;
-- `Protocols/Specs/Models/PQXDHGen/Correctness.lean`: the third statement on the first message,
-  `pqxdh_correct`, whose closure is `standardAxioms`, and the definitions that it states, `honestRun`,
-  `aliceAD`, `bobAD`, `firstMessage`, `honestFirstMessageRun` and `firstMessageDelivered`, each
-  recalled with its body and checked against a named set of `Protocols/Specs/AxiomSets.lean`;
-- `Protocols/Specs/PQXDH.lean`: the equal distributions of `KeyPair::generate` on `P.coins` and
-  `readClampDerive`, the contracts on curve25519-dalek and x25519-dalek and the proof of
-  `GenerateTotal` from them, the key-derivation mirror, the branch equations of the two entry
-  points, the lemmas of one honest run, the two wrapper agreement lemmas, the statements of the Full
-  realization (of its security statements, only `fullExp_noLostMass`), the four facts about X25519
-  and clamping of `Protocols/PQXDH/X25519.lean`,
-  `pqxdh_keyAgreement_correct_extracted` and the statements of the callers' steps, which take Bob's
-  stores as prekey records, and of the session set-up with their four lift theorems
-  (`Protocols.Realization.refines_step`, `refines_draw`, `refines_bind` and `refines_event`), and
-  `InitialStateContract`;
-- `Protocols/Specs/PQXDH.lean`, section "The Kyber1024 wrappers and the account check from contracts
-  on their dependencies": the proofs of `KyberEncapsBadLength`, `KyberEncapsBackend` and
-  `KyberDecaps` from the contracts on `libcrux-ml-kem` (`kyberEncapsBadLength_of_libcrux`,
-  `kyberEncapsBackend_of_libcrux`, `kyberDecaps_of_libcrux`), the invariant rule
-  `encapsulate_loop_inv`, `decapsulate_of_exported` and `isSameAccount_returns`;
-- `Protocols/Specs/PQXDH.lean`, section "Prekey records in Bob's stores": the two clamping
-  invariants `generate_clamped` and `deserialize_clamped`, the typed API of the records of Bob's
-  stores (`BobStores` with its constructor and four projections, `honestBobStores`, `storesRep`,
-  `bobStep`, `bobSteps`, `callerRunWith`, `callerRun`, `callerReturnsKeysExp` and
-  `callerJointKeyExp`) and `honestRecordWitness`, each against a named set of
-  `Protocols/Specs/AxiomSets.lean`, except `storesRep` and `honestRecordWitness`, whose common
-  closure of nine leaves has a `#guard_msgs` check;
-- `Protocols/Specs/PQXDH.lean`, section "The first message on the extracted callers' steps": the
-  statement on the sender's run of the first message,
-  `Protocols.PQXDH.callerFirstMessageSent_extracted`, and the statement on the associated data of the
-  honest run, `Protocols.PQXDH.callerRun_ad`, each against a named set of
-  `Protocols/Specs/AxiomSets.lean`. The three helpers of the sender's proof,
-  `Protocols.PQXDH.honest_initiate_ok`, `Protocols.PQXDH.callerAliceSteps_ok` and
-  `Protocols.PQXDH.code_alice_requirements`, are checked in two sections: the first in "Honest
-  run", and the other two in "The callers' steps and the session set-up";
-- `Protocols/Specs/PQXDH/Correctness.lean`: the statement on the delivery of the first message,
-  `Protocols.PQXDH.pqxdh_correct_extracted`, with the delivery run `callerFirstMessageRun`, its event
-  `callerFirstMessageExp`, `JointKeys.ofHandshakeKeys` and `syntheticAeadRoles`, each recalled with
-  its body and checked against a named set of `Protocols/Specs/AxiomSets.lean`;
+- `ProtocolsTest/Models/PQXDH/Axioms.lean`: the six endpoint theorems of the abstract model, the
+  perfect correctness and the well-formedness of the initiator and of the recipient and the two
+  security theorems;
+- `ProtocolsTest/Models/PQXDHGen/CorrectnessAxioms.lean`: the three headline correctness statements
+  of the model with fallible primitives, `pqxdh_keyAgreement_correct`, `honest_firstMessageSent` and
+  `pqxdh_correct`, and `honestRun_ad`, each of whose closures is the three standard axioms;
+- `ProtocolsTest/PQXDH/CorrectnessAxioms.lean`: the five headline correctness statements of
+  `Protocols/PQXDH/Correctness.lean`; the statements and definitions whose closures the sections
+  "Prekey records in Bob's stores" and "The first message on the extracted callers' steps" below
+  describe; Alice's step `aliceStep_ok`, whose closure is `aliceStepAxioms`; and the proofs of
+  `KyberEncapsBadLength`, `KyberEncapsBackend` and `KyberDecaps` from the contracts on
+  `libcrux-ml-kem` (`kyberEncapsBadLength_of_libcrux`, `kyberEncapsBackend_of_libcrux`,
+  `kyberDecaps_of_libcrux`). Each check is against a named set of `ProtocolsTest/AxiomSets.lean`,
+  except those of `storesRep`, `honestRecordWitness` and the three Kyber proofs, which are
+  `#guard_msgs` checks;
+- `ProtocolsTest/PQXDH/FullAxioms.lean`: the statements of the Full realization on the core entry
+  points whose closures `Protocols/CONTRACTS.md` describes (section 9), `coreReturnsKeys_extracted`,
+  `jointKeyAgreement_extracted`, the two wrapper agreement statements and `fullExp_noLostMass`, and the
+  definitions `CoreContracts`, `SignatureContracts`, `PartialContracts`, `GenerateTotal` and
+  `KyberDeltaCorrectAfterGenerate`;
 - `rust/Libsignal/Specs/Core/Curve.lean`: the serialization of a curve25519 public key, the equation
   on `PrivateKey::public_key`, and the equation on `KeyPair::generate` with its right-hand side
   `readClampDerive`;
@@ -216,14 +194,15 @@ equations, and `honestRecordWitness` supplies them under those two conditions.
 
 All of them are proved: the two clamping invariants `generate_clamped` and `deserialize_clamped`
 (`Protocols/PQXDH/KeyGen.lean`), the statements of the files above, and the three fixtures of
-`ProtocolsTest/PQXDH/RecordFixtures.lean`. The statements are recalled with their axiom closures in
-`Protocols/Specs/PQXDH.lean`. Each closure is frozen against a named set of
-`Protocols/Specs/AxiomSets.lean`: `generateClampedAxioms` for `generate_clamped` and
+`ProtocolsTest/PQXDH/RecordFixtures.lean`. The axiom closures of the statements are frozen in
+`ProtocolsTest/PQXDH/CorrectnessAxioms.lean`, and those of the fixtures in
+`ProtocolsTest/PQXDH/RecordFixtures.lean`, each against a named set of
+`ProtocolsTest/AxiomSets.lean`: `generateClampedAxioms` for `generate_clamped` and
 `exists_valid_clamped`, `deserializeClampedAxioms` for `deserialize_clamped`, `recordBobStepAxioms` for
 `bobStep_ok`, `bobStep`, `bobSteps` and the fixtures on Bob's step, `recordCallerRunAxioms` for the runs and
 experiments, `recordSetupEqAxioms` for `callerSteps_setup_eq` and `callerSteps_setup_eq_all`,
-`recordSessionSetupAxioms` for `sessionSetup_returnsSessions`, and `recordCallerStepsAxioms` for the other
-statements. The closures of `storesRep` and of `honestRecordWitness` have nine leaves in common and are
+`recordSessionSetupAxioms` for `sessionSetup_returnsSessions`, `standardNonZeroAxioms` for `BobStores` and
+`honestBobStores`, and `recordCallerStepsAxioms` for the other statements. The closures of `storesRep` and of `honestRecordWitness` have nine leaves in common and are
 frozen by a `#guard_msgs` check on `#print axioms`. No closure has `sorryAx`. Compared with the statements
 before the records, the closures add the two dictionary leaves below. `bobStep_ok` and the two fixtures on
 Bob's step also add `curve25519_dalek.scalar.clamp_integer`, which the decoders of the EC records call; the
@@ -278,10 +257,10 @@ up to Alice's view and then encrypts the first message with `P.aead` under Alice
 Bob's stores, encrypts the first message in the same way, and decrypts it under the initiator-message
 chain key `(syntheticAeadRoles (JointKeys.ofHandshakeKeys b.keys)).alice` of Bob's own joint key
 record and his associated data. The closures of the sender's statement
-`callerFirstMessageSent_extracted` and of `callerRun_ad` are checked in `Protocols/Specs/PQXDH.lean`.
-The closures of the delivery statement `pqxdh_correct_extracted`, of its run and of its event are
-checked in `Protocols/Specs/PQXDH/Correctness.lean`. Each check is against a named set of
-`Protocols/Specs/AxiomSets.lean`. The four
+`callerFirstMessageSent_extracted` and of `callerRun_ad`, and those of the delivery statement
+`pqxdh_correct_extracted`, of its run and of its event, are checked in
+`ProtocolsTest/PQXDH/CorrectnessAxioms.lean`. Each check is against a named set of
+`ProtocolsTest/AxiomSets.lean`. The four
 fixtures are in `ProtocolsTest/PQXDH/FirstMessageFixtures.lean`.
 
 | Statement | File | Content | Closure |
@@ -450,7 +429,7 @@ listed line when the line's executable text, with the comments of its file blank
 `sorryAx` as a word, `axiom` as a declaration keyword (after optional attributes and modifiers), or
 `native_decide` or `set_option`. So an explicit `sorryAx` term counts. The `sorryAx` in an axiom list that
 `#guard_msgs` records in a doc comment does not count, and neither do the `#print axioms` commands of the spec
-summaries. The scanner keeps string and character literals and quoted identifiers `«…»`, so a comment marker
+summaries and of the axiom checks. The scanner keeps string and character literals and quoted identifiers `«…»`, so a comment marker
 inside one opens no comment. The script also compares the pins in the State table with `lean-toolchain` and
 `lake-manifest.json`. `python3 scripts/ledger-check.py --self-test`, which CI runs first, checks the scanner on
 fixed cases.

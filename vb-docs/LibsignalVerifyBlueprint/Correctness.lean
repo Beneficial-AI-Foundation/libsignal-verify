@@ -741,9 +741,9 @@ fallible answer in `Ans`.
 :::
 ::::
 
-`Protocols/Specs/Models/PQXDHGen/Correctness.lean` checks `pqxdh_correct` against
-`standardAxioms` with `guard_axioms`, and `Protocols/Specs/Models/PQXDHGen.lean` checks
-`pqxdh_keyAgreement_correct` with `#guard_msgs in #print axioms`. Both checks list only Lean's
+`ProtocolsTest/Models/PQXDHGen/CorrectnessAxioms.lean` checks `pqxdh_correct` against
+`standardAxioms` with `guard_axioms`, and `pqxdh_keyAgreement_correct` with
+`#guard_msgs in #print axioms`. Both checks list only Lean's
 three standard axioms (`propext`, `Classical.choice`, `Quot.sound`). Event probability (VCVio)
 and extended non-negative reals (Mathlib) come from external libraries.
 
@@ -2095,23 +2095,23 @@ aliases" ({bpref "pqxdh_handwritten_external_models"}[]), or the hand-written `u
 structure. The ledger records no hand check against the Rust source for
 any of them. The two curve aliases rename extracted `libsignal-core` definitions.
 
-Four spec-summary files freeze these statements and their axiom closures against named sets in
-`Protocols/Specs/AxiomSets.lean`:
+Two test files freeze the axiom closures of these statements, against named sets in
+`ProtocolsTest/AxiomSets.lean` or with `#guard_msgs in #print axioms`. They do not restate the
+statements:
 
-* `Protocols/Specs/Models/PQXDHGen/Correctness.lean` checks model first-message correctness
+* `ProtocolsTest/Models/PQXDHGen/CorrectnessAxioms.lean` checks model first-message correctness
   ({bpref "pqxdhgen_correct"}[], `pqxdh_correct`) against `standardAxioms` with `guard_axioms`,
-  and `Protocols/Specs/Models/PQXDHGen.lean` checks model key agreement
+  and model key agreement
   ({bpref "pqxdhgen_key_agreement_correct"}[], `pqxdh_keyAgreement_correct`) with
   `#guard_msgs in #print axioms`. Both closures contain only Lean's 3 standard axioms (`propext`,
   `Classical.choice`, `Quot.sound`).
-* `Protocols/Specs/PQXDH/Correctness.lean` checks extracted first-message correctness
+* `ProtocolsTest/PQXDH/CorrectnessAxioms.lean` checks extracted first-message correctness
   ({bpref "pqxdh_correct_extracted"}[], `pqxdh_correct_extracted`) against
   `recordCallerStepsAxioms` (46 axioms: the 3 standard axioms and 43 Rust items without a Lean
   body). It also checks the delivery run ({bpref "pqxdh_caller_first_message_run"}[],
   `callerFirstMessageRun`) and its Boolean experiment ({bpref "pqxdh_caller_first_message_exp"}[],
   `callerFirstMessageExp`) against `recordCallerRunAxioms` (34 axioms: the 3 standard axioms and
-  31 Rust items).
-* `Protocols/Specs/PQXDH.lean` checks extracted key agreement
+  31 Rust items). It also checks extracted key agreement
   ({bpref "pqxdh_key_agreement_correct_extracted"}[], `pqxdh_keyAgreement_correct_extracted`)
   against `recordCallerStepsAxioms` (46 axioms: 3 standard axioms and 43 Rust items) and session
   set-up ({bpref "pqxdh_session_setup_returns_sessions"}[], `sessionSetup_returnsSessions`)

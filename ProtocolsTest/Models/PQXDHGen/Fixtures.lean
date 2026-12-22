@@ -5,7 +5,7 @@ Authors: Alessandro D'Angelo
 -/
 import Protocols.Models.PQXDHGen.Correctness.KeyAgreement
 import Protocols.Realization.FaultRefinement
-import Protocols.Specs.AxiomSets
+import ProtocolsTest.AxiomSets
 
 /-!
 # Fixtures for the PQXDH model with fallible primitives

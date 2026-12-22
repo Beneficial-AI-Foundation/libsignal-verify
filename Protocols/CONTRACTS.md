@@ -29,14 +29,14 @@ The file covers:
   `rust/Libsignal/Translated/Protocol/FunsExternal.lean`, a hand model of `str::to_owned`;
 - the opaque declarations of the extraction that the PQXDH statements of the Full realization reach.
   These are the axioms of the extraction among those that the `#guard_msgs` checks of
-  `rust/Libsignal/Specs/Protocol/Pqxdh.lean`, `rust/Libsignal/Specs/Protocol/Kem.lean`, the
-  Full-realization sections of `Protocols/Specs/PQXDH.lean` and `ProtocolsTest/PQXDH/SecurityAxioms.lean`
-  print. The checks also print `propext`, `Classical.choice` and `Quot.sound`, and three checks print
-  `sorryAx`: one in `Protocols/Specs/PQXDH.lean` and two in `ProtocolsTest/PQXDH/SecurityAxioms.lean`.
-  None of these comes from the extraction (section 9). The `guard_axioms` checks of
-  the section on the callers' steps and the session set-up in `Protocols/Specs/PQXDH.lean` name more
-  leaves of the extraction in their sets, such as the `prost` message functions. This file reviews
-  only `spqr.initial_state` among them (section 12).
+  `rust/Libsignal/Specs/Protocol/Pqxdh.lean`, `rust/Libsignal/Specs/Protocol/Kem.lean`,
+  `ProtocolsTest/PQXDH/FullAxioms.lean` and `ProtocolsTest/PQXDH/SecurityAxioms.lean` print. The
+  checks also print `propext`, `Classical.choice` and `Quot.sound`, and three checks print
+  `sorryAx`: one in `ProtocolsTest/PQXDH/FullAxioms.lean` and two in
+  `ProtocolsTest/PQXDH/SecurityAxioms.lean`. None of these comes from the extraction (section 9). The
+  `guard_axioms` checks of `ProtocolsTest/PQXDH/CorrectnessAxioms.lean` name more leaves of the
+  extraction in their sets, such as the `prost` message functions. This file reviews only
+  `spqr.initial_state` among them (section 12).
 
 The fault-or-value form of a contract says only what a call returns when it returns: each `*Partial`
 definition in `Protocols/PQXDH/Contracts.lean` assumes that the call equals `.ok r` and constrains `r`,
@@ -780,17 +780,17 @@ it: they draw the ephemeral key from `P.ecKeygen` (`coreHonestRun` in
 The declarations below are all the axioms of the extraction that the frozen closures of the core
 entry points (`pqxdh_initiate` and `pqxdh_accept`) and the original Full statements contain. A
 closure is frozen when a `#guard_msgs` check on its `#print axioms` output, or a `guard_axioms`
-check against a named set of `Protocols/Specs/AxiomSets.lean`, fixes it, so that `lake build` fails
-when it changes. For the core entry points and the original Full statements, the checks are those of
-the three spec summaries named under "Scope and conventions", with one exception. The two bounds
-with the fault term and their two `_total` corollaries have no check of their own, in
-`Protocols/Specs/PQXDH.lean` or elsewhere. The closure of each of these four is
-contained in the closure of the headline theorem that uses or restates it, and the test file
-`ProtocolsTest/PQXDH/SecurityAxioms.lean`, which is not a spec summary, checks the closures of the
+check against a named set of `ProtocolsTest/AxiomSets.lean`, fixes it, so that `lake build` fails
+when it changes. For the core entry points, the checks are those of the spec summaries
+`rust/Libsignal/Specs/Protocol/Pqxdh.lean` and `rust/Libsignal/Specs/Protocol/Kem.lean`. For the
+original Full statements, they are those of `ProtocolsTest/PQXDH/FullAxioms.lean`, with one
+exception. The two bounds with the fault term and their two `_total` corollaries have no check of
+their own. The closure of each of these four is contained in the closure of the headline theorem
+that uses or restates it, and `ProtocolsTest/PQXDH/SecurityAxioms.lean` checks the closures of the
 two headlines `pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted`. No other axiom of the
 extraction is reached in those closures. The closures of the callers' steps and the session set-up reach more
 extraction leaves, such as `prost.message.Message.decode.external` (under `bobStep_ok`) and
-`spqr.initial_state` (section 12). The named sets in `Protocols/Specs/AxiomSets.lean` (including
+`spqr.initial_state` (section 12). The named sets in `ProtocolsTest/AxiomSets.lean` (including
 `aliceStepAxioms`, `callerStepsAxioms`, `recordBobStepAxioms`, `recordCallerStepsAxioms`,
 `recordCallerRunAxioms`, `recordSetupEqAxioms` and `recordSessionSetupAxioms`) list those closures in
 full. Bob's stores return prekey records that his step decodes with `key_pair`, so these closures also
@@ -801,7 +801,7 @@ statements assume nothing about what they return. Besides these declarations, th
 `Classical.choice` and `Quot.sound`. Among the Full realization statements, seven closures also
 contain `sorryAx`: those of `uakeInitiator_secure_dh`, `uakeInitiator_secure_pq`, their two `_total`
 corollaries, `fullExp_noLostMass`, and `pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted`,
-which restate the corollaries. `Protocols/Specs/PQXDH.lean` checks the closure of
+which restate the corollaries. `ProtocolsTest/PQXDH/FullAxioms.lean` checks the closure of
 `fullExp_noLostMass`, and `ProtocolsTest/PQXDH/SecurityAxioms.lean` those of the two headlines. This
 `sorryAx` comes from the admitted statements that `Protocols/LEDGER.md` lists under "Security placeholders",
 not from the extraction.
