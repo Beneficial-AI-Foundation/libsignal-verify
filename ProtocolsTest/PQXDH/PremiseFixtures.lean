@@ -5,7 +5,7 @@ Authors: Alessandro D'Angelo
 -/
 import Libsignal.Proofs.Std.Alloc.Str.ToOwned
 import Protocols.PQXDH.Correctness.KyberWrappers
-import Protocols.Specs.AxiomSets
+import ProtocolsTest.AxiomSets
 
 /-!
 # Fixtures for the premises of the correctness theorems on the extracted code
