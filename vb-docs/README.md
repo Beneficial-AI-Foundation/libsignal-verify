@@ -17,11 +17,12 @@ after the box says how.
    advantage of a UAKE adversary. Three small programs, drawn as trees, serve as worked
    examples. Their Lean code is `LibsignalVerifyBlueprint/ProbTrees.lean`.
 2. **UAKE and the primitives.** Unilaterally authenticated key exchange, as Dodis and Fiore
-   define it, and the cryptographic notions that the PQXDH theorems assume: signatures with a
-   joint unforgeability game, Gap Diffie-Hellman, AEAD, PRFs and KEMs.
+   define it, and the cryptographic notions that security statements about PQXDH assume:
+   signatures with a joint unforgeability game, AEAD, PRFs, KEMs and the oracle Diffie-Hellman
+   premise.
 3. **PQXDH.** The model of PQXDH, its formulation as a UAKE, its correctness and
-   well-formedness theorems, the two security theorems with the six hops of their proof, and
-   the places where the model differs from the specification.
+   well-formedness theorems, its partnering, and the places where the model differs from the
+   specification.
 4. **Correctness: model with fallible primitives and extracted code.** The chapter's two
    first-message correctness theorems for one honest PQXDH run, `pqxdh_correct` (model with
    fallible primitives) and `pqxdh_correct_extracted` (extracted synchronous caller steps with
@@ -32,8 +33,8 @@ after the box says how.
 
 ## Credits
 
-The model of PQXDH, its formulation as a UAKE, and the statements of the two security
-theorems with their proof plan are the work of Galois Inc. (author Ben Hamlin). They come from
+The model of PQXDH and its formulation as a UAKE are the work of Galois Inc. (author Ben
+Hamlin). They come from
 [libsignal-docs-and-models](https://github.com/GaloisInc/libsignal-docs-and-models). Galois
 documents its model at
 [galoisinc.github.io/libsignal-docs-and-models](https://galoisinc.github.io/libsignal-docs-and-models/).

@@ -7,13 +7,13 @@ the admission counts of the State table. The command is at the end.
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-10 |
+| Date | 2026-12-23 |
 | Lean | v4.35.0 |
 | Mathlib | 56a00585 (v4.35.0) |
 | VCVio | 88efe971 |
 | Aeneas | nightly-2026.11.03-ab34bd2 |
 | curve25519-dalek fork | 19c37220 |
-| `sorry` or `sorryAx` under `Protocols/` | 7 |
+| `sorry` or `sorryAx` under `Protocols/` | 3 |
 | `sorry` or `sorryAx` under `ProtocolsTest/` | 0 |
 | `axiom`, `native_decide`, `set_option` under `Protocols/` and `ProtocolsTest/` | 0 |
 
@@ -25,9 +25,8 @@ and `lake build` fails when one changes. The checks do not restate the statement
 `Correctness.lean` and `Security.lean` files of each protocol folder hold the headline statements.
 The checks are in:
 
-- `ProtocolsTest/Models/PQXDH/Axioms.lean`: the six endpoint theorems of the abstract model, the
-  perfect correctness and the well-formedness of the initiator and of the recipient and the two
-  security theorems;
+- `ProtocolsTest/Models/PQXDH/Axioms.lean`: the four endpoint theorems of the abstract model, the
+  perfect correctness and the well-formedness of the initiator and of the recipient;
 - `ProtocolsTest/Models/PQXDHGen/CorrectnessAxioms.lean`: the three headline correctness statements
   of the model with fallible primitives, `pqxdh_keyAgreement_correct`, `honest_firstMessageSent` and
   `pqxdh_correct`, and `honestRun_ad`, each of whose closures is the three standard axioms;
@@ -95,10 +94,8 @@ The checks are in:
   generators `divergingRng` and `counterRng`. Its examples on `str::to_owned` and on address names
   have no names and no checks. The file has no summary, and its checks are at its end.
 
-The `sorryAx` in the closures of the two security theorems of the abstract model comes from the four
-admitted hops below, which are the only admitted declarations these theorems depend on. The four AEAD
-lemmas that their imports reach are proved; see "AEAD lemmas" below. The `sorryAx` in the closures of the
-Full realization statements comes from the stubs under "Security placeholders". The two clamping
+The `sorryAx` in the closures of the Full realization statements comes from the stubs under "Security
+placeholders", which are the only admitted declarations of the library. The two clamping
 invariants and the eight statements of `Protocols.PQXDH` on the callers' steps with prekey records
 are proved, and their closures have no `sorryAx`; see "Prekey records in Bob's stores"
 below. The statements `honestRun_ad`, `honest_firstMessageSent` and `pqxdh_correct` of the model with
@@ -115,7 +112,7 @@ fixtures of `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` have the closures of
 
 The four integrity lemmas of `Protocols/ToVCVio/CryptoFoundations/AEAD.lean`, repaired and proved
 (#31, #32, #33), with the two advantage equalities and the six query-bound lemmas of their reductions.
-No PQXDH theorem uses them: both security theorems assume a bound on `INT_CTXT_D_Advantage` directly.
+No PQXDH theorem uses them: the PQXDH security statements use `INT_CTXT_D_Advantage` directly.
 
 The twelve lemmas are `AEAD.INT_CTXT_Advantage_le_INT_CTXT_VF_Advantage`,
 `INT_CTXT_VF_Advantage_le_mul_INT_CTXT_Advantage`, `INT_CTXT_Advantage_le_INT_CTXT_D_Advantage`,
@@ -128,19 +125,13 @@ holds the same three axioms.
 
 ## Admitted lemmas
 
-| Lemma | File | Used by | Tracked in |
-| --- | --- | --- | --- |
-| `Protocols.Models.PQXDH.forgeHonestGoodProb_le_gap` | `Protocols/Models/PQXDH/UAKE/SecurityLemmas/DHHops.lean` | `uakeInitiator_secure_dh`, hop 5 | PQXDH-model; the proof waits for a choice of assumptions that is open (#81) |
-| `Protocols.Models.PQXDH.indistAdvantage_le_gap` | `Protocols/Models/PQXDH/UAKE/SecurityLemmas/DHHops.lean` | `uakeInitiator_secure_dh`, hop 6 | PQXDH-model; the proof waits for a choice of assumptions that is open (#81) |
-| `Protocols.Models.PQXDH.forgeHonestGoodProb_le_pq` | `Protocols/Models/PQXDH/UAKE/SecurityLemmas/PQHops.lean` | `uakeInitiator_secure_pq`, hop 5 | discharge untracked |
-| `Protocols.Models.PQXDH.indistAdvantage_le_pq` | `Protocols/Models/PQXDH/UAKE/SecurityLemmas/PQHops.lean` | `uakeInitiator_secure_pq`, hop 6 | discharge untracked |
-
-The issue trackers of Beneficial-AI-Foundation/PQXDH-model and of this repository hold the items. The gaps
-in the statements themselves, inherited from PQXDH-model, carry the label `deferred-fix` here.
+No lemma is admitted: the three security placeholders below are the only admitted declarations. The
+issue trackers of Beneficial-AI-Foundation/PQXDH-model and of this repository track the gaps inherited
+from PQXDH-model; those in the statements themselves carry the label `deferred-fix` here.
 
 ## Security placeholders
 
-These statements of the Full realization are stubs by design, apart from the admitted hops above. All are in
+These statements of the Full realization are stubs by design. All are in
 `Protocols/PQXDH/Security/Full.lean`. They cover Bob's sessions with one-time Kyber prekeys only, and they await a
 restatement. The restatement will:
 
@@ -329,9 +320,9 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 | `Adversary.SendsFittingMessages` | policy | no message carries a Kyber key of `usize::MAX` bytes, which Rust cannot allocate | none needed |
 | `P.coins` | modelling choice | an ideal draw of the generator state. Alice draws her initial generator state from it once per session. Each call to `signBytes` draws again: `setup` draws twice, for the signed prekey and for the last-resort Kyber prekey, unless an earlier step faults; a one-time session of Bob draws once more to sign its Kyber prekey when the signed-prekey signature is `Ok` and encoding the Kyber key does not fault; a last-resort session draws nothing for signing. The correctness statements hold for every distribution `P.coins`. The Kyber bound is stated for a state drawn from it independently of Bob's keys. So the statements cover one session of that kind. They say nothing about a generator that lives across sessions, or about several sessions together. libsignal's language bridge builds a new `OsRng` in each call (`rust/bridge/shared/src/protocol.rs:1011`). `OsRng` has no state in Rust and reads the operating system's generator. A Rust caller of `process_prekey_bundle` can instead pass a generator that lives across calls. No statement relates the draws from `P.coins` to either | a correspondence with a caller's generator across sessions, in the Full-side security experiment (#84) |
 | `P.ecKeygen`, `P.pqKeygen` | modelling choice | ideal key draws in place of `KeyPair::generate` on the caller's generator; their distribution is related neither to production's clamped generation nor to the abstract uniform exponent (see "Full EC key generation and abstract-generator relation" below). Alice's ephemeral key in `initiate` is the exception: it comes from Core's `generate` on her generator state, and the core statements still draw it from `P.ecKeygen` | a correspondence with production key generation |
-| Last-resort Kyber prekey, `RecipientIdentity.lrpqpkB` | modelling choice | Bob draws one last-resort Kyber prekey from `P.pqKeygen` and signs it once in `setup`; sessions of the last-resort kind use it. The PQXDH specification (Kret and Schmidt, "The PQXDH Key Agreement Protocol", revision of 23 January 2024, §2.5) has Bob change this key periodically; the model never changes it. The store's replay check for it (`rust/protocol/src/storage/traits.rs:129-133`) is not modelled | a correspondence with production's prekey store |
-| Kind of Kyber prekey, `KyberPrekeyKind` | modelling choice | a statement parameter chosen once for all of Bob's sessions: one-time or last-resort. Runs in which some sessions use one kind and others the other kind are not covered | a restatement over mixed runs |
-| No corruption oracle for long-term or prekey secrets | limit | the UAKE game has no oracle that exposes a long-term or prekey secret (`UAKE/Defs.lean`, the `Op` type). So no statement can show the weaker forward secrecy of runs without one-time prekeys (the specification, §4.6 and §4.7). The model of Fiedler and Günther ("Security Analysis of Signal's PQXDH Handshake", PKC 2025, §4.2) has such an oracle, `CorruptSSKey` | a game with a corruption oracle |
+| Last-resort Kyber prekey, `RecipientIdentity.lrpqpkB` | modelling choice | Bob draws one last-resort Kyber prekey from `P.pqKeygen` and signs it once in `setup`; sessions of the last-resort kind use it. The PQXDH specification (Kret and Schmidt, "The PQXDH Key Agreement Protocol", revision of 23 January 2024, §2.5) has Bob change this key periodically; the model never changes it. The store's replay check for it (`rust/protocol/src/storage/traits.rs:129-133`) is not modelled | a correspondence with production's prekey store (#135) |
+| Kind of Kyber prekey, `KyberPrekeyKind` | modelling choice | a statement parameter chosen once for all of Bob's sessions: one-time or last-resort. Runs in which some sessions use one kind and others the other kind are not covered | a restatement over mixed runs (#135) |
+| No corruption oracle for long-term or prekey secrets | limit | the UAKE game has no oracle that exposes a long-term or prekey secret (`UAKE/Defs.lean`, the `Op` type). So no statement can show the weaker forward secrecy of runs without one-time prekeys (the specification, §4.6 and §4.7). The model of Fiedler and Günther ("Security Analysis of Signal's PQXDH Handshake", PKC 2025, §4.2) has such an oracle, `CorruptSSKey` | a game with a corruption oracle (#134) |
 | `syntheticAeadRoles`, `P.aead` | modelling choice | the synthetic UAKE/AEAD wrapper and its key roles; production has no such ciphertexts | a correspondence with production's first message |
 
 ## Own code without a Lean body
@@ -410,9 +401,8 @@ an admission.
 | Item | Kind | Describes | Status |
 | --- | --- | --- | --- |
 | Single identity key, `Parameters.sig` | modelling choice | Bob's identity key pair signs his pre-keys and takes part in Diffie-Hellman, as in production; the signature scheme `Parameters.sig` draws its keys with `dhKeygen`, so completeness and unforgeability of `P.sig` refer to Diffie-Hellman identity keys | matches production's key use |
-| Joint EUF-CMA of the identity key (hop 3) | premise | the premise `hsig` of both security theorems bounds every adversary in `SignatureAlg.jointUnforgeableExp` for `P.sig`: signing queries and agreement queries `Y ↦ DH x Y` on the one key pair, with no freshness condition on agreement queries, and a win by a valid signature on a message that was never signed. The signature forgery event compares signed keys and not signature bytes, because XEdDSA signatures are malleable. The bound has no resource limit (#41) | assumed; the Full realization states the same premise as `jointSigForgeExp` |
-| Original-key partnering, `originalKeyPartnering` | modelling choice | the experiment of both security theorems is `PartneredExp`: Alice's challenge session and a session of Bob are partners when both accepted with the same associated data and the same key material `km`, the input of `P.kdf`, which each session context stores; an authentication partner must have accepted no later than Alice; the key identifiers, the signatures and the bytes of an unsigned one-time pre-key are not authenticated | the same relation as the Full realization's `fullPartnering`, which takes `km` from the entry-point call |
-| `hkemCorrect` in the PQ hops 5 and 6 | idealization | perfect correctness of the abstract KEM, false for production Kyber, which decapsulates wrongly with a small probability; no theorem instantiates these hops at production Kyber | assumed |
+| Joint EUF-CMA of the identity key (hop 3) | premise | the premise `hsig` of hop 3 (`sigForgeProb_le_sig`) bounds every adversary in `SignatureAlg.jointUnforgeableExp` for `P.sig`: signing queries and agreement queries `Y ↦ DH x Y` on the one key pair, with no freshness condition on agreement queries, and a win by a valid signature on a message that was never signed. The signature forgery event compares signed keys and not signature bytes, because XEdDSA signatures are malleable. The bound has no resource limit (#41) | assumed; the Full realization states the same premise as `jointSigForgeExp` |
+| Original-key partnering, `originalKeyPartnering` | modelling choice | the experiment of hops 1 to 4 is `PartneredExp`: Alice's challenge session and a session of Bob are partners when both accepted with the same associated data and the same key material `km`, the input of `P.kdf`, which each session context stores; an authentication partner must have accepted no later than Alice; the key identifiers, the signatures and the bytes of an unsigned one-time pre-key are not authenticated | the same relation as the Full realization's `fullPartnering`, which takes `km` from the entry-point call |
 | Full EC key generation and abstract-generator relation | open bridge obligation | the abstract model draws identity, signed and one-time keys with `dhKeygen`, a uniform exponent; the Full realization draws with `P.ecKeygen`, whose distribution, public/private relation (`ECKeyPairValid`), clamping and generator assumption are separate. No correctness statement uses the distribution of a curve25519 key: they use only `ECKeyPairValid` and the contract `GenerateTotal`. They use `ECKeyPairValid` on the support of `P.ecKeygen` or, in the correctness statements that take the curve25519 identity and prekey pairs as fixed data of the inputs `c`, among them `pqxdh_keyAgreement_correct_extracted`, as a hypothesis on each of these pairs. They use `GenerateTotal` in the `wrapperAgreement_*` statements, where Core's `generate` draws Alice's ephemeral key, and in those statements on fixed inputs `c`, where it draws Alice's base key pair in the callers' steps. So for the correctness statements (#72) the difference is a modelling choice. The restated security statements of the Full realization (#84) will state their premises on the distribution of the key pair that Core's `generate` gives on 32 uniform bytes, so that the experiment and the premises draw keys with the same distribution. These premises are then assumptions on X25519 with its own key generation. The relation between these premises and the uniform exponent of the abstract model is a separate proof, which the bridge of #84 must give | open: the bridge of #84; no statement transfers results on the uniform exponent to production |
 
 ## How to check

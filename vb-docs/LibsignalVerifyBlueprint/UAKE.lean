@@ -7,7 +7,7 @@ import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.Transcript
 import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.Defs
 import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.Runtime
 import Protocols.ToVCVio.CryptoFoundations.AEAD
-import Protocols.ToVCVio.CryptoFoundations.HardnessAssumptions.DiffieHellman
+import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.Partnering
 import Protocols.ToVCVio.CryptoFoundations.JointSignatureAlg
 import Protocols.ToVCVio.CryptoFoundations.KEMCorrectness
 import VCVio.CryptoFoundations.PRF
@@ -20,16 +20,14 @@ open Verso.Genre Verso.Genre.Manual Informal
 tag := "uake"
 %%%
 
-The PQXDH theorems of the next chapter state that PQXDH is a secure unilaterally
-authenticated key exchange (UAKE). Their hypotheses are security notions for the primitives
-that PQXDH uses: a signature scheme, a Diffie-Hellman group, an AEAD scheme, a pseudorandom
-function and a KEM. This chapter states the UAKE model and these notions. Each box states a
+The next chapter models PQXDH as a unilaterally authenticated key exchange (UAKE). This
+chapter states the UAKE model and the security notions for the primitives that PQXDH uses: a
+signature scheme, an AEAD scheme, a pseudorandom function and a KEM. Each box states a
 definition or a theorem as the Lean formalises it, beside the Lean code. After the box we
 explain the encoding, give the definition from the literature, and list the points where the
 two differ.
 
-The UAKE model of this chapter, the AEAD definitions and the gap Diffie-Hellman definitions
-come from Galois's
+The UAKE model of this chapter and the AEAD definitions come from Galois's
 [libsignal-docs-and-models](https://github.com/GaloisInc/libsignal-docs-and-models)
 (Galois Inc., author Ben Hamlin), at commit `e82e566`. Galois's documentation of their
 model is at [galoisinc.github.io/libsignal-docs-and-models](https://galoisinc.github.io/libsignal-docs-and-models/).
@@ -60,9 +58,8 @@ One difference holds for every notion in this chapter. A definition in the liter
 quantifies over efficient adversaries and bounds their running time and number of queries.
 The Lean games quantify over all adversaries and count neither. A hypothesis that bounds the
 advantage of every adversary is therefore much stronger than the assumption in the
-literature. For every correct instantiation, the computational hypotheses of the PQXDH
-theorems hold only with bounds close to $`1`, so the bounds that these theorems state are
-trivial.
+literature. For every correct instantiation, such a hypothesis holds only with a bound close
+to $`1`, so a bound that rests on it is trivial.
 [Issue #41](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/41) tracks this.
 
 # Unilaterally authenticated key exchange
@@ -220,9 +217,10 @@ and the party of $`\tau^*` speaks first. This is DF, Definition 3, p. 6. The rel
 symmetric. In Lean, $`\beta` is the Boolean `oracleLeadsFirst`, and the function
 `interleave` builds the sequence of the $`u_i` and $`u'_i`.
 
-The security theorems for PQXDH in the next chapter do not use this matching. They use a
-partnered experiment, defined there, in which two sessions are partners if they hold the same
-associated data and the same key material.
+The model of PQXDH in the next chapter uses a partnering in place of this matching: two of its
+sessions are partners if they hold the same associated data and the same key material. The
+partnered experiment at the end of the section on the security experiment takes such a
+partnering.
 
 ::::definition "uake_ping_pong" (lean := "AKE.UAKE.pingPong") (uses := "uake_matching")
 :::LibsignalVerifyBlueprint.pair AKE.UAKE.pingPong -docstrings
@@ -307,7 +305,7 @@ the correctness of the production PQXDH handshake, which this notion does not co
 ## Admissible schemes
 
 Three further conditions describe a scheme that runs as intended. DF have none of them as
-a separate definition. The security theorems for PQXDH take none of them as a hypothesis.
+a separate definition.
 The next chapter proves the first condition, and perfect correctness, for the PQXDH model.
 
 ::::definition "uake_well_formed" (lean := "AKE.UAKE.Scheme.WellFormed") (uses := "uake_scheme, uake_outputs_only_at_completion, uake_pure_output, uake_run_honest")
@@ -533,8 +531,8 @@ is `true`. In place of "finite and nonempty", the key space carries an instance 
 The first chapter defines the advantage of $`\mathcal{A}` under a runtime $`R` for $`m` as
 $`\mathrm{Adv}_R(\mathcal{A}) = |\Pr_R[\mathsf{Exp}(\mathcal{A}) = 1] - \tfrac{1}{2}|`,
 where the experiment uses the monad morphism of $`R`. This section only gives definitions:
-it assumes nothing and proves nothing. The security theorems of the next chapter bound the
-advantage in a partnered experiment, defined there, which changes two tests of this one.
+it assumes nothing and proves nothing. The partnered experiment at the end of this section
+changes two tests of this one.
 
 DF define the experiment as follows (DF, Section 3, p. 8). The adversary runs one
 challenge session with $`U` and can open any number of sessions with copies of $`T`.
@@ -569,11 +567,70 @@ from DF in the following points.
   machine with an output map.
 * The conditions of well-formedness, honest completion and runtime coherence are new.
 
+## The partnered experiment
+
+A variant of the experiment changes two of its tests. The two tests compare the states of the
+challenge session and of a session of $`T` under a partnering, in place of their transcripts.
+
+::::definition "uake_partnered_exp" (lean := "AKE.UAKE.Partnering, AKE.UAKE.authPartnered, AKE.UAKE.revealedPartnered, AKE.UAKE.PartneredExp, AKE.UAKE.partneredAdvantage") (uses := "uake_exp, uake_scheme, uake_transcript")
+:::LibsignalVerifyBlueprint.pair AKE.UAKE.Partnering -docstrings
+Let $`\Pi` be a UAKE scheme. A _partnering_ $`\pi` for $`\Pi` is a relation between the
+states of $`U` and the states of $`T`. A state of $`U` and a state of $`T` that are related are
+_partners_ under $`\pi`.
+:::
+:::LibsignalVerifyBlueprint.pair AKE.UAKE.authPartnered -docstrings
+Let $`\pi` be a partnering for $`\Pi`, let $`s^*` be a state of $`U` and $`\tau^*` a
+transcript, and let a list of sessions with $`T` be given. We say that $`s^*` has an
+_authentication partner_ among these sessions if one of them has a key in $`K`, has a state
+that is a partner of $`s^*` under $`\pi`, and has a nonempty transcript whose last timestamp is
+at most the last timestamp of $`\tau^*`, which is nonempty too.
+:::
+:::LibsignalVerifyBlueprint.pair AKE.UAKE.revealedPartnered -docstrings
+Let $`\pi` be a partnering for $`\Pi`, let $`s^*` be a state of $`U`, and let a list of
+sessions with $`T` be given. We say that $`s^*` has a _revealed partner_ among these sessions if
+one of them is marked as revealed and has a state that is a partner of $`s^*` under $`\pi`.
+:::
+:::LibsignalVerifyBlueprint.pair AKE.UAKE.PartneredExp -docstrings
+Let $`\Pi` be a UAKE scheme over a monad $`m` whose key space $`K` is finite and nonempty, let
+$`\iota` be a monad morphism from probabilistic computations to $`m`, let $`\pi` be a
+partnering for $`\Pi`, and let $`\mathcal{A}` be an adversary against $`\Pi`. We define the
+_partnered experiment_ $`\mathsf{Exp}_\pi(\mathcal{A})` to be the experiment
+$`\mathsf{Exp}(\mathcal{A})` of chapter 2 with two changes.
+
+* In step 4, output $`1` if the state of the challenge session has no authentication partner
+  under $`\pi` among the sessions with $`T`, with $`\tau^*` as its transcript, both read at the
+  end of step 2.
+* In step 7, output a uniform bit if the state of the challenge session has a revealed partner
+  under $`\pi` among the sessions with $`T`, both read at the end of step 6.
+:::
+:::LibsignalVerifyBlueprint.pair AKE.UAKE.partneredAdvantage -docstrings
+Let $`R` be a runtime for $`m`. The advantage of $`\mathcal{A}` in the partnered experiment is
+$$`\mathrm{Adv}_{R,\pi}(\mathcal{A}) := \big|\Pr_R[\mathsf{Exp}_\pi(\mathcal{A}) = 1] - \tfrac{1}{2}\big|,`
+where the experiment uses the monad morphism of $`R`.
+:::
+::::
+
+The test of step 4 asks for a partner that accepted no later than the challenge session, and
+the test of step 7 has no condition on time. In Lean, `finalizePartnered` runs steps 6 and 7.
+
+The next definition names the output of the challenge stage of the experiment.
+
+::::definition "pqxdh_challenge_result" (lean := "AKE.UAKE.ChallengeResult") (uses := "uake_exp, uake_oracle_spec")
+:::LibsignalVerifyBlueprint.pair AKE.UAKE.ChallengeResult -docstrings -comments
+Let $`\Pi` be a UAKE scheme with key space $`K`. A _challenge result_ of $`\Pi` is a triple
+$`\mathrm{cr} = (K_0, \tau^*, (\tau_1, \dots, \tau_n))`, where $`K_0 \in K + \{\bot\}`, $`\tau^*`
+is a transcript and $`\tau_1, \dots, \tau_n` are transcripts. It records the output $`K_0` of
+$`U`, with $`\ast` read as $`\bot`, the transcript $`\tau^*` of the challenge session, and the
+transcripts $`\tau_1, \dots, \tau_n` of the sessions that the adversary opened with $`T`, in the
+order of opening.
+:::
+::::
+
 # Signatures
 
 In PQXDH, Bob signs his prekeys with his identity key. This section gives the syntax of a
-signature scheme and its completeness, and then the unforgeability game that the PQXDH
-theorems use.
+signature scheme and its completeness, and then the unforgeability game that security
+statements about PQXDH use.
 
 ## Signature schemes
 
@@ -598,8 +655,7 @@ efficient algorithms $`(G, S, V)` over a message space and a signature space (De
 pp. 528 and 529). Their signing algorithm takes the secret key and the message, and their
 verification algorithm is deterministic. In the definition above, signing also takes the
 public key, and all three algorithms are computations in $`m`, so verification may be
-randomised. No resource is bounded. The PQXDH theorems of the next chapter assume that
-verification is deterministic, as a separate hypothesis.
+randomised. No resource is bounded.
 
 ::::definition "sig_perfectly_complete" (lean := "SignatureAlg.PerfectlyComplete") (uses := "sig_scheme, prob_comp_runtime")
 :::LibsignalVerifyBlueprint.pair SignatureAlg.PerfectlyComplete -docstrings -comments
@@ -689,81 +745,6 @@ draws a key pair $`(\mathrm{pk}, \mathrm{sk})` and gives $`\mathrm{pk}` to the a
 The adversary asks for signatures on messages of its choice and outputs a pair
 $`(\mu^*, \sigma^*)`. It wins if $`\sigma^*` is a valid signature on $`\mu^*` and $`\mu^*`
 is not one of the signed messages, and its advantage is the probability that it wins.
-
-Both PQXDH theorems of the next chapter assume a bound on the advantage of every joint
-adversary. They also assume that verification is deterministic, which the definition of a
-signature scheme above does not ask.
-
-# The gap Diffie-Hellman problem
-
-The model writes the Diffie-Hellman group additively, as a vector space over a field of
-scalars. The gap problem asks the adversary to compute a Diffie-Hellman value while an
-oracle tells it which triples are Diffie-Hellman triples.
-
-::::definition "dh_is_dh" (lean := "DiffieHellman.IsDH")
-:::LibsignalVerifyBlueprint.pair DiffieHellman.IsDH -docstrings
-Let $`F` be a field, let $`G` be a vector space over $`F`, and let $`g \in G`. For
-$`x \in F` we write $`x \cdot g` for the scalar multiple of $`g`. We call a triple
-$`(X, Y, Z) \in G^3` a _Diffie-Hellman triple_ for $`g` if there are $`x, y \in F` with
-$`X = x \cdot g`, $`Y = y \cdot g` and $`Z = (xy) \cdot g`.
-:::
-::::
-
-In Lean, the predicate is `IsDH g X Y Z`. The vector space $`G` is arbitrary: the model
-does not ask that $`G` is cyclic, or that $`g` is nonzero.
-
-::::definition "dh_gap_adversary" (lean := "DiffieHellman.GapDHAdversary") (uses := "oracle_comp")
-:::LibsignalVerifyBlueprint.pair DiffieHellman.GapDHAdversary -docstrings
-Let $`F` be a field, and let $`G` be a vector space over $`F`. A _gap Diffie-Hellman
-adversary_ is an oracle computation that takes three elements of $`G` and outputs an
-element of $`G`, with access to uniform sampling and to an oracle that takes a triple in
-$`G^3` and answers with a bit.
-:::
-::::
-
-In Lean, the type `GapDHAdversary F G` names the field $`F` but does not use it: an
-adversary is a function of three elements of $`G`. The game below runs it on $`g`,
-$`a \cdot g` and $`b \cdot g`.
-
-::::definition "dh_ddh_oracle" (lean := "DiffieHellman.ddhOracle") (uses := "dh_is_dh, query_impl")
-:::LibsignalVerifyBlueprint.pair DiffieHellman.ddhOracle -docstrings
-Let $`F` be a field, let $`G` be a vector space over $`F`, and let $`g \in G`. The
-_decision oracle_ for $`g` answers a triple $`(X, Y, Z) \in G^3` with $`1` if it is a
-Diffie-Hellman triple for $`g`, and with $`0` otherwise. It answers a uniform-sampling query with a uniform draw.
-:::
-::::
-
-In Lean, the oracle decides `IsDH` with classical logic, so it need not be computable.
-
-::::definition "dh_gap_exp" (lean := "DiffieHellman.gapDHExp") (uses := "dh_gap_adversary, dh_ddh_oracle, simulate_q")
-:::LibsignalVerifyBlueprint.pair DiffieHellman.gapDHExp -docstrings
-Let $`F` be a finite field, let $`G` be a vector space over $`F`, let $`g \in G`, and let
-$`\mathcal{A}` be a gap Diffie-Hellman adversary. The _gap Diffie-Hellman game_
-$`\mathsf{GDH}(\mathcal{A})` is the probabilistic computation that draws $`a` and $`b`
-uniformly and independently from $`F`, runs $`\mathcal{A}(g, a \cdot g, b \cdot g)` with the decision oracle for $`g` to
-get $`h \in G`, and outputs $`1` if $`h = (ab) \cdot g` and $`0` otherwise.
-:::
-::::
-
-In Lean, the class `SampleableType F` gives the uniform distribution on $`F`, and the
-game draws with `$ᵗ F`. The scalars $`a` and $`b` may be $`0`.
-
-::::definition "dh_gap_advantage" (lean := "DiffieHellman.gapDHAdvantage") (uses := "dh_gap_exp, eval_dist")
-:::LibsignalVerifyBlueprint.pair DiffieHellman.gapDHAdvantage -docstrings
-Let $`F` be a finite field, let $`G` be a vector space over $`F`, let $`g \in G`, and let
-$`\mathcal{A}` be a gap Diffie-Hellman adversary. The _advantage_ of $`\mathcal{A}` is the
-real number $`\mathrm{Adv}^{\mathrm{gdh}}(\mathcal{A}) := \Pr[\mathsf{GDH}(\mathcal{A}) = 1]`.
-:::
-::::
-
-Boneh and Shoup state the interactive computational Diffie-Hellman problem for a cyclic
-group (Attack Game 12.3 and Definition 12.4, pp. 479 and 480). In that game the oracle
-decides only triples whose first component is the fixed element $`a \cdot g`. The oracle of
-the Lean game decides arbitrary triples, so the Lean assumption is stronger. The Lean group
-is a vector space over a field, and the scalars are drawn from the whole field.
-
-The classical PQXDH theorem of the next chapter assumes a bound on the advantage of every
-gap Diffie-Hellman adversary. The post-quantum theorem does not use this game.
 
 # Authenticated encryption
 
@@ -857,8 +838,8 @@ as in Attack Game 9.3 (p. 379). Attack Game 9.3 is for ciphers with nonces. For 
 with associated data and no nonces, Boneh and Shoup define only CCA security (Section 9.6,
 p. 380), and they do not state this game.
 
-The PQXDH theorems use a variant in which the adversary also has a decryption oracle. It
-wins as soon as one of its decryption queries is a new pair that decrypts.
+Security statements about PQXDH use a variant in which the adversary also has a decryption
+oracle. It wins as soon as one of its decryption queries is a new pair that decrypts.
 
 ::::definition "aead_int_ctxt_d_adversary" (lean := "AEAD.INT_CTXT_D_Adversary") (uses := "aead_scheme, oracle_comp")
 :::LibsignalVerifyBlueprint.pair AEAD.INT_CTXT_D_Adversary -docstrings
@@ -956,10 +937,8 @@ associated data and ciphertext.
 
 The Lean development also defines a third game, `AEAD.INT_CTXT_VF_Game`, with an oracle
 that only says whether a pair decrypts, and two similar theorems for it. The reductions
-count encryption and decryption queries, but not running time. Both PQXDH theorems of the
-next chapter assume a bound on the advantage of every INT-CTXT-D adversary directly, and
-use none of these four theorems. They do not assume that the AEAD scheme is perfectly
-correct.
+count encryption and decryption queries, but not running time. No PQXDH theorem of this
+repository uses these four theorems.
 
 ## Indistinguishability
 
@@ -1015,10 +994,9 @@ is deterministic, so it cannot satisfy this notion.
 
 # Pseudorandom functions
 
-Both PQXDH theorems of the next chapter assume that the key derivation of PQXDH is a
-pseudorandom function (PRF): they bound the advantage of every PRF adversary against it.
-The two theorems view the key derivation as a PRF in two different ways, which the next
-chapter gives.
+The placeholder post-quantum security statement for the production handshake assumes that the
+key derivation of PQXDH is a pseudorandom function (PRF) keyed by the KEM secret: it bounds the
+advantage of every PRF adversary against it.
 
 ::::definition "prf_scheme" (lean := "PRFScheme") (uses := "prob_comp")
 :::LibsignalVerifyBlueprint.pair PRFScheme -docstrings
@@ -1253,16 +1231,15 @@ the advantage of Fiedler and Günther, as the first chapter explains
 ([issue #30](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/30)). We
 do not claim that the two-stage game is equivalent to the one-stage game.
 
-The post-quantum PQXDH theorem of the next chapter assumes that the KEM is perfectly
-correct under the canonical runtime, and a bound on the IND-CCA advantage of every
-adversary under that runtime. Both PQXDH theorems also assume a bound on the probability
-that key generation outputs any given public key.
+The placeholder post-quantum security statement for the production handshake assumes a bound on
+the IND-CCA advantage of every adversary against an abstract KEM, under the canonical runtime.
+Both placeholder security statements for the production handshake also assume a bound on the
+probability that Kyber key generation outputs any given public key.
 
 # The oracle Diffie-Hellman premise
 
-The classical-security statement for the production handshake uses one more premise, about
-the key derivation of PQXDH. The model theorem of the next chapter assumes instead that the
-key derivation is a PRF. The premise is an assumption: this chapter states it in prose,
+The classical-security statement for the production handshake uses a premise about the key
+derivation of PQXDH. The premise is an assumption: this chapter states it in prose,
 without a Lean card, and the repository does not prove it.
 
 The premise adapts the PRF-ODH assumptions of Brendel, Fischlin, Günther and Janson. In

@@ -10,7 +10,6 @@ import Protocols.Models.PQXDH.UAKE.CorrectnessLemmas
 import Protocols.Models.PQXDH.UAKE.Defs
 import Protocols.Models.PQXDH.UAKE.Partnering
 import Protocols.Models.PQXDH.UAKE.Projection
-import Protocols.Models.PQXDH.UAKE.Security
 import Protocols.Models.PQXDH.UAKE.SecurityLemmas
 import Protocols.Models.PQXDH.UAKE.WellFormed
 import Protocols.Models.PQXDH.UAKE.WellFormedLemmas
@@ -22,6 +21,6 @@ the namespace `PQXDH` renamed `Protocols.Models.PQXDH`: the protocol procedures 
 in `Basic`, the two UAKE schemes `uakeInitiator` and `uakeRecipient` in `UAKE.Defs`, their
 perfect correctness in `UAKE.Correctness` and their well-formedness in `UAKE.WellFormed`, with
 the supporting lemmas in `UAKE.CorrectnessLemmas` and `UAKE.WellFormedLemmas`, original-key
-partnering in `UAKE.Partnering`, the projection onto key-only parties in `UAKE.Projection`, the
-game hops in `UAKE.SecurityLemmas`, four of them admitted, and the two security theorems
-`uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` in `UAKE.Security`. -/
+partnering in `UAKE.Partnering`, the projection onto key-only parties in `UAKE.Projection`, and
+hops 1 to 4 of a security proof in `UAKE.SecurityLemmas`. The model states no security theorem;
+the model with fallible primitives in `Protocols/Models/PQXDHGen/` states the security bounds. -/

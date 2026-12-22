@@ -16,15 +16,15 @@ Where the Lean differs from the literature, the text after the box says how.
 
 The first chapter introduces the part of the VCV-io library that the statements use. The
 second chapter states unilaterally authenticated key exchange (UAKE), as Dodis and Fiore
-define it, and the cryptographic notions that the PQXDH theorems assume. The third chapter
-models PQXDH as a UAKE, and states its correctness and security theorems. The fourth chapter
+define it, and the cryptographic notions that security statements about PQXDH assume. The
+third chapter models PQXDH as a UAKE, and states its correctness and well-formedness theorems. The fourth chapter
 states two first-message correctness theorems for one honest PQXDH run: `pqxdh_correct` for
 the model with fallible primitives, and `pqxdh_correct_extracted` for the extracted synchronous
 caller steps with a synthetic AEAD wrapper. Beside them it gives the key-agreement theorems,
 their dependency lists, the session set-up theorem, and the axiom checks.
 
-The model of PQXDH, its formulation as a UAKE, and the statements of the two security
-theorems with their proof plan are the work of Galois Inc. (author Ben Hamlin). They come
+The model of PQXDH and its formulation as a UAKE are the work of Galois Inc. (author Ben
+Hamlin). They come
 from Galois's [libsignal-docs-and-models](https://github.com/GaloisInc/libsignal-docs-and-models)
 at commit `e82e566ff4f1db69b2638c5813249a4d4497b14f` (copyright 2026 Galois Inc., Apache
 License 2.0), through the Beneficial AI Foundation fork

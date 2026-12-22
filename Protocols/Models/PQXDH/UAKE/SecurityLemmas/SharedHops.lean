@@ -12,9 +12,8 @@ import Protocols.Models.PQXDH.UAKE.SecurityLemmas.SigReduction
 /-!
 # Shared Security Hops
 
-Hops 1 through 4 of the security proofs, used by both the DH and the PQ
-security theorems in `Security.lean`: the forgery/indistinguishability
-split, the union bound over forgery causes, the joint unforgeability
+Hops 1 through 4 of a security proof for `uakeInitiator`: the
+forgery/indistinguishability split, the union bound over forgery causes, the joint unforgeability
 reduction, and the KEM public-key guessing bound. See `SecurityLemmas.lean`
 for the overall map.
 -/
@@ -207,9 +206,7 @@ The premise `hsig` states joint EUF-CMA of the identity key. It bounds adversari
 resource limit (#41), so the statement does not yet say anything about efficient adversaries. The
 reduction makes one signing query for `setup` and one for each `openT` query, and one agreement
 query for each `stepT` query that reaches `DH2`. A rejected `stepT` query leaves the session open
-for another try, so the number of agreement queries is not bounded by the number of sessions.
-
-Used by `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` as hop 3. -/
+for another try, so the number of agreement queries is not bounded by the number of sessions. -/
 lemma sigForgeProb_le_sig [Inhabited F]
     (A : UAKE.Adversary (uakeInitiator P msg hasOPK)) (εsig : ℝ)
     (hverifyDet : ∀ (pk : G) (m : G ⊕ PQPK) (σ : S), ∃ b, P.sig.verify pk m σ = pure b)
@@ -222,9 +219,7 @@ omit [DecidableEq CT] [DecidableEq S] [DecidableEq C] [SampleableType K] in
 /-- Hop 4 (KEM-key guessing): if `A.OpensAtMost q` and every public-key output of
   `P.pqkem.keygen` has probability at most `εpk`, then
   `pqpkGuessedProb P msg hasOPK A ≤ (q : ℝ) ^ 2 * εpk`. The statement needs no
-  `SampleableType K` instance.
-
-  Used by `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` as hop 4. -/
+  `SampleableType K` instance. -/
 lemma pqpkGuessedProb_le
     (A : UAKE.Adversary (uakeInitiator P msg hasOPK)) (q : ℕ) (hq : A.OpensAtMost q)
     (εpk : ℝ)
