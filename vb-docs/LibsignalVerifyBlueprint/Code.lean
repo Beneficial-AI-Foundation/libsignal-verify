@@ -11,7 +11,11 @@ namespace LibsignalVerifyBlueprint
 
 /-- Source links for VCVio declarations: the commit pinned in the root `lakefile.toml`. -/
 def vcvioSourceUrl : String :=
-  "https://github.com/Verified-zkEVM/VCV-io/blob/88efe9715a9fa9e7d89635c38cf70259836766c2/"
+  "https://github.com/Verified-zkEVM/VCV-io/blob/8781becff83faa559bfd1f1abf376d6e3ecd8f2d/"
+
+/-- Source links for PolyFun declarations: the commit pinned in the root manifest. -/
+def polyfunSourceUrl : String :=
+  "https://github.com/Verified-zkEVM/PolyFun/blob/528b3b1fda285487e55704409bd1b058dc18fcad/"
 
 /-- The commit of this repository that its source links name when `source-revision` does not exist. -/
 def defaultSourceRevision : String := "264b746ee3883a85466b73ffdc6081a005a00794"
@@ -42,7 +46,7 @@ def sourceRevision : IO String := do
 
 /-- Source links for cslib declarations: the commit pinned in the root manifest. -/
 def cslibSourceUrl : String :=
-  "https://github.com/leanprover/cslib/blob/5b56df99362532c46e1175381fbbdd755bd56030/"
+  "https://github.com/leanprover/cslib/blob/22b39634cb3dc80d829683ad1f65c5680b722309/"
 
 /-- Where the source of a module lives: the local file the card is checked against (Lake runs
 the elaborator in `vb-docs/`, whose parent is the repository root) and the public URL it links to.
@@ -51,6 +55,8 @@ def moduleSource (modName : String) : Option (String × String) :=
   let modulePath := modName.replace "." "/" ++ ".lean"
   if ["VCVio.", "ToMathlib.", "Examples."].any (fun (p : String) => modName.startsWith p) then
     some (".lake/packages/VCVio/" ++ modulePath, vcvioSourceUrl ++ modulePath)
+  else if ["PolyFun.", "ToCslib."].any (fun (p : String) => modName.startsWith p) then
+    some (".lake/packages/PolyFun/" ++ modulePath, polyfunSourceUrl ++ modulePath)
   else if modName.startsWith "Cslib." then
     some (".lake/packages/cslib/" ++ modulePath, cslibSourceUrl ++ modulePath)
   else if modName.startsWith "Protocols." then
@@ -433,6 +439,9 @@ private def declarationCardCss : String := r#"
 .bp_declaration_card[data-provenance="VCVio"] .bp_declaration_card_pill {
   background: #dbeafe; color: #1e40af;
 }
+.bp_declaration_card[data-provenance="PolyFun"] .bp_declaration_card_pill {
+  background: #fce7f3; color: #9d174d;
+}
 .bp_declaration_card[data-provenance="cslib"] .bp_declaration_card_pill {
   background: #dcfce7; color: #166534;
 }
@@ -479,6 +488,7 @@ block_extension Block.declarationCard (name part sourcePath : String) where
     let shortName := (name.splitOn ".").getLast!
     let view := if part == "full" then "source" else part
     let provenance := if (sourcePath.splitOn "/VCV-io/").length > 1 then "VCVio"
+      else if (sourcePath.splitOn "/Verified-zkEVM/PolyFun/").length > 1 then "PolyFun"
       else if (sourcePath.splitOn "/cslib/").length > 1 then "cslib"
       else if (sourcePath.splitOn "/Protocols/ToVCVio/").length > 1 then "UAKE framework"
       else if (sourcePath.splitOn "/Protocols/Models/").length > 1 then "PQXDH model"
@@ -486,17 +496,17 @@ block_extension Block.declarationCard (name part sourcePath : String) where
       else "libsignal-verify"
     let code ← blocks.mapM goB
     let sourceUrl := sourcePath.replace revisionPlaceholder (← sourceRevision)
-    pure <| tag "details" #[("class", "bp_declaration_card"), ("open", ""), ("data-provenance", provenance)]
+    pure <| Lean.Html.element "details" #[("class", "bp_declaration_card"), ("open", ""), ("data-provenance", provenance)]
       (.seq #[
-        tag "summary" #[("title", name)] (.seq #[
-          tag "span" #[("class", "bp_declaration_card_pill")] (.text true provenance),
-          tag "code" #[("class", "bp_declaration_card_name")] (.text true shortName),
-          tag "span" #[("class", "bp_declaration_card_hint")]
-            (.text true s!"{view} · hover names for types")
+        Lean.Html.element "summary" #[("title", name)] (.seq #[
+          Lean.Html.element "span" #[("class", "bp_declaration_card_pill")] (.text provenance),
+          Lean.Html.element "code" #[("class", "bp_declaration_card_name")] (.text shortName),
+          Lean.Html.element "span" #[("class", "bp_declaration_card_hint")]
+            (.text s!"{view} · hover names for types")
         ]),
-        tag "div" #[("class", "bp_declaration_card_body")] (.seq code),
-        tag "a" #[("class", "bp_source_link"), ("href", sourceUrl), ("data-declaration", name)]
-          (.text true "Source file")
+        Lean.Html.element "div" #[("class", "bp_declaration_card_body")] (.seq code),
+        Lean.Html.element "a" #[("class", "bp_source_link"), ("href", sourceUrl), ("data-declaration", name)]
+          (.text "Source file")
       ])
 
 /-- Native Verso code block for an imported declaration, without source markers
@@ -505,7 +515,7 @@ for its compiled status and cross-references. -/
 @[code_block]
 def declaration : CodeBlockExpanderOf DeclarationConfig
   | cfg, contents => do
-    unless contents.getString.trimAscii.isEmpty do
+    unless contents.getVersoCodeBlock.trimAscii.isEmpty do
       throwErrorAt contents "Leave this block empty; its code comes from the imported declaration"
     let env ← getEnv
     let some idx := env.getModuleIdxFor? cfg.name
@@ -532,7 +542,7 @@ def declaration : CodeBlockExpanderOf DeclarationConfig
     unless hits.size == 1 do
       throwError "Expected one highlighted command for {cfg.name} in {modName}, found {hits.size}"
     let some (originalPath, sourcePath) := moduleSource modName.toString
-      | throwError "{cfg.name}: only VCVio, cslib, Protocols, Libsignal and book declarations have source links"
+      | throwError "{cfg.name}: only VCVio, PolyFun, cslib, Protocols, Libsignal and book declarations have source links"
     let original ← IO.FS.readFile (System.FilePath.mk originalPath)
     let normalized := hits[0]!.code.toString
     let code ← if (original.splitOn normalized.trimAscii.toString).length > 1 then
@@ -690,9 +700,9 @@ block_extension Block.mathCode where
       | Verso.reportError "A math/code pair requires a source block" *> pure .empty
     let code ← goB source
     let prose ← (blocks.drop 1).mapM goB
-    pure <| tag "div" #[("class", "bp_math_code")] (.seq #[
-      tag "div" #[("class", "bp_pair_prose")] (.seq prose),
-      tag "div" #[("class", "bp_source")] code])
+    pure <| Lean.Html.element "div" #[("class", "bp_math_code")] (.seq #[
+      Lean.Html.element "div" #[("class", "bp_pair_prose")] (.seq prose),
+      Lean.Html.element "div" #[("class", "bp_source")] code])
 
 block_extension Block.mathCodePinned where
   traverse _ _ _ := pure none
@@ -703,15 +713,15 @@ block_extension Block.mathCodePinned where
       | Verso.reportError "A math/code pair requires a source block" *> pure .empty
     let code ← goB source
     let prose ← (blocks.drop 1).mapM goB
-    pure <| tag "div" #[("class", "bp_math_code bp_math_code_pinned")] (.seq #[
-      tag "div" #[("class", "bp_pair_prose")] (.seq prose),
-      tag "div" #[("class", "bp_source")] code])
+    pure <| Lean.Html.element "div" #[("class", "bp_math_code bp_math_code_pinned")] (.seq #[
+      Lean.Html.element "div" #[("class", "bp_pair_prose")] (.seq prose),
+      Lean.Html.element "div" #[("class", "bp_source")] code])
 
 /-- Pair mathematical prose with imported source, retaining declaration view options. -/
 @[directive]
 def pair : DirectiveExpanderOf DeclarationConfig
   | cfg, contents => do
-    let source ← declaration cfg (Syntax.mkStrLit "")
+    let source ← declaration cfg (← Lean.Doc.mkVersoCodeBlockFromRef "")
     let prose ← contents.mapM elabBlock
     match cfg.layout with
     | "side" => ``(Verso.Doc.Block.other Block.mathCode #[ $source, $[$prose],* ])
@@ -724,11 +734,11 @@ block_extension Block.graphFallback where
   traverse _ _ _ := pure none
   toTeX := none
   toHtml := some <| fun _ _ _ _ _ =>
-    pure <| tag "noscript" #[] (
-      tag "p" #[("class", "bp_graph_fallback")] (.seq #[
-        .text true "The interactive dependency graph requires JavaScript. See the ",
-        tag "a" #[("href", "Blueprint-Summary/")] (.text true "Blueprint Summary"),
-        .text true " for a static list of all statements and dependencies."
+    pure <| Lean.Html.element "noscript" #[] (
+      Lean.Html.element "p" #[("class", "bp_graph_fallback")] (.seq #[
+        .text "The interactive dependency graph requires JavaScript. See the ",
+        Lean.Html.element "a" #[("href", "Blueprint-Summary/")] (.text "Blueprint Summary"),
+        .text " for a static list of all statements and dependencies."
       ])
     )
 
@@ -793,10 +803,10 @@ block_extension Block.treePair (figure : String) where
     unless (← path.pathExists) do
       throw <| IO.userError s!"{path} does not exist: render the book from the directory vb-docs"
     let svg ← IO.FS.readFile path
-    pure <| tag "div" #[("class", "bp_tree_pair")] (.seq #[
-      tag "div" #[("class", "bp_pair_prose")] (.seq prose),
-      tag "div" #[("class", "bp_source")] code,
-      tag "figure" #[("class", "bp_tree_figure")] (.text false svg)])
+    pure <| Lean.Html.element "div" #[("class", "bp_tree_pair")] (.seq #[
+      Lean.Html.element "div" #[("class", "bp_pair_prose")] (.seq prose),
+      Lean.Html.element "div" #[("class", "bp_source")] code,
+      Lean.Html.element "figure" #[("class", "bp_tree_figure")] (.raw svg)])
 
 structure TreePairConfig where
   name : Name
@@ -819,7 +829,7 @@ def treePair : DirectiveExpanderOf TreePairConfig
       throwError "A tree figure needs the argument (figure := \"name\"), the name of a file in figures/"
     let source ← declaration
       { name := cfg.name, part := cfg.part, docstrings := cfg.docstrings, comments := cfg.comments }
-      (Syntax.mkStrLit "")
+      (← Lean.Doc.mkVersoCodeBlockFromRef "")
     let prose ← contents.mapM elabBlock
     ``(Verso.Doc.Block.other (Block.treePair $(quote cfg.figure)) #[ $source, $[$prose],* ])
 

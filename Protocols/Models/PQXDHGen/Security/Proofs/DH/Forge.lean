@@ -1808,7 +1808,7 @@ theorem forgeGood_ideal_le (valid : EC t → Prop) (shape : PQ t → Prop) (good
   rw [Experiments.pe_congr _ _ _ hdef]
   simp only [odhRed₅_run, aeRed₅_run, bind_assoc, pure_bind]
   -- compare each setup, with the placeholder key of `aeRed₅` drawn last
-  refine (prEvent_bind_mono_of_support _ _ (fun b => ($ᵗ t.Key : ProbComp t.Key) >>= fun p =>
+  refine le_trans (prEvent_bind_mono_of_support _ _ (fun b => ($ᵗ t.Key : ProbComp t.Key) >>= fun p =>
       o.ecKeys >>= fun _ => o.ecKeys >>= fun ikA => o.ecKeys >>= fun ikB =>
       o.sign ikB.2 (o.encodeEC b.1) >>= fun σ => lastResortDraw o kind ikB >>= fun lr =>
       ($ᵗ t.Key : ProbComp t.Key) >>= fun dk =>
@@ -1819,7 +1819,7 @@ theorem forgeGood_ideal_le (valid : EC t → Prop) (shape : PQ t → Prop) (good
     prEvent_bind_mono_of_support _ _ _ fun ikA hA =>
     prEvent_bind_mono_of_support _ _ _ fun ikB hB =>
     prEvent_bind_mono_of_support _ _ _ fun σ _ =>
-    prEvent_bind_mono_of_support _ _ _ fun lr hlr => ?_) |>.trans ?_
+    prEvent_bind_mono_of_support _ _ _ fun lr hlr => ?_) ?_
   · have hlr' := (SigBad.lastResortDraw_mem o kind ikB lr hlr).1
     rw [← Experiments.pe_const ($ᵗ t.Key : ProbComp t.Key)]
     refine prEvent_bind_mono_of_support _ _ _ fun dk _ => ?_

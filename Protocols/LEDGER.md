@@ -7,12 +7,13 @@ the admission counts of the State table. The command is at the end.
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-10 |
-| Lean | v4.35.0 |
-| Mathlib | 56a00585 (v4.35.0) |
-| VCVio | 88efe971 |
-| Aeneas | nightly-2026.11.03-ab34bd2 |
-| curve25519-dalek fork | 19c37220 |
+| Date | 2026-12-18 |
+| Lean | v4.36.0 |
+| Mathlib | fc4f59e5 (v4.36.0) |
+| VCVio | 8781becf |
+| Aeneas | nightly-2026.11.21-2e3d448 |
+| EllipticCurve | 17946d26 |
+| curve25519-dalek | 0040d7b0 |
 | `sorry` or `sorryAx` under `Protocols/` | 7 |
 | `sorry` or `sorryAx` under `ProtocolsTest/` | 0 |
 | `axiom`, `native_decide`, `set_option` under `Protocols/` and `ProtocolsTest/` | 0 |
@@ -37,9 +38,13 @@ The checks are in:
   describe; Alice's step `aliceStep_ok`, whose closure is `aliceStepAxioms`; and the proofs of
   `KyberEncapsBadLength`, `KyberEncapsBackend` and `KyberDecaps` from the contracts on
   `libcrux-ml-kem` (`kyberEncapsBadLength_of_libcrux`, `kyberEncapsBackend_of_libcrux`,
-  `kyberDecaps_of_libcrux`). Each check is against a named set of `ProtocolsTest/AxiomSets.lean`,
-  except those of `storesRep`, `honestRecordWitness` and the three Kyber proofs, which are
-  `#guard_msgs` checks;
+  `kyberDecaps_of_libcrux`); the return of the account check, `isSameAccount_returns`; and the proofs
+  of the curve25519 contracts from the two contracts on x25519-dalek and upstream
+  `dalek-cryptography/curve25519-dalek`, `clampIntegerContract`, `agreementDerived_of_contracts`,
+  `agreementTotal_of_contracts`, `torsionFreeTotal` and `derivedCanonical_of_contracts`. Each check is
+  against a named set of `ProtocolsTest/AxiomSets.lean`, except those of `storesRep`,
+  `honestRecordWitness`, the three Kyber proofs, the account check and the five curve25519 proofs,
+  which are `#guard_msgs` checks;
 - `ProtocolsTest/PQXDH/FullAxioms.lean`: the statements of the Full realization on the core entry
   points whose closures `Protocols/CONTRACTS.md` describes (section 9), `coreReturnsKeys_extracted`,
   `jointKeyAgreement_extracted`, the two wrapper agreement statements and `fullExp_noLostMass`, and the
@@ -63,6 +68,8 @@ The checks are in:
 - `rust/Libsignal/Specs/Protocol/State/Session.lean`: the specifications of the items of
   `state/session.rs`, among them `SessionState.new_ok`, `add_receiver_chain_ok` and
   `set_sender_chain_ok`;
+- `rust/Libsignal/Specs/Subtle.lean`: the model of `ConstantTimeEq` for `i32` with its two lemmas,
+  and the comparison of byte slices, `Slice.Insts.SubtleConstantTimeEq.ct_eq_u8_slice`;
 - `ProtocolsTest/PQXDH/FaultFixtures.lean`: the three fault fixtures `alwaysPanic_fails`,
   `alwaysError_fails` and `alwaysDiverge_fails`. The file has no summary, and its checks are at its end;
 - `ProtocolsTest/PQXDH/CallerFaultFixtures.lean`: every theorem of the file that is not private,
@@ -78,6 +85,10 @@ The checks are in:
   closures are the three standard axioms, and `Protocols.PQXDH.pqxdh_secure_dh_extracted` and
   `Protocols.PQXDH.pqxdh_secure_pq_extracted`, whose closures also contain `sorryAx` from the security
   placeholders below. The statements themselves are not restated;
+- `ProtocolsTest/PQXDH/X25519Vectors.lean`: the RFC 7748 test vectors on the extracted curve25519
+  code, `toVector_literals`, `clamp_vector₁`, `clamp_vector₂`, `clamp_integer_vectors`,
+  `X25519_vectors`, `alice_rfc7748`, `calculate_agreement_zero` and `is_torsion_free_vectors`. The
+  file has no summary, and each check follows its theorem;
 - `ProtocolsTest/Models/PQXDHGen/Fixtures.lean`: every theorem of the file that is not private, the
   fixtures of the model with fallible primitives and of the lift of
   `Protocols/Realization/FaultRefinement.lean`. The file has no summary, and its checks are at its
@@ -201,12 +212,14 @@ All of them are proved: the two clamping invariants `generate_clamped` and `dese
 `exists_valid_clamped`, `deserializeClampedAxioms` for `deserialize_clamped`, `recordBobStepAxioms` for
 `bobStep_ok`, `bobStep`, `bobSteps` and the fixtures on Bob's step, `recordCallerRunAxioms` for the runs and
 experiments, `recordSetupEqAxioms` for `callerSteps_setup_eq` and `callerSteps_setup_eq_all`,
-`recordSessionSetupAxioms` for `sessionSetup_returnsSessions`, `standardNonZeroAxioms` for `BobStores` and
-`honestBobStores`, and `recordCallerStepsAxioms` for the other statements. The closures of `storesRep` and of `honestRecordWitness` have nine leaves in common and are
-frozen by a `#guard_msgs` check on `#print axioms`. No closure has `sorryAx`. Compared with the statements
-before the records, the closures add the two dictionary leaves below. `bobStep_ok` and the two fixtures on
-Bob's step also add `curve25519_dalek.scalar.clamp_integer`, which the decoders of the EC records call; the
-closure of every other statement has it already, from the honest run.
+`subtleRecordSessionSetupAxioms` for `sessionSetup_returnsSessions`, `standardNonZeroAxioms` for
+`BobStores` and `honestBobStores`, `subtleRecordCallerStepsAxioms` for
+`pqxdh_keyAgreement_correct_extracted` and `pqxdh_correct_extracted`, and `recordCallerStepsAxioms`
+for the other statements. The closures of `storesRep` and of `honestRecordWitness` have eight leaves
+in common and are frozen by a `#guard_msgs` check on `#print axioms`. No closure has `sorryAx`.
+Compared with the statements before the records, the closures add the two dictionary leaves below.
+`curve25519_dalek.scalar.clamp_integer` is no longer an axiom: it is bound to upstream
+`dalek-cryptography/curve25519-dalek`'s extracted Lean definition.
 
 The other statements on the honest correctness of the model with
 fallible primitives are proved in `Protocols/Models/PQXDHGen/Correctness/KeyAgreement.lean` and
@@ -232,7 +245,20 @@ calls of the run. The three statements `pqxdh_keyAgreement_correct_extracted`,
 `UuidTryParseTotal` and `AddressFitsInMemory` for both addresses. Their proofs derive the replaced
 premises using `kyberEncapsBackend_of_libcrux` and `kyberDecaps_of_libcrux`
 (`Protocols/PQXDH/Correctness/KyberWrappers.lean`) and `isSameAccount_returns`
-(`Protocols/PQXDH/Correctness/AccountCheck.lean`), and their closures are unchanged.
+(`Protocols/PQXDH/Correctness/AccountCheck.lean`). `isSameAccount_returns` depends on upstream's
+`RustAx.subtle` through its `subtle` specifications (section "Upstream
+`dalek-cryptography/curve25519-dalek` trust and recorded scope gaps"). The three statements and
+`callerFirstMessageSent_extracted` also replace `AgreementDerived`,
+`DerivedCanonical` and `GenerateTotal` (the sender only the first and the last) with the two
+contracts on x25519-dalek (`X25519SecretContract` and `X25519AgreementContract`), deriving them
+using `agreementDerived_of_contracts` (`Protocols/PQXDH/Agreement.lean`),
+`derivedCanonical_of_contracts` (`Protocols/PQXDH/Torsion.lean`) and `generateTotal_of_contracts`
+(`Protocols/PQXDH/KeyGen.lean`) together with upstream `dalek-cryptography/curve25519-dalek`'s
+theorems on `clamp_integer`, `to_edwards` and `is_torsion_free`. Because the proofs invoke
+upstream's `subtle` specifications (`Bool.Insts.CoreConvertFromChoice.from_spec`,
+`Slice.Insts.SubtleConstantTimeEq.ct_eq`, and `is_torsion_free_spec`), upstream's `RustAx.subtle`
+axiom enters their closures (`subtleCallerStepsAxioms`, `subtleRecordCallerStepsAxioms`,
+`subtleRecordSessionSetupAxioms`), while the four `curve25519_dalek.*` leaves are no longer axioms.
 `sessionSetup_returnsSessions` also takes `InitialStateContract`. The statements on the honest run
 with prekey records also take `hspkC` and `hopkC`: the private keys of Bob's signed prekey and of his
 one-time prekey are clamped. A stored record whose private bytes are not clamped, which libsignal accepts and
@@ -265,8 +291,8 @@ fixtures are in `ProtocolsTest/PQXDH/FirstMessageFixtures.lean`.
 
 | Statement | File | Content | Closure |
 | --- | --- | --- | --- |
-| `Protocols.PQXDH.callerFirstMessageSent_extracted` | `Protocols/PQXDH/Correctness/Refinement.lean` | on the extracted entry points, under the premises of Alice's path, the sender's run returns Alice's view and a ciphertext with probability `1` | `callerStepsAxioms` |
-| `Protocols.PQXDH.pqxdh_correct_extracted` | `Protocols/PQXDH/Correctness.lean` | on the extracted entry points with prekey records in Bob's stores, with a perfectly correct `P.aead`, Bob decrypts the first message to the plaintext, the two joint key records agree and the chain index is `0`, with probability at least `1 - δ` | `recordCallerStepsAxioms` |
+| `Protocols.PQXDH.callerFirstMessageSent_extracted` | `Protocols/PQXDH/Correctness/Refinement.lean` | on the extracted entry points, under the premises of Alice's path, the sender's run returns Alice's view and a ciphertext with probability `1` | `subtleCallerStepsAxioms` |
+| `Protocols.PQXDH.pqxdh_correct_extracted` | `Protocols/PQXDH/Correctness.lean` | on the extracted entry points with prekey records in Bob's stores, with a perfectly correct `P.aead`, Bob decrypts the first message to the plaintext, the two joint key records agree and the chain index is `0`, with probability at least `1 - δ` | `subtleRecordCallerStepsAxioms` |
 | `Protocols.PQXDH.callerRun_ad` | `Protocols/PQXDH/Correctness/Refinement.lean` | on every pair of views that the honest run with prekey records returns, Alice's associated data and Bob's are the same triple, and its first two coordinates are the identity public keys of `c.ikA` and `c.ikB` | `recordCallerStepsAxioms` |
 | `Protocols.PQXDH.callerFirstMessage_abort` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | with a decryption that always returns `none`, delivery has probability `0` | `recordCallerRunAxioms` |
 | `Protocols.PQXDH.callerFirstMessage_neverAgrees` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | with entry points whose initiator never returns an agreement, delivery has probability `0` | `recordCallerRunAxioms` |
@@ -278,7 +304,8 @@ account check on Bob's call, no hypothesis on Bob's stores and no contract on de
 proof uses `code_alice_requirements`, which gives the five requirements of the instance that Alice's
 path needs, `callerAliceSteps_ok`, which gives Alice's view in one honest run, and
 `honest_initiate_ok`, which gives her entry point's result without the decapsulation or
-`pqxdh_accept`. The closure of the sender's proof is that of `callerStepsAxioms`, with the leaves of
+`pqxdh_accept`. The closure of the sender's proof is that of `subtleCallerStepsAxioms` (`callerStepsAxioms` plus
+upstream's `RustAx.subtle`), with the leaves of
 Bob's session search, because the instance `codeOps P` that the proof passes to the model has Bob's
 check of an existing session and the fresh record among its fields. The sender's run calls no step
 of Bob. The closures of `honest_initiate_ok` and `callerAliceSteps_ok` are their own sets,
@@ -299,26 +326,33 @@ and `Protocols.PQXDH.wrapperAgreement_uakeRecipient`, are proved in `Protocols/P
 
 ## Contracts, policies and modelling choices of the Full realization
 
-These are the hypotheses of the Full statements, each a named proposition. A contract describes an opaque leaf
-of the extraction, or an extracted function whose body calls opaque leaves, and is trusted. A policy describes
-what the calling application supplies. A modelling choice describes something outside the extracted code. The
-contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in `PartialContracts`.
+These are the contracts, policies, modelling choices and limits behind the statements of the Full realization and
+of the extracted callers' steps. No statement takes all of them. The contracts, the policies and the proposed
+assumption are named propositions, which the theorems that need them take as hypotheses, directly or inside a
+bundle. A contract describes an opaque leaf of the extraction, or an extracted function whose body calls opaque
+leaves, and is trusted. A policy describes what the calling application supplies. A modelling choice describes
+something outside the extracted code. Most of the contracts, and all the fault-or-value forms, are defined in
+`Protocols/PQXDH/Contracts.lean`, and `PartialContracts` bundles those forms. `HkdfSha256RfcContract` and
+`HkdfSha256Contract` are defined in `rust/Libsignal/Proofs/Protocol/Crypto/HkdfSha256.lean`, `KyberBridge` in
+`Protocols/PQXDH/Security/Defs.lean`, and `KyberDeltaCorrect` and `KyberDeltaCorrectAfterGenerate` in
+`Protocols/PQXDH/Kem.lean`.
 
 | Item | Kind | Describes | Discharged by |
 | --- | --- | --- | --- |
-| `AgreementDerived`, `AgreementTotal` | contract | `calculate_agreement`: commutation and success on derived keys; 32 bytes or `InvalidKeyAgreement` | curve25519-dalek-fork |
-| `TorsionFreeTotal`, `DerivedCanonical` | contract | `is_torsion_free`; derived keys pass `is_canonical` | curve25519-dalek-fork |
-| `SignTotal`, `SignVerify`, `VerifyTotal` | contract | XEdDSA signing and verification on the single identity key | curve25519-dalek-fork |
-| `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | contract | libsignal's Kyber1024 wrappers `encapsulate` and `decapsulate`, which have extracted bodies: length branches, backend panic freedom and termination (libcrux's unbounded sampling loop). Proved from the six contracts on `libcrux-ml-kem` (`kyberEncapsBadLength_of_libcrux`, `kyberEncapsBackend_of_libcrux`, `kyberDecaps_of_libcrux`, `Protocols/PQXDH/Correctness/KyberWrappers.lean`); the statements of the Full realization still take them as fields of `CoreContracts` | the contracts on `libcrux-ml-kem` |
+| `AgreementDerived`, `AgreementTotal` | contract | `calculate_agreement`, extracted with its body: commutation and success on derived keys; 32 bytes or `InvalidKeyAgreement`. Proved from `X25519SecretContract` and `X25519AgreementContract` (`agreementDerived_of_contracts`, `agreementTotal_of_contracts`, `Protocols/PQXDH/Agreement.lean`, using `clampIntegerContract` for `AgreementTotal`); the theorems on the callers' steps `callerSteps_joint_ok` and `callerAliceSteps_ok` and the component theorems `callerReturnsKeys_extracted` and `callerJointKeyAgreement_extracted` take `AgreementDerived` and not `AgreementTotal`; the four theorems of `Protocols/PQXDH/Correctness/Full.lean`, the lemmas `uakeInitiator_agreement_le` and `uakeRecipient_agreement_le`, `fullExp_noLostMass` and the two `_total` security corollaries take both as fields of `CoreContracts`; `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` take only the fault-or-value form `AgreementPartial`, as a field of `PartialContracts`; the three main correctness theorems and `callerFirstMessageSent_extracted` take the two contracts on x25519-dalek in place of `AgreementDerived` | the two contracts on x25519-dalek (and upstream `dalek-cryptography/curve25519-dalek` for `clamp_integer`) |
+| `TorsionFreeTotal`, `DerivedCanonical` | contract | `is_torsion_free`, extracted with its body; derived keys pass `is_canonical`. `TorsionFreeTotal` is proved unconditionally (`torsionFreeTotal`, `Protocols/PQXDH/Torsion.lean`) from upstream `dalek-cryptography/curve25519-dalek`'s `to_edwards_spec` and `is_torsion_free_spec` on `64bit-tables`, and `DerivedCanonical` is proved from `X25519SecretContract` alone (`derivedCanonical_of_contracts`) | upstream `dalek-cryptography/curve25519-dalek` (and `X25519SecretContract` for `DerivedCanonical`) |
+| `SignTotal`, `SignVerify`, `VerifyTotal` | contract | XEdDSA signing and verification on the single identity key | upstream `dalek-cryptography/curve25519-dalek` plus XEdDSA extraction and proofs |
+| `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | contract | libsignal's Kyber1024 wrappers `encapsulate` and `decapsulate`, which have extracted bodies: length branches, backend panic freedom and termination (libcrux's unbounded sampling loop). Proved from the six contracts on `libcrux-ml-kem` (`kyberEncapsBadLength_of_libcrux`, `kyberEncapsBackend_of_libcrux`, `kyberDecaps_of_libcrux`, `Protocols/PQXDH/Correctness/KyberWrappers.lean`); the statements listed in the row of `AgreementDerived` as taking `CoreContracts` still take all three as its fields; `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` take only the fault-or-value form `KyberPartial`, as a field of `PartialContracts` | the contracts on `libcrux-ml-kem` |
 | `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal` | contract | `libcrux-ml-kem` 0.0.10: the three `try_from` conversions return a value exactly on inputs of the right length and the error `TryFromSliceError` otherwise, `as_ref` of a ciphertext returns 1568 bytes, and `kyber1024::encapsulate` and `decapsulate` return. Hypotheses of `pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted` and `sessionSetup_returnsSessions` | a model or an extraction of the conversions; for the two functions, a model of libcrux's Kyber-1024 with a proof of termination |
 | `LibcruxCiphertextRoundTrip` | contract | `try_from` and `as_ref` of `MlKemCiphertext::<1568>` are inverses of each other. Only `decapsulate_of_exported` takes it, and no correctness statement does | a model or an extraction of the two conversions |
 | `UuidTryParseTotal` | contract | `Uuid::try_parse` of `uuid` 1.23.4 returns a UUID or an error on every string. Hypothesis of the three statements above. Together with `AddressFitsInMemory`, `isSameAccount_returns` proves that the account check returns | an extraction of `uuid`'s parser, or a model of it with a proof that it returns |
 | `RngTotal` | contract | totality of the caller's generator on a domain containing the drawn states | the caller's choice of generator |
 | `HkdfSha256RfcContract` | contract | `crypto.hkdf_sha256` computes RFC 5869 from the MAC interface `H`, for every optional salt and every output of at most 255 · 32 bytes, on input lengths that keep every SHA-256 input of the call below 2^61 bytes (`HkdfSha256Domain`) | a verified HMAC-SHA256 and HKDF, or an extraction of `hkdf`, `hmac` and `sha2`, with a proof that it meets the contract |
 | `HkdfSha256Contract` | contract | the case of `HkdfSha256RfcContract` with no salt and 96 bytes of output, on the same input lengths. Proved from `HkdfSha256RfcContract` (`hkdfSha256Contract_of_rfc`); the statements that take it still take it as a hypothesis | `HkdfSha256RfcContract` |
-| `GenerateTotal` | contract | Core's `KeyPair::generate`, the call that draws Alice's ephemeral key in `initiate`: on a state in the domain of a total generator it returns a valid pair and a state in the domain. Only the total form exists; `PartialContracts` has no fault-or-value form. `generate` is extracted with its body; the outside items that it calls have no body. Proved from `ClampIntegerContract` and `X25519SecretContract` (`generateTotal_of_contracts`), using its premise `RngTotal` of the `CryptoRng` view; the statements that take it still take it as a hypothesis | `ClampIntegerContract` and `X25519SecretContract` |
-| `ClampIntegerContract` | contract | curve25519-dalek's `clamp_integer`, which `KeyPair::generate` and `PrivateKey::public_key` call: it returns on every 32-byte array, and returns its own output unchanged | curve25519-dalek-fork (`clamp_integer_spec`), with clamp idempotence on numbers and the link from our constant to the fork's function |
-| `X25519SecretContract` | contract | x25519-dalek's `StaticSecret` returns the bytes it was built from, and `PublicKey::from(&StaticSecret)` and `PublicKey::as_bytes` return | an extraction or a verification of x25519-dalek, which the curve25519-dalek fork does not translate to Lean |
+| `GenerateTotal` | contract | Core's `KeyPair::generate`, the call that draws Alice's ephemeral key in `initiate`: on a state in the domain of a total generator it returns a valid pair and a state in the domain. Only the total form exists; `PartialContracts` has no fault-or-value form. `generate` is extracted with its body; the outside x25519-dalek items that it calls have no body, while `clamp_integer` is bound to upstream `dalek-cryptography/curve25519-dalek`. Proved from `X25519SecretContract` (`generateTotal_of_contracts`, using `clampIntegerContract`), with its premise `RngTotal` of the `CryptoRng` view. `fullExp_noLostMass`, the two `_total` corollaries and both `wrapperAgreement_*` still take it as a hypothesis; the four extracted correctness statements (`pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted`, `sessionSetup_returnsSessions` and `callerFirstMessageSent_extracted`) take `X25519SecretContract` in its place | `X25519SecretContract` (and upstream `clamp_integer_spec`) |
+| `ClampIntegerContract` | proved proposition | curve25519-dalek's `clamp_integer`, which `KeyPair::generate`, `PrivateKey::public_key` and `PrivateKey::calculate_agreement` call: on every 32-byte array `b` it returns the 32 little-endian bytes of RFC 7748's `decodeScalar25519` of `b` (RFC 7748 §5). No longer a hypothesis: proved unconditionally as `clampIntegerContract` (`Protocols/PQXDH/Contracts.lean`) from upstream `Curve25519Dalek.scalar.clamp_integer_spec`, using only Lean's three standard axioms | discharged by upstream `dalek-cryptography/curve25519-dalek` (`clamp_integer_spec`) |
+| `X25519SecretContract` | contract | x25519-dalek's `StaticSecret::from` keeps its bytes `x`, which `StaticSecret::to_bytes` returns, and the public key that `PublicKey::from(&StaticSecret)` derives from it has the bytes `X25519(x, 9)` (`PublicKey::as_bytes`; RFC 7748 §6.1). Hypothesis of the four extracted correctness statements | an extraction or a verification of x25519-dalek, which `dalek-cryptography/curve25519-dalek` does not translate to Lean |
+| `X25519AgreementContract` | contract | x25519-dalek's `PublicKey::from([u8; 32])` keeps its bytes `b`, and `StaticSecret::diffie_hellman` of a secret with bytes `x` and that key returns a shared secret with the bytes `X25519(x, b)` (`SharedSecret::as_bytes`; RFC 7748 §5 and §6.1). Hypothesis of the four extracted correctness statements | an extraction or a verification of x25519-dalek |
 | `InitialStateContract` | proposed assumption | `spqr::initial_state`, which has no body in the extraction and which both set-up calls reach: for every parameter record of version `V1` whose authentication key has at most `Usize.max − 32` bytes, the call returns, and its result is an `Ok`. An outer return with an inner `Err` does not satisfy it. It is defined in `Protocols/PQXDH/Correctness/SessionSetup.lean` and is a hypothesis of `sessionSetup_returnsSessions` in `Protocols/PQXDH/Correctness.lean`, and no axiom states it | SPQR-verify's theorem `initial_state_spec_v1` (#102), with the source, types and toolchain of the extraction matched to it |
 | `KyberBridge` | contract | extracted Kyber calls fault or return the outputs of an abstract KEM `K` | a model of libcrux |
 | `KyberDeltaCorrect` | contract | correctness error of the extracted Kyber operations at most `δ`, with encapsulation on a state from `P.coins` (core statement) | published Kyber analysis with a model of libcrux |
@@ -336,14 +370,16 @@ contracts are in `Protocols/PQXDH/Contracts.lean`, with fault-or-value forms in 
 
 ## Own code without a Lean body
 
-The honest run calls five functions of libsignal's own Rust that have no Lean body: the helper
+The honest run calls three functions of libsignal's own Rust that have no Lean body: the helper
 `crypto::hkdf_sha256` that a translation patch adds (one call to the `hkdf` crate),
-`PrivateKey::calculate_agreement`, `PublicKey::is_torsion_free`, `PrivateKey::calculate_signature`
-and `PublicKey::verify_signature_for_multipart_message` of libsignal-core. `encapsulate` and
+`PrivateKey::calculate_signature` and `PublicKey::verify_signature_for_multipart_message` of
+libsignal-core. `PrivateKey::calculate_agreement` and `PublicKey::is_torsion_free` are extracted
+with their bodies, which call items of x25519-dalek (under the two contracts on x25519-dalek) and
+upstream `dalek-cryptography/curve25519-dalek`. `encapsulate` and
 `decapsulate` of `kem::kyber1024::Parameters` have extracted bodies. These call the `libcrux-ml-kem`
 primitive, whose three types and six functions are axioms in the closures. The contracts above state
-everything that the statements assume about these five functions and the two Kyber wrappers, and no
-proof covers the bodies of the five or of the `libcrux-ml-kem` functions. A proof of a
+everything that the statements assume about these three functions and the two Kyber wrappers, and no
+proof covers the bodies of the three or of the `libcrux-ml-kem` functions. A proof of a
 contract on one of them that rests on no other contract needs a Lean body for that function first.
 In particular, the XEdDSA signer and verifier in `rust/core/src/curve/curve25519.rs` (called from
 `rust/core/src/curve.rs`) are libsignal's own algorithm, not thin wrappers around a library call.
@@ -396,11 +432,26 @@ model choices") lists every such choice.
 | `core::slice::{split_first, split_first_chunk}`, in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | `split_first`: `none` on an empty slice, else the first element and a slice of the rest. `split_first_chunk N`: `none` when the slice has fewer than `N` elements, else an array of the first `N` elements and a slice of the rest; for `N = 0`, an empty array and the whole slice. The only extracted caller is libsignal-core's `PublicKey::deserialize`, which the extracted code of Bob's step, the callers' steps and the session set-up reaches | checked against the results that the core library documents; `signedPreKeyRecord_key_pair_new` and `preKeyRecord_key_pair_new` (`rust/Libsignal/Proofs/Protocol/State/PreKeyRecords.lean`) and the fixture `bobStep_signed31` (`ProtocolsTest/PQXDH/RecordFixtures.lean`) unfold both |
 | `<str as ToOwned>::to_owned` (`alloc`), `Str.Insts.AllocBorrowToOwnedString.to_owned` in `rust/Libsignal/Translated/Protocol/FunsExternal.lean` | hand model | returns the Lean string with the bytes of the slice when they are valid UTF-8, and panics otherwise. A Rust `&str` is valid UTF-8, so no Rust call reaches the panic; allocation failure is not modelled. The body comes from SPQR-verify (`Protocols/ATTRIBUTION.md`). It replaces the contract `ToOwnedTotal`, which is false for this model. `session_core::required_kyber_ciphertext` calls it on every run of Bob's step, and `pqxdh_accept` calls it in its rejection branch for a non-canonical ephemeral key | checked against `library/alloc/src/str.rs:252-255`; `rust/Libsignal/Proofs/Std/Alloc/Str/ToOwned.lean` proves its result on every string literal (`to_owned_toStr`) and that it panics on the byte `0xFF`; `callerSteps_joint_ok` uses `to_owned_toStr` |
 | `Result::ok` (`core`), `core.result.Result.ok` in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | `some v` on `Ok v` and `none` on `Err e`; always returns, with no step for the destructor of `e`. In Rust, `ok` drops the error, and a destructor can have side effects, fail to terminate or panic, so the model describes the Rust call only when dropping the error terminates and has no observable effect. That holds for `uuid::Error`, the error of the call on the result of `Uuid::try_parse` in `ServiceId::parse_from_service_id_string` (`rust/core/src/address.rs:270`), the only call of `ok` that the account check reaches. Any use at another error type must establish the same property for that type. The body comes from SPQR-verify (`Protocols/ATTRIBUTION.md`) | checked against `library/core/src/result.rs:709-718` and `library/core/src/ops/drop.rs:223-231`, and for the error type against `uuid` 1.23.4 `src/error.rs:5-38`; `rust/Libsignal/Proofs/Std/Core/Result/Ok.lean` gives both results |
-| `Try::branch` and `FromResidual<Option<!>>::from_residual` for `Option` (`core`), `core.option.Option.Insts.CoreOpsTry_traitTry.branch` and `core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual` in `rust/Libsignal/Translated/Shared/Core.lean` | hand model | `branch`: `Continue v` on `some v`, `Break none` on `none`. `from_residual`: `none` on the only residual `none`. The `?` operator on an `Option` calls both; the account check reaches them through `ServiceId::parse_from_service_id_string` | checked against `library/core/src/option.rs:2875-2880, 2889-2893`; `rust/Libsignal/Proofs/Std/Core/Option/Try.lean` gives the results |
 | `str::{len, as_bytes}` (`core`), `core.str.Str.len` and `core.str.Str.as_bytes` in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | `as_bytes` returns the bytes of the `Str` (a `Slice U8` in Aeneas); `len` returns their number. Both always return, because a slice holds at most `Usize.max` elements. The account check reaches them through `ServiceId::parse_from_service_id_string` | checked against `library/core/src/str/mod.rs:155-157, 514-517`; `rust/Libsignal/Proofs/Std/Core/Str/Len.lean` gives the results |
 | `str::split_at` (`core`), `core.str.Str.split_at` and its test `core.str.Str.isCharBoundary` in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | the first `mid` bytes and the rest when `mid` is a character boundary (`0`, the length, or the index of a byte that is not a UTF-8 continuation byte), and a panic otherwise, including past the end. `isCharBoundary` transcribes `str::is_char_boundary` with the test `(b as i8) >= -0x40`. `strip_pni_prefix` calls it at index 4 after the bytes `PNI:` | checked against `library/core/src/str/mod.rs:375-398, 860-865, 941-949, 999-1009` and `library/core/src/num/mod.rs:1229-1232`; `rust/Libsignal/Proofs/Std/Core/Str/SplitAt.lean` states the boundary test, the two results, and fixtures that panic inside `"é"` and past its end; `strip_pni_prefix_ok` shows that index 4 after `PNI:` is a boundary on valid UTF-8 |
 | `<String as Deref<Target = str>>::deref` (`alloc`), `alloc.string.String.Insts.CoreOpsDerefDerefStr.deref` in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | the slice of the UTF-8 bytes of the string, built as `toStr` builds a string literal, when it has at most `Usize.max` bytes, and a panic otherwise. A Rust `String` holds at most `isize::MAX` bytes, so no Rust call reaches the panic. The account check calls it on the name of each protocol address | checked against `library/alloc/src/string.rs:1073-1077, 2892-2898`; `rust/Libsignal/Proofs/Std/Alloc/String/Deref.lean` gives the result and the panic, `deref_toStr`, the round trip `to_owned_deref` with `str::to_owned`, and the validity of the bytes as UTF-8; `AddressFitsInMemory` is the bound on the names |
-| `ConstantTimeEq for i32` (`subtle` 2.6.1), `I32.Insts.SubtleConstantTimeEq.ct_eq` in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | the `Choice` 1 when the two integers are equal and 0 otherwise, the value of the branch-free comparison; timing is not modelled. `ConstantTimeEq for PublicKey` calls it as `0.ct_eq(&1)` only when the key types differ, which no Djb key reaches | checked against `subtle` 2.6.1 `src/lib.rs:344-366, 372`; `rust/Libsignal/Proofs/Subtle/ConstantTimeEq.lean` gives the value |
+| `ConstantTimeEq for i32` (`subtle` 2.6.1), `I32.Insts.SubtleConstantTimeEq.ct_eq` in `rust/Libsignal/Translated/Core/FunsExternal.lean` | hand model | returns upstream's `Choice` (`1#u8` when equal, `0#u8` otherwise), the value of the branch-free comparison; timing is not modelled. `ConstantTimeEq for PublicKey` calls it as `0.ct_eq(&1)` only when the key types differ, which no Djb key reaches | checked against `subtle` 2.6.1 `src/lib.rs:344-366, 372`; `rust/Libsignal/Proofs/Subtle/ConstantTimeEq.lean` gives the value |
+
+## Upstream `dalek-cryptography/curve25519-dalek` trust and recorded scope gaps
+
+`libsignal-core`'s four `curve25519_dalek` declarations (`scalar.clamp_integer`,
+`edwards.EdwardsPoint`, `montgomery.MontgomeryPoint.to_edwards`, and
+`edwards.EdwardsPoint.is_torsion_free`), together with `subtle`'s `Choice`, `ConstantTimeEq` for
+`u8` and `[T]`, `From<Choice> for bool`, and `core::option::Option`'s `Try::branch` and
+`FromResidual::from_residual`, are bound to upstream `dalek-cryptography/curve25519-dalek` at
+commit `0040d7b0` on its serial `64bit-tables` configuration. This introduces one upstream axiom
+and carries two recorded scope gaps:
+
+| Item | Kind | Describes | Status |
+| --- | --- | --- | --- |
+| `RustAx.subtle` (`ForHumans.Specs.External.Subtle.Contract` in `dalek-cryptography/curve25519-dalek`) | upstream axiom | upstream's axiomatized specifications for `subtle` (`From<Choice> for bool`, `ConstantTimeEq` for `u8` and `[T]`, `Choice` bitwise ops, `ConditionallySelectable`, etc.), replacing our former hand-written models of `Choice`, `From<Choice> for bool`, and `ConstantTimeEq` for `u8` and `[T]`. Enters the closures of theorems whose proofs use upstream's `subtle` specs (`subtleCallerStepsAxioms`, `subtleRecordCallerStepsAxioms`, `subtleRecordSessionSetupAxioms`, `isSameAccount_returns`, `PublicKey.eq_ok`, `ct_eq_u8_slice`, `agreementDerived_of_contracts`, `agreementTotal_of_contracts`, `torsionFreeTotal`, `derivedCanonical_of_contracts`, and the X25519 vector proofs). `clampIntegerContract` does not depend on `RustAx.subtle` | upstream trust boundary; closes when upstream extracts and proves `subtle` |
+| `src/backend/serial/u64/field.rs` refactor difference against crates.io `curve25519-dalek` 5.0.0 | source-match gap | `Cargo.lock` pins crates.io `curve25519-dalek` 5.0.0 (git commit `07bef73f`, from the crate's `.cargo_vcs_info.json`), whereas upstream Lean proofs at `0040d7b0` extract `src/backend/serial/u64/field.rs` after a non-functional refactor (`square_limbs`, `SIXTEEN_P`/`p_times`). In the other reachable source files (`src/scalar.rs`, `src/montgomery.rs`, `src/edwards.rs`, `src/constants.rs`, `src/backend/serial/u64/{constants,scalar}.rs`, `src/backend/serial/curve_models.rs`), the reachable serial Rust bodies are the same text in both trees, compared before upstream's translation patches (`variable_base-mul.patch`, for example, renames one parameter). The SIMD backend is outside this comparison. The previous fork commit `19c37220` had the same `u64/field.rs` difference | closes when libsignal moves to `curve25519-dalek` 5.1.0; this does not close the SIMD assumption below |
+| `x86_64` SIMD dispatch in `EdwardsPoint::is_torsion_free` | backend assumption | `is_torsion_free` computes `(self * BASEPOINT_ORDER).is_identity()` through `variable_base_mul`. A build on `x86_64` with the SIMD backend enabled selects, at run time, the AVX2 path or the AVX-512 IFMA/VL path when the CPU supports it, and the serial path otherwise (`src/backend.rs:55-75,253-263` in 5.0.0). Upstream's Lean extraction and proofs cover the serial backend only, in four configurations (`curve25519_dalek_bits` 32 and 64, each with and without the `precomputed-tables` feature: `«32bit-tables»`, `«32bit-notables»`, `«64bit-tables»` and `«64bit-notables»`); this repository binds `«64bit-tables»`. Our binding assumes that the SIMD `variable_base_mul` paths, where a build takes them, give the same results as the proved serial implementation | assumed; closes if upstream proves the SIMD backend or production builds with the serial backend |
 
 ## Modelling choices of the abstract model
 
@@ -413,7 +464,7 @@ an admission.
 | Joint EUF-CMA of the identity key (hop 3) | premise | the premise `hsig` of both security theorems bounds every adversary in `SignatureAlg.jointUnforgeableExp` for `P.sig`: signing queries and agreement queries `Y ↦ DH x Y` on the one key pair, with no freshness condition on agreement queries, and a win by a valid signature on a message that was never signed. The signature forgery event compares signed keys and not signature bytes, because XEdDSA signatures are malleable. The bound has no resource limit (#41) | assumed; the Full realization states the same premise as `jointSigForgeExp` |
 | Original-key partnering, `originalKeyPartnering` | modelling choice | the experiment of both security theorems is `PartneredExp`: Alice's challenge session and a session of Bob are partners when both accepted with the same associated data and the same key material `km`, the input of `P.kdf`, which each session context stores; an authentication partner must have accepted no later than Alice; the key identifiers, the signatures and the bytes of an unsigned one-time pre-key are not authenticated | the same relation as the Full realization's `fullPartnering`, which takes `km` from the entry-point call |
 | `hkemCorrect` in the PQ hops 5 and 6 | idealization | perfect correctness of the abstract KEM, false for production Kyber, which decapsulates wrongly with a small probability; no theorem instantiates these hops at production Kyber | assumed |
-| Full EC key generation and abstract-generator relation | open bridge obligation | the abstract model draws identity, signed and one-time keys with `dhKeygen`, a uniform exponent; the Full realization draws with `P.ecKeygen`, whose distribution, public/private relation (`ECKeyPairValid`), clamping and generator assumption are separate. No correctness statement uses the distribution of a curve25519 key: they use only `ECKeyPairValid` and the contract `GenerateTotal`. They use `ECKeyPairValid` on the support of `P.ecKeygen` or, in the correctness statements that take the curve25519 identity and prekey pairs as fixed data of the inputs `c`, among them `pqxdh_keyAgreement_correct_extracted`, as a hypothesis on each of these pairs. They use `GenerateTotal` in the `wrapperAgreement_*` statements, where Core's `generate` draws Alice's ephemeral key, and in those statements on fixed inputs `c`, where it draws Alice's base key pair in the callers' steps. So for the correctness statements (#72) the difference is a modelling choice. The restated security statements of the Full realization (#84) will state their premises on the distribution of the key pair that Core's `generate` gives on 32 uniform bytes, so that the experiment and the premises draw keys with the same distribution. These premises are then assumptions on X25519 with its own key generation. The relation between these premises and the uniform exponent of the abstract model is a separate proof, which the bridge of #84 must give | open: the bridge of #84; no statement transfers results on the uniform exponent to production |
+| Full EC key generation and abstract-generator relation | open bridge obligation | the abstract model draws identity, signed and one-time keys with `dhKeygen`, a uniform exponent; the Full realization draws with `P.ecKeygen`, whose distribution, public/private relation (`ECKeyPairValid`), clamping and generator assumption are separate. No correctness statement uses the distribution of a curve25519 key: they use only `ECKeyPairValid` and the contract `GenerateTotal`. They use `ECKeyPairValid` on the support of `P.ecKeygen` or, in the correctness statements that take the curve25519 identity and prekey pairs as fixed data of the inputs `c`, among them `pqxdh_keyAgreement_correct_extracted`, as a hypothesis on each of these pairs. They use `GenerateTotal` in the `wrapperAgreement_*` statements, where Core's `generate` draws Alice's ephemeral key, and in those statements on fixed inputs `c`, where it draws Alice's base key pair in the callers' steps; the four extracted correctness statements take `X25519SecretContract` in its place, from which `generateTotal_of_contracts` (using `clampIntegerContract`) proves it. So for the correctness statements (#72) the difference is a modelling choice. The restated security statements of the Full realization (#84) will state their premises on the distribution of the key pair that Core's `generate` gives on 32 uniform bytes, so that the experiment and the premises draw keys with the same distribution. These premises are then assumptions on X25519 with its own key generation. The relation between these premises and the uniform exponent of the abstract model is a separate proof, which the bridge of #84 must give | open: the bridge of #84; no statement transfers results on the uniform exponent to production |
 
 ## How to check
 

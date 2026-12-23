@@ -6,7 +6,9 @@ import VCVio.OracleComp.OracleSpec
 import VCVio.OracleComp.OracleComp
 import VCVio.OracleComp.ProbComp.Basic
 import VCVio.OracleComp.SimSemantics.SimulateQ
-import VCVio.EvalDist.PFunctorMeasure.Core
+import PolyFun.PFunctor.Free.Measure.EvalDist
+import Mathlib.MeasureTheory.Measure.ProbabilityMeasure
+import VCVio.EvalDist.Defs.Measure.Core
 import VCVio.EvalDist.ProbabilityNotation
 import VCVio.OracleComp.EvalDist.Measure
 import VCVio.OracleComp.ProbCompLift
@@ -24,7 +26,7 @@ tag := "vcvio"
 %%%
 
 The PQXDH model in this repository is written in
-[VCV-io](https://github.com/Verified-zkEVM/VCV-io/tree/88efe9715a9fa9e7d89635c38cf70259836766c2),
+[VCV-io](https://github.com/Verified-zkEVM/VCV-io/tree/8781becff83faa559bfd1f1abf376d6e3ecd8f2d),
 a Lean framework for cryptographic proofs. This chapter introduces the parts of
 VCV-io that the later chapters use. VCV-io keeps three notions apart.
 
@@ -33,15 +35,18 @@ VCV-io that the later chapters use. VCV-io keeps three notions apart.
 2. A query implementation answers the queries inside a monad. Running a computation
    with an implementation gives a computation in that monad.
 3. A probability semantics turns a computation into a measure on its outputs. Failure
-   is the mass that the measure does not have.
+   measures the mass that is missing after we replace every successful output by the
+   same point.
 
 The first four sections follow this order. The fifth section defines runtimes and the
 advantages of an adversary against a UAKE scheme. Its last four cards use the UAKE
 security experiment, which the next chapter defines.
 
 The cards in the first four sections, and the first three cards of the fifth section, show
-upstream code at the pinned commits of VCV-io and
-[cslib](https://github.com/leanprover/cslib/tree/5b56df99362532c46e1175381fbbdd755bd56030).
+upstream code at the pinned commits of VCV-io,
+[PolyFun](https://github.com/Verified-zkEVM/PolyFun/tree/528b3b1fda285487e55704409bd1b058dc18fcad)
+and [cslib](https://github.com/leanprover/cslib/tree/22b39634cb3dc80d829683ad1f65c5680b722309).
+The label of each card names its library.
 The exceptions are the cards labelled "Book example" in the second and fourth sections. They
 show `ProbTrees.lean`, a small file of this book with three programs, their trees and their
 laws. The last four cards of the fifth section come from this repository.
@@ -101,7 +106,7 @@ Equivalently, $`\mathrm{Free}_P(\alpha)` is the least solution of
 $`T \cong \alpha + P(T)`. A path from the root to a leaf chooses one answer at every node
 on the way, so it is a transcript of the interaction. In Lean, the type is cslib's
 `PFunctor.FreeM`. VCV-io reaches it through
-[PolyFun](https://github.com/Verified-zkEVM/PolyFun/tree/ef4c157b3c6775fb55864303d96f9b400428d5f0),
+[PolyFun](https://github.com/Verified-zkEVM/PolyFun/tree/528b3b1fda285487e55704409bd1b058dc18fcad),
 which re-exports it.
 
 ::::definition "free_bind" (lean := "PFunctor.FreeM.bind") (uses := "free_monad")
@@ -373,7 +378,24 @@ sessions, and `simulateQ` turns the adversary into a computation in that monad.
 # Output distributions and failure
 
 A probability semantics for computations needs a distribution for the answers to each
-query.
+query. PolyFun builds it from a fold of a computation tree into a measure.
+
+Let $`P` be a polynomial functor with positions $`A` and directions $`B`, where each
+$`B(a)` is a measurable space, and let $`\mu = (\mu_a)_{a \in A}` be a family of measures,
+with $`\mu_a` a measure on $`B(a)`. Let $`\alpha` be a measurable space. For
+$`t \in \mathrm{Free}_P(\alpha)` the _measure fold_ $`\mathrm{fold}_\mu(t)` is the measure
+on $`\alpha` defined by recursion on $`t`:
+
+* $`\mathrm{fold}_\mu(\mathrm{pure}(x)) = \delta_x`, the Dirac measure at $`x`;
+* if the map $`b \mapsto \mathrm{fold}_\mu(k(b))` is $`\mu_a`-almost everywhere measurable,
+  then $`\mathrm{fold}_\mu(\mathrm{liftBind}(a, k))` is the measure
+  $`S \mapsto \int \mathrm{fold}_\mu(k(b))(S) \, d\mu_a(b)`, and otherwise it is the zero
+  measure.
+
+The measurability condition refers to the usual σ-algebra on the space of measures on
+$`\alpha`. The measures $`\mu_a` can be any measures. In Lean, the measure fold is
+`PFunctor.FreeM.measureFold`, the integral is the bind `Measure.bind` of the Giry monad, and
+the measurability test is an `if` with `else 0`.
 
 ::::definition "free_denote" (lean := "PFunctor.FreeM.denote") (uses := "free_monad")
 :::LibsignalVerifyBlueprint.pair PFunctor.FreeM.denote -docstrings
@@ -382,23 +404,22 @@ $`B(a)` is a measurable space. An _answer measure_ for $`P` is a family
 $`\nu = (\nu_a)_{a \in A}` of probability measures, with $`\nu_a` a measure on $`B(a)`.
 
 Let $`\nu` be an answer measure for $`P` and let $`\alpha` be a measurable space. For
-$`t \in \mathrm{Free}_P(\alpha)` we define the _denotation_ $`[\![t]\!]`, a measure on
-$`\alpha`, by recursion on $`t`:
-
-* $`[\![\mathrm{pure}(x)]\!] = \delta_x`, the Dirac measure at $`x`;
-* if the map $`b \mapsto [\![k(b)]\!]` is $`\nu_a`-almost everywhere measurable, then
-  $`[\![\mathrm{liftBind}(a, k)]\!]` is the measure
-  $`S \mapsto \int [\![k(b)]\!](S) \, d\nu_a(b)`, and otherwise it is the zero measure.
+$`t \in \mathrm{Free}_P(\alpha)` the _denotation_ $`[\![t]\!]` is the measure fold
+$`\mathrm{fold}_\nu(t)`, a measure on $`\alpha`.
 :::
 ::::
 
-The measurability condition refers to the usual σ-algebra on the space of measures on
-$`\alpha`. In Lean, an answer measure is an instance of the class `PFunctor.AnswerMeasure`,
-the integral is the bind `Measure.bind` of the Giry monad, and the measurability test is an
-`if` with `else 0`. For an oracle specification, VCV-io gives every answer type the
-discrete σ-algebra, so every map out of an answer type is measurable and the test always
-succeeds. For $`\mathrm{unif}`, the answer measure is the uniform measure on
-$`\{0, \dots, n\}` (the instance `UniformAnswerMeasure.unifSpec`).
+So the denotation satisfies the two equations of the measure fold:
+$`[\![\mathrm{pure}(x)]\!] = \delta_x`, and $`[\![\mathrm{liftBind}(a, k)]\!]` is the
+measure $`S \mapsto \int [\![k(b)]\!](S) \, d\nu_a(b)` if the map
+$`b \mapsto [\![k(b)]\!]` is $`\nu_a`-almost everywhere measurable, and the zero measure
+otherwise. In Lean, these are the lemmas `PFunctor.FreeM.denote_pure`,
+`PFunctor.FreeM.denote_liftBind` and `PFunctor.FreeM.denote_liftBind_of_not_aemeasurable`,
+and an answer measure is an instance of the class `PFunctor.AnswerMeasure`. For an oracle
+specification, VCV-io gives every answer type the discrete σ-algebra, so every map out of an
+answer type is measurable and the test always succeeds. For $`\mathrm{unif}`, the answer
+measure is the uniform measure on $`\{0, \dots, n\}` (the instance
+`UniformAnswerMeasure.unifSpec`).
 
 ::::definition "eval_dist" (lean := "EvalDistSemantics")
 :::LibsignalVerifyBlueprint.pair EvalDistSemantics -docstrings
@@ -415,23 +436,42 @@ semantics $`\mathcal{D}(t) = [\![t]\!]` (`PFunctor.FreeM.evalDist_eq_denote`). I
 particular, every probabilistic computation $`x` has a measure $`\mathcal{D}(x)`, and the
 later chapters use this semantics.
 
+Failure measures the mass that is missing after we replace every successful output by the
+same point. The mass that a measure lacks is its defect. For a measure $`\mu` on a
+measurable space $`\alpha` with $`\mu(\alpha) \le 1`, the _defect_ of $`\mu` is
+$`\mathrm{defect}(\mu) := 1 - \mu(\alpha)`. In Lean, the defect is `Measure.defect`. A
+one-point space $`\{\ast\}` has only the measurable sets $`\emptyset` and $`\{\ast\}`, so
+a measure on it is given by its total mass.
+
 ::::definition "pr_fail" (lean := "prFail") (uses := "eval_dist")
 :::LibsignalVerifyBlueprint.pair prFail -docstrings
 Let $`m` be a monad with a measure semantics $`\mathcal{D}`, let $`\alpha` be a type, and
 let $`x \in m(\alpha)`. Let $`x'` be the computation in $`m` that runs $`x` and outputs
-$`\top`, with outputs in the discrete space $`\{\top, \bot\}` of truth values. We define
-the _failure probability_ of $`x` to be
-$$`\Pr_{\mathrm{fail}}(x) := 1 - \mathcal{D}(x')(\{\top\}).`
+$`\ast`, with outputs in the one-point space $`\{\ast\}`. We define the _failure
+probability_ of $`x` to be
+$$`\Pr_{\mathrm{fail}}(x) := \mathrm{defect}(\mathcal{D}(x')) = 1 - \mathcal{D}(x')(\{\ast\}).`
 :::
 ::::
 
-The type $`\alpha` needs no σ-algebra. If $`m` is a lawful monad and $`\mathcal{D}`
-commutes with measurable maps (`evalDist_map`), then
-$`\Pr_{\mathrm{fail}}(x) = 1 - \mathcal{D}(x)(\alpha)` for every measurable space
-$`\alpha`. So the failure probability is the mass that $`\mathcal{D}(x)` lacks. Oracle
-computations satisfy both conditions. In Lean, the truth values are the type `Prop`, and
-the lemma `prFail_def` restates the definition as `prFail mx = 1 - Pr{let _ ← mx}[True]`,
-where `Pr{…}[…]` is VCV-io's notation for the probability of an event.
+The type $`\alpha` needs no σ-algebra. In Lean, the one-point space is the type `PUnit`, and
+$`x'` is `(fun _ ↦ PUnit.unit) <$> mx`. The failure probability is the mass that
+$`\mathcal{D}(x)` lacks when two conditions hold. The first condition is that $`m` is a
+lawful monad. The second condition is that $`\mathcal{D}` is _lawful_: $`\mathcal{D}`
+sends $`\mathrm{pure}(a)` to the Dirac measure at $`a`, and it sends
+$`x \mathbin{>\!\!>\!\!=} f` to the measure
+$`S \mapsto \int \mathcal{D}(f(a))(S) \, d\mathcal{D}(x)(a)` for every $`f` such that
+$`a \mapsto \mathcal{D}(f(a))` is measurable. Under these two conditions,
+$`\Pr_{\mathrm{fail}}(x) = \mathrm{defect}(\mathcal{D}(x)) = 1 - \mathcal{D}(x)(\alpha)` for
+every measurable space $`\alpha` (`prFail_eq_defect` and `prFail_eq_one_sub_evalDist_univ`).
+In Lean, the second condition is the class `LawfulEvalDistSemantics`. Oracle computations
+satisfy both conditions.
+
+The definition of `prFail` allows input types in every universe. The lemma `prFail_def`
+is for `m : Type → Type v`, a monad that sends each type in the universe `Type` to a type
+in some universe `Type v`. For such $`m` under the same two conditions, `prFail_def` gives
+`prFail mx = 1 - Pr{let _ ← mx}[True]`, where `Pr{…}[…]` is VCV-io's notation for the
+probability of an event. Here the event returns the proposition `True` on every successful
+run, so its probability is the total probability of success.
 
 ::::theorem "oracle_comp_lossless" (lean := "OracleComp.prFail_eq_zero") (uses := "pr_fail, oracle_comp")
 :::LibsignalVerifyBlueprint.pair OracleComp.prFail_eq_zero (part := "signature") -docstrings
@@ -455,9 +495,9 @@ equation for $`\mathrm{liftBind}` in the denotation, each of the $`n + 1` subtre
 $`1/(n+1)`. A leaf has the Dirac measure at its output. So in a tree whose nodes all ask the
 query $`1`, a path through $`d` nodes has probability $`2^{-d}`, and the probability of an output
 $`v` is the sum of the probabilities of the paths to the leaves labelled $`v`. This follows by induction on the
-tree. The Lean proofs below do not use this rule. They compute each probability with two lemmas
-of VCV-io: the formula `prEvent_bind_eq_sum_fintype` for the probability of an event after a
-bind, and the formula `ProbComp.prEvent_uniformFin` for one draw.
+tree. The Lean proofs below do not use this rule. They compute each probability with two lemmas:
+the formula `prEvent_bind_eq_sum_fintype` of PolyFun for the probability of an event after a
+bind, and the formula `ProbComp.prEvent_uniformFin` of VCV-io for one draw.
 
 For a computation $`s` with outputs in a discrete space and a value $`v`, we write
 $`\Pr[s = v] := \mathcal{D}(s)(\{v\})`. The fifth section uses the same notation for the

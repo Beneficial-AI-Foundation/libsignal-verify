@@ -3,11 +3,15 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
+import Protocols.PQXDH.Agreement
+import Protocols.PQXDH.Contracts
 import Protocols.PQXDH.Correctness
+import Protocols.PQXDH.Correctness.AccountCheck
 import Protocols.PQXDH.Correctness.KyberWrappers
 import Protocols.PQXDH.Correctness.Refinement
 import Protocols.PQXDH.Correctness.SessionSetup
 import Protocols.PQXDH.KeyGen
+import Protocols.PQXDH.Torsion
 import ProtocolsTest.AxiomSets
 
 /-!
@@ -20,8 +24,12 @@ This file freezes the axiom closures of the five headline correctness statements
 statements and definitions under them that `Protocols/LEDGER.md` and `Protocols/CONTRACTS.md`
 describe by their closures: the two clamping invariants of `Protocols/PQXDH/KeyGen.lean`, the
 records of Bob's stores and the runs on them, the callers' steps and the start equations of the
-session set-up, the first message, and the proofs of the three Kyber1024 wrapper contracts from the
-contracts on `libcrux-ml-kem`. Each check is a `guard_axioms` check against a named set of
+session set-up, the first message, the proofs of the three Kyber1024 wrapper contracts from the
+contracts on `libcrux-ml-kem`, the return of the account check (`isSameAccount_returns`), and the
+proofs of the curve25519 contracts from the two contracts on x25519-dalek and upstream
+`dalek-cryptography/curve25519-dalek` (`clampIntegerContract`, `agreementDerived_of_contracts`,
+`agreementTotal_of_contracts`, `torsionFreeTotal` and `derivedCanonical_of_contracts`). Each check
+is a `guard_axioms` check against a named set of
 `ProtocolsTest/AxiomSets.lean` or a `#guard_msgs` check on `#print axioms`, and the build fails
 when a closure changes. No closure in this file has `sorryAx`. The file does not restate the
 statements: `Protocols/PQXDH/Correctness.lean`, the files of `Protocols/PQXDH/Correctness/` and
@@ -36,11 +44,11 @@ guard_axioms Protocols.PQXDH.callerReturnsKeys_extracted = recordCallerStepsAxio
 
 guard_axioms Protocols.PQXDH.callerJointKeyAgreement_extracted = recordCallerStepsAxioms
 
-guard_axioms Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted = recordCallerStepsAxioms
+guard_axioms Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted = subtleRecordCallerStepsAxioms
 
-guard_axioms Protocols.PQXDH.pqxdh_correct_extracted = recordCallerStepsAxioms
+guard_axioms Protocols.PQXDH.pqxdh_correct_extracted = subtleRecordCallerStepsAxioms
 
-guard_axioms Protocols.PQXDH.sessionSetup_returnsSessions = recordSessionSetupAxioms
+guard_axioms Protocols.PQXDH.sessionSetup_returnsSessions = subtleRecordSessionSetupAxioms
 
 /-! ## Prekey records in Bob's stores -/
 
@@ -56,7 +64,6 @@ guard_axioms Protocols.PQXDH.honestBobStores = standardNonZeroAxioms
 info: 'Protocols.PQXDH.storesRep' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  Shared0T.Insts.CoreConvertAsRef.as_ref,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
@@ -82,7 +89,6 @@ guard_axioms Protocols.PQXDH.callerJointKeyExp = recordCallerRunAxioms
 info: 'Protocols.PQXDH.honestRecordWitness' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
- curve25519_dalek.scalar.clamp_integer,
  Shared0T.Insts.CoreConvertAsRef.as_ref,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
@@ -116,7 +122,7 @@ guard_axioms Protocols.PQXDH.callerSteps_setup_eq_all = recordSetupEqAxioms
 
 guard_axioms Protocols.PQXDH.honest_initiate_ok = honestInitiateAxioms
 
-guard_axioms Protocols.PQXDH.callerFirstMessageSent_extracted = callerStepsAxioms
+guard_axioms Protocols.PQXDH.callerFirstMessageSent_extracted = subtleCallerStepsAxioms
 
 guard_axioms Protocols.PQXDH.callerRun_ad = recordCallerStepsAxioms
 
@@ -167,3 +173,93 @@ info: 'Protocols.PQXDH.kyberDecaps_of_libcrux' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.kyberDecaps_of_libcrux
+
+/-! ## The account check and the curve25519 contracts from upstream curve25519-dalek -/
+
+/--
+info: 'Protocols.PQXDH.clampIntegerContract' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.clampIntegerContract
+
+/--
+info: 'Protocols.PQXDH.agreementDerived_of_contracts' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ RustAx.subtle,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.agreementDerived_of_contracts
+
+/--
+info: 'Protocols.PQXDH.agreementTotal_of_contracts' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ RustAx.subtle,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.agreementTotal_of_contracts
+
+/--
+info: 'Protocols.PQXDH.torsionFreeTotal' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ RustAx.subtle]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.torsionFreeTotal
+
+/--
+info: 'Protocols.PQXDH.derivedCanonical_of_contracts' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ RustAx.subtle,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.derivedCanonical_of_contracts
+
+/--
+info: 'Protocols.PQXDH.isSameAccount_returns' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ RustAx.subtle,
+ uuid.error.Error,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ uuid.parser.Uuid.try_parse]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.isSameAccount_returns

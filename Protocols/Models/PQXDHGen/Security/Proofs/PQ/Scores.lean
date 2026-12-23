@@ -347,7 +347,7 @@ theorem pe_bind_sum {α : Type} (mx : ProbComp α) (N : ℕ) (F : ℕ → α →
     ∑ i ∈ Finset.range N, prEvent (mx >>= F i) = prEvent (mx >>= G) := by
   let _ : MeasurableSpace α := ⊤
   simp only [prEvent_bind_of_discrete]
-  rw [← MeasureTheory.lintegral_finset_sum _ fun i _ => Measurable.of_discrete]
+  rw [← MeasureTheory.lintegral_finsetSum _ fun i _ => Measurable.of_discrete]
   exact MeasureTheory.lintegral_congr_ae (ae_evalDist_of_forall_mem_support mx h)
 
 /-- An event of the challenge stage of a run of the two stages is an event of the challenge

@@ -1,5 +1,6 @@
 -- [signal_crypto]: external types.
 import Aeneas
+import Curve25519Dalek.Types
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
 set_option linter.hashCommand false
@@ -28,14 +29,7 @@ axiom aes.autodetect.Aes256 : Type
 @[rust_type "ghash::GHash"]
 axiom ghash.GHash : Type
 
-/-- [subtle::Choice]
-    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/subtle-2.6.1/src/lib.rs', lines 120:0-120:17
-    Name pattern: [subtle::Choice]
-    Visibility: public -/
--- `subtle::Choice` is `struct Choice(u8)`, holding 0 or 1.
-@[rust_type "subtle::Choice"]
-structure subtle.Choice where
-  val : Std.U8
+-- `subtle.Choice` is imported via `Curve25519Dalek.Types` (`ForHumans.Specs.External.Subtle.Types`).
 
 -- (dropped axiom uuid.Uuid; provided by an imported sibling lib)
 
