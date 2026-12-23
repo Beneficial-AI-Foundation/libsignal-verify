@@ -68,9 +68,7 @@ structure core.ops.bit.Shl (Self : Type _) (Rhs : Type _) (Self_Output :
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/subtle-2.6.1/src/lib.rs', lines 262:0-262:24
     Name pattern: [subtle::ConstantTimeEq]
     Visibility: public -/
-@[rust_trait "subtle::ConstantTimeEq"]
-structure subtle.ConstantTimeEq (Self : Type _) where
-  ct_eq : Self → Self → Result subtle.Choice
+abbrev subtle.ConstantTimeEq := Curve25519Dalek.subtle.ConstantTimeEq
 
 /-- [typenum::bit::B0]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/typenum-1.20.1/src/bit.rs', lines 20:0-20:13

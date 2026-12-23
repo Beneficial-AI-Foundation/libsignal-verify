@@ -65,6 +65,13 @@ tweaks:
     - "Types.lean"
     - "Funs.lean"
   substitutions:
+    # Reuse the subtle ConstantTimeEq trait from upstream curve25519-dalek.
+    - find: |
+        @[rust_trait "subtle::ConstantTimeEq"]
+        structure subtle.ConstantTimeEq (Self : Type _) where
+          ct_eq : Self → Self → Result subtle.Choice
+      replace: "abbrev subtle.ConstantTimeEq := Curve25519Dalek.subtle.ConstantTimeEq\n"
+      required: true
     # Normalize absolute build paths in Source comments so they are reproducible across machines
     - regex: "Source: '[^']*/target/[^']*/out/"
       replace: "Source: 'target/out/"

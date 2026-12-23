@@ -2928,7 +2928,7 @@ def identity_key.IdentityKeyPair.sign_alternate_identity
         error.SignalProtocolError.Insts.CoreConvertFromCurveError residual
     ok (r1, rng1)
 
-/-- [libsignal_protocol::identity_key::{impl core::convert::TryFrom<&'_0 [u8], libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::identity_key::IdentityKeyPair}::try_from::{impl core::ops::function::FnOnce<(prost::error::DecodeError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::identity_key::{impl core::convert::TryFrom<&'_0 [u8], libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::identity_key::IdentityKeyPair}::try_from::{closure}<'_0, '_1>}::call_once]:
+/-- [libsignal_protocol::identity_key::{impl core::convert::TryFrom<&'_0 [u8], libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::identity_key::IdentityKeyPair}::try_from::{impl core::ops::function::FnOnce<(prost::error::DecodeError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::identity_key::{impl core::convert::TryFrom<&'_0 [u8], libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::identity_key::IdentityKeyPair}::try_from::{closure}<'_0>}::call_once]:
     Source: 'rust/protocol/src/identity_key.rs', lines 186:21-186:69 -/
 def
   identity_key.TryFromIdentityKeyPairShared0SliceU8SignalProtocolError.try_from.closure.Insts.CoreOpsFunctionFnOnceTupleDecodeErrorSignalProtocolError.call_once
@@ -2939,7 +2939,7 @@ def
   := do
   ok error.SignalProtocolError.InvalidProtobufEncoding
 
-/-- Trait implementation: [libsignal_protocol::identity_key::{impl core::convert::TryFrom<&'_0 [u8], libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::identity_key::IdentityKeyPair}::try_from::{impl core::ops::function::FnOnce<(prost::error::DecodeError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::identity_key::{impl core::convert::TryFrom<&'_0 [u8], libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::identity_key::IdentityKeyPair}::try_from::{closure}<'_0, '_1>}]
+/-- Trait implementation: [libsignal_protocol::identity_key::{impl core::convert::TryFrom<&'_0 [u8], libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::identity_key::IdentityKeyPair}::try_from::{impl core::ops::function::FnOnce<(prost::error::DecodeError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::identity_key::{impl core::convert::TryFrom<&'_0 [u8], libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::identity_key::IdentityKeyPair}::try_from::{closure}<'_0>}]
     Source: 'rust/protocol/src/identity_key.rs', lines 186:21-186:69 -/
 @[reducible]
 def
@@ -9234,17 +9234,17 @@ def state.session.UnacknowledgedPreKeyMessageItems.Insts.CoreCloneClone :
     state.session.UnacknowledgedPreKeyMessageItems.Insts.CoreCloneClone.clone
 }
 
-/-- Trait implementation: [libsignal_protocol::state::session::{libsignal_protocol::state::session::UnacknowledgedPreKeyMessageItems<'a>}::new::{impl core::ops::function::FnOnce<(&'_2 libsignal_protocol::proto::storage::session_structure::PendingKyberPreKey,), (libsignal_protocol::state::kyber_prekey::KyberPreKeyId, &'_3 [u8])> for libsignal_protocol::state::session::{libsignal_protocol::state::session::UnacknowledgedPreKeyMessageItems<'a>}::new::{closure}<'a, '_1, '_2, '_3>}]
+/-- Trait implementation: [libsignal_protocol::state::session::{libsignal_protocol::state::session::UnacknowledgedPreKeyMessageItems<'a>}::new::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::proto::storage::session_structure::PendingKyberPreKey,), (libsignal_protocol::state::kyber_prekey::KyberPreKeyId, &'_2 [u8])> for libsignal_protocol::state::session::{libsignal_protocol::state::session::UnacknowledgedPreKeyMessageItems<'a>}::new::{closure}<'a, '_1, '_2>}]
     Source: 'rust/protocol/src/state/session.rs', lines 63:17-63:85 -/
 @[reducible]
 def
-  state.session.UnacknowledgedPreKeyMessageItems.new.closure.Insts.CoreOpsFunctionFnOnceTupleShared1PendingKyberPreKeyPairKyberPreKeyIdShared2SliceU8
+  state.session.UnacknowledgedPreKeyMessageItems.new.closure.Insts.CoreOpsFunctionFnOnceTupleShared0PendingKyberPreKeyPairKyberPreKeyIdShared1SliceU8
   : core.ops.function.FnOnce
   state.session.UnacknowledgedPreKeyMessageItems.new.closure
   proto.storage.session_structure.PendingKyberPreKey
   (state.kyber_prekey.KyberPreKeyId × (Slice Std.U8)) := {
   call_once :=
-    state.session.UnacknowledgedPreKeyMessageItems.new.closure.Insts.CoreOpsFunctionFnOnceTupleShared1PendingKyberPreKeyPairKyberPreKeyIdShared2SliceU8.call_once
+    state.session.UnacknowledgedPreKeyMessageItems.new.closure.Insts.CoreOpsFunctionFnOnceTupleShared0PendingKyberPreKeyPairKyberPreKeyIdShared1SliceU8.call_once
 }
 
 /-- [libsignal_protocol::state::session::{libsignal_protocol::state::session::UnacknowledgedPreKeyMessageItems<'a>}::new]:
@@ -9260,7 +9260,7 @@ def state.session.UnacknowledgedPreKeyMessageItems.new
   := do
   let o ←
     core.option.Option.map
-      state.session.UnacknowledgedPreKeyMessageItems.new.closure.Insts.CoreOpsFunctionFnOnceTupleShared1PendingKyberPreKeyPairKyberPreKeyIdShared2SliceU8
+      state.session.UnacknowledgedPreKeyMessageItems.new.closure.Insts.CoreOpsFunctionFnOnceTupleShared0PendingKyberPreKeyPairKyberPreKeyIdShared1SliceU8
       pending_kyber_pre_key ()
   let (kyber_pre_key_id, kyber_ciphertext) ← core.option.OptionPair.unzip o
   ok

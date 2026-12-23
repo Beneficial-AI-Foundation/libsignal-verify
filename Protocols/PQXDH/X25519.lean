@@ -3,17 +3,16 @@ Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
 Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
-import Curve25519.X25519
-import Curve25519.Montgomery
+import Proofs.Curve25519.X25519
+import Proofs.Curve25519.Montgomery
 
 /-!
 # Facts about X25519 and clamping
 
-Four facts about the RFC 7748 function `X25519` of the fork's mathematics library and the
-clamping of its scalars. They are stated with the definitions of the `Curve25519` library of the
-curve25519-dalek fork (`Curve25519.X25519` and `Curve25519.Montgomery`), which is the only part of
-the fork that this module imports. The proofs use the fork's definitions and lemmas, with no
-assumption beyond Lean's axioms.
+Four facts about the RFC 7748 function `X25519` of upstream `dalek-cryptography/curve25519-dalek`
+and the clamping of its scalars. They are stated with the definitions of `ForHumans.Specs.X25519`
+and `Proofs.Curve25519.*`. The proofs use upstream's definitions and lemmas, with no assumption
+beyond Lean's axioms.
 
 * `x25519_basepoint_comm`: the two parties of a Diffie-Hellman exchange from the base point
   compute the same 32 bytes.

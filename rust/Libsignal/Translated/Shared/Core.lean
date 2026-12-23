@@ -1,4 +1,5 @@
 import Aeneas
+import ForHumans.Specs.External.Core
 open Aeneas Aeneas.Std Result ControlFlow Error
 set_option linter.dupNamespace false
 set_option linter.style.longLine false
@@ -43,33 +44,8 @@ def core.option.OptionResult.transpose {T E : Type} (value : Option (core.result
   | some (.Ok x) => ok (.Ok (some x))
   | some (.Err e) => ok (.Err e)
 
-/-- [core::option::{Try for Option<T>}::branch]
-
-    In Rust, `branch` returns `ControlFlow::Continue(v)` on `Some(v)` and `ControlFlow::Break(None)`
-    on `None` (`library/core/src/option.rs`, lines 2875-2880, rustc 1.100.0-nightly
-    (923c95cdf 2026-09-16)). The `?` operator on an `Option` calls it. -/
-@[rust_fun
-  "core::option::{core::ops::try_trait::Try<core::option::Option<@T>>}::branch"]
-def core.option.Option.Insts.CoreOpsTry_traitTry.branch
-  {T : Type} (o : Option T) :
-  Result (core.ops.control_flow.ControlFlow (Option Never) T) :=
-  match o with
-  | some v => ok (.Continue v)
-  | none => ok (.Break none)
-
-/-- [core::option::{FromResidual<Option<!>> for Option<T>}::from_residual]
-
-    In Rust, `from_residual` maps the only residual `None` of type `Option<!>` to `None`
-    (`library/core/src/option.rs`, lines 2889-2893, rustc 1.100.0-nightly
-    (923c95cdf 2026-09-16)). `Some` would hold a value of the empty type `!` (`Never`), so the match
-    has no other case. -/
-@[rust_fun
-  "core::option::{core::ops::try_trait::FromResidual<core::option::Option<@T>, core::option::Option<!>>}::from_residual"]
-def
-  core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
-  (T : Type) (residual : Option Never) : Result (Option T) :=
-  match residual with
-  | none => ok none
+-- `core::option::Option` `Try::branch` and `FromResidual<Option<!>>` are imported from
+-- `ForHumans.Specs.External.Core` (upstream `curve25519-dalek`).
 
 /-- [core::result::{Try for Result<T, E>}::branch] -/
 @[rust_fun

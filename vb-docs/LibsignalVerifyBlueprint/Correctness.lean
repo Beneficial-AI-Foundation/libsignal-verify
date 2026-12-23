@@ -808,7 +808,18 @@ generation are _$`\delta`-correct_ (`KyberDeltaCorrectAfterGenerate`,
 $`\delta`-correct under $`R_{\mathrm{rust}}` ({bpref "kem_delta_correct"}[], chapter 2), where
 panics, divergence, and protocol errors count as failures.
 
-::::theorem "pqxdh_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_first_message_exp, pqxdh_curve_contracts, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_honest_data_builders, aead_perfectly_correct, aead_correct_exp, pqxdh_sampleable_key_bytes, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
+Recall that $`\mathrm{X25519}(k, u)` (RFC 7748 §5) clamps the scalar bytes $`k` (it clears bits
+0, 1, 2 and 255 of their little-endian value and sets bit 254). It reads the bytes $`u` as a
+little-endian number with bit 255 cleared, reduces that number modulo $`p = 2^{255} - 19`, runs
+the Montgomery ladder with the clamped scalar on this u-coordinate, and returns the resulting
+u-coordinate as 32 bytes. The u-coordinate need not belong to a point of the Montgomery curve. It
+can belong to a point of the quadratic twist of the curve (RFC 7748 §7), and the ladder runs all
+the same. The torsion check of a public key maps its u-coordinate to a point of the Edwards curve.
+If the map gives no point, as for $`u = -1`, the check returns `false`. Otherwise the check asks
+whether $`L` times that point is the identity, where $`L` is the prime order of the base point
+({bpref "pqxdh_curve_bytes"}[]).
+
+::::theorem "pqxdh_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_first_message_exp, pqxdh_clamp_integer_contract, pqxdh_x25519_secret_contract, pqxdh_x25519_agreement_contract, pqxdh_curve_contracts, pqxdh_generate_total, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_honest_data_builders, aead_perfectly_correct, aead_correct_exp, pqxdh_sampleable_key_bytes, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_correct_extracted (part := "signature") -docstrings -comments (layout := "pinned")
 Let $`\mathrm{Rand}` be a set of generator states, let $`\mathcal{M}` be a plaintext space with
 decidable equality, let $`\mathcal{C}` be an AEAD ciphertext space (distinct from serialized
@@ -829,22 +840,28 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
 
 1. Both `RngCore` views of the caller's generator (`P.cryptoRngInst` and `P.rngInst`) are total
    on $`\mathrm{Dom}` ({bpref "pqxdh_rng_total"}[], `RngTotal`).
-2. The two curve25519 contracts on derived keys hold ({bpref "pqxdh_curve_contracts"}[],
-   `AgreementDerived`, `DerivedCanonical`).
+2. The two contracts on x25519-dalek 3.0.0 hold. A secret keeps its bytes $`x`, and the public key
+   derived from it has the bytes $`\mathrm{X25519}(x, 9)` ({bpref "pqxdh_x25519_secret_contract"}[],
+   `X25519SecretContract`). A public key keeps its bytes $`b`, and agreement of a secret with bytes
+   $`x` and that key returns the bytes $`\mathrm{X25519}(x, b)`
+   ({bpref "pqxdh_x25519_agreement_contract"}[], `X25519AgreementContract`). Clamping
+   ({bpref "pqxdh_clamp_integer_contract"}[], `ClampIntegerContract`) and the torsion check
+   (`to_edwards` and `is_torsion_free`) are proved from upstream
+   `dalek-cryptography/curve25519-dalek` on its serial `64bit-tables` backend rather than taken as
+   hypotheses. From these proofs and the two x25519-dalek contracts, the proof derives agreement on
+   derived keys and canonical derived keys ({bpref "pqxdh_curve_contracts"}[]) and total key
+   generation ({bpref "pqxdh_generate_total"}[]).
 3. Under any generator total on a domain, curve25519 signing returns a 64-byte signature without
    panicking and preserves that domain ({bpref "pqxdh_sign_total"}[], `SignTotal`).
 4. Every curve25519 signature returned by `calculate_signature` verifies without panicking under
    the derived public key ({bpref "pqxdh_sign_verify"}[], `SignVerify`).
-5. Under any generator total on a domain, Core's extracted `curve.KeyPair.generate` returns a
-   valid curve25519 key pair without panicking and preserves that domain
-   ({bpref "pqxdh_generate_total"}[], `GenerateTotal`).
-6. On 96-byte buffers, with inputs within the SHA-256 length bounds, `crypto.hkdf_sha256` with no
+5. On 96-byte buffers, with inputs within the SHA-256 length bounds, `crypto.hkdf_sha256` with no
    salt returns the 96-byte RFC 5869 output from $`H` without panicking
    ({bpref "pqxdh_hkdf_contract"}[], `HkdfSha256Contract H`).
-7. The six contracts on `libcrux-ml-kem` 0.0.10 hold ({bpref "pqxdh_libcrux_contracts"}[],
+6. The six contracts on `libcrux-ml-kem` 0.0.10 hold ({bpref "pqxdh_libcrux_contracts"}[],
    `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`,
    `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal`).
-8. UUID parsing in `uuid` 1.23.4 is total ({bpref "pqxdh_account_check_contracts"}[],
+7. UUID parsing in `uuid` 1.23.4 is total ({bpref "pqxdh_account_check_contracts"}[],
    `UuidTryParseTotal`).
 
 Requirements on the supplied distributions:
@@ -920,17 +937,42 @@ are not extracted, the theorem also does not cover their call order, message del
 persistence, prekey consumption, or the later replay check of a last-resort Kyber prekey.
 
 Under the same defining-module rule, Lean's statement walk for `pqxdh_correct_extracted` visits
-192 in-scope constants in `Protocols.*` and `Libsignal.Proofs.*` and stops at 138 unfiltered
+192 in-scope constants in `Protocols.*` and `Libsignal.Proofs.*` and stops at 146 unfiltered
 `Libsignal.*` boundary constants. The same reporting filter removes internal-detail names,
 projections, constructors, recursors, and internal matcher and proof names. That filter leaves
-99 reported top-level declarations in scope and 89 reported top-level declarations at the
-boundary. The statement `pqxdh_keyAgreement_correct_extracted` stops at 130 unfiltered boundary
-constants and yields the exact same 89 reported declarations. Of the 99 declarations in scope,
-92 appear in this chapter, 4 appear in chapter 2 (`AEAD.Scheme`, `AEAD.PerfectlyCorrect`,
+98 reported top-level declarations in scope and 97 reported top-level declarations at the
+boundary. The statement `pqxdh_keyAgreement_correct_extracted` stops at 138 unfiltered boundary
+constants and yields the exact same 97 reported declarations. Of the 98 declarations in scope,
+91 appear in this chapter, 4 appear in chapter 2 (`AEAD.Scheme`, `AEAD.PerfectlyCorrect`,
 `KEMScheme.correctnessError`, and `KEMScheme.deltaCorrect`), and 3 belong to `JointKeys`: the
 two equality declarations generated by `deriving DecidableEq` (`instDecidableEqJointKeys` and
 `instDecidableEqJointKeys.decEq`) and the structure's case eliminator `JointKeys.casesOn` used
 by that code, all covered by the `JointKeys` definition.
+
+These counts describe the statements, and they include only boundary constants whose module lies
+under `Libsignal.*`. The statements also stop at six external declarations of the upstream
+`dalek-cryptography/curve25519-dalek` Lean package, which the counts above do not include. The
+two statements stop at the same six declarations:
+
+* `curve25519.X25519` and `curve25519.encodeUCoordinate`, in the module `ForHumans.Specs.X25519`;
+* `curve25519.p`, in `ForHumans.Specs.Constants`;
+* `Aeneas.Std.Array.toVector`, in `ForHumans.Specs.Representation.Array`;
+* `Aeneas.Std.Array.ofVector`, in `Proofs.ToAeneas.Array`;
+* the instance `curve25519.instFactPrimeP_proofs`, in `Proofs.Curve25519.Prime`.
+
+The statements reach them through the contracts on x25519-dalek. `X25519SecretContract` reaches
+all six, and `X25519AgreementContract` reaches `curve25519.X25519`, `Aeneas.Std.Array.toVector` and
+`Aeneas.Std.Array.ofVector`. These six declarations have Lean bodies in
+`dalek-cryptography/curve25519-dalek`.
+
+The proofs of the two theorems have more dependencies than their statements. The statement
+walk follows the types of the statements and the definitions in scope. It does not follow the
+proofs, so it does not see the theorems that the proofs use. Through the upstream bindings
+({bpref "pqxdh_curve_bytes"}[]), the proofs use upstream's theorems `clamp_integer_spec` (in
+`Proofs.Scalar.ClampInteger`), `to_edwards_spec` (in `Proofs.Montgomery.ToEdwards`) and
+`is_torsion_free_spec` (in `Proofs.Edwards.IsTorsionFree`), and the upstream extracted
+functions `clamp_integer`, `to_edwards` and `is_torsion_free` and the type `EdwardsPoint`. The
+book gives no count of these proof dependencies.
 
 ## First-message delivery and synthetic AEAD
 
@@ -1007,7 +1049,18 @@ return views. We write $`\mathsf{Exp}_{\mathrm{joint}}` for the Boolean joint-ke
 returns `true` when both callers return views, their joint key records (`JointKeys`) are equal,
 and Bob's chain index is $`0` (`0#u32`).
 
-::::theorem "pqxdh_key_agreement_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_returns_keys_exp, pqxdh_caller_joint_key_exp, pqxdh_honest_data_builders, pqxdh_curve_contracts, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
+Recall that $`\mathrm{X25519}(k, u)` (RFC 7748 §5) clamps the scalar bytes $`k` (it clears bits
+0, 1, 2 and 255 of their little-endian value and sets bit 254). It reads the bytes $`u` as a
+little-endian number with bit 255 cleared, reduces that number modulo $`p = 2^{255} - 19`, runs
+the Montgomery ladder with the clamped scalar on this u-coordinate, and returns the resulting
+u-coordinate as 32 bytes. The u-coordinate need not belong to a point of the Montgomery curve. It
+can belong to a point of the quadratic twist of the curve (RFC 7748 §7), and the ladder runs all
+the same. The torsion check of a public key maps its u-coordinate to a point of the Edwards curve.
+If the map gives no point, as for $`u = -1`, the check returns `false`. Otherwise the check asks
+whether $`L` times that point is the identity, where $`L` is the prime order of the base point
+({bpref "pqxdh_curve_bytes"}[]).
+
+::::theorem "pqxdh_key_agreement_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_returns_keys_exp, pqxdh_caller_joint_key_exp, pqxdh_honest_data_builders, pqxdh_clamp_integer_contract, pqxdh_x25519_secret_contract, pqxdh_x25519_agreement_contract, pqxdh_curve_contracts, pqxdh_generate_total, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted (part := "signature") -docstrings -comments (layout := "pinned")
 Let $`\mathrm{Rand}` be a set of generator states, let $`\mathcal{M}` and $`\mathcal{C}` be
 plaintext and ciphertext spaces for the unused AEAD slot of $`P`, and let
@@ -1027,22 +1080,28 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
 
 1. Both `RngCore` views of the caller's generator (`P.cryptoRngInst` and `P.rngInst`) are total
    on $`\mathrm{Dom}` ({bpref "pqxdh_rng_total"}[], `RngTotal`).
-2. The two curve25519 contracts on derived keys hold ({bpref "pqxdh_curve_contracts"}[],
-   `AgreementDerived`, `DerivedCanonical`).
+2. The two contracts on x25519-dalek 3.0.0 hold. A secret keeps its bytes $`x`, and the public key
+   derived from it has the bytes $`\mathrm{X25519}(x, 9)` ({bpref "pqxdh_x25519_secret_contract"}[],
+   `X25519SecretContract`). A public key keeps its bytes $`b`, and agreement of a secret with bytes
+   $`x` and that key returns the bytes $`\mathrm{X25519}(x, b)`
+   ({bpref "pqxdh_x25519_agreement_contract"}[], `X25519AgreementContract`). Clamping
+   ({bpref "pqxdh_clamp_integer_contract"}[], `ClampIntegerContract`) and the torsion check
+   (`to_edwards` and `is_torsion_free`) are proved from upstream
+   `dalek-cryptography/curve25519-dalek` on its serial `64bit-tables` backend rather than taken as
+   hypotheses. From these proofs and the two x25519-dalek contracts, the proof derives agreement on
+   derived keys and canonical derived keys ({bpref "pqxdh_curve_contracts"}[]) and total key
+   generation ({bpref "pqxdh_generate_total"}[]).
 3. Under any generator total on a domain, curve25519 signing returns a 64-byte signature without
    panicking and preserves that domain ({bpref "pqxdh_sign_total"}[], `SignTotal`).
 4. Every curve25519 signature returned by `calculate_signature` verifies without panicking under
    the derived public key ({bpref "pqxdh_sign_verify"}[], `SignVerify`).
-5. Under any generator total on a domain, Core's extracted `curve.KeyPair.generate` returns a
-   valid curve25519 key pair without panicking and preserves that domain
-   ({bpref "pqxdh_generate_total"}[], `GenerateTotal`).
-6. On 96-byte buffers, with inputs within the SHA-256 length bounds, `crypto.hkdf_sha256` with no
+5. On 96-byte buffers, with inputs within the SHA-256 length bounds, `crypto.hkdf_sha256` with no
    salt returns the 96-byte RFC 5869 output from $`H` without panicking
    ({bpref "pqxdh_hkdf_contract"}[], `HkdfSha256Contract H`).
-7. The six contracts on `libcrux-ml-kem` 0.0.10 hold ({bpref "pqxdh_libcrux_contracts"}[],
+6. The six contracts on `libcrux-ml-kem` 0.0.10 hold ({bpref "pqxdh_libcrux_contracts"}[],
    `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`,
    `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal`).
-8. UUID parsing in `uuid` 1.23.4 is total ({bpref "pqxdh_account_check_contracts"}[],
+7. UUID parsing in `uuid` 1.23.4 is total ({bpref "pqxdh_account_check_contracts"}[],
    `UuidTryParseTotal`).
 
 Requirements on the supplied distributions:
@@ -1336,6 +1395,112 @@ type `HandshakeKeys`).
 
 ## Hypotheses
 
+The contracts and proofs below speak of three functions of RFC 7748, as upstream
+`dalek-cryptography/curve25519-dalek` defines them in Lean. A curve25519 key is 32 bytes, read as a little-endian number. _Clamping_
+(`decodeScalar25519`, RFC 7748 §5) clears bits 0, 1, 2 and 255 of that number and sets bit 254, so a
+clamped scalar is a multiple of 8 at least $`2^{254}` and below $`2^{255}`. The function
+$`\mathrm{X25519}(k, u)` (RFC 7748 §5) clamps the scalar bytes $`k`, reads the bytes $`u` as a
+little-endian number with bit 255 cleared, reduces that number modulo $`p = 2^{255} - 19`, runs the
+Montgomery ladder with the clamped scalar on this u-coordinate, and returns the resulting
+u-coordinate as 32 bytes. If the reduced number is the u-coordinate of a point of the Montgomery
+curve, the result is the u-coordinate of the clamped scalar times that point. Otherwise it is the
+u-coordinate of a point of the quadratic twist of the curve (RFC 7748 §7), and the result is the
+u-coordinate of the clamped scalar times that point of the twist. The base point has u-coordinate
+$`9`, so the public key of a private key $`a` is $`\mathrm{X25519}(a, 9)`, the u-coordinate of the
+clamped scalar times the base point, and two parties with private keys $`a` and $`b` both compute
+$`\mathrm{X25519}(a, \mathrm{X25519}(b, 9)) = \mathrm{X25519}(b, \mathrm{X25519}(a, 9))` (RFC 7748
+§6.1). The _torsion check_ asks whether a public key lies in the subgroup generated by the base
+point. It maps the u-coordinate to a point $`P` of the birationally equivalent twisted Edwards
+curve (RFC 7748 §4.1). If the map gives no point, as for $`u = -1`, the check returns `false`.
+Otherwise it tests whether $`L \cdot P` is the identity, where $`L` is the prime order of the base
+point (RFC 8032 §5.1).
+
+The Rust functions behind these steps belong to two crates outside libsignal: `curve25519-dalek`
+5.0.0 and `x25519-dalek` 3.0.0. Core's `PrivateKey::public_key`, `KeyPair::generate`,
+`PrivateKey::calculate_agreement`, and `PublicKey::is_torsion_free` are extracted with their bodies
+and call them. The four `curve25519-dalek` declarations (`clamp_integer`, `EdwardsPoint`,
+`MontgomeryPoint::to_edwards`, and `EdwardsPoint::is_torsion_free`) are bound to upstream
+`dalek-cryptography/curve25519-dalek`'s extracted Lean definitions on its serial `64bit-tables`
+backend, and their properties are proved from upstream's theorems rather than assumed. The
+`x25519-dalek` 3.0.0 items remain opaque under the two contracts below, which connect Aeneas
+32-byte arrays to upstream's byte vectors through `Array.toVector` and `Array.ofVector`.
+
+::::definition "pqxdh_curve_bytes" (lean := "Protocols.PQXDH.montgomeryToEdwards")
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.montgomeryToEdwards -docstrings -comments
+Let $`u` be 32 bytes and $`s` a natural number (the sign). The map `montgomeryToEdwards u s` states
+what curve25519-dalek's `MontgomeryPoint::to_edwards` computes. It reads $`u` as a u-coordinate
+$`v` (with bit 255 cleared). If $`v = -1`, it returns no point. Otherwise it maps $`v` to
+$`y = (v - 1)/(v + 1)` (RFC 7748 §4.1), sets bit 255 of the 32-byte encoding of $`y` to the low
+bit of $`s`, and decodes the result as a point of the twisted Edwards curve with upstream's lenient
+decoder (`decodeLenientNat`). Like curve25519-dalek's decoder, and unlike RFC 8032 §5.1.3, that
+decoder accepts the x-coordinate $`0` with sign bit 1 and returns the same point as with sign bit 0.
+:::
+::::
+
+Recall that clamping reads 32 bytes as a little-endian number, clears its bits 0, 1, 2 and 255,
+and sets its bit 254.
+
+::::definition "pqxdh_clamp_integer_contract" (lean := "Protocols.PQXDH.ClampIntegerContract")
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.ClampIntegerContract -docstrings -comments
+The proposition `ClampIntegerContract` states that, for every 32-byte array $`b`, curve25519-dalek's
+`clamp_integer` terminates without panicking on $`b` and returns the array whose bytes are the 32
+little-endian bytes of the clamped value of $`b` (`decodeScalar25519` of `b.toVector`, encoded by
+`encodeLittleEndian` and turned back into an array by `Array.ofVector`). Because `clamp_integer` is
+bound to upstream `dalek-cryptography/curve25519-dalek`, `clampIntegerContract` proves this
+proposition unconditionally from upstream's `clamp_integer_spec` using only Lean's three standard
+axioms; it is no longer a hypothesis of the three extracted-code theorems.
+:::
+::::
+
+Recall that $`\mathrm{X25519}(k, u)` clamps the scalar bytes $`k` and runs the Montgomery ladder
+with the clamped scalar on the u-coordinate that the bytes $`u` encode, and that $`9` is the
+u-coordinate of the base point. So $`\mathrm{X25519}(k, 9)` is the u-coordinate of the clamped
+scalar times the base point.
+
+::::definition "pqxdh_x25519_secret_contract" (lean := "Protocols.PQXDH.X25519SecretContract")
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.X25519SecretContract -docstrings -comments
+The contract `X25519SecretContract` holds if two things hold for x25519-dalek's secret keys
+(`StaticSecret`) and public keys (`PublicKey`). First, for every 32-byte array $`x`, building a
+secret from $`x` (`From<[u8; 32]> for StaticSecret`) terminates without panicking and returns a
+secret whose bytes (`StaticSecret::to_bytes`) are $`x`. Second, for every secret $`s`, its bytes
+are some array $`x`, deriving its public key (`From<&StaticSecret> for PublicKey`) returns a key
+$`\mathit{pk}`, and the bytes of $`\mathit{pk}` (`PublicKey::as_bytes`) are
+$`\mathrm{X25519}(x, 9)`. Each of these calls terminates without panicking. Here $`x` and the
+bytes of $`\mathit{pk}` pass through `Array.toVector` and `Array.ofVector`, and $`9` is encoded with
+`encodeUCoordinate`.
+:::
+::::
+
+Recall that two parties with private keys $`a` and $`b` and public keys $`A` and $`B` agree on
+$`\mathrm{X25519}(a, B) = \mathrm{X25519}(b, A)`.
+
+::::definition "pqxdh_x25519_agreement_contract" (lean := "Protocols.PQXDH.X25519AgreementContract")
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.X25519AgreementContract -docstrings -comments
+The contract `X25519AgreementContract` holds if two things hold. First, for every 32-byte array
+$`b`, building an x25519-dalek public key from $`b` (`From<[u8; 32]> for PublicKey`) terminates
+without panicking and returns a key whose bytes (`PublicKey::as_bytes`) are $`b`. Second, for every
+secret $`s` with bytes $`x` and every public key $`\mathit{pk}` with bytes $`b`, Diffie-Hellman
+agreement (`StaticSecret::diffie_hellman`) of $`s` and $`\mathit{pk}` terminates without panicking
+and returns a shared secret whose bytes (`SharedSecret::as_bytes`) are $`\mathrm{X25519}(x, b)`,
+read through `Array.toVector` and `Array.ofVector`.
+:::
+::::
+
+The torsion check (`PublicKey::is_torsion_free`) maps a public key's u-coordinate to a point $`P`
+of the Edwards curve (`MontgomeryPoint::to_edwards`) and tests whether $`L \cdot P` is the identity
+(`EdwardsPoint::is_torsion_free`), where $`L` is the prime order of the base point. Because both
+functions and `EdwardsPoint` are bound to upstream `dalek-cryptography/curve25519-dalek`'s serial
+`64bit-tables` definitions, `Protocols/PQXDH/Torsion.lean` proves `TorsionFreeTotal`
+unconditionally from upstream's `to_edwards_spec` and `is_torsion_free_spec` (via
+`montgomeryToEdwards`, {bpref "pqxdh_curve_bytes"}[]) and proves `DerivedCanonical` from
+`X25519SecretContract` alone (`derivedCanonical_of_contracts`), with no torsion contract hypothesis.
+
+The two statements below are not premises of the three extracted-code theorems. Their proofs
+derive both from the two x25519-dalek contracts above and upstream's curve25519-dalek proofs:
+`agreementDerived_of_contracts` (`Protocols/PQXDH/Agreement.lean`) from `X25519SecretContract` and
+`X25519AgreementContract`, and `derivedCanonical_of_contracts` (`Protocols/PQXDH/Torsion.lean`)
+from `X25519SecretContract`. Helper lemmas such as `code_requirements` still take them as premises.
+
 ::::definition "pqxdh_curve_contracts" (lean := "Protocols.PQXDH.AgreementDerived, Protocols.PQXDH.DerivedCanonical") (uses := "pqxdh_type_abbrevs, pqxdh_handwritten_external_models")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.AgreementDerived -docstrings -comments
 The contract `AgreementDerived` holds if, for any two curve25519 private keys whose public keys
@@ -1503,8 +1668,10 @@ any state in $`\mathrm{Dom}` terminates without panicking and returns a valid cu
 ::::
 
 In `Protocols/PQXDH/KeyGen.lean`, `generateTotal_of_contracts` proves `GenerateTotal` from
-`ClampIntegerContract` and `X25519SecretContract`, although the code theorems still take
-`GenerateTotal` as a hypothesis.
+`X25519SecretContract` ({bpref "pqxdh_x25519_secret_contract"}[]) together with
+`clampIntegerContract` ({bpref "pqxdh_clamp_integer_contract"}[]). The three extracted-code
+theorems take `X25519SecretContract` and derive `GenerateTotal` in their proofs. Other statements,
+such as the wrapper agreement lemmas, still take `GenerateTotal` as a hypothesis.
 
 ::::definition "pqxdh_hkdf_contract" (lean := "libsignal_protocol.crypto.HmacSha256, libsignal_protocol.crypto.HkdfSha256Contract, libsignal_protocol.crypto.HkdfSha256Domain, libsignal_protocol.crypto.hkdfSha256Okm96, libsignal_protocol.crypto.hkdfExtract, libsignal_protocol.crypto.hkdfExpand96, libsignal_protocol.crypto.hkdfExpandBlock, libsignal_protocol.crypto.hkdfDefaultSalt, libsignal_protocol.crypto.hashLen")
 :::LibsignalVerifyBlueprint.pair libsignal_protocol.crypto.HmacSha256 -docstrings -comments
@@ -1812,25 +1979,31 @@ equal length.
 ::::
 
 Under the same defining-module rule and reporting filter, `sessionSetup_returnsSessions` stops
-at 131 unfiltered `Libsignal.*` boundary constants and yields 94 reported boundary
-declarations. Compared with the 89 reported boundary declarations of `pqxdh_correct_extracted`,
-it omits `libsignal_protocol.kem.KeyPublic.encapsulate` and
-`libsignal_protocol.kem.KeySecret.decapsulate`, and adds seven declarations: the two generated
-start functions (`session_core.start_initiator_session` and
+at 138 unfiltered `Libsignal.*` boundary constants and yields 101 reported boundary
+declarations. Compared with the 97 reported boundary declarations of `pqxdh_correct_extracted`,
+it omits `libsignal_protocol.kem.KeyPublic.encapsulate`,
+`libsignal_protocol.kem.KeySecret.decapsulate`, and `curve.KeyPair.generate`, and adds seven
+declarations: the two generated start functions (`session_core.start_initiator_session` and
 `session_core.start_responder_session`), four generated types (`spqr.Error`, `spqr.Params`,
 `spqr.proto.pq_ratchet.Version`, and `state.session.SessionState`), and the bodyless axiom
-`spqr.initial_state`.
+`spqr.initial_state`. The other two statements reach `curve.KeyPair.generate` through the Kyber
+bound after Alice's key generation (`KyberDeltaCorrectAfterGenerate`), which session set-up does
+not take. The statement of `sessionSetup_returnsSessions` stops at the same six upstream
+`dalek-cryptography/curve25519-dalek` declarations, and its proof uses the same upstream theorems
+and extracted functions.
 
 The theorems `pqxdh_correct_extracted`, `pqxdh_keyAgreement_correct_extracted`, and
 `sessionSetup_returnsSessions` all stand on the generated code and hand-written declarations
-above, and their contracts are assumed without proof. Their axiom lists contain 43 Rust items
-without a Lean body for `pqxdh_correct_extracted` and `pqxdh_keyAgreement_correct_extracted`,
-and 48 Rust items without a Lean body for `sessionSetup_returnsSessions` (see "What theorems
-rest on"). Those lower counts (down from 45 and 50 Rust items) do not mean a smaller trusted base. Eleven
-names left the axiom lists. Nine of them are now trusted hand-written Lean models of Rust
-standard-library and `subtle` functions, checked by hand against the Rust source (recorded in the
-repository's ledger). The other two (the Kyber-1024 wrappers) are extracted code that rests on the
-nine new `libcrux-ml-kem` 0.0.10 axioms.
+above, and their contracts are assumed without proof. Their axiom lists contain 44 Rust items
+without a Lean body (plus upstream's `RustAx.subtle`) for `pqxdh_correct_extracted` and
+`pqxdh_keyAgreement_correct_extracted`, and 49 Rust items without a Lean body (plus
+`RustAx.subtle`) for `sessionSetup_returnsSessions` (see "What theorems rest on"). Four items of
+`curve25519-dalek` 5.0.0 (`EdwardsPoint`, `clamp_integer`, `MontgomeryPoint::to_edwards`, and
+`EdwardsPoint::is_torsion_free`) left the axiom lists: they are now bound to upstream
+`dalek-cryptography/curve25519-dalek`'s extracted Lean definitions on its serial `64bit-tables`
+backend, and their properties are proved from upstream's Lean proofs rather than assumed under
+contracts. Upstream's `RustAx.subtle` axiom entered through the `subtle` specifications used by the
+proofs.
 
 # From model to code
 
@@ -1966,7 +2139,18 @@ $`(i + 1) \bmod 256`.
 :::
 ::::
 
-::::theorem "pqxdh_session_setup_returns_sessions" (lean := "Protocols.PQXDH.sessionSetup_returnsSessions") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_curve_contracts, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_generate_total, pqxdh_hkdf_rfc_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_initial_state_contract, pqxdh_session_setup_exp, rust_runtime, pqxdh_honest_data_builders, pqxdh_hkdf_contract, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
+Recall that $`\mathrm{X25519}(k, u)` (RFC 7748 §5) clamps the scalar bytes $`k` (it clears bits
+0, 1, 2 and 255 of their little-endian value and sets bit 254). It reads the bytes $`u` as a
+little-endian number with bit 255 cleared, reduces that number modulo $`p = 2^{255} - 19`, runs
+the Montgomery ladder with the clamped scalar on this u-coordinate, and returns the resulting
+u-coordinate as 32 bytes. The u-coordinate need not belong to a point of the Montgomery curve. It
+can belong to a point of the quadratic twist of the curve (RFC 7748 §7), and the ladder runs all
+the same. The torsion check of a public key maps its u-coordinate to a point of the Edwards curve.
+If the map gives no point, as for $`u = -1`, the check returns `false`. Otherwise the check asks
+whether $`L` times that point is the identity, where $`L` is the prime order of the base point
+({bpref "pqxdh_curve_bytes"}[]).
+
+::::theorem "pqxdh_session_setup_returns_sessions" (lean := "Protocols.PQXDH.sessionSetup_returnsSessions") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_clamp_integer_contract, pqxdh_x25519_secret_contract, pqxdh_x25519_agreement_contract, pqxdh_curve_contracts, pqxdh_generate_total, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_hkdf_rfc_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_initial_state_contract, pqxdh_session_setup_exp, rust_runtime, pqxdh_honest_data_builders, pqxdh_hkdf_contract, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.sessionSetup_returnsSessions (part := "signature") -docstrings -comments (layout := "pinned")
 Let $`\mathrm{Rand}` be a set of generator states, let $`\mathcal{M}` and $`\mathcal{C}` be
 plaintext and ciphertext spaces for the unused AEAD slot of $`P`, and let
@@ -1985,24 +2169,30 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
 
 1. Both `RngCore` views of the caller's generator (`P.cryptoRngInst` and `P.rngInst`) are total
    on $`\mathrm{Dom}` ({bpref "pqxdh_rng_total"}[], `RngTotal`).
-2. The two curve25519 contracts on derived keys hold ({bpref "pqxdh_curve_contracts"}[],
-   `AgreementDerived`, `DerivedCanonical`).
+2. The two contracts on x25519-dalek 3.0.0 hold. A secret keeps its bytes $`x`, and the public key
+   derived from it has the bytes $`\mathrm{X25519}(x, 9)` ({bpref "pqxdh_x25519_secret_contract"}[],
+   `X25519SecretContract`). A public key keeps its bytes $`b`, and agreement of a secret with bytes
+   $`x` and that key returns the bytes $`\mathrm{X25519}(x, b)`
+   ({bpref "pqxdh_x25519_agreement_contract"}[], `X25519AgreementContract`). Clamping
+   ({bpref "pqxdh_clamp_integer_contract"}[], `ClampIntegerContract`) and the torsion check
+   (`to_edwards` and `is_torsion_free`) are proved from upstream
+   `dalek-cryptography/curve25519-dalek` on its serial `64bit-tables` backend rather than taken as
+   hypotheses. From these proofs and the two x25519-dalek contracts, the proof derives agreement on
+   derived keys and canonical derived keys ({bpref "pqxdh_curve_contracts"}[]) and total key
+   generation ({bpref "pqxdh_generate_total"}[]).
 3. Under any generator total on a domain, curve25519 signing returns a 64-byte signature without
    panicking and preserves that domain ({bpref "pqxdh_sign_total"}[], `SignTotal`).
 4. Every curve25519 signature returned by `calculate_signature` verifies without panicking under
    the derived public key ({bpref "pqxdh_sign_verify"}[], `SignVerify`).
-5. Under any generator total on a domain, Core's extracted `curve.KeyPair.generate` returns a
-   valid curve25519 key pair without panicking and preserves that domain
-   ({bpref "pqxdh_generate_total"}[], `GenerateTotal`).
-6. On every optional salt and every output buffer of at most 8,160 bytes, with inputs within the
+5. On every optional salt and every output buffer of at most 8,160 bytes, with inputs within the
    SHA-256 length bounds, `crypto.hkdf_sha256` returns the RFC 5869 output from $`H` without
    panicking ({bpref "pqxdh_hkdf_rfc_contract"}[], `HkdfSha256RfcContract H`).
-7. The six contracts on `libcrux-ml-kem` 0.0.10 hold ({bpref "pqxdh_libcrux_contracts"}[],
+6. The six contracts on `libcrux-ml-kem` 0.0.10 hold ({bpref "pqxdh_libcrux_contracts"}[],
    `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`,
    `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal`).
-8. UUID parsing in `uuid` 1.23.4 is total ({bpref "pqxdh_account_check_contracts"}[],
+7. UUID parsing in `uuid` 1.23.4 is total ({bpref "pqxdh_account_check_contracts"}[],
    `UuidTryParseTotal`).
-9. On every version-`V1` SPQR parameter record whose authentication key length plus 32 is at most
+8. On every version-`V1` SPQR parameter record whose authentication key length plus 32 is at most
    `Usize.max`, `spqr.initial_state` returns `Ok` of a byte vector without panicking
    ({bpref "pqxdh_initial_state_contract"}[], `InitialStateContract`).
 
@@ -2055,8 +2245,8 @@ session set-up ({bpref "pqxdh_session_setup_returns_sessions"}[], `sessionSetup_
   * Role
 *
   * Contracts
-  * Curve25519 agreement on derived keys and canonicality of derived public keys ({bpref "pqxdh_curve_contracts"}[], `AgreementDerived`, `DerivedCanonical`); signing totality and verification ({bpref "pqxdh_sign_total"}[], `SignTotal`; {bpref "pqxdh_sign_verify"}[], `SignVerify`); key-generation totality ({bpref "pqxdh_generate_total"}[], `GenerateTotal`); 96-byte HKDF contract on $`H` ({bpref "pqxdh_hkdf_contract"}[], `HkdfSha256Contract H`, replaced by the general RFC 5869 contract {bpref "pqxdh_hkdf_rfc_contract"}[], `HkdfSha256RfcContract H`, in `sessionSetup_returnsSessions`); six `libcrux-ml-kem` 0.0.10 contracts on key and ciphertext conversions, ciphertext byte views, encapsulation, and decapsulation ({bpref "pqxdh_libcrux_contracts"}[], `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal`); UUID parsing totality for `uuid` 1.23.4 ({bpref "pqxdh_account_check_contracts"}[], `UuidTryParseTotal`); generator totality on $`\mathrm{Dom}` for both `RngCore` views ({bpref "pqxdh_rng_total"}[], `RngTotal`)
-  * Opaque primitives (libsignal's own leaves and the outside crates `libcrux-ml-kem` 0.0.10 and `uuid` 1.23.4), Core's `KeyPair::generate`, and the caller's generator
+  * Two exact contracts on x25519-dalek 3.0.0: secret and public keys ({bpref "pqxdh_x25519_secret_contract"}[], `X25519SecretContract`) and agreement ({bpref "pqxdh_x25519_agreement_contract"}[], `X25519AgreementContract`); signing totality and verification ({bpref "pqxdh_sign_total"}[], `SignTotal`; {bpref "pqxdh_sign_verify"}[], `SignVerify`); 96-byte HKDF contract on $`H` ({bpref "pqxdh_hkdf_contract"}[], `HkdfSha256Contract H`, replaced by the general RFC 5869 contract {bpref "pqxdh_hkdf_rfc_contract"}[], `HkdfSha256RfcContract H`, in `sessionSetup_returnsSessions`); six `libcrux-ml-kem` 0.0.10 contracts on key and ciphertext conversions, ciphertext byte views, encapsulation, and decapsulation ({bpref "pqxdh_libcrux_contracts"}[], `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal`); UUID parsing totality for `uuid` 1.23.4 ({bpref "pqxdh_account_check_contracts"}[], `UuidTryParseTotal`); generator totality on $`\mathrm{Dom}` for both `RngCore` views ({bpref "pqxdh_rng_total"}[], `RngTotal`)
+  * Opaque primitives (libsignal's own leaves and the outside crates `x25519-dalek` 3.0.0, `libcrux-ml-kem` 0.0.10, and `uuid` 1.23.4) and the caller's generator
 *
   * Experiment premises
   * Kyber-1024 shape ({bpref "pqxdh_pq_keypair_shape"}[], `PQKeyPairShape`) on the support of Bob's Kyber key draw (`P.pqKeygen`); generator domain $`\mathrm{Dom}` on the support of the state draw (`P.coins`)
@@ -2084,16 +2274,20 @@ session set-up ({bpref "pqxdh_session_setup_returns_sessions"}[], `sessionSetup_
 :::
 
 Beyond the hypotheses in the table, the proofs also rest on trusted hand-written Lean declarations
-that are neither extracted nor proved against the Rust source. The repository's ledger
-(`Protocols/LEDGER.md`, section "Hand models of Rust's standard library and `subtle`") records
-checks by hand against cited Rust source lines for the nine hand-written models of Rust
-standard-library and `subtle` functions (and against `uuid` 1.23.4 for the error type dropped by
-`Result::ok`). The same ledger section records `core::slice::{split_first, split_first_chunk}` as
-checked against the results that the core library documents. The ledger has no entries for the
-generator traits, the curve aliases, the boxed-slice `Clone` model in "Hand-written models and
-aliases" ({bpref "pqxdh_handwritten_external_models"}[]), or the hand-written `uuid.Uuid`
-structure. The ledger records no hand check against the Rust source for
-any of them. The two curve aliases rename extracted `libsignal-core` definitions.
+that are neither extracted nor proved against the Rust source, and on upstream
+`dalek-cryptography/curve25519-dalek`'s `subtle` models (which introduce the `RustAx.subtle` axiom
+in place of our former hand-written models of `Choice`, `From<Choice> for bool`, and
+`ConstantTimeEq` for `u8` and `[T]`) and `core::option::Option` `Try`/`FromResidual` models. The
+repository's ledger (`Protocols/LEDGER.md`, section "Hand models of Rust's standard library and
+`subtle`") records checks by hand against cited Rust source lines for the remaining hand-written
+models of Rust standard-library functions and `ConstantTimeEq for i32` (and against `uuid` 1.23.4
+for the error type dropped by `Result::ok`). The same ledger section records
+`core::slice::{split_first, split_first_chunk}` as checked against the results that the core
+library documents. The ledger has no entries for the generator traits, the curve aliases, the
+boxed-slice `Clone` model in "Hand-written models and aliases"
+({bpref "pqxdh_handwritten_external_models"}[]), or the hand-written `uuid.Uuid` structure. The
+ledger records no hand check against the Rust source for any of them. The two curve aliases rename
+extracted `libsignal-core` definitions.
 
 Two test files freeze the axiom closures of these statements, against named sets in
 `ProtocolsTest/AxiomSets.lean` or with `#guard_msgs in #print axioms`. They do not restate the
@@ -2107,41 +2301,48 @@ statements:
   `Classical.choice`, `Quot.sound`).
 * `ProtocolsTest/PQXDH/CorrectnessAxioms.lean` checks extracted first-message correctness
   ({bpref "pqxdh_correct_extracted"}[], `pqxdh_correct_extracted`) against
-  `recordCallerStepsAxioms` (46 axioms: the 3 standard axioms and 43 Rust items without a Lean
-  body). It also checks the delivery run ({bpref "pqxdh_caller_first_message_run"}[],
-  `callerFirstMessageRun`) and its Boolean experiment ({bpref "pqxdh_caller_first_message_exp"}[],
-  `callerFirstMessageExp`) against `recordCallerRunAxioms` (34 axioms: the 3 standard axioms and
-  31 Rust items). It also checks extracted key agreement
+  `subtleRecordCallerStepsAxioms` (48 axioms: the 3 standard axioms, upstream's `RustAx.subtle`,
+  and 44 Rust items without a Lean body). It also checks the delivery run
+  ({bpref "pqxdh_caller_first_message_run"}[], `callerFirstMessageRun`) and its Boolean experiment
+  ({bpref "pqxdh_caller_first_message_exp"}[], `callerFirstMessageExp`) against
+  `recordCallerRunAxioms` (33 axioms: the 3 standard axioms and 30 Rust items). It also checks
+  extracted key agreement
   ({bpref "pqxdh_key_agreement_correct_extracted"}[], `pqxdh_keyAgreement_correct_extracted`)
-  against `recordCallerStepsAxioms` (46 axioms: 3 standard axioms and 43 Rust items) and session
-  set-up ({bpref "pqxdh_session_setup_returns_sessions"}[], `sessionSetup_returnsSessions`)
-  against `recordSessionSetupAxioms` (51 axioms: 3 standard axioms and 48 Rust items) with
-  `guard_axioms`.
+  against `subtleRecordCallerStepsAxioms` (48 axioms: the 3 standard axioms, `RustAx.subtle`, and
+  44 Rust items) and session set-up ({bpref "pqxdh_session_setup_returns_sessions"}[],
+  `sessionSetup_returnsSessions`) against `subtleRecordSessionSetupAxioms` (53 axioms: the 3
+  standard axioms, `RustAx.subtle`, and 49 Rust items) with `guard_axioms`.
 
-The drop in axiom counts (from 48 to 46 for `recordCallerStepsAxioms`, from 53 to 51 for
-`recordSessionSetupAxioms`, and from 43 to 34 for `recordCallerRunAxioms`) does not shrink the
-trusted base. Nine names that left all three closures became trusted hand-written Lean models of
-Rust standard-library and `subtle` functions, checked by hand against the Rust source (recorded in
-the repository's ledger under "Hand models of Rust's standard library and `subtle`"). Among them is
-`<str as ToOwned>::to_owned`, which panics on bytes that are not UTF-8 and needs no contract. In
-`recordCallerStepsAxioms` and `recordSessionSetupAxioms`, two further names (`encapsulate` and
-`decapsulate` of `kem::kyber1024::Parameters`) became extracted code that rests on the nine new
-`libcrux-ml-kem` 0.0.10 axioms.
+Moving `curve25519-dalek` to upstream `dalek-cryptography/curve25519-dalek` removed the four
+bodyless `curve25519_dalek.*` leaves (`EdwardsPoint`, `clamp_integer`,
+`MontgomeryPoint::to_edwards`, and `EdwardsPoint::is_torsion_free`) from every closure, lowering
+`recordCallerRunAxioms` from 34 to 33 and removing all four from the caller-steps and session
+set-up sets; upstream's `RustAx.subtle` axiom entered the closures of the theorems whose proofs
+use upstream's `subtle` specifications (`subtleRecordCallerStepsAxioms`: 48, down from 51;
+`subtleRecordSessionSetupAxioms`: 53, down from 56). Earlier changes also reshaped these sets:
+`PrivateKey::calculate_agreement` and `PublicKey::is_torsion_free` became extracted bodies calling
+`x25519-dalek` 3.0.0 under `X25519AgreementContract` ({bpref "pqxdh_x25519_agreement_contract"}[])
+and upstream `curve25519-dalek`; standard-library hand models replaced axioms without shrinking
+the trusted base (among them `<str as ToOwned>::to_owned`, which panics on non-UTF-8 bytes); and
+`encapsulate` and `decapsulate` of `kem::kyber1024::Parameters` became extracted bodies resting on
+the nine `libcrux-ml-kem` 0.0.10 axioms. A count of axioms alone therefore does not measure the
+trusted base.
 
 Because `#guard_msgs` checks Lean's printed output and `guard_axioms` compares the exact set of
 axioms that Lean collects, the repository build fails on any difference. Both commands collect
 every axiom reached through the elaborated statement and proof, including definition bodies. None
-of `standardAxioms`, `recordCallerRunAxioms`, `recordCallerStepsAxioms`, or
-`recordSessionSetupAxioms` contains `sorryAx`.
+of `standardAxioms`, `recordCallerRunAxioms`, `subtleRecordCallerStepsAxioms`, or
+`subtleRecordSessionSetupAxioms` contains `sorryAx`.
 
-Ten of the 43 Rust items in `recordCallerStepsAxioms` are functions of libsignal's own code
+Eight of the 44 Rust items in `subtleRecordCallerStepsAxioms` are functions of libsignal's own code
 (`Protocols/LEDGER.md`, section "Own code without a Lean body"; `Protocols/CONTRACTS.md`, section
-9). The honest run calls five of them under contracts: `crypto::hkdf_sha256` (`HkdfSha256Contract`, or
-`HkdfSha256RfcContract` in session set-up), `PrivateKey::calculate_agreement` (`AgreementDerived`),
-`PublicKey::is_torsion_free` (`DerivedCanonical`, through `PublicKey::is_canonical`),
-`PrivateKey::calculate_signature` (`SignTotal` and `SignVerify`), and
-`PublicKey::verify_signature_for_multipart_message` (`SignVerify`, through
-`PublicKey::verify_signature`). Both
+9). The honest run calls three of them under contracts: `crypto::hkdf_sha256` (`HkdfSha256Contract`,
+or `HkdfSha256RfcContract` in session set-up), `PrivateKey::calculate_signature` (`SignTotal` and
+`SignVerify`), and `PublicKey::verify_signature_for_multipart_message` (`SignVerify`, through
+`PublicKey::verify_signature`). `PrivateKey::calculate_agreement` and `PublicKey::is_torsion_free`
+have extracted Lean bodies that call `x25519-dalek` (under the two x25519-dalek contracts) and
+upstream `dalek-cryptography/curve25519-dalek`, from which the proofs derive `AgreementDerived` and
+`DerivedCanonical` ({bpref "pqxdh_curve_contracts"}[]). Both
 `encapsulate` and `decapsulate` of `kem::kyber1024::Parameters` have extracted Lean bodies that
 call the opaque `libcrux-ml-kem` 0.0.10 functions. The honest run never calls the other five own
 functions, which carry no contract: `clear`, `encode_raw`, `encoded_len`, and `merge_field` of
@@ -2154,8 +2355,7 @@ can call `key_length`, neither appears in the axiom sets.
 The XEdDSA signer and verifier are libsignal's own algorithm. The signing contracts
 ({bpref "pqxdh_sign_total"}[], `SignTotal`, and {bpref "pqxdh_sign_verify"}[], `SignVerify`)
 assume that signing succeeds on the generator's domain and that matching signatures verify. Their
-Rust bodies have no Lean proofs
-([issue #108](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/108)).
+Rust bodies have no Lean proofs.
 
 ## What the theorems do not prove
 
@@ -2185,9 +2385,18 @@ together. In particular, the theorems of this chapter do not prove any of the fo
   `KyberDeltaCorrectAfterGenerate`).
 * Unclamped stored prekeys: a stored prekey record whose private bytes are not clamped (which
   libsignal accepts and clamps on decode) lies outside these statements.
-* Unproved Rust leaves: the contracts on the opaque leaves, including the XEdDSA signer and
-  verifier ([issue #108](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/108)),
-  remain hypotheses.
+* Unproved Rust leaves: the contracts on the opaque leaves, including `x25519-dalek` 3.0.0 and the
+  XEdDSA signer and verifier, remain hypotheses.
+* Upstream `curve25519-dalek` source and backend scope: the bindings for `clamp_integer`,
+  `MontgomeryPoint::to_edwards`, `EdwardsPoint`, and `EdwardsPoint::is_torsion_free` link against
+  upstream `dalek-cryptography/curve25519-dalek` commit `0040d7b0` on its serial `64bit-tables`
+  backend, leaving two separate recorded scope gaps (`Protocols/LEDGER.md`): (a) a refactor
+  difference in `src/backend/serial/u64/field.rs` (`square_limbs`, `SIXTEEN_P`/`p_times`) against
+  crates.io `curve25519-dalek` 5.0.0, which closes when libsignal moves to `curve25519-dalek`
+  5.1.0, and (b) a build on `x86_64` with the SIMD backend enabled can run `variable_base_mul`,
+  which `is_torsion_free` calls, on the AVX2 or AVX-512 IFMA/VL path when the CPU supports it, and
+  otherwise falls back to the serial path. The SIMD paths are assumed to give the same results as
+  the serial `64bit-tables` code proved upstream. Moving to 5.1.0 closes (a) only.
 
 The first two sections of this chapter cover the reported in-scope top-level declarations reached
 from model first-message correctness ({bpref "pqxdhgen_correct"}[], `pqxdh_correct`) and extracted

@@ -23,10 +23,10 @@ The result says nothing about the bytes that `fill_bytes` returns on a state dra
 nor about the state it leaves. It does not relate Alice's key to `P.ecKeygen`, nor her
 encapsulation state to `P.coins`; each of these needs a separate result.
 
-`generateTotal_of_contracts` proves the contract `GenerateTotal` from `ClampIntegerContract` and
-`X25519SecretContract`, the contracts on curve25519-dalek's `clamp_integer` and on x25519-dalek's
-`StaticSecret` and public-key derivation. It uses the totality of the generator's `CryptoRng` view,
-which `GenerateTotal` assumes, and not the totality of its `rand::Rng` view.
+`generateTotal_of_contracts` proves the contract `GenerateTotal` from `X25519SecretContract`
+and upstream `dalek-cryptography/curve25519-dalek`'s `clamp_integer_spec` (`clampIntegerContract`).
+It uses the totality of the generator's `CryptoRng` view, which `GenerateTotal` assumes, and not
+the totality of its `rand::Rng` view.
 
 `generate_clamped` and `deserialize_clamped` state that the private key of a key pair that
 `generate` returns, and a private key that `PrivateKey::deserialize` returns, is clamped
@@ -66,12 +66,11 @@ section Total
 
 open Aeneas Aeneas.Std Result
 
-/-- Core's `KeyPair::generate` satisfies `GenerateTotal` when curve25519-dalek's `clamp_integer`
-satisfies `ClampIntegerContract` and x25519-dalek's `StaticSecret` and public-key derivation
-satisfy `X25519SecretContract`. The proof reads the generator through its `CryptoRng` view only:
+/-- Core's `KeyPair::generate` satisfies `GenerateTotal` when x25519-dalek's `StaticSecret` and
+public-key derivation satisfy `X25519SecretContract`, using upstream's `clamp_integer_spec`
+(`clampIntegerContract`). The proof reads the generator through its `CryptoRng` view only:
 the premise of `GenerateTotal` that the `rand::Rng` view is total is not used. -/
-theorem generateTotal_of_contracts (hClamp : ClampIntegerContract)
-    (hX : X25519SecretContract) : GenerateTotal := by
+theorem generateTotal_of_contracts (hX : X25519SecretContract) : GenerateTotal := by
   intro R rng crng Dom hRng _ r hr
   have hgen : curve.KeyPair.generate rng crng r =
       libsignal_core.curve.KeyPair.readClampDerive crng r :=
@@ -79,9 +78,9 @@ theorem generateTotal_of_contracts (hClamp : ClampIntegerContract)
   obtain ⟨⟨r₁, s⟩, hfill, hpost⟩ := exists_ok_of_spec
     ((hRng r hr).2.2 (Array.to_slice (Array.repeat 32#usize 0#u8)))
   obtain ⟨-, hr₁⟩ := hpost
-  obtain ⟨c, hc, hcc⟩ := hClamp (Array.from_slice (Array.repeat 32#usize 0#u8) s)
+  obtain ⟨c, hc, hcc⟩ := clampIntegerContract.idem (Array.from_slice (Array.repeat 32#usize 0#u8) s)
   obtain ⟨sec, hsec, hbytes⟩ := hX.1 c
-  obtain ⟨pk, a, hpk, ha⟩ := hX.2 sec
+  obtain ⟨pk, a, hpk, ha⟩ := hX.derive_total sec
   have hpub : curve.PrivateKey.public_key { key := .DjbPrivateKey c } =
       .ok (.Ok { key := .DjbPublicKey a }) := by
     have h := libsignal_core.curve.PrivateKey.public_key_djb_eq c
@@ -101,9 +100,9 @@ open libsignal_protocol.state
 
 /-- A key pair that Core's `KeyPair::generate` returns has a clamped private key
 (`ECKeyPairClamped`): its private key is curve25519 bytes on which `clamp_integer` returns the same
-bytes. The premises are the contracts `ClampIntegerContract` and `X25519SecretContract` on
-curve25519-dalek's `clamp_integer` and on x25519-dalek's `StaticSecret`. -/
-theorem generate_clamped (hClamp : ClampIntegerContract) (hX : X25519SecretContract)
+bytes. The premise is `X25519SecretContract`, together with upstream's `clamp_integer_spec`
+(`clampIntegerContract`). -/
+theorem generate_clamped (hX : X25519SecretContract)
     {R : Type} (rng : rand.rng.Rng R) (crng : rand_core_1.CryptoRng R)
     (r r' : R) (kp : ECKeyPair)
     (h : curve.KeyPair.generate rng crng r = .ok (kp, r')) :
@@ -115,18 +114,18 @@ theorem generate_clamped (hClamp : ClampIntegerContract) (hX : X25519SecretContr
   unfold libsignal_core.curve.KeyPair.readClampDerive at h
   simp only [bind_eq_ok_iff] at h
   obtain ⟨⟨r₁, s⟩, hfill, h⟩ := h
-  obtain ⟨c, hc, hcc⟩ := hClamp (Array.from_slice (Array.repeat 32#usize 0#u8) s)
+  obtain ⟨c, hc, hcc⟩ := clampIntegerContract.idem (Array.from_slice (Array.repeat 32#usize 0#u8) s)
   obtain ⟨sec, hsec, hbytes⟩ := hX.1 c
-  obtain ⟨pk, a, hpk, ha⟩ := hX.2 sec
+  obtain ⟨pk, a, hpk, ha⟩ := hX.derive_total sec
   simp only [uncurry_apply_pair, bind_ok, hc, hsec, hpk, ha, hbytes, Result.ok.injEq,
     Prod.mk.injEq] at h
   obtain ⟨rfl, -⟩ := h
   exact ⟨c, rfl, hcc⟩
 
 /-- A private key that Core's `PrivateKey::deserialize` returns is clamped: it is curve25519 bytes
-on which `clamp_integer` returns the same bytes. The premise is the contract
-`ClampIntegerContract` on curve25519-dalek's `clamp_integer`. -/
-theorem deserialize_clamped (hClamp : ClampIntegerContract)
+on which `clamp_integer` returns the same bytes, by upstream's `clamp_integer_spec`
+(`clampIntegerContract`). -/
+theorem deserialize_clamped
     (s : Slice U8) (k : ECPriv)
     (h : libsignal_core.curve.PrivateKey.deserialize s = .ok (.Ok k)) :
     ∃ b, k.key = .DjbPrivateKey b ∧ curve25519_dalek.scalar.clamp_integer b = .ok b := by
@@ -142,7 +141,7 @@ theorem deserialize_clamped (hClamp : ClampIntegerContract)
     obtain ⟨c, hc, h⟩ := h
     simp only [Result.ok.injEq, core.result.Result.Ok.injEq] at h
     subst h
-    obtain ⟨c', hc', hcc'⟩ := hClamp b
+    obtain ⟨c', hc', hcc'⟩ := clampIntegerContract.idem b
     rw [hc] at hc'
     simp only [Result.ok.injEq] at hc'
     subst hc'

@@ -9,13 +9,17 @@ import Protocols.Models.PQXDHGen.Correctness
 import Protocols.Models.PQXDHGen.Security
 import Protocols.Models.PQXDHGen.Security.Fixtures
 import Protocols.Models.PQXDHGen.Security.QueryBounds
+import Protocols.PQXDH.Agreement
 import Protocols.PQXDH.Correctness
 import Protocols.PQXDH.Correctness.AccountCheck
 import Protocols.PQXDH.Correctness.Full
 import Protocols.PQXDH.Correctness.KyberWrappers
 import Protocols.PQXDH.Kdf
 import Protocols.PQXDH.Security
+import Protocols.PQXDH.Torsion
 import Protocols.PQXDH.Correctness.SessionSetup
+import Protocols.PQXDH.Curve25519Bytes
+import Protocols.PQXDH.EdwardsMap
 import Protocols.PQXDH.X25519
 import Protocols.Realization.RustOracleComp
 import Protocols.ToMathlib
