@@ -238,7 +238,7 @@ theorem prEvent_bind_frozen_eq {γ δ : Type} (mx₁ mx₂ : ProbComp γ) (f₁ 
       have hset : A ∩ U = {a | (a ∈ A ∧ Inv a) ∧ gA a = none} := by
         ext a; simp only [Set.mem_inter_iff, Set.mem_ofPred_eq, U]; tauto
       rw [hset, ← prEvent_eq_evalDist_of_discrete, ← prEvent_eq_evalDist_of_discrete]
-      exact hA _
+      exact hA {a | a ∈ A ∧ Inv a}
     · rw [← prEvent_eq_evalDist_of_discrete, ← prEvent_eq_evalDist_of_discrete]
       exact hM
   rw [e, e, lintegral_congr_ae (ae_evalDist_of_forall_mem_support mx₁
