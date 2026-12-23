@@ -6,6 +6,9 @@ Authors: Jin Xing Lim
 
 import Protocols.Models.PQXDH
 import Protocols.Models.PQXDHGen.Correctness
+import Protocols.Models.PQXDHGen.Security
+import Protocols.Models.PQXDHGen.Security.Fixtures
+import Protocols.Models.PQXDHGen.Security.QueryBounds
 import Protocols.PQXDH.Agreement
 import Protocols.PQXDH.Correctness
 import Protocols.PQXDH.Correctness.AccountCheck
@@ -19,18 +22,13 @@ import Protocols.PQXDH.Curve25519Bytes
 import Protocols.PQXDH.EdwardsMap
 import Protocols.PQXDH.X25519
 import Protocols.Realization.RustOracleComp
-import Protocols.Specs.AxiomSets
-import Protocols.Specs.Models.PQXDH
-import Protocols.Specs.Models.PQXDHGen
-import Protocols.Specs.Models.PQXDHGen.Correctness
-import Protocols.Specs.PQXDH
-import Protocols.Specs.PQXDH.Correctness
 import Protocols.ToMathlib
 import Protocols.ToVCVio
+import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.Budget
+import Protocols.ToVCVio.CryptoFoundations.HardnessAssumptions.InvertingFixtures
 
 /-! # Protocol security
 
 Umbrella for the protocol-security library: the models library, the realisation of each protocol
-on the extracted code, the semantics shared by realisations, the spec summaries that freeze the
-headline statements, and material staged for VCVio and Mathlib. `Protocols/README.md` describes
-the layout and its dependency rule. -/
+on the extracted code, the semantics shared by realisations, and material staged for VCVio and
+Mathlib. `Protocols/README.md` describes the layout and its dependency rule. -/

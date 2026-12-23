@@ -5,7 +5,7 @@ Authors: Alessandro D'Angelo
 -/
 import Protocols.PQXDH.Correctness.CallerSteps
 import Protocols.PQXDH.KeyGen
-import Protocols.Specs.AxiomSets
+import ProtocolsTest.AxiomSets
 
 /-!
 # Fixtures for Bob's steps with prekey records

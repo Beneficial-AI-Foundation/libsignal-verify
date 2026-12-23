@@ -12,7 +12,7 @@ import Proofs.Curve25519.Montgomery
 Four facts about the RFC 7748 function `X25519` of upstream `dalek-cryptography/curve25519-dalek`
 and the clamping of its scalars. They are stated with the definitions of `ForHumans.Specs.X25519`
 and `Proofs.Curve25519.*`. The proofs use upstream's definitions and lemmas, with no assumption
-beyond Lean's axioms: `Protocols/Specs/PQXDH.lean` checks the axioms that each depends on.
+beyond Lean's axioms.
 
 * `x25519_basepoint_comm`: the two parties of a Diffie-Hellman exchange from the base point
   compute the same 32 bytes.

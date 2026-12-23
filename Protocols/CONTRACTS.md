@@ -35,13 +35,14 @@ The file covers:
   `rust/Libsignal/Translated/Protocol/FunsExternal.lean`, a hand model of `str::to_owned`;
 - the opaque declarations of the extraction that the PQXDH statements of the Full realization reach.
   These are the axioms of the extraction among those that the `#guard_msgs` checks of
-  `rust/Libsignal/Specs/Protocol/Pqxdh.lean`, `rust/Libsignal/Specs/Protocol/Kem.lean` and the
-  Full-realization sections of `Protocols/Specs/PQXDH.lean` print. The checks also
-  print `propext`, `Classical.choice` and `Quot.sound`, and five checks in `Protocols/Specs/PQXDH.lean`
-  print `sorryAx`. None of these comes from the extraction (section 9). The `guard_axioms` checks of
-  the section on the callers' steps and the session set-up in `Protocols/Specs/PQXDH.lean` name more
-  leaves of the extraction in their sets, such as the `prost` message functions. This file reviews
-  only `spqr.initial_state` among them (section 12).
+  `rust/Libsignal/Specs/Protocol/Pqxdh.lean`, `rust/Libsignal/Specs/Protocol/Kem.lean`,
+  `ProtocolsTest/PQXDH/FullAxioms.lean` and `ProtocolsTest/PQXDH/SecurityAxioms.lean` print. The
+  checks also print `propext`, `Classical.choice` and `Quot.sound`, and three checks print
+  `sorryAx`: one in `ProtocolsTest/PQXDH/FullAxioms.lean` and two in
+  `ProtocolsTest/PQXDH/SecurityAxioms.lean`. None of these comes from the extraction (section 9). The
+  `guard_axioms` checks of `ProtocolsTest/PQXDH/CorrectnessAxioms.lean` name more leaves of the
+  extraction in their sets, such as the `prost` message functions. This file reviews only
+  `spqr.initial_state` among them (section 12).
 
 The fault-or-value form of a contract says only what a call returns when it returns: each `*Partial`
 definition in `Protocols/PQXDH/Contracts.lean` assumes that the call equals `.ok r` and constrains `r`,
@@ -51,6 +52,12 @@ returns, under its own premises. A fault-or-value form does not always follow fr
 The two remaining contracts on x25519-dalek (`X25519SecretContract` and `X25519AgreementContract`)
 and the now-proved `ClampIntegerContract` are stated in one form, as exact equations. What each
 gives as a fault-or-value form is in sections 10, 11 and 16.
+
+The security bounds of the Full realization are six. The two bounds with the fault term,
+`uakeInitiator_secure_dh` and `uakeInitiator_secure_pq`, count faults in `Pr[⊥]`. Their two
+`_total` corollaries drop that term, and the headline theorems `pqxdh_secure_dh_extracted` and
+`pqxdh_secure_pq_extracted` restate the corollaries with the same premises. Where this file says
+that the `_total` corollaries take a contract or a premise, the two headline theorems take it too.
 
 Policies and modelling choices (`ECKeyPairValid`, `PQKeyPairShape`, `Adversary.SendsFittingMessages`,
 `P.coins`, `P.ecKeygen`, `P.pqKeygen`, the synthetic AEAD wrapper, the last-resort Kyber prekey,
@@ -105,7 +112,7 @@ numbers in that patched copy. This file cites the committed tree unless it says 
    it, which we checked. See section 1.
 5. **Stale citation.** The docstring of `RngTotal` cites `rand_core` 0.9.3. `Cargo.lock` pins 0.9.5.
    The cited lines are the same in both versions.
-6. **The security statements reach `generate` with no premise on it.** `uakeInitiator_secure_dh` and
+6. **The two security bounds with the fault term reach `generate` with no premise on it.** `uakeInitiator_secure_dh` and
    `uakeInitiator_secure_pq` run Core's extracted `curve.KeyPair.generate`, and their closures contain
    the outside items that its body calls (section 9). These statements take neither `GenerateTotal`
    nor a fault-or-value form of it, because `PartialContracts` has none. They count the faults of
@@ -305,12 +312,14 @@ with inputs in the domain, `HkdfSha256Contract` fails too.
 fails for HMAC-SHA256, this hypothesis fails for that `H`. The two theorems then say nothing about
 production: neither that the derivation returns, nor that the root key, the chain key and the pqr key
 are bytes 0 to 32, 32 to 64 and 64 to 96 of the HKDF output. The same hypothesis fails in
-`deriveKeysTotal` and in every Full statement that takes the contract: `coreReturnsKeys_extracted`,
-`jointKeyAgreement_extracted`, both `wrapperAgreement_*`, the lemmas `uakeInitiator_agreement_le`
-and `uakeRecipient_agreement_le`, `fullExp_noLostMass` and the two `_total` corollaries. The
-security statements take the fault-or-value form `HkdfSha256Partial` through `PartialContracts`.
-If the helper returns anything else (an error, another length or other bytes),
-that hypothesis fails too, and the security statements say nothing about production's key derivation.
+`deriveKeysTotal` and in every Full statement that takes the contract, such as
+`coreReturnsKeys_extracted`, `jointKeyAgreement_extracted`, both `wrapperAgreement_*`, the lemmas
+`uakeInitiator_agreement_le` and `uakeRecipient_agreement_le`, `fullExp_noLostMass`, the two
+`_total` corollaries and their restatements `pqxdh_secure_dh_extracted` and
+`pqxdh_secure_pq_extracted`. All six security bounds take the fault-or-value form
+`HkdfSha256Partial` through `PartialContracts`, and the two bounds with the fault term take only
+that form. If the helper returns anything else (an error, another length or other bytes), that
+hypothesis fails too, and the security bounds say nothing about production's key derivation.
 Each caller passes the result of its own call to `expect`. The `expect` in `derive_with_label`
 panics only if its call, with no salt and a 96-byte buffer, returns an error. The `expect` in
 `create_chain` panics only if its call, with the 32-byte root key as salt and a 64-byte buffer,
@@ -381,8 +390,8 @@ statements hold for every generator that satisfies `RngTotal`.
 return keys, the agreement statements and `fullExp_noLostMass` depend on it. The two fault-counting
 security statements, `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq`, do not take it: they
 count faults in `Pr[⊥]`. The two `_total` corollaries take `RngTotal` for both views of the
-generator, on a domain that contains the states from `P.coins` (`Protocols/PQXDH/Security.lean`), so
-they depend on it.
+generator, on a domain that contains the states from `P.coins` (`Protocols/PQXDH/Security/Full.lean`),
+so they and the two headlines of `Protocols/PQXDH/Security.lean` that restate them depend on it.
 
 **Discharge.** The draws from `P.coins` stay a modelling choice for the correctness statements. How
 they relate to a caller's generator across sessions belongs to the Full-side security experiment
@@ -711,8 +720,9 @@ The three correctness statements of `Protocols/PQXDH/Correctness.lean` take `Sig
 `SignVerify`, and, in place of `AgreementDerived`, `DerivedCanonical` and `GenerateTotal`, the two
 contracts on x25519-dalek, from which, with upstream's theorems, their proofs derive the three. The
 sender `callerFirstMessageSent_extracted` takes `X25519SecretContract` and
-`X25519AgreementContract` in place of `AgreementDerived` and `GenerateTotal`. The security
-statements take the fault-or-value forms. Both `wrapperAgreement_*`, `fullExp_noLostMass` and the
+`X25519AgreementContract` in place of `AgreementDerived` and `GenerateTotal`. The two security
+bounds with the fault term take only the fault-or-value forms, and the two `_total` corollaries
+take both forms. Both `wrapperAgreement_*`, `fullExp_noLostMass` and the
 two `_total` corollaries also take `GenerateTotal` (section 8), and `coreReturnsKeys_extracted` and
 `jointKeyAgreement_extracted` do not. If one of the two contracts on x25519-dalek is false, the
 lemmas above give nothing for it, and the statements that take it say nothing about production.
@@ -808,12 +818,17 @@ of its generator (section 3).
 The declarations below are all the axioms of the extraction that the frozen closures of the core
 entry points (`pqxdh_initiate` and `pqxdh_accept`) and the original Full statements contain. A
 closure is frozen when a `#guard_msgs` check on its `#print axioms` output, or a `guard_axioms`
-check against a named set of `Protocols/Specs/AxiomSets.lean`, fixes it, so that `lake build` fails
-when it changes. For the core entry points and the original Full statements, the checks are those of
-the three spec summaries named under "Scope and conventions". No other axiom of the extraction is
-reached in those closures. The closures of the callers' steps and the session set-up reach more
+check against a named set of `ProtocolsTest/AxiomSets.lean`, fixes it, so that `lake build` fails
+when it changes. For the core entry points, the checks are those of the spec summaries
+`rust/Libsignal/Specs/Protocol/Pqxdh.lean` and `rust/Libsignal/Specs/Protocol/Kem.lean`. For the
+original Full statements, they are those of `ProtocolsTest/PQXDH/FullAxioms.lean`, with one
+exception. The two bounds with the fault term and their two `_total` corollaries have no check of
+their own. The closure of each of these four is contained in the closure of the headline theorem
+that uses or restates it, and `ProtocolsTest/PQXDH/SecurityAxioms.lean` checks the closures of the
+two headlines `pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted`. No other axiom of the
+extraction is reached in those closures. The closures of the callers' steps and the session set-up reach more
 extraction leaves, such as `prost.message.Message.decode.external` (under `bobStep_ok`) and
-`spqr.initial_state` (section 12). The named sets in `Protocols/Specs/AxiomSets.lean` (including
+`spqr.initial_state` (section 12). The named sets in `ProtocolsTest/AxiomSets.lean` (including
 `aliceStepAxioms`, `callerStepsAxioms`, `recordBobStepAxioms`, `recordCallerStepsAxioms`,
 `recordCallerRunAxioms`, `recordSetupEqAxioms`, `recordSessionSetupAxioms`, `subtleCallerStepsAxioms`,
 `subtleRecordCallerStepsAxioms` and `subtleRecordSessionSetupAxioms`) list those closures in
@@ -822,10 +837,12 @@ hold the leaves that the extracted dictionaries of the prekey records reach and 
 calls: `Shared0T.Insts.CoreConvertAsRef.as_ref` and
 `state.signed_prekey.GenericSignedPreKey.deserialize.external`. No contract speaks of them, and the
 statements assume nothing about what they return. Besides these declarations, those closures contain `propext`,
-`Classical.choice` and `Quot.sound`. Among the Full realization statements, five closures in
-`Protocols/Specs/PQXDH.lean` also contain `sorryAx`: those of `uakeInitiator_secure_dh`,
-`uakeInitiator_secure_pq`, their two `_total` corollaries and `fullExp_noLostMass`. This `sorryAx`
-comes from the admitted statements that `Protocols/LEDGER.md` lists under "Security placeholders",
+`Classical.choice` and `Quot.sound`. Among the Full realization statements, seven closures also
+contain `sorryAx`: those of `uakeInitiator_secure_dh`, `uakeInitiator_secure_pq`, their two `_total`
+corollaries, `fullExp_noLostMass`, and `pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted`,
+which restate the corollaries. `ProtocolsTest/PQXDH/FullAxioms.lean` checks the closure of
+`fullExp_noLostMass`, and `ProtocolsTest/PQXDH/SecurityAxioms.lean` those of the two headlines. This
+`sorryAx` comes from the admitted statements that `Protocols/LEDGER.md` lists under "Security placeholders",
 not from the extraction.
 
 | Declaration | Covered by |

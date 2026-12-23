@@ -22,7 +22,10 @@ DH statement adds the oracle Diffie-Hellman game on the protocol's own Diffie-He
 key derivation (`pqxdhODHAdvantage`). The PQ statement adds the key derivation as a pseudorandom
 function keyed by the Kyber secret (`kdfPRF`), and the bridge from an abstract KEM to the
 extracted Kyber calls (`KyberBridge`). `Adversary.SendsFittingMessages` is a premise of
-`fullExp_noLostMass` only.
+`fullExp_noLostMass`, of the corollaries `uakeInitiator_secure_dh_total` and
+`uakeInitiator_secure_pq_total`, and of the headline theorems `pqxdh_secure_dh_extracted` and
+`pqxdh_secure_pq_extracted`. The two bounds with the fault term, `uakeInitiator_secure_dh` and
+`uakeInitiator_secure_pq`, do not take it, because they count faults in `Pr[⊥]`.
 -/
 
 open OracleSpec OracleComp AKE AKE.UAKE ENNReal
@@ -267,7 +270,7 @@ through it under GapDH, for efficient adversaries in a cyclic group with uniform
 theorem does not cover this adaptation, which is a separate premise, and this file establishes no
 reduction for it. The paper also shows that algebraic black-box reductions in the standard model
 are implausible even for weaker variants. Like every premise here, `pqxdhODHAdvantage` ranges over
-adversaries without a resource bound (#41). -/
+adversaries without a resource bound. -/
 def pqxdhODHAdvantage (H : crypto.HmacSha256) (P : Params Rand Msg C IdC IdK)
     (A : PqxdhODHAdversary) : ℝ :=
   |(Pr{let b ← pqxdhODHExp H P A true}[b = true]).toReal -
@@ -293,7 +296,7 @@ here:
 * the correctness of libcrux's Kyber against the Kyber specification, which belongs to libcrux
   and Cryspen;
 * the IND-CCA security of Kyber itself, a hardness assumption;
-* ML-KEM Braid, which belongs to SPQR-verify. Its model in secure-messaging PR #397 is passive
+* ML-KEM Braid, which belongs to SPQR-verify. The secure-messaging model of ML-KEM Braid is passive
   and IND-CPA on ML-KEM, so it does not plug in here. -/
 def KyberBridge (P : Params Rand Msg C IdC IdK)
     (K : KEMScheme ProbComp Key PQPub PQPriv (Slice U8)) : Prop :=
@@ -323,8 +326,11 @@ def FitsInMemory : FullMessage C IdC IdK → Prop
 open Classical in
 /-- The adversary sends only messages that fit in memory, in both of its stages. A bundle with a
 Kyber key of the largest `usize` length makes the serialization in Alice's signature check
-overflow, a fault that cannot occur in production. `fullExp_noLostMass` takes this premise. The
-security bounds do not take it. -/
+overflow, a fault that cannot occur in production. `fullExp_noLostMass`, the two `_total`
+corollaries and the two headline theorems `pqxdh_secure_dh_extracted` and
+`pqxdh_secure_pq_extracted` take this premise. The two bounds with the fault term,
+`uakeInitiator_secure_dh` and `uakeInitiator_secure_pq`, do not take it: such a fault only
+enlarges their term `Pr[⊥]`. -/
 def Adversary.SendsFittingMessages {K UK TK : Type}
     {proto : UAKE.Scheme (RustOracleComp unifSpec) K UK TK (FullMessage C IdC IdK)}
     (A : UAKE.Adversary proto) : Prop :=
