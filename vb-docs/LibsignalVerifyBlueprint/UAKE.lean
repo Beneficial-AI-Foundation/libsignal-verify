@@ -58,8 +58,7 @@ One difference holds for every notion in this chapter. A definition in the liter
 quantifies over efficient adversaries and bounds their running time and number of queries.
 The Lean games quantify over all adversaries and count neither. A hypothesis that bounds the
 advantage of every adversary is therefore much stronger than the assumption in the
-literature. For every correct instantiation, such a hypothesis holds only with a bound close
-to $`1`, so a bound that rests on it is trivial.
+literature, and it does not express security against efficient adversaries.
 [Issue #41](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/41) tracks this.
 
 # Unilaterally authenticated key exchange
@@ -217,10 +216,10 @@ and the party of $`\tau^*` speaks first. This is DF, Definition 3, p. 6. The rel
 symmetric. In Lean, $`\beta` is the Boolean `oracleLeadsFirst`, and the function
 `interleave` builds the sequence of the $`u_i` and $`u'_i`.
 
-The model of PQXDH in the next chapter uses a partnering in place of this matching: two of its
-sessions are partners if they hold the same associated data and the same key material. The
-partnered experiment at the end of the section on the security experiment takes such a
-partnering.
+The model of PQXDH in the next chapter uses a partnering in place of this matching: a session
+of Alice and a session of Bob are partners if both have accepted and they hold the same
+associated data and the same key material. The partnered experiment, defined in the subsection
+"The partnered experiment" below, takes such a partnering.
 
 ::::definition "uake_ping_pong" (lean := "AKE.UAKE.pingPong") (uses := "uake_matching")
 :::LibsignalVerifyBlueprint.pair AKE.UAKE.pingPong -docstrings
@@ -398,7 +397,10 @@ security experiment below loses no mass against an adversary. Under a runtime th
 mass, the lost mass lowers the probability of output $`1`. The advantage can then be large
 with no attack, or small against an attack that always wins.
 [Issue #29](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/29) tracks
-this. The PQXDH theorems use `ProbCompRuntime.probComp`, which loses no mass.
+this. The security theorems `pqxdh_secure_dh` and `pqxdh_secure_pq` of the model with fallible
+primitives use `ProbCompRuntime.probComp`, which loses no mass. The placeholder security
+statements for the production handshake run their experiment under `rustRuntime`, which can
+lose mass, and add the probability that the experiment fails to their bounds.
 
 ## The security experiment
 
@@ -531,7 +533,7 @@ is `true`. In place of "finite and nonempty", the key space carries an instance 
 The first chapter defines the advantage of $`\mathcal{A}` under a runtime $`R` for $`m` as
 $`\mathrm{Adv}_R(\mathcal{A}) = |\Pr_R[\mathsf{Exp}(\mathcal{A}) = 1] - \tfrac{1}{2}|`,
 where the experiment uses the monad morphism of $`R`. This section only gives definitions:
-it assumes nothing and proves nothing. The partnered experiment at the end of this section
+it assumes nothing and proves nothing. The partnered experiment of the next subsection
 changes two tests of this one.
 
 DF define the experiment as follows (DF, Section 3, p. 8). The adversary runs one
@@ -594,8 +596,8 @@ one of them is marked as revealed and has a state that is a partner of $`s^*` un
 Let $`\Pi` be a UAKE scheme over a monad $`m` whose key space $`K` is finite and nonempty, let
 $`\iota` be a monad morphism from probabilistic computations to $`m`, let $`\pi` be a
 partnering for $`\Pi`, and let $`\mathcal{A}` be an adversary against $`\Pi`. We define the
-_partnered experiment_ $`\mathsf{Exp}_\pi(\mathcal{A})` to be the experiment
-$`\mathsf{Exp}(\mathcal{A})` of chapter 2 with two changes.
+_partnered experiment_ $`\mathsf{Exp}_\pi(\mathcal{A})` to be the
+security experiment $`\mathsf{Exp}(\mathcal{A})` defined above with two changes.
 
 * In step 4, output $`1` if the state of the challenge session has no authentication partner
   under $`\pi` among the sessions with $`T`, with $`\tau^*` as its transcript, both read at the
@@ -612,19 +614,6 @@ where the experiment uses the monad morphism of $`R`.
 
 The test of step 4 asks for a partner that accepted no later than the challenge session, and
 the test of step 7 has no condition on time. In Lean, `finalizePartnered` runs steps 6 and 7.
-
-The next definition names the output of the challenge stage of the experiment.
-
-::::definition "pqxdh_challenge_result" (lean := "AKE.UAKE.ChallengeResult") (uses := "uake_exp, uake_oracle_spec")
-:::LibsignalVerifyBlueprint.pair AKE.UAKE.ChallengeResult -docstrings -comments
-Let $`\Pi` be a UAKE scheme with key space $`K`. A _challenge result_ of $`\Pi` is a triple
-$`\mathrm{cr} = (K_0, \tau^*, (\tau_1, \dots, \tau_n))`, where $`K_0 \in K + \{\bot\}`, $`\tau^*`
-is a transcript and $`\tau_1, \dots, \tau_n` are transcripts. It records the output $`K_0` of
-$`U`, with $`\ast` read as $`\bot`, the transcript $`\tau^*` of the challenge session, and the
-transcripts $`\tau_1, \dots, \tau_n` of the sessions that the adversary opened with $`T`, in the
-order of opening.
-:::
-::::
 
 # Signatures
 
@@ -1234,7 +1223,10 @@ do not claim that the two-stage game is equivalent to the one-stage game.
 The placeholder post-quantum security statement for the production handshake assumes a bound on
 the IND-CCA advantage of every adversary against an abstract KEM, under the canonical runtime.
 Both placeholder security statements for the production handshake also assume a bound on the
-probability that Kyber key generation outputs any given public key.
+probability that Kyber key generation outputs any given public key. The post-quantum theorem
+`pqxdh_secure_pq` of the model with fallible primitives does not use the game above. It uses
+the game `GenINDCCA` of that model, whose advantage is the distance between the probabilities
+of output $`1` in the real world and in the random world.
 
 # The oracle Diffie-Hellman premise
 

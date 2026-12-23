@@ -39,8 +39,11 @@ fresh key draws, with the lemmas of `SecurityLemmas/KeyGuessing.lean`. Hop 3 is 
 explicit reduction, built and compared with the real challenge phase in
 `SecurityLemmas/SigReduction.lean`.
 
-No lemma of this model bounds the residual forgery probability `forgeHonestGoodProb` or the
-indistinguishability advantage `indistAdvantage`, so the four hops give no bound on the partnered
-advantage. The security bounds of PQXDH are those of the model with fallible primitives,
-`Protocols.Models.PQXDHGen.pqxdh_secure_dh` and `Protocols.Models.PQXDHGen.pqxdh_secure_pq`.
+Hop 1 bounds the partnered advantage by `forgeProb` plus `indistAdvantage`. Under their premises,
+hops 2 to 4 bound `forgeProb` by `εsig + q ^ 2 * εpk` plus the residual forgery probability
+`forgeHonestGoodProb`. No lemma of this model bounds `forgeHonestGoodProb` or the
+indistinguishability advantage `indistAdvantage`, so the four hops bound the partnered advantage
+only up to these two terms. The security bounds of PQXDH are those of the model with fallible
+primitives, `Protocols.Models.PQXDHGen.pqxdh_secure_dh` and
+`Protocols.Models.PQXDHGen.pqxdh_secure_pq`.
 -/

@@ -196,10 +196,13 @@ those of $`P`.
 
 The identity key pair of Bob, $`(X, x)` with $`X = x \cdot g`, signs his prekeys and also
 computes $`\mathrm{DH}(x, \cdot)` in the key derivation. Earlier analyses avoid modelling this
-reuse of $`\mathrm{IK}_B` for key agreement and signing (KS, Section 4, p. 11), and KS
-says that a full proof under a joint assumption on X25519 and XEdDSA "is still needed" (KS,
-Section 4, p. 11). The joint unforgeability of the previous chapter, for $`\Sigma_P` and the
-agreement $`\mathrm{DH}`, is such a joint assumption.
+reuse of $`\mathrm{IK}_B` for key agreement and signing, and KS says that "a full proof of
+security under a joint assumption of GapDH and UF-CMA security for X25519 and XEdDSA is still
+needed" (KS, Section 4, p. 11). The joint unforgeability of the previous chapter, for
+$`\Sigma_P` and the agreement $`\mathrm{DH}`, is a form of the unforgeability part only: the
+adversary may also ask for $`\mathrm{DH}(x, Y)` on the signing key, and it wins with a valid
+signature on a message that was never signed. The game has no gap Diffie-Hellman part: it
+poses no Diffie-Hellman challenge.
 
 ::::definition "pqxdh_gen_opk" (lean := "Protocols.Models.PQXDH.genOPK") (uses := "pqxdh_dh_keygen")
 :::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.genOPK -docstrings -comments
@@ -765,9 +768,11 @@ definition of a UAKE and carry no claim of security.
 his prekeys and takes part in Diffie-Hellman. The Lean module note says that production does
 the same, with XEdDSA and X25519 on one key. The source model of Galois gives Bob a separate
 signature key pair. KS says that the earlier analyses avoid modelling the reuse of
-$`\mathrm{IK}_B` for both agreement and signing, and that a proof under a joint assumption on
-X25519 and XEdDSA "is still needed" (KS, Section 4, p. 11). The joint unforgeability game of
-chapter 2 is such a joint assumption.
+$`\mathrm{IK}_B` for both agreement and signing, and that "a full proof of security under a
+joint assumption of GapDH and UF-CMA security for X25519 and XEdDSA is still needed" (KS,
+Section 4, p. 11). The joint unforgeability game of chapter 2 states a form of the
+unforgeability part only, for a signing key that also answers Diffie-Hellman queries. It has
+no gap Diffie-Hellman part.
 
 The model draws the secret exponent of a key pair uniformly. The Lean module note says that
 production clamps its scalars. How the two key generations relate is open
