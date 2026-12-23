@@ -11,8 +11,14 @@ import Protocols.PQXDH.Torsion
 # RFC 7748 test vectors on the extracted curve25519 code
 
 The RFC 7748 test vectors of X25519 (§5.2, §6.1), checked on the arrays that the extracted code
-passes. Every literal is transcribed from RFC 7748, twice: as an Aeneas array and as a byte string
-in the RFC's byte order.
+passes. Each vector is written twice: as an Aeneas array and as a byte string in the RFC's byte
+order. The scalars, u-coordinates, keys and shared secret are transcribed from the RFC's hexadecimal
+strings. `nine` is the base point as §6.1 describes it in words (the byte 9, then 31 zero bytes);
+§5.2 prints the same string as the start of its iterated test. The RFC gives each clamped scalar
+only as a decimal integer, the input scalar "as a number (base 10)" of §5.2 (the value of
+`decodeScalar25519`, which clamps). So `clamped₁` and `clamped₂` are derived: they are the 32
+little-endian bytes of these two integers, which are transcribed, and `clamp_vector₁` and
+`clamp_vector₂` check this encoding.
 
 * `toVector_literals`: `Array.toVector` reads each array as its byte string (byte order).
 * `clamp_vector₁`, `clamp_vector₂`: the RFC 7748 §5.2 clamped scalars; `clamp_integer_vectors`:
@@ -203,7 +209,7 @@ private theorem ofVector_eq_of_toVector {a : Array U8 32#usize} {v : Vector UInt
     (h : a.toVector = v) : Array.ofVector (n := 32#usize) v = a := by
   rw [← h, Array.ofVector_toVector]
 
-/-- Each array above reads, through `Array.toVector`, as the byte string the RFC prints, in the
+/-- Each array above reads, through `Array.toVector`, as the byte string that follows it, in the
 RFC's byte order. -/
 theorem toVector_literals :
     scalar₁.toVector = scalar₁Bytes ∧ u₁.toVector = u₁Bytes ∧ out₁.toVector = out₁Bytes ∧

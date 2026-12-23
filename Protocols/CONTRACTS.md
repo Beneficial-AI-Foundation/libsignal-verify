@@ -887,7 +887,8 @@ dictionaries of the prekey records reach and which no step or run calls.
   closures of `SignatureContracts` and `PartialContracts` name the two `curve.*` declarations of
   `rust/Libsignal/Translated/Core/FunsExternal.lean`, the signer and the verifier. The closure of
   `GenerateTotal` names neither: besides `propext`, `Classical.choice` and `Quot.sound`, it
-  contains only the seven outside items that `generate` calls (below).
+  contains only the six outside items that `generate` calls, two types and four functions of
+  `x25519-dalek` (below).
   `rust/Libsignal/Translated/Protocol/FunsExternal.lean` declares no axiom for the curve functions in
   the table above. `rust/Libsignal/Translated/Core/CurveProvider.lean` makes the Core names
   `libsignal_core.curve.PrivateKey.calculate_signature`,
@@ -993,9 +994,10 @@ matches crates.io `curve25519-dalek` 5.0.0 byte-for-byte. `curve25519::PrivateKe
   `Curve25519Dalek.scalar.clamp_integer_spec` (`Protocols/PQXDH/Contracts.lean`), with closure
   `standardAxioms` (no `RustAx.subtle` and no opaque leaf).
 - Test vectors (`ProtocolsTest/PQXDH/X25519Vectors.lean`). The two input scalars of RFC 7748 §5.2
-  and their clamped values are transcribed from the RFC. With no premise, `clamp_vector₁`,
-  `clamp_vector₂`, and `clamp_integer_vectors` prove that the extracted `clamp_integer` call
-  returns the RFC 7748 clamped arrays.
+  are transcribed from the RFC's hexadecimal strings. The RFC gives their clamped values only as
+  decimal integers, so the clamped arrays are derived: the 32 little-endian bytes of these integers.
+  With no premise, `clamp_vector₁`, `clamp_vector₂`, and `clamp_integer_vectors` prove that the
+  extracted `clamp_integer` call returns these clamped arrays.
 
 **Gaps.** None for `clamp_integer` itself. A statement about the distribution of the generated key
 needs, besides the value of the clamp, the distribution of the drawn bytes (#84).
@@ -1355,13 +1357,23 @@ the two service ids, and its Boolean result passes through the run as the flag `
 **Gaps.** None for the account check itself. Its static dependencies include eleven items of the
 standard library and of `subtle`: `String::deref`, `str::{len, as_bytes, split_at}`, `Result::ok`,
 `Option`'s `Try::branch` and `FromResidual::from_residual`, `i32::ct_eq`, `ConstantTimeEq for [T]`,
-`ConstantTimeEq for u8` and `From<Choice> for bool`. Each has a hand model in
-`rust/Libsignal/Translated/Core/FunsExternal.lean`,
-`rust/Libsignal/Translated/Crypto/FunsExternal.lean` or `rust/Libsignal/Translated/Shared/Core.lean`
-(`Protocols/LEDGER.md`, "Hand models of Rust's standard library and `subtle`"). From these models,
-`is_same_account_returns` (`rust/Libsignal/Proofs/Protocol/IdentityKey/IsSameAccount.lean`) proves
-that the account check returns when `Uuid::try_parse` returns on every string and both names have at
-most `Usize.max` bytes. `isSameAccount_returns` (`Protocols/PQXDH/Correctness/AccountCheck.lean`)
+`ConstantTimeEq for u8` and `From<Choice> for bool`. Six of them, `String::deref`,
+`str::{len, as_bytes, split_at}`, `Result::ok` and `i32::ct_eq`, have a hand model in
+`rust/Libsignal/Translated/Core/FunsExternal.lean` (`Protocols/LEDGER.md`, "Hand models of Rust's
+standard library and `subtle`"). The other five come from upstream
+`dalek-cryptography/curve25519-dalek` (`Protocols/LEDGER.md`, "Upstream
+`dalek-cryptography/curve25519-dalek` trust and recorded scope gaps"). `Option`'s `Try::branch` and
+`FromResidual::from_residual` are upstream's Lean definitions in `ForHumans.Specs.External.Core`,
+which `rust/Libsignal/Translated/Shared/Core.lean` imports. `ConstantTimeEq for [T]`,
+`ConstantTimeEq for u8` and `From<Choice> for bool` are opaque functions of upstream's
+`ForHumans.Specs.External.Subtle.Contract`, which `rust/Libsignal/Translated/Crypto/FunsExternal.lean`
+imports. Only upstream's axiom `RustAx.subtle` states their results, and the axiom checks of
+`is_same_account_returns` (`rust/Libsignal/Specs/Protocol/IdentityKey.lean`) and
+`isSameAccount_returns` (`ProtocolsTest/PQXDH/CorrectnessAxioms.lean`) list it. From the six hand
+models, upstream's two definitions and `RustAx.subtle`, `is_same_account_returns`
+(`rust/Libsignal/Proofs/Protocol/IdentityKey/IsSameAccount.lean`) proves that the account check
+returns when `Uuid::try_parse` returns on every string and both names have at most `Usize.max`
+bytes. `isSameAccount_returns` (`Protocols/PQXDH/Correctness/AccountCheck.lean`)
 states the same with `UuidTryParseTotal` and `AddressFitsInMemory`, the three premises that replace
 the two account-return premises in the three correctness statements. The model of `str::split_at`
 panics when its index is not a character boundary. The proof shows that index 4, after the ASCII
@@ -1573,5 +1585,8 @@ bounded and on the curve. `rust/Libsignal/Translated/Core/TypesExternal.lean` an
   `curve25519-dalek` on `x86_64` with the SIMD backend enabled selects, at run time, the AVX2 path
   or the AVX-512 IFMA/VL path when the CPU supports it, and the serial path otherwise
   (`src/backend.rs:55-75,253-263` in 5.0.0). Upstream's Lean extraction and proofs cover the serial
-  `64bit-tables` backend only. Our binding assumes that the SIMD `variable_base_mul` paths, where a
-  build takes them, give the same results as the serial code that upstream proves.
+  backend only, in four configurations: `curve25519_dalek_bits` 32 and 64, each with and without the
+  `precomputed-tables` feature (`32bit-tables`, `32bit-notables`, `64bit-tables` and
+  `64bit-notables`). This repository binds `64bit-tables`. Our binding assumes that the SIMD
+  `variable_base_mul` paths, where a build takes them, give the same results as the serial code that
+  upstream proves.

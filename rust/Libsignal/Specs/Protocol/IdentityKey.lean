@@ -11,7 +11,9 @@ import Libsignal.Proofs.Protocol.IdentityKey.IsSameAccount
 This file freezes the specifications of the items of `rust/protocol/src/identity_key.rs`. Each
 theorem is restated with `recall` and has a `#guard_msgs` check on the axioms it depends on.
 `is_same_account_returns` depends on `uuid::Uuid::try_parse` and the error type of `uuid`, which
-have no Lean body, and on the two opaque types behind `NonZero<u8>` in the type of an address.
+have no Lean body, on the two opaque types behind `NonZero<u8>` in the type of an address, and on
+upstream `curve25519-dalek`'s `RustAx.subtle`, which states the results of `ConstantTimeEq for u8`,
+`ConstantTimeEq for [T]` and `From<Choice> for bool`.
 -/
 
 open Aeneas Aeneas.Std Result libsignal_protocol.identity_key in
