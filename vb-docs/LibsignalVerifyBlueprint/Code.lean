@@ -357,6 +357,7 @@ private def declarationCardCss : String := r#"
   border-radius: 0.7rem;
   background: var(--bp-color-surface);
   overflow: hidden;
+  scroll-margin-top: calc(var(--verso-header-height, 3rem) + 1rem);
 }
 .bp_declaration_card > summary {
   display: flex;
