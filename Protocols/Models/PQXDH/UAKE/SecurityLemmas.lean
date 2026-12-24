@@ -7,22 +7,16 @@ Protocols/ATTRIBUTION.md.
 -/
 import Protocols.Models.PQXDH.UAKE.SecurityLemmas.Games
 import Protocols.Models.PQXDH.UAKE.SecurityLemmas.SharedHops
-import Protocols.Models.PQXDH.UAKE.SecurityLemmas.DHHops
-import Protocols.Models.PQXDH.UAKE.SecurityLemmas.PQHops
 
 /-!
 # Security Lemmas for the PQXDH model
 
-Game hops scaffolding the proofs of the top-level security theorems
-`Protocols.Models.PQXDH.uakeInitiator_secure_dh` and
-`Protocols.Models.PQXDH.uakeInitiator_secure_pq` in `Security.lean`. Both proofs split the
-partnered UAKE experiment over original-key partnering into a forgery branch (Alice's challenge
-session completes and no session of Bob is her original-key partner) and an indistinguishability
-branch (the adversary
-distinguishes the accepted session key from random). They share Hops 1
-through 4 and differ only in the core hops, which bound the two branches
-against GapDH (the DH theorem) or the KEM's IND-CCA security (the PQ
-theorem):
+Game hops 1 to 4 of a UAKE security proof for `uakeInitiator`. They split the partnered UAKE
+experiment over original-key partnering into a forgery branch (Alice's challenge session
+completes and no session of Bob is her original-key partner) and an indistinguishability
+branch (the adversary distinguishes the accepted session key from random). They split the
+forgery branch into a signature forgery, a KEM public-key guess and a residual forgery event,
+and bound the first two:
 
 * Hop 1 (`advantage_le_forgeProb_add_indistAdvantage`, `SharedHops.lean`):
   replace the outright win awarded for a forgery with a fair coin flip; the
@@ -38,23 +32,18 @@ theorem):
 * Hop 4 (`pqpkGuessedProb_le`, `SharedHops.lean`): KEM public-key
   collisions and predictions reduce to guessing the public key output by
   `P.pqkem.keygen`.
-* Hop 5 (`forgeHonestGoodProb_le_gap` in `DHHops.lean`,
-  `forgeHonestGoodProb_le_pq` in `PQHops.lean`): the forgery cores.
-* Hop 6 (`indistAdvantage_le_gap` in `DHHops.lean`,
-  `indistAdvantage_le_pq` in `PQHops.lean`): the indistinguishability
-  cores.
 
 The games and event predicates live in `SecurityLemmas/Games.lean`. Hops 1
 and 2 are proven; they are purely probabilistic. Hop 4 is proven by a union bound over the
 fresh key draws, with the lemmas of `SecurityLemmas/KeyGuessing.lean`. Hop 3 is proven by an
 explicit reduction, built and compared with the real challenge phase in
-`SecurityLemmas/SigReduction.lean`. The GapDH cores are admitted, and their proofs wait for a
-choice of assumptions that is open. The IND-CCA cores
-take PRF security of `kdfPRF`, which keys the KDF with the KEM shared secret; the games also
-compare that secret, as the last component of `km`, in the partnering tests. Besides uniform
-sampling, the PRF game of `kdfPRF` gives its adversary only a function oracle, the KDF under one
-uniform secret that it never sees or a random function, and nothing in that game compares the
-secret with another value. So the PRF premise says nothing about the partnering tests, which
-compare Alice's secret with the secret that Bob decapsulates from a ciphertext that the UAKE
-adversary chooses. The proofs of the IND-CCA cores are deferred as future reduction work.
+`SecurityLemmas/SigReduction.lean`.
+
+Hop 1 bounds the partnered advantage by `forgeProb` plus `indistAdvantage`. Under their premises,
+hops 2 to 4 bound `forgeProb` by `εsig + q ^ 2 * εpk` plus the residual forgery probability
+`forgeHonestGoodProb`. No lemma of this model bounds `forgeHonestGoodProb` or the
+indistinguishability advantage `indistAdvantage`, so the four hops bound the partnered advantage
+only up to these two terms. The security bounds of PQXDH are those of the model with fallible
+primitives, `Protocols.Models.PQXDHGen.pqxdh_secure_dh` and
+`Protocols.Models.PQXDHGen.pqxdh_secure_pq`.
 -/

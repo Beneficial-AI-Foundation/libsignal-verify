@@ -74,8 +74,8 @@ def honestBundle (tk : RecipientIdentity F G S)
   accepted its bundle strictly before some T-oracle session carrying the
   same KEM public key was opened (i.e., the adversary predicted an honest
   KEM key before it was generated). Both are guessing events on
-  `P.pqkem.keygen`. No cryptographic hypothesis of the security theorems
-  excludes them, and the bounds of both theorems carry a term for them (hop 4).
+  `P.pqkem.keygen`. No hypothesis on a primitive excludes them, and hop 4
+  bounds their probability.
   In the transcript-matching experiment `UAKE.Exp`, a KEM with colliding or
   predictable public keys breaks UAKE security: a second session holding the
   same KEM key (and the same one-time key, when one is in use) accepts a replay
@@ -145,8 +145,8 @@ def pqpkGuessedProb (A : UAKE.Adversary (uakeInitiator P msg hasOPK)) : ℝ :=
   (Pr{let y ← (pqpkGuessedExp P msg hasOPK A)}[y = true]).toReal
 
 /-- Residual forgery experiment: a forgery, in the sense of `forgeExp`, on an honest bundle, whose
-  keys are the signed keys as published, with pairwise-distinct and unpredicted KEM keys. This is
-  the event bounded by the forgery cores (Hop 5). -/
+  keys are the signed keys as published, with pairwise-distinct and unpredicted KEM keys. Hop 2
+  leaves this event, and no lemma of the model bounds its probability. -/
 def forgeHonestGoodExp (A : UAKE.Adversary (uakeInitiator P msg hasOPK)) : ProbComp Bool := do
   let (cr, _, env, tk) ← challengePhase P msg hasOPK A
   return cr.K0.isSome && !challengePartnered P msg hasOPK cr env &&

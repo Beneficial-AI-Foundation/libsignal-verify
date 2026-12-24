@@ -601,8 +601,9 @@ The semantics of the canonical runtime is $`\mathcal{D}`, so $`\Pr[x = v]` is
 $`\Pr_R[x = v]` for this runtime $`R`. In Lean, the lemma
 `ProbCompRuntime.probComp_evalDist` states that the semantics of this runtime is `𝒟[·]`,
 and it holds by definition. By the theorem on oracle computations above, no computation
-has positive failure probability under this runtime. The PQXDH security theorems of this
-repository are stated for this runtime.
+has positive failure probability under this runtime. The security theorems of the PQXDH model
+with fallible primitives are stated for this runtime. The placeholder security statements for
+the production handshake run their experiment under another runtime, which can lose mass.
 
 ::::definition "bool_bias" (lean := "MeasureTheory.Measure.boolBias")
 :::LibsignalVerifyBlueprint.pair MeasureTheory.Measure.boolBias -docstrings
@@ -707,11 +708,13 @@ advantage. Two open issues track the consequences.
   counts lost mass as a loss for the adversary. If half of the mass is lost and the
   adversary wins on the other half, then $`\Pr_R[\mathsf{Exp}(\mathcal{A}) = 1] = \tfrac{1}{2}`
   and the advantage is $`0`. An experiment that always fails has advantage $`\tfrac{1}{2}`.
-  This does not affect the PQXDH theorems, which use the canonical runtime.
+  This does not affect the security theorems of the PQXDH model with fallible primitives,
+  which use the canonical runtime. The placeholder security statements for the production
+  handshake use a runtime that can lose mass.
 * [Issue #30](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/30):
   the UAKE advantage of this repository is half of VCV-io's bias. A bound proved in one
   convention and used in the other is off by a factor of two.
 
 The types differ as well. The bias takes values in $`[0, \infty]`. The advantages are real
-numbers. Where a theorem combines the two, as the PQXDH theorems do with the IND-CCA
-advantage of the KEM, it converts the bias to a real number with `toReal`.
+numbers. Where a statement combines the two, as the placeholder post-quantum security
+statement for the production handshake does with the IND-CCA advantage of the KEM, it converts the bias to a real number with `toReal`.

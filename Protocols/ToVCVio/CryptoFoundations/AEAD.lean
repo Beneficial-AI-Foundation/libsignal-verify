@@ -19,8 +19,8 @@ An AEAD scheme (`Scheme`) with its correctness condition (`PerfectlyCorrect`), t
 IND-CPA game, and three ciphertext-integrity games: the plain game (`INT_CTXT_Game`, the
 adversary outputs one forgery), the verification game (`INT_CTXT_VF_Game`, the adversary queries
 a verification oracle) and the decryption game (`INT_CTXT_D_Game`, it queries a decryption
-oracle). Four lemmas relate the integrity games. The PQXDH model's security theorems assume a
-bound on `INT_CTXT_D_Advantage` directly and use none of the four lemmas.
+oracle). Four lemmas relate the integrity games. The PQXDH security statements of this repository
+use `INT_CTXT_D_Advantage` directly and none of the four lemmas.
 
 The IND-CPA challenge takes equal-length message pairs (`EqualLengthChallenge`, #31). IND-CPA
 is a reference notion: production's deterministic message encryption cannot instantiate it (see
@@ -1138,8 +1138,8 @@ The reduction `decToCtxt fallback v B` works as `vfToCtxt`: it guesses which of 
 decryption queries is the first fresh valid one, and answers the earlier ones with `logLookup`,
 which `hcorrect` makes agree with decryption on logged pairs. `fallback` plays the same role as
 in `INT_CTXT_VF_Advantage_le_mul_INT_CTXT_Advantage`, so the lemma has no instance when
-`AD × C` is empty. No PQXDH theorem uses this lemma. The PQXDH security theorems assume a bound
-on `INT_CTXT_D_Advantage` directly. -/
+`AD × C` is empty. No PQXDH theorem uses this lemma. The PQXDH security statements use
+`INT_CTXT_D_Advantage` directly. -/
 theorem INT_CTXT_D_Advantage_le_mul_INT_CTXT_Advantage
     (aead : Scheme ProbComp Msg Key AD C) (hcorrect : PerfectlyCorrect aead)
     (fallback : AD × C) (B : INT_CTXT_D_Adversary aead) (v : ℕ)

@@ -39,7 +39,7 @@ The T=Alice scheme `uakeRecipient`, with its parties `initiatorNoConfirm` and
 `recipientNoConfirm`, is correctness-only. It follows PQXDH's message flow around the
 core. Its unkeyed party takes Bob's long-term secret state as input, and PQXDH gives the
 initiator no explicit authentication. Only the correctness and well-formedness theorems
-use the scheme, and the security theorems cover `uakeInitiator`. Generic functions still
+use the scheme, and the security hops cover `uakeInitiator`. Generic functions still
 accept `uakeRecipient`, so this scope rests on documentation.
 
 Model simplifications

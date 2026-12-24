@@ -7,12 +7,7 @@ import Protocols.Models.PQXDH.UAKE.Defs
 import Protocols.Models.PQXDH.UAKE.CorrectnessLemmas
 import Protocols.Models.PQXDH.UAKE.Correctness
 import Protocols.Models.PQXDH.UAKE.WellFormed
-import Protocols.Models.PQXDH.UAKE.Security
-import Protocols.Models.PQXDH.UAKE.SecurityLemmas.Games
-import Protocols.Models.PQXDH.UAKE.SecurityLemmas.SharedHops
-import Protocols.Models.PQXDH.UAKE.SecurityLemmas.DHHops
-import Protocols.Models.PQXDH.UAKE.SecurityLemmas.PQHops
-import Protocols.Models.PQXDH.UAKE.SecurityLemmas.SigReduction
+import Protocols.Models.PQXDH.UAKE.Partnering
 import VCVio.CryptoFoundations.SignatureAlg
 
 open Verso.Genre Verso.Genre.Manual Informal
@@ -23,22 +18,16 @@ tag := "pqxdh"
 %%%
 
 The previous chapter defined unilaterally authenticated key exchange (UAKE) and the
-cryptographic notions that its security proofs use. This chapter models PQXDH as a UAKE. It
-states the correctness of the model and two theorems that bound the advantage of an
-adversary against it, one for classical adversaries and one for the post-quantum case, in
-terms of the advantage against the primitives of PQXDH.
+cryptographic notions that security statements about PQXDH use. This chapter models PQXDH as
+a UAKE and states the correctness and the well-formedness of the model.
 
 The model of this chapter is Galois's: the parameters, the five procedures, the two UAKE
-schemes, the correctness and well-formedness theorems, the two security theorems and the
-hops below them come from Galois's
+schemes and the correctness and well-formedness theorems come from Galois's
 [libsignal-docs-and-models](https://github.com/GaloisInc/libsignal-docs-and-models)
 (Galois Inc., author Ben Hamlin), at commit `e82e566`. Galois documents its model at
 [galoisinc.github.io/libsignal-docs-and-models](https://galoisinc.github.io/libsignal-docs-and-models/).
 This repository changes the model in several places, which the text names where they arise.
-Bob has one identity key, which signs and takes part in Diffie-Hellman. The signature
-hypothesis of the security theorems is joint unforgeability. Hops 3 and 4 of the security
-proof are proved here, with the reduction and the key-guessing lemmas that this repository
-adds.
+Bob has one identity key, which signs and takes part in Diffie-Hellman.
 
 The chapter uses the sources of the previous chapter, DF and FG, and one more.
 
@@ -46,20 +35,12 @@ The chapter uses the sources of the previous chapter, DF and FG, and one more.
   Signal, revision 3 (24 May 2023, updated 24 January 2024). We cite it as KS, with its
   printed page numbers.
 
-The proofs are incomplete. Hops 1 to 4 of both security theorems are proved. Hops 5 and 6,
-for the Diffie-Hellman theorem and for the post-quantum theorem, are four lemmas that the
-Lean development admits with `sorry`. VersoBlueprint therefore marks both security theorems
-as depending on `sorry`, and each of the four lemmas as containing `sorry`. All other
-results of this chapter are proved. As in the previous chapter, the hypotheses of the
-security theorems bound the advantage of every adversary, with no limit on its resources, so
-the bounds that the theorems state are trivial for every instantiation
-([issue #41](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/41)).
+All results of this chapter are proved. The chapter states no security theorem for this model.
 
 The chapter follows the flow of the protocol. First come the types and the five procedures
-of PQXDH. Then the two UAKE schemes, and the correctness and well-formedness theorems for
-them. Then the statements of the two security theorems, the games and events of their
-proofs, and the six hops. The last section lists the choices that make the model differ from
-the protocol.
+of PQXDH. Then the two UAKE schemes, the correctness and well-formedness theorems for them,
+and the partnering of the two parties. The last section lists the choices that make the model
+differ from the protocol.
 
 Throughout this chapter, the vector space $`G` over the field $`F` is written additively,
 and the Diffie-Hellman value of a secret exponent $`y \in F` and a public key $`X \in G` is
@@ -215,11 +196,13 @@ those of $`P`.
 
 The identity key pair of Bob, $`(X, x)` with $`X = x \cdot g`, signs his prekeys and also
 computes $`\mathrm{DH}(x, \cdot)` in the key derivation. Earlier analyses avoid modelling this
-reuse of $`\mathrm{IK}_B` for key agreement and signing (KS, Section 4, p. 11), and KS
-says that a full proof under a joint assumption on X25519 and XEdDSA "is still needed" (KS,
-Section 4, p. 11). The signature hypothesis of the security theorems below is the joint
-unforgeability of the previous chapter, for $`\Sigma_P` and the agreement
-$`\mathrm{DH}`.
+reuse of $`\mathrm{IK}_B` for key agreement and signing, and KS says that "a full proof of
+security under a joint assumption of GapDH and UF-CMA security for X25519 and XEdDSA is still
+needed" (KS, Section 4, p. 11). The joint unforgeability of the previous chapter, for
+$`\Sigma_P` and the agreement $`\mathrm{DH}`, is a form of the unforgeability part only: the
+adversary may also ask for $`\mathrm{DH}(x, Y)` on the signing key, and it wins with a valid
+signature on a message that was never signed. The game has no gap Diffie-Hellman part: it
+poses no Diffie-Hellman challenge.
 
 ::::definition "pqxdh_gen_opk" (lean := "Protocols.Models.PQXDH.genOPK") (uses := "pqxdh_dh_keygen")
 :::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.genOPK -docstrings -comments
@@ -298,8 +281,7 @@ This is the bundle that KS lists in Section 3.3 (p. 9), with Bob's last-resort K
 removed. In the model, the identifiers and the one-time prekey are not signed, and the
 signatures are on the keys only.
 [Issue #35](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/35) reports
-that this breaks transcript matching, and the section on the security theorems returns to
-it.
+that this breaks transcript matching, and the section on partnering returns to it.
 
 ::::definition "pqxdh_initial_message" (lean := "Protocols.Models.PQXDH.InitialMessage")
 :::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.InitialMessage -docstrings -comments
@@ -328,8 +310,8 @@ derivation.
 
 Alice stores a session context when she sends her initial message, and she keeps it when she
 completes. Bob stores one when he accepts her message. The key $`k_B` and the message serve the
-confirmation message that Bob sends in the model and not in the protocol. The security
-theorems compare the associated data and the key material of two sessions.
+confirmation message that Bob sends in the model and not in the protocol. Original-key
+partnering compares the associated data and the key material of two sessions.
 
 ## The procedures
 
@@ -485,7 +467,7 @@ authenticate Alice. The natural choice is $`T = \mathrm{Bob}` and $`U = \mathrm{
 assume that $`T` speaks last (DF, Section 3, pp. 7 and 8). In PQXDH, Bob speaks first, with
 his bundle, and Alice answers. The scheme with $`T = \mathrm{Bob}` therefore adds a third
 message, the confirmation of Bob. The model has a second scheme, with $`T = \mathrm{Alice}`,
-which needs no third message. The security theorems are about the first scheme. The second
+which needs no third message. The partnering of this chapter is for the first scheme. The second
 scheme is used for correctness only.
 
 ## Messages
@@ -636,7 +618,7 @@ $`T = \mathrm{Alice}^-_P`, where $`\mathrm{swap}` exchanges the two components o
 
 An honest run of $`\Pi_A` sends two messages: the bundle and the initial message.
 
-This scheme does not model what UAKE asks of it, and the security theorems do not cover it.
+This scheme does not model what UAKE asks of it, and no security statement covers it.
 The party $`U` is Bob, and his input is his long-term state, with his secret keys. In DF, the
 party $`U` holds only the public key of $`T`, so a security experiment for $`\Pi_A` would hand
 the secrets of Bob to the adversary. Also, Alice signs nothing in the model, and KS leaves the
@@ -729,52 +711,10 @@ Well-formedness has three parts: both parties output only at completion, both ha
 output, and an honest run sends exactly $`r` messages. Only the third part uses the three
 hypotheses.
 
-# The security theorems
+# Partnering
 
-The security theorems use the experiment of chapter 2 with two of its tests changed. The two
-tests compare the states of the challenge session and of a session of $`T` under a partnering,
-in place of their transcripts.
-
-::::definition "uake_partnered_exp" (lean := "AKE.UAKE.Partnering, AKE.UAKE.authPartnered, AKE.UAKE.revealedPartnered, AKE.UAKE.PartneredExp, AKE.UAKE.partneredAdvantage") (uses := "uake_exp, uake_scheme, uake_transcript")
-:::LibsignalVerifyBlueprint.pair AKE.UAKE.Partnering -docstrings
-Let $`\Pi` be a UAKE scheme. A _partnering_ $`\pi` for $`\Pi` is a relation between the
-states of $`U` and the states of $`T`. A state of $`U` and a state of $`T` that are related are
-_partners_ under $`\pi`.
-:::
-:::LibsignalVerifyBlueprint.pair AKE.UAKE.authPartnered -docstrings
-Let $`\pi` be a partnering for $`\Pi`, let $`s^*` be a state of $`U` and $`\tau^*` a
-transcript, and let a list of sessions with $`T` be given. We say that $`s^*` has an
-_authentication partner_ among these sessions if one of them has a key in $`K`, has a state
-that is a partner of $`s^*` under $`\pi`, and has a nonempty transcript whose last timestamp is
-at most the last timestamp of $`\tau^*`, which is nonempty too.
-:::
-:::LibsignalVerifyBlueprint.pair AKE.UAKE.revealedPartnered -docstrings
-Let $`\pi` be a partnering for $`\Pi`, let $`s^*` be a state of $`U`, and let a list of
-sessions with $`T` be given. We say that $`s^*` has a _revealed partner_ among these sessions if
-one of them is marked as revealed and has a state that is a partner of $`s^*` under $`\pi`.
-:::
-:::LibsignalVerifyBlueprint.pair AKE.UAKE.PartneredExp -docstrings
-Let $`\Pi` be a UAKE scheme over a monad $`m` whose key space $`K` is finite and nonempty, let
-$`\iota` be a monad morphism from probabilistic computations to $`m`, let $`\pi` be a
-partnering for $`\Pi`, and let $`\mathcal{A}` be an adversary against $`\Pi`. We define the
-_partnered experiment_ $`\mathsf{Exp}_\pi(\mathcal{A})` to be the experiment
-$`\mathsf{Exp}(\mathcal{A})` of chapter 2 with two changes.
-
-* In step 4, output $`1` if the state of the challenge session has no authentication partner
-  under $`\pi` among the sessions with $`T`, with $`\tau^*` as its transcript, both read at the
-  end of step 2.
-* In step 7, output a uniform bit if the state of the challenge session has a revealed partner
-  under $`\pi` among the sessions with $`T`, both read at the end of step 6.
-:::
-:::LibsignalVerifyBlueprint.pair AKE.UAKE.partneredAdvantage -docstrings
-Let $`R` be a runtime for $`m`. The advantage of $`\mathcal{A}` in the partnered experiment is
-$$`\mathrm{Adv}_{R,\pi}(\mathcal{A}) := \big|\Pr_R[\mathsf{Exp}_\pi(\mathcal{A}) = 1] - \tfrac{1}{2}\big|,`
-where the experiment uses the monad morphism of $`R`.
-:::
-::::
-
-The test of step 4 asks for a partner that accepted no later than the challenge session, and
-the test of step 7 has no condition on time. In Lean, `finalizePartnered` runs steps 6 and 7.
+The partnered experiment of chapter 2 compares the states of the challenge session and of a
+session of $`T` under a partnering. For the scheme $`\Pi_B`, the model uses the following one.
 
 ::::definition "pqxdh_original_key_partnering" (lean := "Protocols.Models.PQXDH.originalKeyPartnering") (uses := "uake_partnered_exp, pqxdh_uake_initiator, pqxdh_session_context, pqxdh_initiator, pqxdh_recipient")
 :::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.originalKeyPartnering -docstrings -comments
@@ -792,652 +732,9 @@ The identifiers of the keys, the signatures and the one-time prekey of the bundl
 compared, so they are not authenticated: a run that changes them without changing the key
 material keeps the partner.
 
-Both theorems bound the advantage $`\mathrm{Adv}_{R,\pi_{\mathrm{ok}}}(\mathcal{A})` in the
-partnered experiment over original-key partnering, for the runtime $`R` of probabilistic
-computations, of an adversary $`\mathcal{A}` against $`\Pi_B(P, \mu, h)`. The bound is a sum of bounds on the advantage against the primitives of
-$`P`, with a factor that counts the sessions that $`\mathcal{A}` opens with $`T`.
-
-::::definition "pqxdh_opens_at_most" (lean := "AKE.UAKE.Adversary.OpensAtMost") (uses := "uake_adversary, uake_oracle_spec, oracle_comp")
-:::LibsignalVerifyBlueprint.pair AKE.UAKE.Adversary.OpensAtMost -docstrings -comments
-Let $`\Pi` be a UAKE scheme over probabilistic computations, let
-$`\mathcal{A} = (\mathcal{A}_1, \mathcal{A}_2)` be an adversary against $`\Pi`, and let
-$`q \in \mathbb{N}`. We say that $`\mathcal{A}` _opens at most $`q` sessions_ if the following
-two conditions hold.
-
-1. For every key input $`\mathrm{uk}` and every $`w_0`, every execution path of
-   $`\mathcal{A}_1(\mathrm{uk}, w_0)` makes at most $`q` queries to the oracle
-   $`\mathrm{openT}`.
-2. For every state $`s` and every key $`\kappa`, every execution path of
-   $`\mathcal{A}_2(s, \kappa)` makes at most $`q` queries to the oracle $`\mathrm{openT}`.
-:::
-::::
-
-The bound holds for each stage of $`\mathcal{A}`, so the two stages together may open up to
-$`2q` sessions. It counts the queries to $`\mathrm{openT}` only, and it puts no limit on the
-other queries or on the running time. In Lean, the bound is `IsQueryBoundP` for the queries
-that match `openT`, and it holds structurally, on every path of the computation.
-
-The two theorems view the key derivation as a PRF in two ways. In the first, the key is the
-KEM secret.
-
-::::definition "pqxdh_kdf_prf" (lean := "Protocols.Models.PQXDH.kdfPRF") (uses := "pqxdh_parameters, prf_scheme, pqxdh_key_material")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.kdfPRF -docstrings -comments
-Let $`P` be a set of PQXDH parameters whose type $`\mathrm{SS}` is finite and nonempty. We
-define the PRF scheme $`\mathrm{KDF}_{\mathrm{SS}}(P) = (\mathrm{KeyGen}, F)` with key space
-$`\mathrm{SS}`, domain $`G \times G \times G \times (G + \{\ast\})` and range
-$`K \times K \times K` as follows. The computation $`\mathrm{KeyGen}` draws a key uniformly
-from $`\mathrm{SS}`, and
-$$`\begin{aligned}&F(\mathrm{ss}, (X_1, X_2, X_3, X_4)) :=\\ &\quad \mathrm{KDF}(X_1, X_2, X_3, X_4, \mathrm{ss}).\end{aligned}`
-:::
-::::
-
-In the second, the key is the exponent of the third Diffie-Hellman value.
-
-::::definition "pqxdh_kdf_prf_dh" (lean := "Protocols.Models.PQXDH.kdfPRFDH") (uses := "pqxdh_parameters, prf_scheme, pqxdh_key_material")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.kdfPRFDH -docstrings -comments
-Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a finite field
-and whose type $`G` is a vector space over $`F`. We define the PRF scheme
-$`\mathrm{KDF}_{\mathrm{DH}}(P) = (\mathrm{KeyGen}, F')` with key space $`F`, domain
-$`G \times G \times (G + \{\ast\}) \times \mathrm{SS}` and range $`K \times K \times K` as
-follows. The computation $`\mathrm{KeyGen}` draws a key uniformly from $`F`, and
-$$`\begin{aligned}&F'(c, (X_1, X_2, X_4, \mathrm{ss})) :=\\ &\quad \mathrm{KDF}(X_1, X_2, c \cdot g, X_4, \mathrm{ss}).\end{aligned}`
-:::
-::::
-
-In the run of PQXDH, $`\mathrm{DH}_3 = \mathrm{ek}_A \cdot \mathrm{spk}_B \cdot g`, so the key
-$`c` of $`\mathrm{KDF}_{\mathrm{DH}}` stands for the product of the two secret exponents of
-$`\mathrm{DH}_3`. The adversary of the PRF game chooses the other four arguments.
-
-::::theorem "pqxdh_secure_dh" (lean := "Protocols.Models.PQXDH.uakeInitiator_secure_dh") (uses := "pqxdh_uake_initiator, pqxdh_opens_at_most, pqxdh_kdf_prf_dh, uake_partnered_exp, pqxdh_original_key_partnering, sig_joint_advantage, dh_gap_advantage, aead_int_ctxt_d_advantage, prf_advantage")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.uakeInitiator_secure_dh -docstrings -comments
-Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a finite field,
-whose type $`G` is a vector space over $`F`, whose type $`K` is finite and nonempty, and whose
-type $`S` is nonempty. Let $`\mu \in \mathrm{Msg}`, let $`h \in \{0, 1\}`, let
-$`\varepsilon_{\mathrm{sig}}`, $`\varepsilon_{\mathrm{gap}}`, $`\varepsilon_{\mathrm{aead}}`,
-$`\varepsilon_{\mathrm{kdf}}` and $`\varepsilon_{\mathrm{pk}}` be real numbers, let
-$`q \in \mathbb{N}`, let $`R` be the runtime of probabilistic computations, and let
-$`\mathcal{A}` be an adversary against $`\Pi_B(P, \mu, h)` that opens at most $`q` sessions.
-Suppose that
-
-1. the verification algorithm is deterministic: for all $`X \in G`,
-   $`\nu \in G + \mathrm{PQPK}` and $`\sigma \in S`, there is $`b` such that
-   $`\mathrm{Verify}(X, \nu, \sigma) = \mathrm{pure}(b)`, the computation that returns $`b`;
-2. every joint adversary against $`(\Sigma_P, \mathrm{DH})` has advantage at most
-   $`\varepsilon_{\mathrm{sig}}`;
-3. every Gap-DH adversary against $`(F, G, g)` has advantage at most
-   $`\varepsilon_{\mathrm{gap}}`;
-4. every INT-CTXT-D adversary against the AEAD scheme of $`P` has advantage at most
-   $`\varepsilon_{\mathrm{aead}}`;
-5. every PRF adversary against $`\mathrm{KDF}_{\mathrm{DH}}(P)` has advantage at most
-   $`\varepsilon_{\mathrm{kdf}}`;
-6. for every $`Y \in \mathrm{PQPK}`, the probability that $`\mathrm{KeyGen}_\Lambda` outputs
-   a public key equal to $`Y` is at most $`\varepsilon_{\mathrm{pk}}`.
-
-Then
-$$`\begin{aligned}\mathrm{Adv}_{R,\pi_{\mathrm{ok}}}(\mathcal{A}) \le{}& \varepsilon_{\mathrm{sig}} + 2q\,(\varepsilon_{\mathrm{gap}} + 2\varepsilon_{\mathrm{aead}} + \varepsilon_{\mathrm{kdf}})\\ &+ 3q^2\,\varepsilon_{\mathrm{pk}}.\end{aligned}`
-:::
-::::
-
-The second and the third hypotheses are the joint unforgeability of the identity signature
-scheme and the Gap-DH problem of chapter 2. The fourth is INT-CTXT-D of the AEAD scheme. The
-first hypothesis is the Lean statement that verification is deterministic. A comment in the
-Lean file calls this a gap in the model, because VCV-io leaves verification probabilistic
-although it is deterministic for signature schemes in general.
-
-The theorem for the post-quantum case has no Diffie-Hellman hypothesis. It assumes that the KEM
-is perfectly correct and IND-CCA secure, and that the key derivation is a PRF with the KEM
-secret as its key.
-
-::::theorem "pqxdh_secure_pq" (lean := "Protocols.Models.PQXDH.uakeInitiator_secure_pq") (uses := "pqxdh_uake_initiator, pqxdh_opens_at_most, pqxdh_kdf_prf, uake_partnered_exp, pqxdh_original_key_partnering, sig_joint_advantage, kem_perfectly_correct, kem_ind_cca_advantage, aead_int_ctxt_d_advantage, prf_advantage")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.uakeInitiator_secure_pq -docstrings -comments
-Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a finite field,
-whose type $`G` is a vector space over $`F`, whose types $`K` and $`\mathrm{SS}` are finite and
-nonempty, and whose types $`S` and $`\mathrm{PQSK}` are nonempty. Let $`\mu \in \mathrm{Msg}`,
-let $`h \in \{0, 1\}`, let $`\varepsilon_{\mathrm{sig}}`, $`\varepsilon_{\mathrm{kem}}`,
-$`\varepsilon_{\mathrm{aead}}`, $`\varepsilon_{\mathrm{kdf}}` and $`\varepsilon_{\mathrm{pk}}`
-be real numbers, let $`q \in \mathbb{N}`, let $`R` be the runtime of probabilistic
-computations, and let $`\mathcal{A}` be an adversary against $`\Pi_B(P, \mu, h)` that opens at
-most $`q` sessions. Suppose that
-
-1. the verification algorithm is deterministic: for all $`X \in G`,
-   $`\nu \in G + \mathrm{PQPK}` and $`\sigma \in S`, there is $`b` such that
-   $`\mathrm{Verify}(X, \nu, \sigma) = \mathrm{pure}(b)`, the computation that returns $`b`;
-2. the KEM $`\Lambda` is perfectly correct under the runtime of probabilistic computations;
-3. every joint adversary against $`(\Sigma_P, \mathrm{DH})` has advantage at most
-   $`\varepsilon_{\mathrm{sig}}`;
-4. every IND-CCA adversary against $`\Lambda` has advantage at most
-   $`\varepsilon_{\mathrm{kem}}`;
-5. every INT-CTXT-D adversary against the AEAD scheme of $`P` has advantage at most
-   $`\varepsilon_{\mathrm{aead}}`;
-6. every PRF adversary against $`\mathrm{KDF}_{\mathrm{SS}}(P)` has advantage at most
-   $`\varepsilon_{\mathrm{kdf}}`;
-7. for every $`Y \in \mathrm{PQPK}`, the probability that $`\mathrm{KeyGen}_\Lambda` outputs
-   a public key equal to $`Y` is at most $`\varepsilon_{\mathrm{pk}}`.
-
-Then
-$$`\begin{aligned}\mathrm{Adv}_{R,\pi_{\mathrm{ok}}}(\mathcal{A}) \le{}& \varepsilon_{\mathrm{sig}} + 2q\,(\varepsilon_{\mathrm{kem}} + \varepsilon_{\mathrm{aead}} + \varepsilon_{\mathrm{kdf}})\\ &+ 3q^2\,\varepsilon_{\mathrm{pk}}.\end{aligned}`
-:::
-::::
-
-The proofs of both theorems are incomplete. Each adds the bounds of six hops, which the next
-section states. Hops 1 to 4 are proved. In each theorem, hops 5 and 6 are lemmas that the Lean
-development admits with `sorry`. For the first theorem these are `forgeHonestGoodProb_le_gap`
-and `indistAdvantage_le_gap`, and for the second `forgeHonestGoodProb_le_pq` and
-`indistAdvantage_le_pq`. VersoBlueprint therefore marks both theorems as depending on `sorry`.
-[Issue #81](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/81) tracks
-the first pair and
-[issue #82](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/82) the
-second. The two bounds are the sums of the hop bounds, with one difference. The six hops of the first
-theorem add up to
-$`\varepsilon_{\mathrm{sig}} + q\,(2\varepsilon_{\mathrm{gap}} + 3\varepsilon_{\mathrm{aead}} + 2\varepsilon_{\mathrm{kdf}}) + 3q^2\varepsilon_{\mathrm{pk}}`,
-and the theorem states $`q\,\varepsilon_{\mathrm{aead}}` more. The second theorem states the
-exact sum.
-
-Every hypothesis on a primitive bounds the advantage of every adversary of the primitive,
-with no limit on its running time, so the bounds are trivial for every instantiation of
-the primitives
-([issue #41](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/41)).
-The theorems use original-key partnering and not the matching of transcripts of the experiment
-of chapter 2. Under transcript matching, a run in which the adversary changes only the
-identifiers in the bundle, which are not signed, gives Alice and Bob the same keys, but the
-transcripts do not match, and the run counts as a forgery
-([issue #35](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/35)).
-
-# The structure of the proof
-
-The proof of each theorem follows the games of this section. All of them start from the
-challenge stage of the experiment of chapter 2. The next definition names the output of this
-stage.
-
-::::definition "pqxdh_challenge_result" (lean := "AKE.UAKE.ChallengeResult") (uses := "uake_exp, uake_oracle_spec")
-:::LibsignalVerifyBlueprint.pair AKE.UAKE.ChallengeResult -docstrings -comments
-Let $`\Pi` be a UAKE scheme with key space $`K`. A _challenge result_ of $`\Pi` is a triple
-$`\mathrm{cr} = (K_0, \tau^*, (\tau_1, \dots, \tau_n))`, where $`K_0 \in K + \{\bot\}`, $`\tau^*`
-is a transcript and $`\tau_1, \dots, \tau_n` are transcripts. It records the output $`K_0` of
-$`U`, with $`\ast` read as $`\bot`, the transcript $`\tau^*` of the challenge session, and the
-transcripts $`\tau_1, \dots, \tau_n` of the sessions that the adversary opened with $`T`, in the
-order of opening.
-:::
-::::
-
-In a transcript of $`\Pi_B`, the first message of a session of $`T` is its bundle, and the
-first message of the challenge session is the bundle that Alice accepted.
-
-## Events
-
-::::definition "pqxdh_transcript_bundle" (lean := "Protocols.Models.PQXDH.transcriptBundle, Protocols.Models.PQXDH.transcriptStart") (uses := "uake_transcript, pqxdh_message")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.transcriptBundle -docstrings -comments
-Let $`\tau` be a transcript with messages in $`W`. We define $`\mathrm{bun}(\tau)` to be
-the prekey bundle $`\beta` if the first entry of $`\tau` is a pair $`(\mathsf{bundle}(\beta), t)`,
-and $`\ast` if $`\tau` is empty or its first message is not a bundle.
-:::
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.transcriptStart -docstrings -comments
-Let $`\tau` be a transcript with messages in $`W`. We define $`\mathrm{start}(\tau)` to be
-the timestamp of the first entry of $`\tau`, and $`\ast` if $`\tau` is empty.
-:::
-::::
-
-::::definition "pqxdh_bundles" (lean := "Protocols.Models.PQXDH.oracleBundles, Protocols.Models.PQXDH.challengeBundle") (uses := "pqxdh_challenge_result, pqxdh_transcript_bundle, pqxdh_uake_initiator")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.oracleBundles -docstrings -comments
-Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a finite field
-and whose type $`G` is a vector space over $`F`, let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, and let $`\mathrm{cr} = (K_0, \tau^*, (\tau_1, \dots, \tau_n))` be a
-challenge result of $`\Pi_B(P, \mu, h)`. We define the list $`\mathrm{Bun}_T(\mathrm{cr})` of
-the _bundles of $`T`_ to be the list of those $`\mathrm{bun}(\tau_i)` that differ from
-$`\ast`, in the order of $`i`.
-:::
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.challengeBundle -docstrings -comments
-Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a finite field
-and whose type $`G` is a vector space over $`F`, let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, and let $`\mathrm{cr} = (K_0, \tau^*, (\tau_1, \dots, \tau_n))` be a
-challenge result of $`\Pi_B(P, \mu, h)`. We define the _bundle of $`U`_ to be
-$`\mathrm{Bun}_U(\mathrm{cr}) := \mathrm{bun}(\tau^*)`, which is $`\ast` if the challenge
-session has accepted no bundle.
-:::
-::::
-
-::::definition "pqxdh_honest_bundle" (lean := "Protocols.Models.PQXDH.honestBundle") (uses := "pqxdh_bundles, pqxdh_prekey_bundle, pqxdh_recipient_identity")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.honestBundle -docstrings -comments
-Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a finite field
-and whose type $`G` is a vector space over $`F`, let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, let $`\mathrm{tk}` be the long-term state of Bob, with signed prekey
-$`\mathrm{SPK}_B`, let $`\mathrm{cr}` be a challenge result of $`\Pi_B(P, \mu, h)`, and let
-$$`\begin{aligned}\beta = (&\mathrm{IK}, (\mathrm{SPK}, i_{\mathrm{SPK}}), \sigma_{\mathrm{SPK}},\\ &(\mathrm{PQPK}, i_{\mathrm{PQPK}}), \sigma_{\mathrm{PQPK}}, o)\end{aligned}`
-be a prekey bundle. We say that $`\beta` is _honest_ for $`\mathrm{tk}` and $`\mathrm{cr}` if
-$`\mathrm{SPK} = \mathrm{SPK}_B`, and if the KEM public key $`\mathrm{PQPK}` of $`\beta` is
-the KEM public key of some bundle in $`\mathrm{Bun}_T(\mathrm{cr})`.
-:::
-::::
-
-An honest bundle contains only keys that the challenger produced: the signed prekey of Bob
-and a KEM key that a session of $`T` published. The signatures, the identifiers and the
-one-time prekey of the bundle are not compared.
-
-::::definition "pqxdh_pqpk_guessed" (lean := "Protocols.Models.PQXDH.pqpkGuessed") (uses := "pqxdh_bundles, pqxdh_transcript_bundle")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.pqpkGuessed -docstrings -comments
-Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a finite field
-and whose type $`G` is a vector space over $`F`, let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, and let $`\mathrm{cr} = (K_0, \tau^*, (\tau_1, \dots, \tau_n))` be a
-challenge result of $`\Pi_B(P, \mu, h)`. We say that the _KEM-key event_
-$`\mathrm{Guess}(\mathrm{cr})` holds if one of the following holds.
-
-1. Two bundles in $`\mathrm{Bun}_T(\mathrm{cr})` have the same KEM public key.
-2. The bundle $`\mathrm{Bun}_U(\mathrm{cr})` and $`\mathrm{bun}(\tau_i)` have the same KEM
-   public key for some $`i`, and $`\mathrm{start}(\tau^*)` and $`\mathrm{start}(\tau_i)` both
-   differ from $`\ast` and $`\mathrm{start}(\tau^*) < \mathrm{start}(\tau_i)`.
-:::
-::::
-
-The first case is a collision of the KEM keys that sessions of $`T` draw. In the second case,
-the challenge session accepted a bundle before a session of $`T` carrying the same KEM key was
-opened, so the adversary predicted a key that was not yet drawn. No assumption on a primitive
-excludes the event, and hop 4 below bounds its probability by the bound on the KEM public keys.
-In the transcript-matching experiment of chapter 2, a KEM with colliding or predictable public
-keys breaks UAKE security. A second session that holds the same KEM key, and the same one-time
-prekey when one is in use, accepts a replay of the initial message of the challenge session and
-derives the same session key. The adversary can reveal that key without matching the challenge
-transcript. In the partnered experiment over original-key partnering, a session of $`T` that
-holds the associated data and the key material of the challenge session is its partner,
-whatever its transcript and the time at which it accepted, so revealing it makes step 7 of the
-experiment output a uniform bit. Step 4 comes first: if the challenge session accepted and no
-session of $`T` that accepted no later than it did is its partner, the experiment outputs $`1`.
-
-::::definition "pqxdh_challenge_partnered" (lean := "Protocols.Models.PQXDH.challengePartnered") (uses := "pqxdh_challenge_result, pqxdh_original_key_partnering, uake_partnered_exp")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.challengePartnered -docstrings -comments
-Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a finite field
-and whose type $`G` is a vector space over $`F`, let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, let $`\mathrm{cr} = (K_0, \tau^*, (\tau_1, \dots, \tau_n))` be a challenge
-result of $`\Pi_B(P, \mu, h)`, and let $`e` be a state of the oracles, with a state $`s^*` of
-the challenge session and a list of sessions with $`T`. We say that the challenge is
-_partnered_, $`\mathrm{Partnered}(\mathrm{cr}, e)`, if $`s^*` has an authentication partner
-under $`\pi_{\mathrm{ok}}` among the sessions with $`T` of $`e`, with $`\tau^*` as its
-transcript.
-:::
-::::
-
-So the challenge is partnered when a session of Bob has a key, holds the associated data and
-the key material of Alice, and accepted no later than she did.
-
-## Experiments
-
-The experiments below are defined for a set $`P` of PQXDH parameters, a message $`\mu`, a bit
-$`h` and an adversary $`\mathcal{A}` against $`\Pi_B(P, \mu, h)`. Each box states the types
-that it needs.
-
-::::definition "pqxdh_challenge_phase" (lean := "Protocols.Models.PQXDH.challengePhase") (uses := "pqxdh_challenge_result, pqxdh_uake_initiator, uake_exp, pqxdh_setup")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.challengePhase -docstrings -comments
-Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a finite field
-and whose type $`G` is a vector space over $`F`, let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, and let $`\mathcal{A}` be an adversary against $`\Pi_B(P, \mu, h)`. We
-define the _challenge phase_ $`\mathrm{Chal}(\mathcal{A})` to be the following computation.
-Run $`\mathrm{Setup}_P(\mu)` to get $`(\mathrm{uk}, \mathrm{tk})`, and run step 2 of the
-experiment $`\mathsf{Exp}(\mathcal{A})` of chapter 2 with these keys. Output the challenge
-result $`\mathrm{cr}` of this step, with the state of $`\mathcal{A}`, the state $`e` of the
-oracles, which holds the challenge session and the sessions of $`T`, and $`\mathrm{tk}`.
-:::
-::::
-
-The challenge bit of the experiment of chapter 2 does not enter the challenge phase. The
-experiments below draw it where they need it. This is the first part of
-$`\mathsf{Exp}(\mathcal{A})` up to the order of independent draws.
-
-::::definition "pqxdh_forge" (lean := "Protocols.Models.PQXDH.forgeExp, Protocols.Models.PQXDH.forgeProb") (uses := "pqxdh_challenge_phase, pqxdh_challenge_partnered")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.forgeExp -docstrings -comments
-Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a finite field
-and whose type $`G` is a vector space over $`F`, let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, and let $`\mathcal{A}` be an adversary against $`\Pi_B(P, \mu, h)`. We
-define the _forgery experiment_ $`\mathrm{Forge}(\mathcal{A})` to be the following
-computation with output in $`\{0, 1\}`. Run $`\mathrm{Chal}(\mathcal{A})` to get
-$`\mathrm{cr} = (K_0, \tau^*, (\tau_1, \dots, \tau_n))` and the state $`e` of the oracles, and
-output $`1` if $`K_0 \neq \bot` and $`\mathrm{Partnered}(\mathrm{cr}, e)` does not hold, and
-$`0` otherwise.
-:::
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.forgeProb -docstrings -comments
-We write $`\mathrm{forge}(\mathcal{A}) := \Pr[\mathrm{Forge}(\mathcal{A}) = 1]` as a real
-number.
-:::
-::::
-
-In a forgery, the challenge session has completed, and no session of $`T` that accepted no
-later than Alice holds her associated data and key material. This is the run on which the
-partnered experiment outputs $`1` in its step 4.
-
-::::definition "pqxdh_sig_forge" (lean := "Protocols.Models.PQXDH.sigForgeExp, Protocols.Models.PQXDH.sigForgeProb") (uses := "pqxdh_challenge_phase, pqxdh_honest_bundle")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.sigForgeExp -docstrings -comments
-Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a finite field
-and whose type $`G` is a vector space over $`F`, let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, and let $`\mathcal{A}` be an adversary against $`\Pi_B(P, \mu, h)`. We
-define the _signature-forgery experiment_ $`\mathrm{SigForge}(\mathcal{A})` to be the
-following computation with output in $`\{0, 1\}`. Run $`\mathrm{Chal}(\mathcal{A})` to get
-$`\mathrm{cr} = (K_0, \tau^*, (\tau_1, \dots, \tau_n))` and the long-term state
-$`\mathrm{tk}` of Bob. Output $`1` if $`K_0 \neq \bot`, the bundle
-$`\mathrm{Bun}_U(\mathrm{cr})` differs from $`\ast`, and it is not honest for $`\mathrm{tk}`
-and $`\mathrm{cr}`. Otherwise output $`0`.
-:::
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.sigForgeProb -docstrings -comments
-We write $`\mathrm{sigForge}(\mathcal{A}) := \Pr[\mathrm{SigForge}(\mathcal{A}) = 1]` as a
-real number.
-:::
-::::
-
-::::definition "pqxdh_guess" (lean := "Protocols.Models.PQXDH.pqpkGuessedExp, Protocols.Models.PQXDH.pqpkGuessedProb") (uses := "pqxdh_challenge_phase, pqxdh_pqpk_guessed")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.pqpkGuessedExp -docstrings -comments
-Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a finite field
-and whose type $`G` is a vector space over $`F`, let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, and let $`\mathcal{A}` be an adversary against $`\Pi_B(P, \mu, h)`. We
-define the _KEM-key experiment_ $`\mathrm{GuessExp}(\mathcal{A})` to be the following
-computation with output in $`\{0, 1\}`. Run $`\mathrm{Chal}(\mathcal{A})` to get
-$`\mathrm{cr}`, and output $`1` if $`\mathrm{Guess}(\mathrm{cr})` holds, and $`0`
-otherwise.
-:::
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.pqpkGuessedProb -docstrings -comments
-We write $`\mathrm{guess}(\mathcal{A}) := \Pr[\mathrm{GuessExp}(\mathcal{A}) = 1]` as a real
-number.
-:::
-::::
-
-::::definition "pqxdh_forge_honest_good" (lean := "Protocols.Models.PQXDH.forgeHonestGoodExp, Protocols.Models.PQXDH.forgeHonestGoodProb") (uses := "pqxdh_challenge_phase, pqxdh_honest_bundle, pqxdh_pqpk_guessed, pqxdh_challenge_partnered")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.forgeHonestGoodExp -docstrings -comments
-Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a finite field
-and whose type $`G` is a vector space over $`F`, let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, and let $`\mathcal{A}` be an adversary against $`\Pi_B(P, \mu, h)`. We
-define the _residual forgery experiment_ $`\mathrm{Good}(\mathcal{A})` to be the following
-computation with output in $`\{0, 1\}`. Run $`\mathrm{Chal}(\mathcal{A})` to get
-$`\mathrm{cr} = (K_0, \tau^*, (\tau_1, \dots, \tau_n))`, the state $`e` of the oracles and the
-long-term state $`\mathrm{tk}` of Bob. Output $`1` if $`K_0 \neq \bot`,
-$`\mathrm{Partnered}(\mathrm{cr}, e)` does not hold, the bundle
-$`\mathrm{Bun}_U(\mathrm{cr})` is $`\ast` or honest for $`\mathrm{tk}` and $`\mathrm{cr}`,
-and $`\mathrm{Guess}(\mathrm{cr})` does not hold. Otherwise output $`0`.
-:::
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.forgeHonestGoodProb -docstrings -comments
-We write $`\mathrm{good}(\mathcal{A}) := \Pr[\mathrm{Good}(\mathcal{A}) = 1]` as a real
-number.
-:::
-::::
-
-::::definition "pqxdh_indist" (lean := "Protocols.Models.PQXDH.indistExp, Protocols.Models.PQXDH.indistAdvantage") (uses := "pqxdh_challenge_phase, uake_partnered_exp, pqxdh_original_key_partnering, pqxdh_challenge_partnered")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.indistExp -docstrings -comments
-Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a finite field,
-whose type $`G` is a vector space over $`F`, and whose type $`K` is finite and nonempty, let
-$`\mu \in \mathrm{Msg}`, let $`h \in \{0, 1\}`, and let $`\mathcal{A}` be an adversary against
-$`\Pi_B(P, \mu, h)`. We define the _coin-flipped experiment_ $`\mathrm{Ind}(\mathcal{A})` to
-be the following computation with output in $`\{0, 1\}`. Run $`\mathrm{Setup}_P(\mu)` to get
-$`(\mathrm{uk}, \mathrm{tk})`, draw a uniform bit $`b`, and run step 2 of
-$`\mathsf{Exp}(\mathcal{A})` with these keys, to get
-$`\mathrm{cr} = (K_0, \tau^*, (\tau_1, \dots, \tau_n))`, the state of $`\mathcal{A}` and the
-state $`e` of the oracles. Then do the following.
-
-1. If $`K_0 = \bot`, run steps 6 and 7 of the partnered experiment
-   $`\mathsf{Exp}_{\pi_{\mathrm{ok}}}(\mathcal{A})` with $`K_b = \bot`, and output the result.
-2. Otherwise, if $`\mathrm{Partnered}(\mathrm{cr}, e)` does not hold, output a uniform bit.
-3. Otherwise, draw $`K_1` uniformly from $`K`, run steps 6 and 7 of
-   $`\mathsf{Exp}_{\pi_{\mathrm{ok}}}(\mathcal{A})` with this $`K_1` and the bit $`b`, and
-   output the result.
-:::
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.indistAdvantage -docstrings -comments
-We write
-$`\mathrm{ind}(\mathcal{A}) := \big|\Pr[\mathrm{Ind}(\mathcal{A}) = 1] - \tfrac{1}{2}\big|` as a
-real number.
-:::
-::::
-
-The experiment is $`\mathsf{Exp}_{\pi_{\mathrm{ok}}}(\mathcal{A})` with one change: where
-$`\mathsf{Exp}_{\pi_{\mathrm{ok}}}(\mathcal{A})` outputs $`1` because the challenge session
-accepted with no authentication partner, this experiment outputs a uniform bit.
-
-## The six hops
-
-Hops 1 and 2 use no hypothesis on the primitives. Hop 3 uses the joint unforgeability of the
-identity signature scheme, and hop 4 uses the bound on the KEM public keys. Hops 5 and 6 use
-the remaining hypotheses of the theorems, and hop 6 also uses the bound on the KEM public
-keys.
-
-::::theorem "pqxdh_hop1" (lean := "Protocols.Models.PQXDH.advantage_le_forgeProb_add_indistAdvantage") (uses := "pqxdh_forge, pqxdh_indist, uake_partnered_exp, pqxdh_original_key_partnering")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.advantage_le_forgeProb_add_indistAdvantage (part := "signature") -docstrings -comments
-*Hop 1.* Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a
-finite field, whose type $`G` is a vector space over $`F`, and whose type $`K` is finite and
-nonempty, let $`\mu \in \mathrm{Msg}`, let $`h \in \{0, 1\}`, let $`R` be the runtime of
-probabilistic computations, and let $`\mathcal{A}` be an adversary against
-$`\Pi_B(P, \mu, h)`. Then
-$$`\mathrm{Adv}_{R,\pi_{\mathrm{ok}}}(\mathcal{A}) \le \mathrm{forge}(\mathcal{A}) + \mathrm{ind}(\mathcal{A}).`
-:::
-::::
-
-::::theorem "pqxdh_hop2" (lean := "Protocols.Models.PQXDH.forgeProb_le_sigForge_add_pqpkGuessed_add_forgeHonestGood") (uses := "pqxdh_forge, pqxdh_sig_forge, pqxdh_guess, pqxdh_forge_honest_good")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.forgeProb_le_sigForge_add_pqpkGuessed_add_forgeHonestGood (part := "signature") -docstrings -comments
-*Hop 2.* Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a
-finite field and whose type $`G` is a vector space over $`F`, let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, and let $`\mathcal{A}` be an adversary against $`\Pi_B(P, \mu, h)`. Then
-$$`\begin{aligned}\mathrm{forge}(\mathcal{A}) \le{}& \mathrm{sigForge}(\mathcal{A}) + \mathrm{guess}(\mathcal{A})\\ &+ \mathrm{good}(\mathcal{A}).\end{aligned}`
-:::
-::::
-
-Hop 2 is a union bound. In a forgery, the accepted bundle contains a signed key that the
-challenger never produced, or the KEM-key event holds, or the forgery has an honest bundle and
-no KEM-key event.
-
-Hop 3 reduces a signature forgery to the joint unforgeability game of the identity key.
-The reduction runs the challenge phase against a copy of $`\Pi_B` that never reads the secret
-$`\mathrm{ik}_B`. It answers the signatures that Bob makes, and the Diffie-Hellman value
-$`\mathrm{DH}(\mathrm{ik}_B, \mathrm{EK}_A)` of the procedure Accept, with queries to the
-signing oracle and the agreement oracle of the game.
-
-::::definition "pqxdh_sig_adversary" (lean := "Protocols.Models.PQXDH.SigReduction.forgery, Protocols.Models.PQXDH.SigReduction.sigAdversary") (uses := "pqxdh_uake_initiator, pqxdh_challenge_phase, pqxdh_transcript_bundle, pqxdh_setup, pqxdh_publish, pqxdh_accept, sig_joint_adversary")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.SigReduction.forgery -docstrings -comments
-Let $`\mathrm{tk}` be the long-term state of Bob, with signed prekey $`\mathrm{SPK}_B` and
-signature $`\sigma_B` on it, and let $`\tau` be a transcript. We define the pair
-$`\mathrm{forgery}(\mathrm{tk}, \tau) \in (G + \mathrm{PQPK}) \times S` as follows. If
-$`\mathrm{bun}(\tau) = \ast`, the pair is $`(\mathrm{Enc}_{\mathrm{EC}}(\mathrm{SPK}_B), \sigma_B)`.
-Otherwise write
-$$`\begin{aligned}\mathrm{bun}(\tau) = (&\mathrm{IK}, (\mathrm{SPK}, i_{\mathrm{SPK}}), \sigma_{\mathrm{SPK}},\\ &(\mathrm{PQPK}, i_{\mathrm{PQPK}}), \sigma_{\mathrm{PQPK}}, o).\end{aligned}`
-If $`\mathrm{SPK} = \mathrm{SPK}_B`, the pair is
-$`(\mathrm{Enc}_{\mathrm{KEM}}(\mathrm{PQPK}), \sigma_{\mathrm{PQPK}})`. If
-$`\mathrm{SPK} \neq \mathrm{SPK}_B`, it is $`(\mathrm{Enc}_{\mathrm{EC}}(\mathrm{SPK}), \sigma_{\mathrm{SPK}})`.
-:::
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.SigReduction.sigAdversary -docstrings -comments
-Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a finite field
-and whose type $`G` is a vector space over $`F`, let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, and let $`\mathcal{A}` be an adversary against $`\Pi_B(P, \mu, h)`. We
-define the joint adversary $`B_{\mathcal{A}}` against $`(\Sigma_P, \mathrm{DH})` as follows.
-On the public key $`X`, it does these steps.
-
-1. Draw $`(\mathrm{IK}_A, \mathrm{ik}_A)` and $`(\mathrm{SPK}_B, \mathrm{spk}_B)` from
-   $`\mathrm{KeyGen}_g`, and obtain $`\sigma_{\mathrm{SPK}}` from a signing query on
-   $`\mathrm{Enc}_{\mathrm{EC}}(\mathrm{SPK}_B)`.
-2. Fix an element $`x_0 \in F`. Give Alice the initiator parameters
-   $`((\mathrm{IK}_A, \mathrm{ik}_A), X, \mu)`, and give Bob the long-term state
-   $`((X, x_0), (\mathrm{SPK}_B, \mathrm{spk}_B), \sigma_{\mathrm{SPK}})`.
-3. Run the challenge stage of $`\mathsf{Exp}(\mathcal{A})` against $`\Pi_B(P, \mu, h)`, with
-   two changes to the procedures of Bob. In $`\mathrm{Publish}_P`, obtain
-   $`\sigma_{\mathrm{PQPK}}` from a signing query on $`\mathrm{Enc}_{\mathrm{KEM}}(\mathrm{PQPK}_B)`.
-   In $`\mathrm{Accept}_P`, obtain $`\mathrm{DH}_2` from an agreement query on
-   $`\mathrm{EK}_A`.
-4. Let $`\tau^*` be the transcript of the challenge session and $`\mathrm{tk}` the long-term
-   state of Bob, and output $`\mathrm{forgery}(\mathrm{tk}, \tau^*)`.
-:::
-::::
-
-The pair $`\mathrm{forgery}(\mathrm{tk}, \tau^*)` is a forgery of the joint game when the
-accepted bundle contains a signed key that the reduction never had signed. If the challenge
-session has accepted no bundle, the pair is the signed prekey of the setup with the signature
-that the signing oracle gave, so it is no forgery.
-
-The reduction makes one signing query for the setup and one for each query to
-$`\mathrm{openT}`. It makes one agreement query for each query to $`\mathrm{stepT}` that
-reaches the computation of $`\mathrm{DH}_2` in Accept. A query that Bob rejects leaves the
-session open, so the number of agreement queries is not bounded by the number of sessions. The
-Lean development proves no resource bound for the reduction
-([issue #41](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/41)).
-
-::::theorem "pqxdh_sig_reduction" (lean := "Protocols.Models.PQXDH.SigReduction.sigForgeProb_le_advantage_sigAdversary") (uses := "pqxdh_sig_adversary, pqxdh_sig_forge, sig_joint_advantage")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.SigReduction.sigForgeProb_le_advantage_sigAdversary (part := "signature") -docstrings -comments
-Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a finite field
-and whose type $`G` is a vector space over $`F`, let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, and let $`\mathcal{A}` be an adversary against $`\Pi_B(P, \mu, h)`. Suppose
-that the verification algorithm is deterministic: for all $`X \in G`,
-$`\nu \in G + \mathrm{PQPK}` and $`\sigma \in S`, there is $`b` such that
-$`\mathrm{Verify}(X, \nu, \sigma) = \mathrm{pure}(b)`, the computation that returns $`b`. Then
-$$`\mathrm{sigForge}(\mathcal{A}) \le \mathrm{Adv}(B_{\mathcal{A}}),`
-where $`\mathrm{Adv}(B_{\mathcal{A}}) = \Pr[\mathsf{JUF}(B_{\mathcal{A}}) = 1]` is the
-advantage of $`B_{\mathcal{A}}` against $`(\Sigma_P, \mathrm{DH})` in the joint unforgeability
-game of chapter 2, taken as a real number.
-:::
-::::
-
-The event of $`\mathrm{SigForge}` compares the signed keys, so a different valid signature on
-a signed key is no forgery.
-
-::::theorem "pqxdh_hop3" (lean := "Protocols.Models.PQXDH.sigForgeProb_le_sig") (uses := "pqxdh_sig_reduction, pqxdh_sig_forge, sig_joint_advantage")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.sigForgeProb_le_sig -docstrings -comments
-*Hop 3.* Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a
-finite field and whose type $`G` is a vector space over $`F`, let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, let $`\varepsilon_{\mathrm{sig}} \in \mathbb{R}`, and let $`\mathcal{A}` be
-an adversary against $`\Pi_B(P, \mu, h)`. Suppose that the verification algorithm is
-deterministic: for all $`X \in G`, $`\nu \in G + \mathrm{PQPK}` and $`\sigma \in S`, there is
-$`b` such that $`\mathrm{Verify}(X, \nu, \sigma) = \mathrm{pure}(b)`, the computation that returns
-$`b`. Suppose also that every
-joint adversary against $`(\Sigma_P, \mathrm{DH})` has advantage at most
-$`\varepsilon_{\mathrm{sig}}`. Then
-$$`\mathrm{sigForge}(\mathcal{A}) \le \varepsilon_{\mathrm{sig}}.`
-:::
-::::
-
-Hop 3 is proved, and it uses no admitted lemma.
-
-::::theorem "pqxdh_hop4" (lean := "Protocols.Models.PQXDH.pqpkGuessedProb_le") (uses := "pqxdh_guess, pqxdh_opens_at_most")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.pqpkGuessedProb_le (part := "signature") -docstrings -comments
-*Hop 4.* Let $`P` be a set of PQXDH parameters with generator $`g`, whose type $`F` is a
-finite field and whose type $`G` is a vector space over $`F`, let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, let $`q \in \mathbb{N}` and $`\varepsilon_{\mathrm{pk}} \in \mathbb{R}`, and
-let $`\mathcal{A}` be an adversary against $`\Pi_B(P, \mu, h)` that opens at most $`q`
-sessions. Suppose that for every $`Y \in \mathrm{PQPK}` the probability that
-$`\mathrm{KeyGen}_\Lambda` outputs a public key equal to $`Y` is at most
-$`\varepsilon_{\mathrm{pk}}`. Then
-$$`\mathrm{guess}(\mathcal{A}) \le q^2\,\varepsilon_{\mathrm{pk}}.`
-:::
-::::
-
-Each session of $`T` draws its KEM public key afresh. The $`j`-th draw hits one of at most $`j`
-known keys with probability at most $`j\,\varepsilon_{\mathrm{pk}}`. Only the first condition
-of the bound on the sessions is used, the one on the challenge stage. Hop 4 is proved.
-
-The remaining four hops are admitted.
-
-::::theorem "pqxdh_hop5_dh" (lean := "Protocols.Models.PQXDH.forgeHonestGoodProb_le_gap") (uses := "pqxdh_forge_honest_good, pqxdh_opens_at_most, pqxdh_kdf_prf_dh, dh_gap_advantage, aead_int_ctxt_d_advantage, prf_advantage")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.forgeHonestGoodProb_le_gap -docstrings -comments
-*Hop 5, Diffie-Hellman case.* Let $`P` be a set of PQXDH parameters with generator $`g`,
-whose type $`F` is a finite field, whose type $`G` is a vector space over $`F`, and whose
-type $`K` is finite and nonempty. Let $`\mu \in \mathrm{Msg}`, let $`h \in \{0, 1\}`, let
-$`q \in \mathbb{N}`, let $`\varepsilon_{\mathrm{gap}}`, $`\varepsilon_{\mathrm{aead}}` and
-$`\varepsilon_{\mathrm{kdf}}` be real numbers, and let $`\mathcal{A}` be an adversary against
-$`\Pi_B(P, \mu, h)` that opens at most $`q` sessions. Suppose that every Gap-DH adversary has
-advantage at most $`\varepsilon_{\mathrm{gap}}`, that every INT-CTXT-D adversary against the AEAD scheme has
-advantage at most $`\varepsilon_{\mathrm{aead}}`, and that every PRF adversary against
-$`\mathrm{KDF}_{\mathrm{DH}}(P)` has advantage at most $`\varepsilon_{\mathrm{kdf}}`. Then
-$$`\mathrm{good}(\mathcal{A}) \le q\,(\varepsilon_{\mathrm{gap}} + 2\varepsilon_{\mathrm{aead}} + \varepsilon_{\mathrm{kdf}}).`
-:::
-::::
-
-The statement is admitted, and VersoBlueprint marks it as containing `sorry`. For $`q = 0` the
-bounds of hops 4, 5 and 6 are $`0`, and each theorem bounds the advantage by
-$`\varepsilon_{\mathrm{sig}}`.
-
-::::theorem "pqxdh_hop6_dh" (lean := "Protocols.Models.PQXDH.indistAdvantage_le_gap") (uses := "pqxdh_indist, pqxdh_opens_at_most, pqxdh_kdf_prf_dh, dh_gap_advantage, aead_int_ctxt_d_advantage, prf_advantage")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.indistAdvantage_le_gap -docstrings -comments
-*Hop 6, Diffie-Hellman case.* Let $`P` be a set of PQXDH parameters with generator $`g`,
-whose type $`F` is a finite field, whose type $`G` is a vector space over $`F`, and whose
-type $`K` is finite and nonempty. Let $`\mu \in \mathrm{Msg}`, let $`h \in \{0, 1\}`, let
-$`q \in \mathbb{N}`, let $`\varepsilon_{\mathrm{gap}}`, $`\varepsilon_{\mathrm{aead}}`,
-$`\varepsilon_{\mathrm{kdf}}` and $`\varepsilon_{\mathrm{pk}}` be real numbers, and let
-$`\mathcal{A}` be an adversary against $`\Pi_B(P, \mu, h)` that opens at most $`q` sessions.
-Suppose that every Gap-DH adversary has advantage at most $`\varepsilon_{\mathrm{gap}}`, that
-every INT-CTXT-D adversary against the AEAD scheme has advantage at most $`\varepsilon_{\mathrm{aead}}`, that every PRF adversary
-against $`\mathrm{KDF}_{\mathrm{DH}}(P)` has advantage at most
-$`\varepsilon_{\mathrm{kdf}}`, and that for every $`Y \in \mathrm{PQPK}` the probability that
-$`\mathrm{KeyGen}_\Lambda` outputs a public key equal to $`Y` is at most
-$`\varepsilon_{\mathrm{pk}}`. Then
-$$`\begin{aligned}\mathrm{ind}(\mathcal{A}) \le{}& q\,(\varepsilon_{\mathrm{gap}} + \varepsilon_{\mathrm{aead}} + \varepsilon_{\mathrm{kdf}})\\ &+ 2q^2\,\varepsilon_{\mathrm{pk}}.\end{aligned}`
-:::
-::::
-
-The statement is admitted.
-
-::::theorem "pqxdh_hop5_pq" (lean := "Protocols.Models.PQXDH.forgeHonestGoodProb_le_pq") (uses := "pqxdh_forge_honest_good, pqxdh_opens_at_most, pqxdh_kdf_prf, kem_perfectly_correct, kem_ind_cca_advantage, aead_int_ctxt_d_advantage, prf_advantage")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.forgeHonestGoodProb_le_pq -docstrings -comments
-*Hop 5, post-quantum case.* Let $`P` be a set of PQXDH parameters with generator $`g`,
-whose type $`F` is a finite field, whose type $`G` is a vector space over $`F`, and whose
-types $`K` and $`\mathrm{SS}` are finite and nonempty. Let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, let $`q \in \mathbb{N}`, let $`\varepsilon_{\mathrm{kem}}`,
-$`\varepsilon_{\mathrm{aead}}` and $`\varepsilon_{\mathrm{kdf}}` be real numbers, and let
-$`\mathcal{A}` be an adversary against $`\Pi_B(P, \mu, h)` that opens at most $`q` sessions.
-Suppose that $`\Lambda` is perfectly correct under the runtime of probabilistic computations,
-that every IND-CCA adversary against $`\Lambda` has advantage at most
-$`\varepsilon_{\mathrm{kem}}`, that every INT-CTXT-D
-adversary against the AEAD scheme has advantage at most $`\varepsilon_{\mathrm{aead}}`, and
-that every PRF adversary against $`\mathrm{KDF}_{\mathrm{SS}}(P)` has advantage at most
-$`\varepsilon_{\mathrm{kdf}}`. Then
-$$`\mathrm{good}(\mathcal{A}) \le q\,(\varepsilon_{\mathrm{kem}} + 2\varepsilon_{\mathrm{aead}} + \varepsilon_{\mathrm{kdf}}).`
-:::
-::::
-
-::::theorem "pqxdh_hop6_pq" (lean := "Protocols.Models.PQXDH.indistAdvantage_le_pq") (uses := "pqxdh_indist, pqxdh_opens_at_most, pqxdh_kdf_prf, kem_perfectly_correct, kem_ind_cca_advantage, prf_advantage")
-:::LibsignalVerifyBlueprint.pair Protocols.Models.PQXDH.indistAdvantage_le_pq -docstrings -comments
-*Hop 6, post-quantum case.* Let $`P` be a set of PQXDH parameters with generator $`g`,
-whose type $`F` is a finite field, whose type $`G` is a vector space over $`F`, and whose
-types $`K` and $`\mathrm{SS}` are finite and nonempty. Let $`\mu \in \mathrm{Msg}`, let
-$`h \in \{0, 1\}`, let $`q \in \mathbb{N}`, let $`\varepsilon_{\mathrm{kem}}`,
-$`\varepsilon_{\mathrm{kdf}}` and $`\varepsilon_{\mathrm{pk}}` be real numbers, and let
-$`\mathcal{A}` be an adversary against $`\Pi_B(P, \mu, h)` that opens at most $`q` sessions.
-Suppose that $`\Lambda` is perfectly correct under the runtime of probabilistic computations,
-that every IND-CCA adversary against $`\Lambda` has advantage at most
-$`\varepsilon_{\mathrm{kem}}`, that every PRF adversary
-against $`\mathrm{KDF}_{\mathrm{SS}}(P)` has advantage at most $`\varepsilon_{\mathrm{kdf}}`,
-and that for every $`Y \in \mathrm{PQPK}` the probability that $`\mathrm{KeyGen}_\Lambda`
-outputs a public key equal to $`Y` is at most $`\varepsilon_{\mathrm{pk}}`. Then
-$$`\mathrm{ind}(\mathcal{A}) \le q\,(\varepsilon_{\mathrm{kem}} + \varepsilon_{\mathrm{kdf}}) + 2q^2\,\varepsilon_{\mathrm{pk}}.`
-:::
-::::
-
-Both post-quantum hops are admitted. They assume that the KEM is perfectly correct, which is an
-idealisation, as the section on modelling choices says. The post-quantum hop 6 has no
-hypothesis on the AEAD scheme and no AEAD term.
-
-## What the statements of hops 5 and 6 do not cover
-
-The Lean module note of the security theorems states two limits of the statements.
-
-Original-key partnering compares the associated data and the key material, and the key
-derivation reads the key material only. A session of $`T` with the key material of the
-challenge session and other associated data derives the same three keys as Alice. A session
-with other key material holds her session key $`\mathrm{sk}`, or her key $`k_B`, when
-$`\mathrm{KDF}` gives equal outputs in that component. Neither session is her partner.
-Revealing a session that holds her $`\mathrm{sk}` returns her session key, and the experiment
-draws no uniform bit for it. Confirm decrypts under her $`k_B` and her associated data. The
-definitions do not exclude that she accepts a confirmation from such a session while no session
-that accepted no later than she did is her partner, and the experiment then outputs $`1`. No
-hypothesis of either theorem is about equal outputs of the key derivation. The PRF hypothesis
-on $`\mathrm{KDF}_{\mathrm{DH}}(P)` is about one uniform key in the place of the third
-Diffie-Hellman value, and the one on $`\mathrm{KDF}_{\mathrm{SS}}(P)` is about one uniform KEM
-secret. Neither says anything about two inputs that differ in that place. The bounds have no
-term of their own for these runs.
-
-Accept computes the three keys before the AEAD decryption of the ciphertext of the initial
-message, so a session of $`T` that rejects the ciphertext has still derived keys from its key
-material. The AEAD scheme of chapter 2 has only an encryption and a decryption function, and no
-property that relates them. Nothing in the model says that a ciphertext
-made under one key, or with other associated data, fails to decrypt under another key or other
-associated data. Perfect correctness of the AEAD scheme concerns one key and one associated
-data, and the security theorems do not assume it. Their only hypothesis on the AEAD scheme is
-INT-CTXT-D. Its game draws one uniform key, which the adversary never sees, and counts a
-decryption under that key that succeeds on a pair of associated data and ciphertext that its
-encryption oracle had not output. The theorems assume no property of decryption under a second
-key, such as key commitment (that a ciphertext decrypts under at most one key). INT-CTXT-D is a
-hypothesis of hop 5 in both theorems and of hop 6 in the Diffie-Hellman theorem.
-
 # Modelling choices
 
-This section lists where the model differs from PQXDH as KS state it. It also lists the
-assumptions of the two security theorems that are not bounds on a primitive. The module notes
+This section lists where the model differs from PQXDH as KS state it. The module notes
 and the docstrings of the Lean files mark most of these points.
 
 ## The messages
@@ -1458,11 +755,10 @@ says that production sends it as the first message of the Double Ratchet, under 
 ratchet derives. So it does not correspond to the code that this repository extracts from
 libsignal.
 
-*The direction.* A UAKE authenticates $`T` to $`U`, and the security theorems have
-$`T = \mathrm{Bob}`. In PQXDH, Alice signs nothing. The Lean module note says that her
-authentication to Bob is implicit, because an adversary cannot compute the Diffie-Hellman
-output, and that UAKE security needs explicit authentication. The model therefore states no
-security for $`T = \mathrm{Alice}`. The scheme $`\Pi_A` follows the message flow of PQXDH
+*The direction.* A UAKE authenticates $`T` to $`U`, and the scheme $`\Pi_B` has
+$`T = \mathrm{Bob}`. In PQXDH, Alice signs nothing. The Lean module note of the UAKE
+schemes says that PQXDH gives Alice, the initiator, no explicit authentication. The model
+therefore states no security for $`T = \mathrm{Alice}`. The scheme $`\Pi_A` follows the message flow of PQXDH
 without the confirmation, and it serves for correctness only. Its roles come from the
 definition of a UAKE and carry no claim of security.
 
@@ -1472,9 +768,11 @@ definition of a UAKE and carry no claim of security.
 his prekeys and takes part in Diffie-Hellman. The Lean module note says that production does
 the same, with XEdDSA and X25519 on one key. The source model of Galois gives Bob a separate
 signature key pair. KS says that the earlier analyses avoid modelling the reuse of
-$`\mathrm{IK}_B` for both agreement and signing, and that a proof under a joint assumption on
-X25519 and XEdDSA "is still needed" (KS, Section 4, p. 11). The signature assumption of the
-theorems is such a joint assumption, in the form of chapter 2.
+$`\mathrm{IK}_B` for both agreement and signing, and that "a full proof of security under a
+joint assumption of GapDH and UF-CMA security for X25519 and XEdDSA is still needed" (KS,
+Section 4, p. 11). The joint unforgeability game of chapter 2 states a form of the
+unforgeability part only, for a signing key that also answers Diffie-Hellman queries. It has
+no gap Diffie-Hellman part.
 
 The model draws the secret exponent of a key pair uniformly. The Lean module note says that
 production clamps its scalars. How the two key generations relate is open
@@ -1509,88 +807,15 @@ note adds that KS describes only a PRF-derived AEAD key, which does not suffice.
 takes the three keys as separate outputs of the derivation. This departs from KS, and the book
 does not prove the claim of the note.
 
-The model treats the derivation as a PRF. In the Diffie-Hellman theorem the key of the PRF is a
-group element: $`\mathrm{KDF}_{\mathrm{DH}}` replaces $`\mathrm{DH}_3` by $`c \cdot g` for a
-uniform exponent $`c`. The derivation must therefore be secure under such a key. This is a
-stronger assumption than security under a uniform bit string. In the post-quantum theorem, the
-key of the PRF is the KEM secret.
-
-KS describes an analysis in CryptoVerif. It models the hash function as a random oracle for the
-secrecy and the authentication of a completed exchange. For forward secrecy against a later
-quantum adversary, it models the hash function as a PRF (KS, Section 4, p. 11). The Lean module
-note says that the proof of the Diffie-Hellman theorem may need a random oracle in place of a
-PRF. The module note of the two Diffie-Hellman hops 5 and 6 says that both are admitted and that
-their proofs wait for a choice of assumptions that is open
-([issue #81](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/81)). The
-post-quantum hops are stated with the PRF as it stands.
-
-## The signature and the KEM
-
-The signature assumption is joint unforgeability. It does not ask for strong unforgeability,
-which also counts a new signature on a message that was signed as a forgery. The Lean module
-note says that XEdDSA lacks the strong notion, because its encoding of signatures is not
-unique. The note adds that the argument for authentication needs only that no one signs a new
-message without the key. The book has not checked this claim about XEdDSA.
-
-The event $`\mathrm{SigForge}` therefore compares signed keys and not the bytes of signatures.
-A new signature on a key that Bob signed is no forgery in hop 3. Such a run keeps the
-associated data and the key material, so Alice keeps her original-key partner, and the run is
-in no forgery event. It fails the match of transcripts of chapter 2
-([issue #35](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/35)).
-
-The theorems assume that the verification algorithm is deterministic. This holds for signature
-schemes in general, but the definition of VCV-io leaves verification probabilistic. So the
-hypothesis closes a gap of the model.
-
-The theorem for the post-quantum case assumes that the KEM is perfectly correct. The Lean
-module note says that production Kyber decapsulates wrongly with a small probability, so this
-is an idealisation.
-
-The bound on the KEM public keys is the last hypothesis of both theorems. It bounds the
-collisions and the predictions of KEM public keys across the sessions of $`T`. No assumption on
-a primitive excludes them. The section on the structure of the proof shows, at the event
-$`\mathrm{Guess}(\mathrm{cr})`, how they break UAKE security in the transcript-matching
-experiment of chapter 2.
-
 ## Identifiers
 
 The identifiers of the keys are not signed and not in the associated data of the model. KS
 says that the identifiers are not security critical, because the key values are signed or in
 the associated data (KS, Section 4.13, p. 17). Issue #35 shows that this breaks the match of
-transcripts. The security theorems therefore use original-key partnering, which does not
-compare the identifiers.
+transcripts. Original-key partnering therefore does not compare the identifiers.
 
-The security theorems make no assumption on $`\mathrm{id}_{\mathrm{KEM}}`. KS allows an
+The model makes no assumption on $`\mathrm{id}_{\mathrm{KEM}}`. KS allows an
 identifier with a smaller representation than the key, if collisions are unlikely (KS,
 Section 4.13, p. 17). Such an identifier is not injective on all keys. In production the
 identifiers are 32-bit prekey identifiers, and no map from the KEM public keys of 1568 bytes to
 them is injective.
-
-## The post-quantum theorem
-
-PQXDH is designed to prevent attacks that record messages today and decrypt them with a
-quantum computer later. For this, only the secrecy of the session key matters (KS,
-Section 4.7, p. 14). KS says that PQXDH does not protect against an active quantum adversary,
-who can compute the secret keys of curve keys and then impersonate Alice (KS, Section 4.8,
-p. 15).
-
-UAKE security has two parts, the secrecy of the key and the authenticity of $`T`, and it
-cannot state secrecy alone. The post-quantum theorem therefore states UAKE security with no
-Diffie-Hellman hypothesis, which is how the Lean docstring puts it. It assumes the joint
-unforgeability of the identity signature scheme. In PQXDH the signature is an elliptic-curve
-signature, which a quantum adversary breaks. So this hypothesis does not hold in the
-post-quantum setting. A secrecy-only notion in place of UAKE would not need the hypothesis. The
-theorem therefore does not express the aim of PQXDH.
-
-## What the bounds cover
-
-The experiment counts only the sessions that the adversary opens with $`T`. Each stage of the
-adversary may open $`q` of them, so the number of sessions is up to $`2q`. Hops 5 and 6 carry
-the factor $`q`, and hop 6 carries $`2q^2` for the pairs of sessions.
-
-The hypotheses on the primitives bound every adversary, with no resource limit. So the bounds
-say nothing about efficient adversaries
-([issue #41](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/41)). The
-correctness and the security of the production handshake are tracked in
-[issue #72](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/72) and
-[issue #79](https://github.com/Beneficial-AI-Foundation/libsignal-verify/issues/79).

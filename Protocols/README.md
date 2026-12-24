@@ -14,7 +14,7 @@ The `Protocols` library keeps the theory of a protocol apart from its realisatio
 
 | Path | Namespace | Content |
 | --- | --- | --- |
-| `Protocols/Models/<P>/` | `Protocols.Models.<P>` | the models library: the abstract model of `<P>` over generic primitives, with its correctness and security |
+| `Protocols/Models/<P>/` | `Protocols.Models.<P>` | the models library: the models of `<P>`, with their correctness and security statements |
 | `Protocols/<P>/` | `Protocols.<P>` | the realisation of `<P>` on the extracted code: its scheme, contracts, and correctness and security statements |
 | `Protocols/Realization/` | `Protocols.Realization` | infrastructure that the realisations of several protocols share, such as `RustOracleComp` |
 | `Protocols/ToVCVio/`, `Protocols/ToMathlib.lean` | as in VCVio and Mathlib | the shared foundation: definitions and lemmas staged for VCVio and Mathlib |
