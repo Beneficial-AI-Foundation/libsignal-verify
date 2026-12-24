@@ -19,8 +19,8 @@ This file extends `Protocols.Realization.Refines` to stateful computations over 
   combinators.
 * `simulateQ_refinesS`, `simulateQ_refinesS₂`: simulation theorems lifting per-query refinement to
   any `OracleComp` program.
-* `PreservesInv`, `PreservesInv₂`, `simulateQ_preservesInv₂`: support-level state invariant
-  preservation across one and two `StateT` layers.
+* `PreservesInv₂`, `simulateQ_preservesInv₂`: support-level state invariant preservation across
+  two `StateT` layers. For one layer, VCVio's `StateT.PreservesInv` is used directly.
 * `refines_abs_sub_half`: transfers bool-bias distance from `1 / 2` across a refinement, paying
   the fault probability `rustRuntime.prFail` once.
 -/
@@ -93,11 +93,6 @@ theorem simulateQ_refinesS₂ {ι : Type} {spec : OracleSpec ι} {e₁ e₂ s₁
     (h : ∀ q, RefinesS₂ Re Rs (implC q) (· = ·) (implM q)) (oa : OracleComp spec α) :
     RefinesS₂ Re Rs (simulateQ implC oa) (· = ·) (simulateQ implM oa) := by
   sorry
-
-/-- Support-level state invariant preservation for one `StateT` layer over `RustOracleComp`. -/
-def PreservesInv {σ α : Type} (Inv : σ → Prop)
-    (x : StateT σ (RustOracleComp unifSpec) α) : Prop :=
-  ∀ s, Inv s → ∀ p ∈ support (x.run s), Inv p.2
 
 /-- Support-level state invariant preservation for two `StateT` layers over `RustOracleComp`. -/
 def PreservesInv₂ {e s α : Type} (Inv : e → s → Prop)

@@ -15,14 +15,24 @@ Two headline theorems bound the advantage of every budget-bounded classical adve
 `uakeCode`, the code-side UAKE scheme running the extracted caller steps
 `Protocols.PQXDH.aliceStep` and `Protocols.PQXDH.bobStep` at `EntryPoints.extracted`:
 
-* `pqxdh_secure_dh_extracted` bounds the advantage in terms of named classical reductions to joint
-  signature unforgeability, oracle Diffie-Hellman (`GenODH`), AEAD ciphertext integrity
-  (`INT_CTXT_D`), and Alice's generator-freshness distinguishing game (`genFreshAdvantage`),
-  assuming no security property of the KEM.
-* `pqxdh_secure_pq_extracted` bounds the advantage in terms of named classical reductions to joint
-  signature unforgeability, KEM IND-CCA (`GenINDCCA`), KDF pseudorandomness (`GenPRF`), AEAD
-  ciphertext integrity (`INT_CTXT_D`), Kyber correctness error `δ`, Kyber public-key collision
-  probability `εpk`, and `genFreshAdvantage`, assuming no Diffie-Hellman hardness.
+* `pqxdh_secure_dh_extracted` bounds the advantage by the advantages of named classical
+  reductions against joint signature unforgeability, oracle Diffie-Hellman (`GenODH`), AEAD
+  ciphertext integrity (`INT_CTXT_D`), and Alice's generator-freshness distinguishing game
+  (`genFreshAdvantage`), plus the statistical term `(β.ch.steps : ℝ) * (1 / 2 ^ 250)`. It assumes
+  no security property of the KEM.
+* `pqxdh_secure_pq_extracted` bounds the advantage by the advantages of named classical reductions
+  against joint signature unforgeability, KEM IND-CCA (`GenINDCCA`), KDF pseudorandomness
+  (`GenPRF`), AEAD ciphertext integrity (`INT_CTXT_D`), and `genFreshAdvantage`, plus statistical
+  terms in the Kyber correctness error `δ`, the Kyber public-key guessing bound `εpk` (through
+  `collTerm`), and `Fintype.card Key ^ 3`. It assumes no Diffie-Hellman hardness.
+
+The advantage terms are computational: each measures one named reduction in its own game, and
+neither theorem bounds them. The statistical terms come from premises on distributions, which are
+not advantage terms. `CoinsDrawsUniform P` idealises the generator states drawn from `P.coins` as
+giving uniform draws, and `hCoins` puts every such state in the generator domain `Dom`. `hPQ`
+fixes the shape of every key pair in the support of `P.pqKeygen`, and `hpk` bounds by `εpk` the
+probability that `P.pqKeygen` returns any given public key. `LibcruxKyberDeltaCorrect P δ` bounds
+by `δ` the probability that Kyber decapsulation does not recover the encapsulated secret.
 
 Both theorems cover **classical adversaries only** and apply to both one-time
 (`PrekeyKind.oneTime`) and last-resort (`PrekeyKind.lastResort`) Kyber prekeys. They restate
@@ -52,22 +62,29 @@ Three external input-domain premises are kept explicit rather than derived from 
 * `hAddr : AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b` restricts the two parties'
   protocol addresses to UTF-8 lengths fitting in memory.
 * `hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768` (post-quantum theorem only) bounds the adversary's
-  step budget below `2 ^ 768` so fresh 96-byte KDF inputs exist outside the query list.
+  step budget below `2 ^ 768`, so that a good Diffie-Hellman part of the KDF input made of three
+  32-byte Diffie-Hellman outputs (768 bits, no fourth output) exists outside the query list
+  (`codeFreshIn`). The full KDF input is longer: it also carries the optional fourth
+  Diffie-Hellman output and the 32-byte Kyber shared secret.
 
 ## Scope limits
 
 * **Classical adversaries only.** Neither theorem models quantum adversaries or quantum oracle
   access. Removing the Diffie-Hellman assumption in `pqxdh_secure_pq_extracted` leaves the joint
   signature unforgeability premise in place.
-* **Adversary capabilities.** There is no long-term key corruption, no randomness reveal, and no
-  forward-secrecy claim; the theorems do not distinguish the forward-secrecy properties of one-time
-  and last-resort Kyber prekeys.
+* **Adversary capabilities.** The game has no corruption query and no randomness-reveal query, and
+  the theorems make no forward-secrecy claim; they do not distinguish the forward-secrecy
+  properties of one-time and last-resort Kyber prekeys. The game still exposes keys in three ways.
+  The adversary's challenge stage receives Alice's long-term input `AliceLT` (her identity key
+  pair, the identity key she pins for Bob, and her plaintext), since Alice is the unauthenticated
+  party. Bob's public keys reach the adversary in the messages of Bob's sessions. `revealT` returns
+  the root key of a completed session of Bob, and a revealed partner makes the challenge non-fresh.
 * **Synthetic wrapper and associated data.** The bundle-as-message transport, AEAD encryption of
   the initial plaintext, and Bob's confirmation message are a synthetic wrapper outside the
   extracted code. The tested key is the root key; Alice accepts upon receiving the confirmation,
   whereas production's Alice accepts when she sends. The wrapper authenticates Alice's identity
-  key, Bob's identity key, and Bob's Kyber prekey as associated data, which production's message
-  MAC does not.
+  key, Bob's identity key, and Bob's Kyber prekey as associated data. Production's message MAC
+  already covers both identity keys, so the added authentication is that of Bob's Kyber prekey.
 * **Single prekey kind per theorem.** Each theorem fixes `kind` (`PrekeyKind.oneTime` or
   `PrekeyKind.lastResort`); mixed runs combining both kinds are not modelled.
 * **No efficiency claim.** Lean proves the advantage inequalities and query bounds only; it does
@@ -83,15 +100,21 @@ Three external input-domain premises are kept explicit rather than derived from 
   single identity key.
 * **Handshake boundary.** The statements stop at the 96-byte handshake output (`root`, `chain`,
   `pqr`); the immediate Double Ratchet step and SPQR initialisation are not modelled.
-* **Kyber decapsulation rejection behaviour.** On an empty Kyber ciphertext, unknown KEM key-type
-  tag, wrong ciphertext length, or key/ciphertext KEM-type mismatch, the extracted KEM deserialiser
-  and decapsulation wrapper return an explicit protocol error; on a ciphertext with matching KEM
-  type and valid length (1568 bytes) that does not match Bob's Kyber key, production uses
-  Fujisaki-Okamoto implicit rejection (returning a pseudorandom 32-byte secret so failure occurs
-  downstream at the inner MAC), whereas the formal totality contract `LibcruxKyberDecapsTotal`
-  guarantees only that decapsulation terminates and returns a 32-byte secret without panicking and
-  makes no pseudorandomness claim (pseudorandomness enters only through the IND-CCA advantage term
-  in the post-quantum bound).
+* **Kyber decapsulation rejection behaviour.** A tagged Kyber ciphertext is 1,569 bytes: the
+  one-byte type tag `0x08` of `Kyber1024` followed by the 1,568-byte ciphertext. `Kyber1024` is the
+  only KEM key type that the extracted `kem.KeyType` recognises. Before any `libcrux` call, the
+  extracted `kem.Ciphertext.deserialize` returns an explicit protocol error on an empty
+  ciphertext, on any other leading tag byte (unknown key type), and on any length other than 1,569
+  bytes. The key-type comparison in `kem.KeySecret.decapsulate` cannot fail on a deserialised
+  ciphertext, since only one type is recognised. On a 1,569-byte `Kyber1024` ciphertext that does
+  not match Bob's Kyber key, production uses Fujisaki-Okamoto implicit rejection: it returns a
+  pseudorandom 32-byte secret, so the rejection happens downstream at the inner MAC. The formal
+  contract `LibcruxKyberDecapsTotal` gives only that decapsulation terminates without panicking
+  and returns a 32-byte secret. The IND-CCA term does not supply the missing property either: on
+  each decapsulation query other than the challenge ciphertext, `GenINDCCA` answers
+  `o.decaps sk ct` identically in both worlds, and only the challenge secret differs. Neither the
+  totality contract nor the IND-CCA advantage therefore establishes that implicit rejection is
+  pseudorandom or that the inner MAC then rejects; this remains a limit.
 * **Replay store timing.** For `PrekeyKind.lastResort`, the experiment's replay store records a
   `(kyber_pre_key_id, signed_pre_key_id, base_key)` triple only when Bob completes (`bobEnc`) and
   does not reproduce production's ordering of the later store writes.
@@ -124,11 +147,20 @@ variable {Rand Msg C IdC IdK : Type}
 
 Restates `uakeInitiator_secure_dh_total` of `Protocols/PQXDH/Security/Full.lean`: for every
 adversary `A` within budget `β` sending only fitting messages (`hA : A.SendsFittingCodeMessages`),
-under the curve, `libcrux`, `SignatureContracts`, HKDF, UUID, `CoinsDrawsUniform`, `PQKeyPairShape`,
-and address-length (`hAddr : AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b`) premises, the
-advantage of `A` in `fullExp` (for either `PrekeyKind.oneTime` or `PrekeyKind.lastResort`) is
+the advantage of `A` in `fullExp` (for either `PrekeyKind.oneTime` or `PrekeyKind.lastResort`) is
 bounded without a `Pr[⊥]` fault term by the concrete named reductions (`sigRed`, `odhRed₅`,
-`odhRed₆`, `aeRed₅`, `aeRed₆`, `genRed`) and `(β.ch.steps : ℝ) * (1 / 2 ^ 250)`.
+`odhRed₆`, `aeRed₅`, `aeRed₆`, `genRed`) and `(β.ch.steps : ℝ) * (1 / 2 ^ 250)`. The premises are:
+
+* the curve contracts `X25519SecretContract` and `X25519AgreementContract`;
+* the `libcrux` contracts `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`,
+  `LibcruxCiphertextTryFrom`, `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, and
+  `LibcruxKyberDecapsTotal`;
+* `SignatureContracts`, `crypto.HkdfSha256Contract H`, and `UuidTryParseTotal`;
+* the generator premises `hRng` and `hSigRng` (`RngTotal` on `Dom` for both generator instances),
+  `hCoins` (every state drawn from `P.coins` lies in `Dom`), and `CoinsDrawsUniform P`;
+* `hPQ` (`PQKeyPairShape` on the support of `P.pqKeygen`);
+* the input-domain premises `hAddr : AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b` and
+  `hA`.
 
 This theorem covers **classical adversaries only**; see the module docstring for all scope limits,
 input-domain premises, and the `Pr[⊥]` disclaimer. -/
@@ -169,14 +201,24 @@ theorem pqxdh_secure_dh_extracted [DecidableEq Msg] [DecidableEq C]
 
 Restates `uakeInitiator_secure_pq_total` of `Protocols/PQXDH/Security/Full.lean`: for every
 adversary `A` within budget `β` satisfying `hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768` and
-sending only fitting messages (`hA : A.SendsFittingCodeMessages`), under the curve, `libcrux`
-(including `LibcruxCiphertextRoundTrip` and all three decapsulation contracts),
-`SignatureContracts`, HKDF, UUID, `CoinsDrawsUniform`, `PQKeyPairShape`, address-length
-(`hAddr : AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b`), Kyber public-key guessing
-(`εpk`), and Kyber correctness (`LibcruxKyberDeltaCorrect P δ`) premises, the advantage of `A` in
+sending only fitting messages (`hA : A.SendsFittingCodeMessages`), the advantage of `A` in
 `fullExp` (for either `PrekeyKind.oneTime` or `PrekeyKind.lastResort`) is bounded without a
 `Pr[⊥]` fault term by the concrete named reductions (`sigRed`, `ccaRed₅`, `prfRed₅`, `aeRed₅`,
-`ccaRed₆`, `prfRed₆`, `prfHitRed`, `aeRed₆`, `genRed`) and statistical terms.
+`ccaRed₆`, `prfRed₆`, `prfHitRed`, `aeRed₆`, `genRed`) and statistical terms in `εpk`, `δ`, and
+`Fintype.card Key ^ 3`. The premises are:
+
+* the curve contracts `X25519SecretContract` and `X25519AgreementContract`;
+* the `libcrux` contracts `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`,
+  `LibcruxCiphertextTryFrom`, `LibcruxCiphertextAsRef`, `LibcruxCiphertextRoundTrip`,
+  `LibcruxKyberEncapsTotal`, and `LibcruxKyberDecapsTotal`;
+* `SignatureContracts`, `crypto.HkdfSha256Contract H`, and `UuidTryParseTotal`;
+* the generator premises `hRng` and `hSigRng` (`RngTotal` on `Dom` for both generator instances),
+  `hCoins` (every state drawn from `P.coins` lies in `Dom`), and `CoinsDrawsUniform P`;
+* the key-generation premises `hPQ` (`PQKeyPairShape` on the support of `P.pqKeygen`) and `hpk`
+  (each public key has probability at most `εpk` under `P.pqKeygen`);
+* the Kyber correctness premise `hδ : LibcruxKyberDeltaCorrect P δ`;
+* the input-domain premises `hAddr : AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b`,
+  `hA`, and `hβF`.
 
 This theorem covers **classical adversaries only**; see the module docstring for all scope limits,
 input-domain premises, and the `Pr[⊥]` disclaimer. -/

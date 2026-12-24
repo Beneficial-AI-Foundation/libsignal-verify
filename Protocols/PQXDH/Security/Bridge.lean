@@ -321,13 +321,13 @@ theorem codeHooks_gen_dom [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
     (hCoins : ∀ r ∈ support P.coins, Dom r) :
     let H := codeHooks P prm msg hasOPK kind cc
     let Inv : CodeShared Rand → Prop := fun s => Dom s.gen
-    PreservesInv Inv H.setup ∧ (∀ tk, PreservesInv Inv (H.openT tk)) ∧
-    (∀ tk s h w, PreservesInv Inv (H.bobKeys tk s h w)) ∧
-    (∀ g k ad c, PreservesInv Inv (H.bobDec g k ad c)) ∧
-    (∀ g k ad m, PreservesInv Inv (H.bobEnc g k ad m)) ∧
-    (∀ uk B, PreservesInv Inv (H.alice uk B)) ∧
-    (∀ g k ad m, PreservesInv Inv (H.aliceEnc g k ad m)) ∧
-    (∀ g k ad c, PreservesInv Inv (H.aliceDec g k ad c)) := by
+    StateT.PreservesInv H.setup Inv ∧ (∀ tk, StateT.PreservesInv (H.openT tk) Inv) ∧
+    (∀ tk s h w, StateT.PreservesInv (H.bobKeys tk s h w) Inv) ∧
+    (∀ g k ad c, StateT.PreservesInv (H.bobDec g k ad c) Inv) ∧
+    (∀ g k ad m, StateT.PreservesInv (H.bobEnc g k ad m) Inv) ∧
+    (∀ uk B, StateT.PreservesInv (H.alice uk B) Inv) ∧
+    (∀ g k ad m, StateT.PreservesInv (H.aliceEnc g k ad m) Inv) ∧
+    (∀ g k ad c, StateT.PreservesInv (H.aliceDec g k ad c) Inv) := by
   sorry
 
 /-- Prefix-reachability across any oracle program in either stage (`challenge` or `post`). -/
