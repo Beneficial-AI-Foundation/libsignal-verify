@@ -9,164 +9,219 @@ Protocols/ATTRIBUTION.md.
 import Protocols.PQXDH.Security.Full
 
 /-!
-# Security of the Full realization
+# Code-side UAKE security of extracted PQXDH
 
-Two headline theorems bound the advantage of every adversary against `uakeInitiator`, the Full
-realization in which Bob is the authenticated party. `pqxdh_secure_dh_extracted` covers the
-classical setting, from an oracle Diffie-Hellman premise on the protocol's own Diffie-Hellman
-values and key derivation. `pqxdh_secure_pq_extracted` is a KEM-based bound against classical
-adversaries, from the security of Kyber and with no Diffie-Hellman premise; it keeps the joint
-signature premise. Leaving out the Diffie-Hellman premise is not the same as an experiment that
-gives the adversary a Diffie-Hellman break: the statement does not model an adversary that
-breaks Diffie-Hellman, and it makes no claim about quantum adversaries. `Security/Defs.lean`
-defines the premise games.
+Two headline theorems bound the advantage of every budget-bounded classical adversary against
+`uakeCode`, the code-side UAKE scheme running the extracted caller steps
+`Protocols.PQXDH.aliceStep` and `Protocols.PQXDH.bobStep` at `EntryPoints.extracted`:
 
-The experiment `fullExp` is the UAKE experiment of Dodis and Fiore over original-key partnering
-(`PartneredExp` with `fullPartnering`, see `Security/Witness.lean`). The adversary runs sessions of
-Bob through oracles and plays Alice's challenge session. It can open at most `q` sessions of Bob in
-each of its two stages (`OpensAtMostPerPhase`).
+* `pqxdh_secure_dh_extracted` bounds the advantage in terms of named classical reductions to joint
+  signature unforgeability, oracle Diffie-Hellman (`GenODH`), AEAD ciphertext integrity
+  (`INT_CTXT_D`), and Alice's generator-freshness distinguishing game (`genFreshAdvantage`),
+  assuming no security property of the KEM.
+* `pqxdh_secure_pq_extracted` bounds the advantage in terms of named classical reductions to joint
+  signature unforgeability, KEM IND-CCA (`GenINDCCA`), KDF pseudorandomness (`GenPRF`), AEAD
+  ciphertext integrity (`INT_CTXT_D`), Kyber correctness error `δ`, Kyber public-key collision
+  probability `εpk`, and `genFreshAdvantage`, assuming no Diffie-Hellman hardness.
 
-A panic or a non-terminating call of extracted code is missing probability mass.
-`Security/Full.lean` holds the statements from which the two headlines follow:
+Both theorems cover **classical adversaries only** and apply to both one-time
+(`PrekeyKind.oneTime`) and last-resort (`PrekeyKind.lastResort`) Kyber prekeys. They restate
+`uakeInitiator_secure_dh_total` and `uakeInitiator_secure_pq_total` of
+`Protocols/PQXDH/Security/Full.lean`, which assemble the bounds from the frozen model theorems
+`Protocols.Models.PQXDHGen.pqxdh_secure_dh` and `Protocols.Models.PQXDHGen.pqxdh_secure_pq` at
+`codeOps P.withCodeKeygen` and drop the fault term via `fullExp_noLostMass`.
 
-* `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` bound the advantage by the primitive
-  terms plus the probability `Pr[⊥]` that the experiment faults. A fault that no contract excludes
-  only enlarges `Pr[⊥]`, so their premises are the fault-or-value contracts (`PartialContracts`).
-* `fullExp_noLostMass` states that `Pr[⊥] = 0` under the total contracts.
-* The corollaries `uakeInitiator_secure_dh_total` and `uakeInitiator_secure_pq_total` drop the
-  term under the premises of both.
+## Fault mass `Pr[⊥]`
 
-The two headlines restate the two corollaries: their bounds have no `Pr[⊥]` term, and they take
-the total contracts as well as the fault-or-value ones.
+In `Protocols/PQXDH/Security/Full.lean`, `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq`
+retain an additive fault term `(rustRuntime.prFail (fullExp …)).toReal`, where **`Pr[⊥]` is the
+probability that the experiment, run against the adversary, panics or does not terminate, from any
+cause**. `fullExp_noLostMass` shows that `Pr[⊥] = 0` when, in addition to the fault form's
+premises, `SignatureContracts` (supplying `VerifyTotal`), the three `libcrux` decapsulation
+contracts (`LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, `LibcruxKyberDecapsTotal`,
+added in the post-quantum total corollary alongside `LibcruxCiphertextRoundTrip`),
+`UuidTryParseTotal`, the address-length premise (`AddressFitsInMemory`), and the fitting-messages
+premise (`A.SendsFittingCodeMessages`) hold.
 
-## Pending restatement
+## Input-domain premises
 
-These statements are placeholders pending restatement. They cover Bob's sessions with one-time Kyber
-prekeys only (`KyberPrekeyKind.oneTime`).
+Three external input-domain premises are kept explicit rather than derived from extracted code:
 
-Until then, the statements differ from production in three ways:
+* `hA : A.SendsFittingCodeMessages` restricts every bundle sent by `A` in `stepT` or
+  `stepChallenge` (in both stages) to Kyber public keys whose byte length fits in `Usize.max`.
+* `hAddr : AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b` restricts the two parties'
+  protocol addresses to UTF-8 lengths fitting in memory.
+* `hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768` (post-quantum theorem only) bounds the adversary's
+  step budget below `2 ^ 768` so fresh 96-byte KDF inputs exist outside the query list.
 
-* A retry reuses the ephemeral key. A bundle can pass the identity pin and both signature checks
-  and still make the entry point return an error. On a reading of the Rust code that no proof
-  checks, the adversary can choose an unsigned one-time prekey of small order, for which the
-  agreement in DH4 returns `InvalidKeyAgreement`. Then the step rejects and carries no state, so
-  Alice keeps `R`. The next bundle runs `generate` on `R` and draws the same ephemeral key.
-  Production has advanced its generator and draws a fresh key.
-* The premises do not describe Alice's ephemeral draw. `hEC` and the key `a` of `pqxdhODHExp` are
-  stated for `P.ecKeygen`. `KyberBridge` ties her encapsulation to a state drawn from `P.coins`.
-  The wrapper draws her key with `generate` and encapsulates on the state that `generate` returns,
-  and the statements assume no distribution that relates the two.
-* `PartialContracts` has no fault-or-value form of `generate`. `fullExp_noLostMass`, the two
-  `_total` corollaries and the two headlines take the total form, `GenerateTotal`.
+## Scope limits
 
-## Limits
+* **Classical adversaries only.** Neither theorem models quantum adversaries or quantum oracle
+  access. Removing the Diffie-Hellman assumption in `pqxdh_secure_pq_extracted` leaves the joint
+  signature unforgeability premise in place.
+* **Adversary capabilities.** There is no long-term key corruption, no randomness reveal, and no
+  forward-secrecy claim; the theorems do not distinguish the forward-secrecy properties of one-time
+  and last-resort Kyber prekeys.
+* **Synthetic wrapper and associated data.** The bundle-as-message transport, AEAD encryption of
+  the initial plaintext, and Bob's confirmation message are a synthetic wrapper outside the
+  extracted code. The tested key is the root key; Alice accepts upon receiving the confirmation,
+  whereas production's Alice accepts when she sends. The wrapper authenticates Alice's identity
+  key, Bob's identity key, and Bob's Kyber prekey as associated data, which production's message
+  MAC does not.
+* **Single prekey kind per theorem.** Each theorem fixes `kind` (`PrekeyKind.oneTime` or
+  `PrekeyKind.lastResort`); mixed runs combining both kinds are not modelled.
+* **No efficiency claim.** Lean proves the advantage inequalities and query bounds only; it does
+  not claim runtime efficiency of the named reductions.
+* **Typed messages; parser outside.** Messages are typed Lean records (`UMsg codeTypes C`
+  converted via `bundleFrom` and `wireFrom`); wire parsing and protobuf deserialisation are outside
+  the statements.
+* **Fresh session record per responder step.** Every call to `Protocols.PQXDH.bobStep` runs on a
+  fresh `SessionRecord`: existing-session promotion and legacy-session handling are not modelled
+  in the experiment (standalone code-level properties of `reuse_matching_session` and `bobStep` on
+  arbitrary records are stated separately in `Protocols/PQXDH/Security/PromotionFacts.lean`).
+* **Identity trust model.** Bob's identity store always trusts incoming identities; Alice pins a
+  single identity key.
+* **Handshake boundary.** The statements stop at the 96-byte handshake output (`root`, `chain`,
+  `pqr`); the immediate Double Ratchet step and SPQR initialisation are not modelled.
+* **Kyber decapsulation rejection behaviour.** On an empty Kyber ciphertext, unknown KEM key-type
+  tag, wrong ciphertext length, or key/ciphertext KEM-type mismatch, the extracted KEM deserialiser
+  and decapsulation wrapper return an explicit protocol error; on a ciphertext with matching KEM
+  type and valid length (1568 bytes) that does not match Bob's Kyber key, production uses
+  Fujisaki-Okamoto implicit rejection (returning a pseudorandom 32-byte secret so failure occurs
+  downstream at the inner MAC), whereas the formal totality contract `LibcruxKyberDecapsTotal`
+  guarantees only that decapsulation terminates and returns a 32-byte secret without panicking and
+  makes no pseudorandomness claim (pseudorandomness enters only through the IND-CCA advantage term
+  in the post-quantum bound).
+* **Replay store timing.** For `PrekeyKind.lastResort`, the experiment's replay store records a
+  `(kyber_pre_key_id, signed_pre_key_id, base_key)` triple only when Bob completes (`bobEnc`) and
+  does not reproduce production's ordering of the later store writes.
+* **Kyber key generation and RNG idealisation.** `P.pqKeygen` stands for Kyber key generation,
+  whose libsignal wrapper is not extracted. Bob's draws and signatures use fresh states from
+  `P.coins`. `genFreshAdvantage` measures how far Alice's threaded generator is from fresh draws,
+  and `CoinsDrawsUniform` idealises the OS generator.
 
-* The premises range over all adversaries, with no resource bound. Unbounded adversaries force
-  the ε of each hardness premise (`εsig`, `εodh`, `εkem`, `εkdf`) close to 1, so each bound exceeds
-  1/2 and holds trivially. The bounds become meaningful only once the premises carry resource
-  bounds.
-* The PQ statement is a KEM-based bound against classical adversaries: UAKE security without the
-  Diffie-Hellman premise. It keeps the signature premise, and joint unforgeability with an
-  agreement oracle implies that discrete logarithms are hard for the identity key. This limitation
-  is inherited from PQXDH-model. Here the same key also performs agreement.
-* A Kyber decapsulation mismatch changes the key-derivation input `km` of Bob's session, so his
-  session is not Alice's partner. If the two inputs still give the same keys, Alice accepts and
-  `PartneredExp` counts a win. No premise of the PQ statement bounds that run: `kdfPRF` is a
-  pseudorandom function under one key, and AEAD integrity counts only fresh ciphertexts. The proof
-  of the PQ statement must bound accepted runs without an original-key partner, either with a
-  binding or collision premise on the key derivation or with a mismatch event that has its own
-  proved bound. By the first limit, the statement is not false today.
-* The wrapper (bundle as a message from Bob, synthetic AEAD, Bob's confirmation) is not extracted
-  code (see `Construction.lean`).
-
-The proofs of `uakeInitiator_secure_dh`, `uakeInitiator_secure_pq` and `fullExp_noLostMass` are
-stubs, so the two headlines depend on `sorryAx`. `Protocols/LEDGER.md` lists the stubs as security
-placeholders, apart from the admitted hops.
+Supporting lemmas in the code-side stack and `fullExp_noLostMass` currently have deferred proofs,
+so both headline theorems depend on `sorryAx` together with the opaque extraction axioms.
 -/
 
-open OracleSpec OracleComp AKE AKE.UAKE ENNReal
+open OracleSpec OracleComp ENNReal NNReal
 open Aeneas Aeneas.Std
 open libsignal_protocol
 open Protocols.Realization
+open Protocols.Models.PQXDHGen (Types Ops EC PQ Ans Keys Bundle Wire AView BView AliceExit)
+open Protocols.Models.PQXDHGen.UAKE (UParams UMsg PrekeyKind AliceLT BobLT Hooks uakeSim
+  AliceState BobState genPartnering DHReqs PQReqs ModelReqs mult collTerm GIn goodIn
+  sigRed odhRed₅ odhRed₆ ccaRed₅ ccaRed₆ prfRed₅ prfRed₆ prfHitRed aeRed₅ aeRed₆
+  genODHAdvantage genCCAAdvantage genPRFAdvantage)
 
 namespace Protocols.PQXDH
 
+open scoped Protocols.PQXDH
+
 variable {Rand Msg C IdC IdK : Type}
-  [DecidableEq Msg] [DecidableEq C] [DecidableEq IdC] [DecidableEq IdK]
 
-/-- Security of the Full realization in the classical setting, without the fault term: for every
-adversary that opens at most `q` sessions of Bob in each stage and sends only messages that fit in
-memory, its advantage is at most `εsig + 2q (εodh + 2 εaead) + 3 q² εpk`.
+/-- **Code-side UAKE security, Diffie-Hellman bound (classical adversaries only).**
 
-The premises are the fault-or-value contracts for the HMAC interface `H` and the total contracts
-(`CoreContracts`, `SignatureContracts`, `GenerateTotal`, `HkdfSha256Contract H`), valid curve25519
-pairs and Kyber1024-shaped pairs from the ideal generators, both views of the generator total on a
-domain that contains every state drawn from `P.coins`, joint unforgeability of the identity key
-(`εsig`), the PQXDH oracle Diffie-Hellman assumption on the extracted X25519 and the key
-derivation (`εodh`), AEAD integrity (`εaead`) and Kyber public-key guessing (`εpk`). The oracle
-Diffie-Hellman premise adapts the mmPRF-ODH notion of Brendel, Fischlin, Günther and Janson and is
-assumed separately (see `pqxdhODHAdvantage`).
+Restates `uakeInitiator_secure_dh_total` of `Protocols/PQXDH/Security/Full.lean`: for every
+adversary `A` within budget `β` sending only fitting messages (`hA : A.SendsFittingCodeMessages`),
+under the curve, `libcrux`, `SignatureContracts`, HKDF, UUID, `CoinsDrawsUniform`, `PQKeyPairShape`,
+and address-length (`hAddr : AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b`) premises, the
+advantage of `A` in `fullExp` (for either `PrekeyKind.oneTime` or `PrekeyKind.lastResort`) is
+bounded without a `Pr[⊥]` fault term by the concrete named reductions (`sigRed`, `odhRed₅`,
+`odhRed₆`, `aeRed₅`, `aeRed₆`, `genRed`) and `(β.ch.steps : ℝ) * (1 / 2 ^ 250)`.
 
-This restates `uakeInitiator_secure_dh_total` of `Security/Full.lean`. It covers one-time Kyber
-prekeys only, is pending restatement, and depends on stubs (see the module docstring). -/
-theorem pqxdh_secure_dh_extracted (P : Params Rand Msg C IdC IdK) (msg : Msg) (hasOPK : Bool)
-    (H : crypto.HmacSha256) (hC : PartialContracts H)
-    (hCt : CoreContracts) (hS : SignatureContracts) (hG : GenerateTotal)
-    (hH : crypto.HkdfSha256Contract H)
-    (hEC : ∀ kp ∈ support P.ecKeygen, ECKeyPairValid kp)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+This theorem covers **classical adversaries only**; see the module docstring for all scope limits,
+input-domain premises, and the `Pr[⊥]` disclaimer. -/
+theorem pqxdh_secure_dh_extracted [DecidableEq Msg] [DecidableEq C]
+    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
+    (kind : PrekeyKind) (cc : CodeConsts)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
+    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hUuid : UuidTryParseTotal)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
     (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    (A : UAKE.Adversary (uakeInitiator P EntryPoints.extracted msg hasOPK .oneTime))
-    (hA : Adversary.SendsFittingMessages A) (q : ℕ) (hq : A.OpensAtMostPerPhase q)
-    (εsig εodh εaead εpk : ℝ)
-    (hsig : ∀ B : JointSigAdversary, (jointSigAdvantage P B).toReal ≤ εsig)
-    (hodh : ∀ D : PqxdhODHAdversary, pqxdhODHAdvantage H P D ≤ εodh)
-    (haead : ∀ B : AEAD.INT_CTXT_D_Adversary P.aead, AEAD.INT_CTXT_D_Advantage P.aead B ≤ εaead)
-    (hpk : ∀ pk : PQPub,
-      (Pr{let y ← (·.public_key) <$> P.pqKeygen}[y = pk]).toReal ≤ εpk) :
-    fullAdvantage P msg hasOPK .oneTime A ≤
-      εsig + 2 * q * (εodh + 2 * εaead) + 3 * (q : ℝ) ^ 2 * εpk :=
-  uakeInitiator_secure_dh_total P msg hasOPK H hC hCt hS hG hH hEC hPQ Dom hRng hSigRng hCoins
-    A hA q hq εsig εodh εaead εpk hsig hodh haead hpk
-
-/-- KEM-based security of the Full realization against classical adversaries, without the fault
-term: for every adversary that opens at most `q` sessions of Bob in each stage and sends only
-messages that fit in memory, its advantage is at most `εsig + 2q (εkem + εaead + εkdf) + 3 q² εpk`.
-
-The premises are those of `pqxdh_secure_dh_extracted` without the Diffie-Hellman assumption,
-together with IND-CCA security of an abstract KEM `K` (`εkem`) that the Kyber bridge contract
-ties to the extracted Kyber calls, and the key derivation as a pseudorandom function keyed by the
-Kyber secret (`εkdf`). The premises say nothing about Kyber's correctness, and they leave
-unbounded the runs in which Alice accepts without an original-key partner after a Kyber mismatch
-(see the limits in the module docstring).
-
-This restates `uakeInitiator_secure_pq_total` of `Security/Full.lean`. It covers one-time Kyber
-prekeys only, is pending restatement, and depends on stubs (see the module docstring). -/
-theorem pqxdh_secure_pq_extracted (P : Params Rand Msg C IdC IdK) (msg : Msg) (hasOPK : Bool)
-    (H : crypto.HmacSha256) (hC : PartialContracts H)
-    (hCt : CoreContracts) (hS : SignatureContracts) (hG : GenerateTotal)
-    (hH : crypto.HkdfSha256Contract H)
-    (hEC : ∀ kp ∈ support P.ecKeygen, ECKeyPairValid kp)
+    (hCoins : ∀ r ∈ support P.coins, Dom r) (hDraws : CoinsDrawsUniform P)
     (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (hAddr : AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b)
+    (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
+    (hA : A.SendsFittingCodeMessages)
+    (β : AKE.UAKE.Budget) (hβ : A.Within β) :
+    let o := codeOps P.withCodeKeygen
+    let A' : AKE.UAKE.Adversary
+        (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
+      dropReplays kind A
+    fullAdvantage P prm msg hasOPK kind cc A ≤
+      (sigRed o P.aead prm msg hasOPK kind .dh A').advantage.toReal
+      + (β.ch.steps : ℝ) * (1 / 2 ^ 250)
+      + genODHAdvantage o codeGood (odhRed₅ o P.aead prm msg hasOPK kind A')
+      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₅ o P.aead prm msg hasOPK kind .dh A')
+      + genODHAdvantage o codeGood (odhRed₆ o P.aead prm msg hasOPK kind A')
+      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₆ o P.aead prm msg hasOPK kind .dh A')
+      + genFreshAdvantage P (genRed P prm msg hasOPK kind A') :=
+  uakeInitiator_secure_dh_total P prm msg hasOPK kind cc
+    hX hXA hPkFrom hSkFrom hCtFrom hCtRef hEncL hDecL hS H hH hUuid
+    Dom hRng hSigRng hCoins hDraws hPQ hAddr A hA β hβ
+
+/-- **Code-side UAKE security, post-quantum KEM-based bound (classical adversaries only).**
+
+Restates `uakeInitiator_secure_pq_total` of `Protocols/PQXDH/Security/Full.lean`: for every
+adversary `A` within budget `β` satisfying `hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768` and
+sending only fitting messages (`hA : A.SendsFittingCodeMessages`), under the curve, `libcrux`
+(including `LibcruxCiphertextRoundTrip` and all three decapsulation contracts),
+`SignatureContracts`, HKDF, UUID, `CoinsDrawsUniform`, `PQKeyPairShape`, address-length
+(`hAddr : AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b`), Kyber public-key guessing
+(`εpk`), and Kyber correctness (`LibcruxKyberDeltaCorrect P δ`) premises, the advantage of `A` in
+`fullExp` (for either `PrekeyKind.oneTime` or `PrekeyKind.lastResort`) is bounded without a
+`Pr[⊥]` fault term by the concrete named reductions (`sigRed`, `ccaRed₅`, `prfRed₅`, `aeRed₅`,
+`ccaRed₆`, `prfRed₆`, `prfHitRed`, `aeRed₆`, `genRed`) and statistical terms.
+
+This theorem covers **classical adversaries only**; see the module docstring for all scope limits,
+input-domain premises, and the `Pr[⊥]` disclaimer. -/
+theorem pqxdh_secure_pq_extracted [DecidableEq Msg] [DecidableEq C]
+    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
+    (kind : PrekeyKind) (cc : CodeConsts)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hCtRT : LibcruxCiphertextRoundTrip)
+    (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
+    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hUuid : UuidTryParseTotal)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
     (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    (K : KEMScheme ProbComp Key PQPub PQPriv (Slice U8)) (hK : KyberBridge P K)
-    (A : UAKE.Adversary (uakeInitiator P EntryPoints.extracted msg hasOPK .oneTime))
-    (hA : Adversary.SendsFittingMessages A) (q : ℕ) (hq : A.OpensAtMostPerPhase q)
-    (εsig εkem εaead εkdf εpk : ℝ)
-    (hsig : ∀ B : JointSigAdversary, (jointSigAdvantage P B).toReal ≤ εsig)
-    (hkem : ∀ B : K.IND_CCA_Adversary,
-      (K.IND_CCA_Advantage ProbCompRuntime.probComp B).toReal ≤ εkem)
-    (haead : ∀ B : AEAD.INT_CTXT_D_Adversary P.aead, AEAD.INT_CTXT_D_Advantage P.aead B ≤ εaead)
-    (hkdf : ∀ D, ((kdfPRF H).prfAdvantage D).toReal ≤ εkdf)
-    (hpk : ∀ pk : PQPub,
-      (Pr{let y ← (·.public_key) <$> P.pqKeygen}[y = pk]).toReal ≤ εpk) :
-    fullAdvantage P msg hasOPK .oneTime A ≤
-      εsig + 2 * q * (εkem + εaead + εkdf) + 3 * (q : ℝ) ^ 2 * εpk :=
-  uakeInitiator_secure_pq_total P msg hasOPK H hC hCt hS hG hH hEC hPQ Dom hRng hSigRng hCoins
-    K hK A hA q hq εsig εkem εaead εkdf εpk hsig hkem haead hkdf hpk
+    (hCoins : ∀ r ∈ support P.coins, Dom r) (hDraws : CoinsDrawsUniform P)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (hAddr : AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b)
+    (εpk : ℝ) (hpk : ∀ pk : PQPub,
+      (Pr{let y ← (·.public_key) <$> P.pqKeygen}[y = pk]).toReal ≤ εpk)
+    (δ : ℝ≥0) (hδ : LibcruxKyberDeltaCorrect P δ)
+    (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
+    (hA : A.SendsFittingCodeMessages)
+    (β : AKE.UAKE.Budget) (hβ : A.Within β) (hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768) :
+    let o := codeOps P.withCodeKeygen
+    let A' : AKE.UAKE.Adversary
+        (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
+      dropReplays kind A
+    fullAdvantage P prm msg hasOPK kind cc A ≤
+      (sigRed o P.aead prm msg hasOPK kind .pq A').advantage.toReal + collTerm kind β εpk
+      + (mult kind β : ℝ) * ((δ : ℝ≥0∞)).toReal
+      + (mult kind β : ℝ) *
+          (genCCAAdvantage o keyToSlice (ccaRed₅ o P.aead prm msg hasOPK kind A' β)
+          + genPRFAdvantage o codeGood keyToSlice (prfRed₅ o P.aead prm msg hasOPK kind A' β))
+      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₅ o P.aead prm msg hasOPK kind .pq A')
+      + (mult kind β : ℝ) *
+          (genCCAAdvantage o keyToSlice (ccaRed₆ o P.aead prm msg hasOPK kind A' β)
+          + genPRFAdvantage o codeGood keyToSlice (prfRed₆ o P.aead prm msg hasOPK kind A' β)
+          + genPRFAdvantage o codeGood keyToSlice
+              (prfHitRed o P.aead prm msg hasOPK kind codeFreshIn A' β)
+          + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
+      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₆ o P.aead prm msg hasOPK kind .pq A')
+      + genFreshAdvantage P (genRed P prm msg hasOPK kind A') :=
+  uakeInitiator_secure_pq_total P prm msg hasOPK kind cc
+    hX hXA hPkFrom hSkFrom hCtFrom hCtRef hCtRT hEncL hDecL hS H hH hUuid
+    Dom hRng hSigRng hCoins hDraws hPQ hAddr εpk hpk δ hδ A hA β hβ hβF
 
 end Protocols.PQXDH
