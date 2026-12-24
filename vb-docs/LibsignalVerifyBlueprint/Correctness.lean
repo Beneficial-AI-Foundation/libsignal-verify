@@ -819,7 +819,7 @@ If the map gives no point, as for $`u = -1`, the check returns `false`. Otherwis
 whether $`L` times that point is the identity, where $`L` is the prime order of the base point
 ({bpref "pqxdh_curve_bytes"}[]).
 
-::::theorem "pqxdh_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_first_message_exp, pqxdh_clamp_integer_contract, pqxdh_x25519_secret_contract, pqxdh_x25519_agreement_contract, pqxdh_curve_contracts, pqxdh_generate_total, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_honest_data_builders, aead_perfectly_correct, aead_correct_exp, pqxdh_sampleable_key_bytes, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
+::::theorem "pqxdh_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_first_message_exp, pqxdh_clamp_integer_contract, pqxdh_x25519_secret_contract, pqxdh_x25519_agreement_contract, pqxdh_curve_contracts, pqxdh_curve_contracts_proved, pqxdh_generate_total, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_honest_data_builders, aead_perfectly_correct, aead_correct_exp, pqxdh_sampleable_key_bytes, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_correct_extracted (part := "signature") -docstrings -comments (layout := "pinned")
 Let $`\mathrm{Rand}` be a set of generator states, let $`\mathcal{M}` be a plaintext space with
 decidable equality, let $`\mathcal{C}` be an AEAD ciphertext space (distinct from serialized
@@ -849,7 +849,8 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
    (`to_edwards` and `is_torsion_free`) are proved from upstream
    `dalek-cryptography/curve25519-dalek` on its serial `64bit-tables` backend rather than taken as
    hypotheses. From these proofs and the two x25519-dalek contracts, the proof derives agreement on
-   derived keys and canonical derived keys ({bpref "pqxdh_curve_contracts"}[]) and total key
+   derived keys and canonical derived keys ({bpref "pqxdh_curve_contracts"}[],
+   {bpref "pqxdh_curve_contracts_proved"}[]) and total key
    generation ({bpref "pqxdh_generate_total"}[]).
 3. Under any generator total on a domain, curve25519 signing returns a 64-byte signature without
    panicking and preserves that domain ({bpref "pqxdh_sign_total"}[], `SignTotal`).
@@ -1060,7 +1061,7 @@ If the map gives no point, as for $`u = -1`, the check returns `false`. Otherwis
 whether $`L` times that point is the identity, where $`L` is the prime order of the base point
 ({bpref "pqxdh_curve_bytes"}[]).
 
-::::theorem "pqxdh_key_agreement_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_returns_keys_exp, pqxdh_caller_joint_key_exp, pqxdh_honest_data_builders, pqxdh_clamp_integer_contract, pqxdh_x25519_secret_contract, pqxdh_x25519_agreement_contract, pqxdh_curve_contracts, pqxdh_generate_total, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
+::::theorem "pqxdh_key_agreement_correct_extracted" (lean := "Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_caller_returns_keys_exp, pqxdh_caller_joint_key_exp, pqxdh_honest_data_builders, pqxdh_clamp_integer_contract, pqxdh_x25519_secret_contract, pqxdh_x25519_agreement_contract, pqxdh_curve_contracts, pqxdh_curve_contracts_proved, pqxdh_generate_total, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_hkdf_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_kyber_delta_correct_after_generate, rust_runtime, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted (part := "signature") -docstrings -comments (layout := "pinned")
 Let $`\mathrm{Rand}` be a set of generator states, let $`\mathcal{M}` and $`\mathcal{C}` be
 plaintext and ciphertext spaces for the unused AEAD slot of $`P`, and let
@@ -1089,7 +1090,8 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
    (`to_edwards` and `is_torsion_free`) are proved from upstream
    `dalek-cryptography/curve25519-dalek` on its serial `64bit-tables` backend rather than taken as
    hypotheses. From these proofs and the two x25519-dalek contracts, the proof derives agreement on
-   derived keys and canonical derived keys ({bpref "pqxdh_curve_contracts"}[]) and total key
+   derived keys and canonical derived keys ({bpref "pqxdh_curve_contracts"}[],
+   {bpref "pqxdh_curve_contracts_proved"}[]) and total key
    generation ({bpref "pqxdh_generate_total"}[]).
 3. Under any generator total on a domain, curve25519 signing returns a 64-byte signature without
    panicking and preserves that domain ({bpref "pqxdh_sign_total"}[], `SignTotal`).
@@ -1490,16 +1492,16 @@ The torsion check (`PublicKey::is_torsion_free`) maps a public key's u-coordinat
 of the Edwards curve (`MontgomeryPoint::to_edwards`) and tests whether $`L \cdot P` is the identity
 (`EdwardsPoint::is_torsion_free`), where $`L` is the prime order of the base point. Because both
 functions and `EdwardsPoint` are bound to upstream `dalek-cryptography/curve25519-dalek`'s serial
-`64bit-tables` definitions, `Protocols/PQXDH/Torsion.lean` proves `TorsionFreeTotal`
-unconditionally from upstream's `to_edwards_spec` and `is_torsion_free_spec` (via
-`montgomeryToEdwards`, {bpref "pqxdh_curve_bytes"}[]) and proves `DerivedCanonical` from
-`X25519SecretContract` alone (`derivedCanonical_of_contracts`), with no torsion contract hypothesis.
+`64bit-tables` definitions, `Protocols/PQXDH/Torsion.lean` proves `TorsionFreeTotal`, which says
+that the torsion check returns a Boolean without panicking on every public key, with no hypothesis
+(`torsionFreeTotal`). The proof uses upstream's `to_edwards_spec` and `is_torsion_free_spec`
+directly. It needs only that `to_edwards` returns either no point or a point on the curve with
+bounded limbs, not which point, so it does not use the Edwards map `montgomeryToEdwards`. None of
+the three extracted-code theorems uses `TorsionFreeTotal`.
 
-The two statements below are not premises of the three extracted-code theorems. Their proofs
-derive both from the two x25519-dalek contracts above and upstream's curve25519-dalek proofs:
-`agreementDerived_of_contracts` (`Protocols/PQXDH/Agreement.lean`) from `X25519SecretContract` and
-`X25519AgreementContract`, and `derivedCanonical_of_contracts` (`Protocols/PQXDH/Torsion.lean`)
-from `X25519SecretContract`. Helper lemmas such as `code_requirements` still take them as premises.
+The two statements below are not premises of the three extracted-code theorems. Helper lemmas
+such as `code_requirements` take them as premises, and the proofs of the three theorems derive
+them from the two x25519-dalek contracts above ({bpref "pqxdh_curve_contracts_proved"}[]).
 
 ::::definition "pqxdh_curve_contracts" (lean := "Protocols.PQXDH.AgreementDerived, Protocols.PQXDH.DerivedCanonical") (uses := "pqxdh_type_abbrevs, pqxdh_handwritten_external_models")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.AgreementDerived -docstrings -comments
@@ -1512,6 +1514,40 @@ returns the same 32-byte slice without error.
 The contract `DerivedCanonical` holds if every curve25519 public key derived without error by
 `curve.PrivateKey.public_key` passes the canonicality check
 `libsignal_core.curve.PublicKey.is_canonical` without panicking (returns `true`).
+:::
+::::
+
+Recall that the public key of a private key $`a` has the bytes $`\mathrm{X25519}(a, 9)`, that the
+Edwards map `montgomeryToEdwards` states what `MontgomeryPoint::to_edwards` computes
+({bpref "pqxdh_curve_bytes"}[]), and that $`L` is the prime order of the base point. The
+canonicality check `is_canonical` asks for two things: the torsion check returns `true`, and the
+range check `scalar_is_in_range` accepts the bytes, which holds when their little-endian value is
+below $`p = 2^{255} - 19`. The two statements above follow from the two x25519-dalek contracts.
+
+::::theorem "pqxdh_curve_contracts_proved" (lean := "Protocols.PQXDH.agreementDerived_of_contracts, Protocols.PQXDH.derivedCanonical_of_contracts") (uses := "pqxdh_curve_bytes, pqxdh_x25519_secret_contract, pqxdh_x25519_agreement_contract, pqxdh_curve_contracts")
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.agreementDerived_of_contracts -docstrings -comments
+Suppose that `X25519SecretContract` holds: an x25519-dalek secret built from the bytes $`x` keeps
+them, and its derived public key has the bytes $`\mathrm{X25519}(x, 9)`. Suppose also that
+`X25519AgreementContract` holds: an x25519-dalek public key built from the bytes $`b` keeps them,
+and agreement of a secret with bytes $`x` and that key returns the bytes $`\mathrm{X25519}(x, b)`.
+Then `AgreementDerived` holds (`agreementDerived_of_contracts`): for any two curve25519 private
+keys whose public keys `curve.PrivateKey.public_key` derives without error, agreement
+(`curve.PrivateKey.calculate_agreement`) in both directions terminates without panicking and
+returns the same 32-byte slice without error. If $`c_1` and $`c_2` are the clamped bytes of the
+two private keys, the two directions compute $`\mathrm{X25519}(c_1, \mathrm{X25519}(c_2, 9))` and
+$`\mathrm{X25519}(c_2, \mathrm{X25519}(c_1, 9))`. These are equal and are not the encoding of
+$`0`, so neither direction returns `InvalidKeyAgreement`. This proof does not use the Edwards map.
+:::
+:::LibsignalVerifyBlueprint.pair Protocols.PQXDH.derivedCanonical_of_contracts -docstrings -comments
+Suppose that `X25519SecretContract` holds. Then `DerivedCanonical` holds
+(`derivedCanonical_of_contracts`): every curve25519 public key that `curve.PrivateKey.public_key`
+derives without error passes the canonicality check `libsignal_core.curve.PublicKey.is_canonical`
+without panicking (returns `true`). Such a key has the bytes $`\mathrm{X25519}(c, 9)`, where $`c`
+is the clamped private key. The Edwards map `montgomeryToEdwards` with sign $`0` takes these bytes
+to a point $`P` with $`L \cdot P` the identity, so by upstream's `to_edwards_spec` and
+`is_torsion_free_spec` the torsion check returns `true`. The little-endian value of the bytes is
+below $`p`, so the range check accepts them. Of the two statements, only this one goes through the
+Edwards map.
 :::
 ::::
 
@@ -2150,7 +2186,7 @@ If the map gives no point, as for $`u = -1`, the check returns `false`. Otherwis
 whether $`L` times that point is the identity, where $`L` is the prime order of the base point
 ({bpref "pqxdh_curve_bytes"}[]).
 
-::::theorem "pqxdh_session_setup_returns_sessions" (lean := "Protocols.PQXDH.sessionSetup_returnsSessions") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_clamp_integer_contract, pqxdh_x25519_secret_contract, pqxdh_x25519_agreement_contract, pqxdh_curve_contracts, pqxdh_generate_total, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_hkdf_rfc_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_initial_state_contract, pqxdh_session_setup_exp, rust_runtime, pqxdh_honest_data_builders, pqxdh_hkdf_contract, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
+::::theorem "pqxdh_session_setup_returns_sessions" (lean := "Protocols.PQXDH.sessionSetup_returnsSessions") (uses := "pqxdh_code_params, pqxdh_caller_inputs, pqxdh_entry_points_extracted, pqxdh_clamp_integer_contract, pqxdh_x25519_secret_contract, pqxdh_x25519_agreement_contract, pqxdh_curve_contracts, pqxdh_curve_contracts_proved, pqxdh_generate_total, pqxdh_libcrux_contracts, pqxdh_account_check_contracts, pqxdh_sign_total, pqxdh_sign_verify, pqxdh_hkdf_rfc_contract, pqxdh_pq_keypair_shape, pqxdh_rng_total, pqxdh_ec_keypair_valid, pqxdh_ec_keypair_clamped, pqxdh_initial_state_contract, pqxdh_session_setup_exp, rust_runtime, pqxdh_honest_data_builders, pqxdh_hkdf_contract, pqxdh_handwritten_external_models, pqxdh_type_abbrevs, prob_comp")
 :::LibsignalVerifyBlueprint.pair Protocols.PQXDH.sessionSetup_returnsSessions (part := "signature") -docstrings -comments (layout := "pinned")
 Let $`\mathrm{Rand}` be a set of generator states, let $`\mathcal{M}` and $`\mathcal{C}` be
 plaintext and ciphertext spaces for the unused AEAD slot of $`P`, and let
@@ -2178,7 +2214,8 @@ Contracts on the caller's generator, opaque leaves, and extracted helpers:
    (`to_edwards` and `is_torsion_free`) are proved from upstream
    `dalek-cryptography/curve25519-dalek` on its serial `64bit-tables` backend rather than taken as
    hypotheses. From these proofs and the two x25519-dalek contracts, the proof derives agreement on
-   derived keys and canonical derived keys ({bpref "pqxdh_curve_contracts"}[]) and total key
+   derived keys and canonical derived keys ({bpref "pqxdh_curve_contracts"}[],
+   {bpref "pqxdh_curve_contracts_proved"}[]) and total key
    generation ({bpref "pqxdh_generate_total"}[]).
 3. Under any generator total on a domain, curve25519 signing returns a 64-byte signature without
    panicking and preserves that domain ({bpref "pqxdh_sign_total"}[], `SignTotal`).
