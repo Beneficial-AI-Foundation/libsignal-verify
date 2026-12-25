@@ -1593,25 +1593,25 @@ bounded and on the curve. `rust/Libsignal/Translated/Core/TypesExternal.lean` an
 
 ## 18. `CoinsDrawsUniform`
 
-**Statement.** `CoinsDrawsUniform P` in `Protocols/PQXDH/Security/Contracts.lean`. On a state `r`
-drawn from `P.coins`, calling `P.cryptoRngInst.RngCoreInst.fill_bytes` into a zeroed 32-byte
-buffer to obtain `(r₁, s)`, and then calling `drawLowBytes32 P.cryptoRngInst.RngCoreInst r₁` (32
-consecutive `next_u32` calls keeping the low byte of each draw) to obtain `b₂`, produces the same
-output distribution as uniform sampling over `Array U8 32#usize × Array U8 32#usize`. The
-statement mentions only `P.coins` and `rand_core::RngCore` methods; it mentions no libsignal
-function and no adversary.
+**Statement.** `CoinsDrawsUniform P` in `Protocols/PQXDH/Security/Contracts.lean`. Draw a state `r`
+from `P.coins`, call `P.cryptoRngInst.RngCoreInst.fill_bytes` into a zeroed 32-byte buffer to
+obtain `(r₁, s)`, and then call `drawLowBytes32 P.cryptoRngInst.RngCoreInst r₁` (32 consecutive
+`next_u32` calls that keep the low byte of each draw) to obtain `b₂`. The contract asserts that
+this pair `(Array.from_slice buf s, b₂)` has the same distribution as uniform sampling over
+`Array U8 32#usize × Array U8 32#usize`. It mentions only `P.coins` and `rand_core::RngCore`
+methods, with no libsignal function and no adversary.
 
 **Stands for.** The caller's operating-system entropy source (`UnwrapErr<OsRng>`, `rand_core`
 0.9.5) across the two consecutive reads of one PQXDH initiation: 32 bytes read through
-`fill_bytes` for the ephemeral curve25519 key (`KeyPair::generate`) followed by 32 low bytes read
+`fill_bytes` for the ephemeral curve25519 key (`KeyPair::generate`), followed by 32 low bytes read
 through `next_u32` for Kyber-1024 encapsulation (`kem::kyber1024::Parameters::encapsulate`).
 
 **Checked here.** Both `readClampDerive` (`Protocols/PQXDH/KeyGen.lean`) and `encapsulate_loop`
-(`Protocols/PQXDH/Correctness/KyberWrappers.lean`) read through `P.cryptoRngInst.RngCoreInst`.
-A concrete buffer generator over uniform byte lists of length at least 160 satisfies the contract
-without assumptions.
+(`Protocols/PQXDH/Correctness/KyberWrappers.lean`) read through `P.cryptoRngInst.RngCoreInst`. A
+concrete buffer generator over uniform byte lists of length at least 160 satisfies the contract
+without extra assumptions.
 
-**Gaps.** Exact joint uniformity is an idealization of the OS generator: production passes
+**Gaps.** Exact joint uniformity is an idealization of the OS generator. Production passes
 `UnwrapErr<OsRng>`, whose output distribution and availability depend on the host operating system
 outside Lean.
 
@@ -1619,18 +1619,18 @@ outside Lean.
 transfer of `LibcruxKyberDeltaCorrect` to `KyberDeltaCorrectAfterGenerate` do not apply to the
 caller's generator.
 
-**Discharge.** For a deterministic PRNG with a body, a statistical-distance or PRG assumption
-could replace exact uniformity; for `OsRng`, an entropy assumption on the OS stays outside Lean.
+**Discharge.** For a deterministic PRNG with a body, a statistical-distance or PRG assumption could
+replace exact uniformity. For `OsRng`, an entropy assumption on the OS stays outside Lean.
 
 ## 19. `LibcruxKyberDeltaCorrect`
 
-**Statement.** `LibcruxKyberDeltaCorrect P δ` in `Protocols/PQXDH/Security/Contracts.lean`. On a
-key pair drawn from `P.pqKeygen` and uniform 32-byte encapsulation randomness, converting the
-public and secret key bytes with `libcrux_ml_kem`'s `try_from` functions and running
-`libcrux_ml_kem::mlkem1024::kyber::encapsulate` followed by `decapsulate` returns `true` (matching
-32-byte shared secrets, with conversion failures returning `false` and faults counting as missing
-mass) with probability at least `1 - δ`. The statement mentions only `P.pqKeygen` and
-`libcrux_ml_kem` functions; it mentions no libsignal function and no adversary.
+**Statement.** `LibcruxKyberDeltaCorrect P δ` in `Protocols/PQXDH/Security/Contracts.lean`. Draw a
+key pair from `P.pqKeygen` and uniform 32-byte encapsulation randomness, convert the public and
+secret key bytes with `libcrux_ml_kem`'s `try_from` functions, and run
+`libcrux_ml_kem::mlkem1024::kyber::encapsulate` followed by `decapsulate`. The contract asserts
+that this returns `true` (matching 32-byte shared secrets, with conversion failures returning
+`false` and faults counting as missing mass) with probability at least `1 - δ`. It mentions only
+`P.pqKeygen` and `libcrux_ml_kem` functions, with no libsignal function and no adversary.
 
 **Stands for.** Decryption correctness of `libcrux-ml-kem` 0.0.10's pre-standard Kyber-1024
 (`libcrux_ml_kem::kyber1024::{encapsulate, decapsulate}`) together with its `MlKemPublicKey` and
@@ -1638,55 +1638,55 @@ mass) with probability at least `1 - δ`. The statement mentions only `P.pqKeyge
 
 **Checked here.** `libcruxKyberOK` separates the outside `libcrux-ml-kem` correctness claim from
 libsignal's extracted `kem::kyber1024` wrappers (`Protocols/PQXDH/Correctness/KyberWrappers.lean`),
-which are bridged to `KyberDeltaCorrectAfterGenerate` via `CoinsDrawsUniform` and
+which bridge to `KyberDeltaCorrectAfterGenerate` via `CoinsDrawsUniform` and
 `LibcruxCiphertextRoundTrip`.
 
-**Gaps.** No concrete `δ < 1` is derived in Lean from `libcrux-ml-kem`'s Rust code; `δ` remains
-a symbolic parameter, and `P.pqKeygen` remains a stand-in for the unextracted Kyber key generator.
+**Gaps.** Lean does not derive a concrete `δ < 1` from `libcrux-ml-kem`'s Rust code. `δ` remains a
+symbolic parameter, and `P.pqKeygen` remains a stand-in for the unextracted Kyber key generator.
 
-**If false.** The post-quantum security bound's decryption-failure term `(mult kind β) * δ` does
-not apply to `libcrux-ml-kem`'s Kyber-1024 implementation at that `δ`.
+**If false.** The decryption-failure term `(mult kind β) * δ` in the post-quantum security bound
+does not apply to `libcrux-ml-kem`'s Kyber-1024 implementation at that `δ`.
 
 **Discharge.** A model or extraction of `libcrux-ml-kem` 0.0.10's Kyber-1024 paired with a proof
 of its decryption-failure probability on keys generated by `P.pqKeygen`.
 
 ## 20. Supersession Note for Restated Code-Side Security Bounds
 
-The code-side bounds of `Protocols/PQXDH/Security/Full.lean`, `uakeInitiator_secure_dh`,
-`uakeInitiator_secure_pq`, `fullExp_noLostMass` and the two `_total` corollaries, supersede the
-contract-usage notes of the earlier sections of this file. Those sections describe the fault bounds
-as taking the fault-or-value forms bundled in `PartialContracts` (partial HKDF) and as omitting
-`RngTotal` for the generator views. The restated statements require more, and the earlier sections
-are not updated in place. The same holds for the older single-step game and message-premise notes
-in `Protocols/PQXDH/Security/Defs.lean`.
+The restated code-side bounds of `Protocols/PQXDH/Security/Full.lean` (`uakeInitiator_secure_dh`,
+`uakeInitiator_secure_pq`, `fullExp_noLostMass`, and the two `_total` corollaries) supersede the
+contract-usage notes in the earlier sections of this file. Those earlier sections describe the
+fault bounds as taking the fault-or-value forms bundled in `PartialContracts` (partial HKDF) and as
+omitting `RngTotal` for the generator views. The restated statements require stronger premises, and
+the earlier sections remain untouched. The same holds for the older single-step game and
+message-premise notes in `Protocols/PQXDH/Security/Defs.lean`.
 
-**Fault forms.** `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` both take
+**Fault forms.** `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` both take:
 
-- total HKDF, `HkdfSha256Contract` (section 1), and not its fault-or-value form;
-- `RngTotal` (section 3) for both generator views, `P.cryptoRngInst.RngCoreInst` and
-  `P.rngInst.rand_core_1RngCoreInst`, on a domain that contains `support P.coins`;
+- total HKDF (`HkdfSha256Contract`, section 1) rather than its fault-or-value form;
+- `RngTotal` (section 3) for both generator views (`P.cryptoRngInst.RngCoreInst` and
+  `P.rngInst.rand_core_1RngCoreInst`) on a domain containing `support P.coins`;
 - `X25519SecretContract` (section 11) and `X25519AgreementContract` (section 16);
 - `SignTotal`;
 - `CoinsDrawsUniform` (section 18);
-- `hPQ`, the shape of the pairs from `P.pqKeygen`.
+- `hPQ`, fixing the shape of key pairs from `P.pqKeygen`.
 
-`uakeInitiator_secure_dh` additionally takes all six `libcrux` contracts of section 13
+`uakeInitiator_secure_dh` also takes all six `libcrux` contracts of section 13
 (`LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`,
-`LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal` and `LibcruxKyberDecapsTotal`), because the
-step that decapsulates uses `LibcruxKyberDecapsTotal`. `uakeInitiator_secure_pq` omits the three
-decapsulation contracts (`LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom` and
-`LibcruxKyberDecapsTotal`) and takes `LibcruxCiphertextRoundTrip` and `LibcruxKyberDeltaCorrect`
-(section 19), together with `hpk`, a bound on the probability of each public key from
-`P.pqKeygen`, and `hβF`, a bound on the budget.
+`LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, and `LibcruxKyberDecapsTotal`), because the
+decapsulation step needs `LibcruxKyberDecapsTotal`. `uakeInitiator_secure_pq` omits the three
+decapsulation contracts (`LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, and
+`LibcruxKyberDecapsTotal`). Instead, it takes `LibcruxCiphertextRoundTrip` and
+`LibcruxKyberDeltaCorrect` (section 19), together with `hpk` (a bound on the probability of each
+public key from `P.pqKeygen`) and the budget bound `hβF`.
 
 **No-lost-mass and total forms.** `fullExp_noLostMass` and the `_total` corollaries, which
-`pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted` restate, take `SignatureContracts`
-(which supplies `SignTotal` and `VerifyTotal`), `UuidTryParseTotal`, `AddressFitsInMemory` for both
+`pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted` restate, also take `SignatureContracts`
+(supplying `SignTotal` and `VerifyTotal`), `UuidTryParseTotal`, `AddressFitsInMemory` for both
 addresses, and `A.SendsFittingCodeMessages`. The post-quantum forms also take the three
-decapsulation contracts that `uakeInitiator_secure_pq` omits. The proof of `fullExp_noLostMass` is
+decapsulation contracts omitted by `uakeInitiator_secure_pq`. The proof of `fullExp_noLostMass` is
 deferred.
 
 **`PartialContracts`.** The restated fault forms do not use `PartialContracts`. The frozen model
-theorems that they instantiate require total HKDF and total key-generation operations, so the
-statements cannot be weakened to the fault-or-value forms. This is a limit of the restated
-statements, not a property of the code.
+theorems require total HKDF and total key-generation operations, so the restated statements cannot
+weaken those premises to fault-or-value forms. This restriction comes from the frozen model
+statements rather than from the extracted code.
