@@ -35,6 +35,32 @@ Here `Pr[⊥]` is the probability that the experiment, run against the adversary
 terminate, from any cause. Both fault forms cover `PrekeyKind.oneTime` and `PrekeyKind.lastResort`
 for classical adversaries only; the module docstring of `Protocols/PQXDH/Security.lean` records all
 scope limits and input-domain premises.
+
+**Supersession of earlier contract-usage notes.** The restated bounds `uakeInitiator_secure_dh`,
+`uakeInitiator_secure_pq`, `fullExp_noLostMass` and the two `_total` corollaries supersede the
+older contract-usage notes in `Protocols/CONTRACTS.md` (the earlier sections that describe partial
+HKDF and omit generator totality on the fault bounds) and in `Protocols/PQXDH/Security/Defs.lean`
+(the older single-step game and message-premise notes). The premises of the restated statements
+are as follows.
+
+* Both fault forms take total HKDF (`HkdfSha256Contract`), both generator totality views
+  (`RngTotal` on `P.cryptoRngInst.RngCoreInst` and on `P.rngInst.rand_core_1RngCoreInst`),
+  `X25519SecretContract`, `X25519AgreementContract`, `SignTotal`, `CoinsDrawsUniform` and `hPQ`.
+  The Diffie-Hellman form additionally takes all six `libcrux` contracts
+  (`LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`,
+  `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal`), because the
+  code-side decapsulation step needs `LibcruxKyberDecapsTotal`. The post-quantum form omits the
+  three decapsulation contracts (`LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`,
+  `LibcruxKyberDecapsTotal`) and instead takes `LibcruxCiphertextRoundTrip` and
+  `LibcruxKyberDeltaCorrect`, together with the premise `hpk` (a bound `εpk` on the probability of
+  any single public key from `P.pqKeygen`) and the budget bound `hβF`.
+* `fullExp_noLostMass` and the `_total` and `_extracted` headlines additionally take
+  `SignatureContracts` (supplying `SignTotal` and `VerifyTotal`), `UuidTryParseTotal`,
+  `AddressFitsInMemory` for both addresses and `A.SendsFittingCodeMessages`. The post-quantum
+  headline also takes the three decapsulation contracts that its fault form omits.
+* `PartialContracts` is not used by the restated fault forms. This is a limit of the frozen model
+  theorems, which require total HKDF and total key-generation operations, so the restated forms
+  do not weaken those premises to fault-or-value forms.
 -/
 
 open OracleSpec OracleComp ENNReal NNReal

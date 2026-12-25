@@ -108,13 +108,15 @@ Three external input-domain premises are kept explicit rather than derived from 
   bytes. The key-type comparison in `kem.KeySecret.decapsulate` cannot fail on a deserialised
   ciphertext, since only one type is recognised. On a 1,569-byte `Kyber1024` ciphertext that does
   not match Bob's Kyber key, production uses Fujisaki-Okamoto implicit rejection: it returns a
-  pseudorandom 32-byte secret, so the rejection happens downstream at the inner MAC. The formal
-  contract `LibcruxKyberDecapsTotal` gives only that decapsulation terminates without panicking
-  and returns a 32-byte secret. The IND-CCA term does not supply the missing property either: on
-  each decapsulation query other than the challenge ciphertext, `GenINDCCA` answers
-  `o.decaps sk ct` identically in both worlds, and only the challenge secret differs. Neither the
+  pseudorandom 32-byte secret rather than an error. Production then fails only downstream, when
+  the Double Ratchet, SPQR or inner message decryption or MAC verification uses the mismatched
+  shared secret. The formal contract `LibcruxKyberDecapsTotal` gives only that decapsulation
+  terminates without panicking and returns a 32-byte secret. The IND-CCA term does not supply the
+  missing property either: on each decapsulation query other than the challenge ciphertext,
+  `GenINDCCA` answers `o.decaps sk ct` identically in both worlds, and only the challenge secret
+  differs. Neither the
   totality contract nor the IND-CCA advantage therefore establishes that implicit rejection is
-  pseudorandom or that the inner MAC then rejects; this remains a limit.
+  pseudorandom or that later decryption or MAC verification then rejects; this remains a limit.
 * **Replay store timing.** For `PrekeyKind.lastResort`, the experiment's replay store records a
   `(kyber_pre_key_id, signed_pre_key_id, base_key)` triple only when Bob completes (`bobEnc`) and
   does not reproduce production's ordering of the later store writes.
