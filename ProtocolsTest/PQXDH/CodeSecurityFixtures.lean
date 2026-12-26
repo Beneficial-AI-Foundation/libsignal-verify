@@ -5384,6 +5384,15 @@ theorem replay_trace_supported (pqDist : ProbComp PQKeyPair) (prm : UParams code
 
 end
 
+/-! ## Computable fresh-input witness
+
+`codeFreshIn` runs: on the empty list it returns a part with no fourth value, and on the list that
+holds the first candidate it returns the second candidate. Both checks fail to elaborate if
+`codeFreshIn` is not computable. -/
+
+#guard (gInBytes (codeFreshIn [])).2.2.2 = none
+#guard gInBytes (codeFreshIn [natToGIn 0]) = gInBytes (natToGIn 1)
+
 /-! ## Axiom checks for all mandatory fixtures -/
 
 /--

@@ -35,6 +35,11 @@ requirements are split into outside-crate contracts and deferred own-code or mat
 * `code_pqReqs` extends `code_modelReqs` with `code_pkUnpredictable`, `code_same_delta` applied to
   `kyberDeltaAfterGenerate_of_contracts`, and `codeFreshIn_good` (requiring no decapsulation
   totality contract).
+
+The fresh-input witness `codeFreshIn` is computable: it searches the parts `natToGIn 0`, …,
+`natToGIn L.length` (three 32-byte digits of the index, compared as byte lists through
+`gInBytes`) for the first one outside `L`. `codeFreshIn_good` proves that the search succeeds
+below the budget bound `2 ^ 768`.
 -/
 
 open OracleSpec OracleComp NNReal ENNReal
@@ -48,6 +53,34 @@ open Protocols.Models.PQXDHGen.UAKE (UParams UMsg PrekeyKind AliceLT BobLT DHReq
   AliceAgreeUnpredictable GIn goodIn)
 
 namespace Protocols.PQXDH
+
+/-! ### Computable fresh-input witness -/
+
+/-- The 32 little-endian bytes of `n` modulo `256 ^ 32`, as a slice: byte `i` is
+`n / 256 ^ i % 256`. -/
+def natToSlice32 (n : ℕ) : Slice U8 :=
+  (Array.ofVector (n := 32#usize) (curve25519.encodeLittleEndian 32 n)).to_slice
+
+/-- The Diffie-Hellman part with number `n`: the three 32-byte digits of `n` in base `256 ^ 32`,
+least significant first, and no fourth value. Distinct numbers below `2 ^ 768` give distinct
+parts (`natToGIn_inj`). -/
+def natToGIn (n : ℕ) : GIn codeTypes :=
+  (natToSlice32 n, natToSlice32 (n / 256 ^ 32), natToSlice32 (n / 256 ^ 32 / 256 ^ 32), none)
+
+/-- The bytes of a Diffie-Hellman part, as lists. Equality of these lists is decidable without
+choice, unlike the equality of `GIn codeTypes` in scope in this namespace. -/
+def gInBytes (x : GIn codeTypes) : List U8 × List U8 × List U8 × Option (List U8) :=
+  ((x.1 : Slice U8).val, (x.2.1 : Slice U8).val, (x.2.2.1 : Slice U8).val,
+    x.2.2.2.map fun d => (d : Slice U8).val)
+
+/-- The first of the Diffie-Hellman parts `natToGIn 0`, …, `natToGIn L.length` whose bytes are not
+the bytes of an entry of `L`. Such a part exists when `L.length < 2 ^ 768`
+(`codeFreshIn_good`); otherwise the result is `natToGIn 0`. The search compares byte lists, so the
+definition is computable. -/
+def codeFreshIn (L : List (GIn codeTypes)) : GIn codeTypes :=
+  let seen := L.map gInBytes
+  natToGIn (((List.range (L.length + 1)).find? fun i =>
+    decide (gInBytes (natToGIn i) ∉ seen)).getD 0)
 
 noncomputable section
 
@@ -160,15 +193,6 @@ abbrev codeCipher (ct : Slice U8) : Prop :=
 /-- Encode a 32-byte `Key` as a `Slice U8`. -/
 abbrev keyToSlice (k : Key) : Slice U8 := Aeneas.Std.Array.to_slice k
 
-/-- A fixed 32-byte slice used as fallback in `codeFreshIn`. -/
-def default32 : Slice U8 := (Array.repeat 32#usize 0#u8).to_slice
-
-open Classical in
-/-- Choose a good Diffie-Hellman KDF input outside `L` whenever one exists. -/
-def codeFreshIn (L : List (GIn codeTypes)) : GIn codeTypes :=
-  if h : ∃ x, goodIn codeGood x ∧ x ∉ L then Classical.choose h
-  else (default32, default32, default32, none)
-
 /-- The cardinality of the 32-byte key type `Key` is `2 ^ 256`. -/
 theorem card_key : Fintype.card Key = 2 ^ 256 := by
   have hU8 : Fintype.card U8 = 256 := by
@@ -278,12 +302,71 @@ theorem code_pkUnpredictable (P : Params Rand Msg C IdC IdK) (εpk : ℝ)
   rw [hmap]
   exact hpk pk
 
+/-- Equal bytes of `natToSlice32 m` and `natToSlice32 n` give equal residues modulo `256 ^ 32`. -/
+theorem natToSlice32_mod {m n : ℕ} (h : (natToSlice32 m).val = (natToSlice32 n).val) :
+    m % 256 ^ 32 = n % 256 ^ 32 := by
+  simp only [natToSlice32, Array.val_to_slice] at h
+  have he := ofVector_injective (Aeneas.Std.Array.ext _ _ h)
+  simpa only [curve25519.decodeLittleEndian_encodeLittleEndian] using
+    congrArg curve25519.decodeLittleEndian he
+
+/-- Two numbers below `b * b * b` with the same three digits in base `b` are equal. -/
+theorem eq_of_base_digits {b m n : ℕ} (hm : m < b * b * b) (hn : n < b * b * b)
+    (h0 : m % b = n % b) (h1 : m / b % b = n / b % b) (h2 : m / b / b % b = n / b / b % b) :
+    m = n := by
+  have hm2 : m / b / b < b := by
+    rw [Nat.div_div_eq_div_mul]
+    exact Nat.div_lt_of_lt_mul (by rwa [mul_comm (b * b) b, ← mul_assoc])
+  have hn2 : n / b / b < b := by
+    rw [Nat.div_div_eq_div_mul]
+    exact Nat.div_lt_of_lt_mul (by rwa [mul_comm (b * b) b, ← mul_assoc])
+  rw [Nat.mod_eq_of_lt hm2, Nat.mod_eq_of_lt hn2] at h2
+  have e1 : m / b = n / b := by
+    rw [← Nat.div_add_mod (m / b) b, ← Nat.div_add_mod (n / b) b, h1, h2]
+  rw [← Nat.div_add_mod m b, ← Nat.div_add_mod n b, e1, h0]
+
+/-- Distinct numbers below `2 ^ 768` give Diffie-Hellman parts with distinct bytes. -/
+theorem natToGIn_inj {m n : ℕ} (hm : m < 2 ^ 768) (hn : n < 2 ^ 768)
+    (h : gInBytes (natToGIn m) = gInBytes (natToGIn n)) : m = n := by
+  have hcube : (256 ^ 32 : ℕ) * 256 ^ 32 * 256 ^ 32 = 2 ^ 768 := by
+    rw [show (256 : ℕ) = 2 ^ 8 by norm_num, ← pow_mul, ← pow_add, ← pow_add]
+  simp only [gInBytes, natToGIn, Prod.mk.injEq] at h
+  obtain ⟨h0, h1, h2, -⟩ := h
+  rw [← hcube] at hm hn
+  exact eq_of_base_digits hm hn (natToSlice32_mod h0) (natToSlice32_mod h1) (natToSlice32_mod h2)
+
+/-- Every part `natToGIn n` is good: three 32-byte slices and no fourth value. -/
+theorem natToGIn_good (n : ℕ) : goodIn codeGood (natToGIn n) := by
+  refine ⟨?_, ?_, ?_, by simp [natToGIn]⟩ <;>
+    simp [natToGIn, natToSlice32, codeGood, Slice.length]
+
 /-- Whenever `β.ch.steps + β.po.steps + 1 < 2 ^ 768`, `codeFreshIn` finds a good input outside any
 list of length at most `β.ch.steps + β.po.steps + 1`. -/
 theorem codeFreshIn_good (β : AKE.UAKE.Budget) (hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768) :
     ∀ L : List (GIn codeTypes), L.length ≤ β.ch.steps + β.po.steps + 1 →
       goodIn codeGood (codeFreshIn L) ∧ codeFreshIn L ∉ L := by
-  sorry
+  intro L hL
+  have hlt : ∀ i ∈ List.range (L.length + 1), i < 2 ^ 768 := fun i hi =>
+    lt_of_le_of_lt (Nat.le_of_lt_succ (List.mem_range.mp hi)) (lt_of_le_of_lt hL hβF)
+  refine ⟨natToGIn_good _, ?_⟩
+  cases hf : (List.range (L.length + 1)).find? (fun i =>
+      decide (gInBytes (natToGIn i) ∉ L.map gInBytes)) with
+  | none =>
+    exfalso
+    have hsub : (List.range (L.length + 1)).map (gInBytes ∘ natToGIn) ⊆ L.map gInBytes := by
+      intro x hx
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
+      simpa using List.find?_eq_none.mp hf i hi
+    have hnd : ((List.range (L.length + 1)).map (gInBytes ∘ natToGIn)).Nodup :=
+      (List.nodup_range).map_on fun i hi j hj hij => natToGIn_inj (hlt i hi) (hlt j hj) hij
+    have := (hnd.subperm hsub).length_le
+    simp at this
+  | some i =>
+    have hp := List.find?_some hf
+    simp only [decide_eq_true_eq] at hp
+    simp only [codeFreshIn, hf, Option.getD_some]
+    intro hmem
+    exact hp (List.mem_map_of_mem hmem)
 
 /-! ### Assembled frozen requirement bundles -/
 
