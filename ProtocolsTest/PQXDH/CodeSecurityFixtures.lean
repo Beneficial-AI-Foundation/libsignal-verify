@@ -18,6 +18,15 @@ unbounded-adversary inversion, replay store, and partnering properties of the co
 security stack with complete proofs and without invoking any deferred lemma. Every mandatory
 fixture carries an individual `#guard_msgs` axiom check confirming that its closure is free of
 unfinished-proof axioms.
+
+For the generator contract `CoinsDrawsFresh`, the fixtures show that a buffer of `160 * q` bytes
+satisfies it for `q` draws (`coinsDrawsFresh_buf`), that a buffer of at most 192 bytes fails it for
+two draws (`not_coinsDrawsFresh_buf_le_192`), that a two-query adversary mixing both kinds of draw
+has generator advantage `0` on 320 bytes (`mixedProbe_advantage_zero`), and that the one-draw
+contract `CoinsDrawsUniform` alone does not bound the generator game (`twoDrawAttack_advantage`).
+The premise records `ExtractedContracts` and `ExtractedKEMContracts` are built at the toy
+parameters (`jointSat_dh`, `jointSat_kem`, `invertA_premises`), and two examples show that each
+bundled headline implies its unbundled `_total` form.
 -/
 
 open OracleSpec OracleComp ENNReal NNReal
@@ -588,6 +597,359 @@ theorem coinsDrawsUniform_buf {Msg C : Type} (n : ℕ) (hn : 32 + 128 ≤ n)
       simp [htk]
     · rw [bufCoins_prEvent_singleton, ite_eq_right_iff.2 (fun h => absurd h hlen), zero_mul]
 
+/-! ## Group 1b: The generator contract `CoinsDrawsFresh` on the buffer generator -/
+
+/-- The 32-byte array of a list of 32 bytes, and the zero array otherwise. -/
+private def toKey (l : List U8) : Key :=
+  if h : l.length = 32 then Array.from l (by simpa using h) else Array.repeat 32#usize 0#u8
+
+private theorem toKey_val (k : Key) : toKey k.val = k := by
+  have hk : k.val.length = 32 := k.property
+  simp only [toKey, hk, ↓reduceDIte]
+  exact Aeneas.Std.Array.ext _ _ (Array.from_val _ _)
+
+private theorem toKey_inj {l : List U8} {k : Key} (hl : l.length = 32) (h : toKey l = k) :
+    l = k.val := by
+  have := congrArg (fun a : Key => a.val) h
+  simpa only [toKey, hl, ↓reduceDIte, Array.from_val] using this
+
+private theorem from_slice_buf (xs : List U8) (hxs : xs.length = 32)
+    (h : xs.length ≤ Usize.max) :
+    Array.from_slice (Array.repeat 32#usize 0#u8) (Slice.from xs h) = toKey xs := by
+  apply Aeneas.Std.Array.ext
+  rw [Array.from_slice_val _ _ (by simp [hxs]), Slice.from_val]
+  simp [toKey, hxs, Array.from_val]
+
+/-- One draw on the buffer generator: 32 bytes for the key, and 128 more bytes, of which every
+fourth is kept, for the encapsulation randomness when `b` holds. -/
+private def bufDraw (b : Bool) (r : List U8) : (Key × Option Key) × List U8 :=
+  let fr := bufFillBytes r (Array.repeat 32#usize 0#u8).to_slice
+  let k₁ := Array.from_slice (Array.repeat 32#usize 0#u8) fr.2
+  if b then ((k₁, some (toKey (drawLowBytesList 32 fr.1))), fr.1.drop 128) else ((k₁, none), fr.1)
+
+/-- The draws of a schedule on the buffer generator. -/
+private def bufDraws : List Bool → List U8 → List (Key × Option Key)
+  | [], _ => []
+  | b :: bs, r => (bufDraw b r).1 :: bufDraws bs (bufDraw b r).2
+
+private theorem drawStep_buf (b : Bool) (r : List U8) :
+    drawStep bufRngCore b r = .ok (bufDraw b r) := by
+  rcases hfb : bufFillBytes r (Array.repeat 32#usize 0#u8).to_slice with ⟨r₁, s⟩
+  have hfill : bufRngCore.fill_bytes r (Array.repeat 32#usize 0#u8).to_slice = .ok (r₁, s) := by
+    rw [← hfb]; rfl
+  obtain ⟨r', hr', hdrop⟩ := drawLowBytesAux_buf 32 r₁
+  have hl := drawLowBytesList_length 32 r₁
+  have hlow : drawLowBytes32 bufRngCore r₁ = .ok (toKey (drawLowBytesList 32 r₁), r') := by
+    unfold drawLowBytes32
+    simp only [hr', Aeneas.Std.bind_ok, toKey, hl, ↓reduceDIte]
+    rfl
+  cases b
+  · simp [drawStep, bufDraw, hfb, hfill, pure_tc_eq, Aeneas.Std.bind_ok]
+  · simp [drawStep, bufDraw, hfb, hfill, Aeneas.Std.bind_ok, hlow, hdrop, pure_tc_eq]
+
+private theorem drawSchedule_buf (sched : List Bool) (r : List U8) :
+    drawSchedule bufRngCore sched r = .ok (bufDraws sched r) := by
+  induction sched generalizing r with
+  | nil => rfl
+  | cons b bs ih =>
+    rcases hb : bufDraw b r with ⟨y, r'⟩
+    simp [drawSchedule, drawStep_buf, hb, Aeneas.Std.bind_ok, ih, bufDraws, pure_tc_eq]
+
+/-- The bytes that a schedule reads from the buffer: 32 for a draw without the encapsulation
+bytes, 160 for a draw with them. -/
+private def schedCost : List Bool → ℕ
+  | [] => 0
+  | b :: bs => (if b then 160 else 32) + schedCost bs
+
+private theorem schedCost_le (sched : List Bool) : schedCost sched ≤ 160 * sched.length := by
+  induction sched with
+  | nil => simp [schedCost]
+  | cons b bs ih => cases b <;> simp [schedCost] <;> omega
+
+private theorem prEvent_toKey_bufCoins (k : Key) :
+    Pr{let x ← toKey <$> bufCoins 32}[x = k] = (Fintype.card Key : ℝ≥0∞)⁻¹ := by
+  have hm : toKey <$> bufCoins 32 = bufCoins 32 >>= fun l => pure (toKey l) := by
+    rw [map_eq_bind_pure_comp]; rfl
+  rw [hm, prEvent_bind_eq_tsum, tsum_eq_single k.val]
+  · have hk : k.val.length = 32 := k.property
+    rw [bufCoins_prEvent_singleton, ite_eq_left hk]
+    simp only [toKey_val, prEvent_pure, ↓reduceIte, mul_one]
+    rw [card_key, ← ENNReal.inv_pow]
+    norm_num
+  · intro l hl
+    by_cases hlen : l.length = 32
+    · rw [mul_eq_zero]; right
+      simp only [prEvent_pure]
+      rw [ite_eq_right (fun h => hl (toKey_inj hlen h))]
+    · rw [bufCoins_prEvent_singleton, ite_eq_right hlen, zero_mul]
+
+private theorem evalDist_toKey_bufCoins :
+    letI : MeasurableSpace Key := ⊤
+    𝒟[toKey <$> bufCoins 32] = 𝒟[($ᵗ Key : ProbComp Key)] := by
+  let _ : MeasurableSpace Key := ⊤
+  apply MeasureTheory.Measure.ext_of_singleton
+  intro k
+  rw [← prEvent_eq_evalDist_singleton, ← prEvent_eq_evalDist_singleton, prEvent_toKey_bufCoins,
+    SampleableType.prEvent_uniformSample_eq_singleton]
+
+private theorem evalDist_toKey_low_bufCoins :
+    letI : MeasurableSpace Key := ⊤
+    𝒟[(fun l => toKey (drawLowBytesList 32 l)) <$> bufCoins 128] =
+      𝒟[($ᵗ Key : ProbComp Key)] := by
+  let _ : MeasurableSpace Key := ⊤
+  let _ : MeasurableSpace (List U8) := ⊤
+  have hcomp : (fun l => toKey (drawLowBytesList 32 l)) <$> bufCoins 128 =
+      toKey <$> (drawLowBytesList 32 <$> bufCoins (4 * 32)) := by
+    rw [Functor.map_map]
+  rw [hcomp, evalDist_map _ Measurable.of_discrete, drawLowBytesList_evalDist 32,
+    ← evalDist_map _ Measurable.of_discrete, evalDist_toKey_bufCoins]
+
+private theorem evalDist_bind_left {α β : Type} [MeasurableSpace β] {ma mb : ProbComp α}
+    (h : (letI : MeasurableSpace α := ⊤; 𝒟[ma] = 𝒟[mb])) (f : α → ProbComp β) :
+    𝒟[ma >>= f] = 𝒟[mb >>= f] := by
+  let _ : MeasurableSpace α := ⊤
+  rw [evalDist_bind_of_discrete, h, ← evalDist_bind_of_discrete]
+
+/-- On a buffer of at least `schedCost sched` bytes, the draws of `sched` are independent and
+uniform. -/
+private theorem evalDist_bufDraws (sched : List Bool) :
+    ∀ n, schedCost sched ≤ n →
+      letI : MeasurableSpace (List (Key × Option Key)) := ⊤
+      𝒟[bufDraws sched <$> bufCoins n] = 𝒟[idealSchedule sched] := by
+  let _ : MeasurableSpace (List (Key × Option Key)) := ⊤
+  induction sched with
+  | nil =>
+    intro n _
+    simp only [bufDraws, idealSchedule]
+    rw [show (fun _ : List U8 => ([] : List (Key × Option Key))) <$> bufCoins n =
+      bufCoins n >>= fun _ => pure [] by rw [map_eq_bind_pure_comp]; rfl]
+    exact OracleComp.evalDist_bind_const _ _
+  | cons b bs ih =>
+    intro n hn
+    cases b with
+    | false =>
+      have hsplit : n = 32 + (n - 32) := by simp [schedCost] at hn; omega
+      have hstep : bufDraws (false :: bs) <$> bufCoins n = (do
+          let xs ← bufCoins 32
+          let zs ← bufCoins (n - 32)
+          pure (bufDraws (false :: bs) (xs ++ zs))) := by
+        conv_lhs => rw [hsplit, bufCoins_add 32 (n - 32)]
+        simp [map_bind]
+      rw [hstep]
+      have hcongr : 𝒟[do
+          let xs ← bufCoins 32
+          let zs ← bufCoins (n - 32)
+          pure (bufDraws (false :: bs) (xs ++ zs))] =
+          𝒟[do
+          let k ← toKey <$> bufCoins 32
+          let ys ← bufDraws bs <$> bufCoins (n - 32)
+          pure ((k, none) :: ys)] := by
+        simp only [bind_map_left]
+        apply evalDist_bind_congr_of_support _ _ _ fun xs hxs => ?_
+        have hxslen : xs.length = 32 := bufCoins_length hxs
+        apply evalDist_bind_congr _ _ _ fun zs => ?_
+        have hfill := bufFillBytes_append_32 xs zs hxslen
+        simp only [bufDraws, bufDraw, Bool.false_eq_true, ↓reduceIte, hfill,
+          from_slice_buf xs hxslen]
+      rw [hcongr, evalDist_bind_left evalDist_toKey_bufCoins]
+      simp only [idealSchedule, Bool.false_eq_true, ↓reduceIte, pure_bind]
+      apply evalDist_bind_congr _ _ _ fun k => ?_
+      exact evalDist_bind_left (ih (n - 32) (by simp [schedCost] at hn; omega)) _
+    | true =>
+      have hsplit : n = 32 + (128 + (n - 160)) := by simp [schedCost] at hn; omega
+      have hstep : bufDraws (true :: bs) <$> bufCoins n = (do
+          let xs ← bufCoins 32
+          let ys ← bufCoins 128
+          let zs ← bufCoins (n - 160)
+          pure (bufDraws (true :: bs) (xs ++ (ys ++ zs)))) := by
+        conv_lhs => rw [hsplit, bufCoins_add 32 (128 + (n - 160)), bufCoins_add 128 (n - 160)]
+        simp [map_bind]
+      rw [hstep]
+      have hcongr : 𝒟[do
+          let xs ← bufCoins 32
+          let ys ← bufCoins 128
+          let zs ← bufCoins (n - 160)
+          pure (bufDraws (true :: bs) (xs ++ (ys ++ zs)))] =
+          𝒟[do
+          let k₁ ← toKey <$> bufCoins 32
+          let k₂ ← (fun l => toKey (drawLowBytesList 32 l)) <$> bufCoins 128
+          let rest ← bufDraws bs <$> bufCoins (n - 160)
+          pure ((k₁, some k₂) :: rest)] := by
+        simp only [bind_map_left]
+        apply evalDist_bind_congr_of_support _ _ _ fun xs hxs => ?_
+        have hxslen : xs.length = 32 := bufCoins_length hxs
+        apply evalDist_bind_congr_of_support _ _ _ fun ys hys => ?_
+        have hyslen : ys.length = 128 := bufCoins_length hys
+        apply evalDist_bind_congr _ _ _ fun zs => ?_
+        have hfill := bufFillBytes_append_32 xs (ys ++ zs) hxslen
+        have hdl := drawLowBytesList_append 32 ys zs (by omega)
+        have hdrop : (ys ++ zs).drop 128 = zs := by simp [hyslen]
+        simp only [bufDraws, bufDraw, ↓reduceIte, hfill, from_slice_buf xs hxslen, hdl, hdrop]
+      rw [hcongr, evalDist_bind_left evalDist_toKey_bufCoins]
+      simp only [idealSchedule, ↓reduceIte]
+      apply evalDist_bind_congr _ _ _ fun k₁ => ?_
+      rw [evalDist_bind_left evalDist_toKey_low_bufCoins]
+      conv_rhs => rw [bind_map_left]
+      apply evalDist_bind_congr _ _ _ fun k₂ => ?_
+      exact evalDist_bind_left (ih (n - 160) (by simp [schedCost] at hn; omega)) _
+
+/-- The runtime distribution of the draws of `sched` on the buffer generator. -/
+private theorem rustDraws_buf {Msg C : Type} (n : ℕ)
+    (ae : AEAD.Scheme ProbComp Msg Key (ECPub × ECPub × PQPub) C) (pqDist : ProbComp PQKeyPair)
+    (sched : List Bool) :
+    letI : MeasurableSpace (List (Key × Option Key)) := ⊤
+    rustRuntime.evalDist (do
+        let r ← (liftM (bufParams n ae pqDist).coins : RustOracleComp unifSpec (List U8))
+        liftResult (drawSchedule (bufParams n ae pqDist).cryptoRngInst.RngCoreInst sched r))
+      = 𝒟[bufDraws sched <$> bufCoins n] := by
+  let _ : MeasurableSpace (List (Key × Option Key)) := ⊤
+  have hlhs : (do
+      let r ← (liftM (bufParams n ae pqDist).coins : RustOracleComp unifSpec (List U8))
+      liftResult (drawSchedule (bufParams n ae pqDist).cryptoRngInst.RngCoreInst sched r)) =
+      (liftM (bufDraws sched <$> bufCoins n) : RustOracleComp unifSpec _) := by
+    rw [map_eq_bind_pure_comp, liftM_bind]
+    congr 1
+    funext r
+    change liftResult (drawSchedule bufRngCore sched r) = _
+    rw [drawSchedule_buf, liftResult_ok]
+    rfl
+  change rustRuntime.evalDist _ = _
+  erw [hlhs]
+  change 𝒟[(liftM (bufDraws sched <$> bufCoins n) : RustOracleComp unifSpec _)] = _
+  rw [ExceptT.evalDist_liftM]
+
+/-- The generator contract holds for one schedule on a buffer of at least `schedCost sched`
+bytes. -/
+private theorem coinsDrawsFresh_buf_sched {Msg C : Type} (n : ℕ)
+    (ae : AEAD.Scheme ProbComp Msg Key (ECPub × ECPub × PQPub) C) (pqDist : ProbComp PQKeyPair)
+    (sched : List Bool) (hn : schedCost sched ≤ n) :
+    letI : MeasurableSpace (List (Key × Option Key)) := ⊤
+    rustRuntime.evalDist (do
+        let r ← (liftM (bufParams n ae pqDist).coins : RustOracleComp unifSpec (List U8))
+        liftResult (drawSchedule (bufParams n ae pqDist).cryptoRngInst.RngCoreInst sched r))
+      = evalDist (idealSchedule sched) := by
+  let _ : MeasurableSpace (List (Key × Option Key)) := ⊤
+  rw [rustDraws_buf]
+  exact evalDist_bufDraws sched n hn
+
+/-- **Satisfiability of the generator contract.** A buffer of `160 * q` bytes satisfies
+`CoinsDrawsFresh` for `q` draws. -/
+theorem coinsDrawsFresh_buf {Msg C : Type} (q n : ℕ) (hn : 160 * q ≤ n)
+    (ae : AEAD.Scheme ProbComp Msg Key (ECPub × ECPub × PQPub) C)
+    (pqDist : ProbComp PQKeyPair) :
+    CoinsDrawsFresh (bufParams n ae pqDist) q := fun sched hs =>
+  coinsDrawsFresh_buf_sched n ae pqDist sched
+    ((schedCost_le sched).trans ((Nat.mul_le_mul_left 160 hs).trans hn))
+
+private theorem bufFill_fst (r : List U8) :
+    (bufFillBytes r (Array.repeat 32#usize 0#u8).to_slice).1 = r.drop 32 := by
+  simp [bufFillBytes]
+
+private theorem drawLowBytesList_nil (k : ℕ) : drawLowBytesList k [] = List.replicate k 0#u8 := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    have h0 : UScalar.cast .U8 (bufNextU32 []).1 = 0#u8 := by
+      apply UScalar.eq_of_val_eq
+      simp [bufNextU32, UScalar.cast_val_eq]
+      rfl
+    simp only [drawLowBytesList, h0, List.replicate_succ]
+    exact congrArg _ ih
+
+/-- The all-zero 32-byte array. -/
+private def zeroKey : Key := Array.repeat 32#usize 0#u8
+
+private theorem toKey_zeros : toKey (List.replicate 32 0#u8) = Array.repeat 32#usize 0#u8 := by
+  apply Aeneas.Std.Array.ext
+  simp [toKey, Array.from_val, Array.repeat_val]
+
+/-- On a buffer of at most 192 bytes, the second of two draws with encapsulation bytes reads its
+encapsulation bytes past the end of the buffer, so they are all zero. -/
+private theorem bufDraws_true_true {r : List U8} (hr : r.length ≤ 192) :
+    ((bufDraws [true, true] r)[1]?).map Prod.snd = some (some zeroKey) := by
+  have hd : r.drop 192 = [] := List.drop_eq_nil_of_le hr
+  simp [bufDraws, bufDraw, bufFill_fst, List.drop_drop, hd, drawLowBytesList_nil]
+  exact toKey_zeros
+
+/-- **Negative check of the generator contract.** A buffer of at most 192 bytes does not satisfy
+`CoinsDrawsFresh` for two draws: with the schedule `[true, true]`, the encapsulation bytes of the
+second draw are always zero. In particular `bufParams 160` and `bufParams 192` fail it. -/
+theorem not_coinsDrawsFresh_buf_le_192 {Msg C : Type} (n : ℕ) (hn : n ≤ 192)
+    (ae : AEAD.Scheme ProbComp Msg Key (ECPub × ECPub × PQPub) C)
+    (pqDist : ProbComp PQKeyPair) :
+    ¬ CoinsDrawsFresh (bufParams n ae pqDist) 2 := by
+  let _ : MeasurableSpace (List (Key × Option Key)) := ⊤
+  intro hF
+  have h := hF [true, true] le_rfl
+  rw [rustDraws_buf] at h
+  let k₁ : Key := Array.repeat 32#usize 1#u8
+  let target : List (Key × Option Key) :=
+    [(Array.repeat 32#usize 0#u8, some (Array.repeat 32#usize 0#u8)),
+      (Array.repeat 32#usize 0#u8, some k₁)]
+  have hpt := congrArg (fun μ => μ {target}) h
+  rw [← prEvent_eq_evalDist_singleton, ← prEvent_eq_evalDist_singleton] at hpt
+  have hl : Pr{let x ← bufDraws [true, true] <$> bufCoins n}[x = target] = 0 := by
+    rw [prEvent_eq_zero_iff]
+    intro x hx hxe
+    rw [support_map] at hx
+    obtain ⟨r, hr, rfl⟩ := hx
+    have hbd := bufDraws_true_true (r := r) (by rw [bufCoins_length hr]; exact hn)
+    rw [hxe] at hbd
+    simp only [target, List.getElem?_cons_succ, List.getElem?_cons_zero, Option.map_some,
+      Option.some.injEq] at hbd
+    have := congrArg (fun a : Key => a.val.head?) hbd
+    simp [k₁, zeroKey, Array.repeat_val] at this
+  have hr : Pr{let x ← idealSchedule [true, true]}[x = target] ≠ 0 := by
+    apply prEvent_ne_zero_of_mem_support
+    simp [idealSchedule, target]
+  exact hr (hpt ▸ hl)
+
+theorem not_coinsDrawsFresh_buf_160 {Msg C : Type}
+    (ae : AEAD.Scheme ProbComp Msg Key (ECPub × ECPub × PQPub) C)
+    (pqDist : ProbComp PQKeyPair) :
+    ¬ CoinsDrawsFresh (bufParams 160 ae pqDist) 2 :=
+  not_coinsDrawsFresh_buf_le_192 160 (by norm_num) ae pqDist
+
+/-- **Mixed schedule on 192 bytes.** `bufParams 192` gives the ideal joint distribution for the
+mixed schedule `[false, true]` (a draw without encapsulation bytes, then one with them), which
+reads exactly 192 bytes, yet it fails `CoinsDrawsFresh` for two draws. -/
+theorem mixedSchedule_buf_192 {Msg C : Type}
+    (ae : AEAD.Scheme ProbComp Msg Key (ECPub × ECPub × PQPub) C)
+    (pqDist : ProbComp PQKeyPair) :
+    (letI : MeasurableSpace (List (Key × Option Key)) := ⊤
+    rustRuntime.evalDist (do
+        let r ← (liftM (bufParams 192 ae pqDist).coins : RustOracleComp unifSpec (List U8))
+        liftResult (drawSchedule (bufParams 192 ae pqDist).cryptoRngInst.RngCoreInst
+          [false, true] r))
+      = evalDist (idealSchedule [false, true])) ∧
+    ¬ CoinsDrawsFresh (bufParams 192 ae pqDist) 2 :=
+  ⟨coinsDrawsFresh_buf_sched 192 ae pqDist [false, true] (by simp [schedCost]),
+    not_coinsDrawsFresh_buf_le_192 192 le_rfl ae pqDist⟩
+
+/-- A two-query `GenFresh` adversary: one draw without the encapsulation, then one draw with it.
+It outputs whether the second answer carries an encapsulation. -/
+def mixedProbe {Msg C : Type} (P : Params (List U8) Msg C Unit Unit) (pk : PQPub) :
+    GenFreshAdversary P where
+  run := do
+    let _ ← query (spec := GenFreshSpec) (Sum.inr (pk, fun _ => false))
+    let a ← query (spec := GenFreshSpec) (Sum.inr (pk, fun _ => true))
+    pure a.2.isSome
+
+theorem mixedProbe_bound {Msg C : Type} (P : Params (List U8) Msg C Unit Unit) (pk : PQPub) :
+    (mixedProbe P pk).run.IsQueryBoundP (· matches Sum.inr _) 2 := by
+  simp [mixedProbe, isQueryBoundP_query_bind_iff]
+
+/-- **Mixed-pattern probe.** On a 320-byte buffer, the adversary `mixedProbe`, which mixes a
+draw without encapsulation with a draw with it, has generator advantage `0`. -/
+theorem mixedProbe_advantage_zero {Msg C : Type} (hX : X25519SecretContract)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hEncL : LibcruxKyberEncapsTotal)
+    (hCtRef : LibcruxCiphertextAsRef)
+    (ae : AEAD.Scheme ProbComp Msg Key (ECPub × ECPub × PQPub) C)
+    (pqDist : ProbComp PQKeyPair) (pk : PQPub) :
+    genFreshAdvantage (bufParams 320 ae pqDist) (mixedProbe (bufParams 320 ae pqDist) pk) = 0 :=
+  genFreshAdvantage_eq_zero_of_fresh _ hX hPkFrom hEncL hCtRef _
+    (mixedProbe_bound _ pk) (coinsDrawsFresh_buf 2 320 (by norm_num) ae pqDist)
+
 /-! ## Group 2: Guarded relay `fitGuard`, `guardedHonestA`, and joint satisfiability -/
 
 /-- Replace any bundle whose Kyber public key does not fit in `Usize.max` with the fallback `w₀`;
@@ -748,6 +1110,11 @@ def nullCodeAE : AEAD.Scheme ProbComp Unit Key (ECPub × ECPub × PQPub) Unit wh
 def toyP : Params (List U8) Unit Unit Unit Unit :=
   bufParams 160 nullCodeAE (pure fixturePQ)
 
+/-- Toy parameter record backed by `bufCoins 320`, enough for the two challenge draws of
+`honestBudget`. -/
+def toyP320 : Params (List U8) Unit Unit Unit Unit :=
+  bufParams 320 nullCodeAE (pure fixturePQ)
+
 /-- Public protocol parameters for a supplied `DeviceId` with short ASCII names and version 4. -/
 def toyPrm (d : libsignal_core.address.DeviceId) : UParams codeTypes where
   a := ⟨"alice", d⟩
@@ -793,63 +1160,116 @@ private theorem lt_two_pow_768 {n : ℕ} (h : n < 16) : n < 2 ^ 768 := by
   have h2 : 2 ^ 4 < 2 ^ 768 := Nat.pow_lt_pow_right (by decide) (by decide)
   omega
 
-/-- Joint satisfiability of all non-contract premises of `pqxdh_secure_dh_extracted` at `toyP` for
-both `idleA`/`Budget.zero` and `guardedHonestA`/`honestBudget`, for every `hasOPK` and `kind`. -/
-theorem jointSat_dh (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind) :
-    let prm := toyPrm d
-    let cc := toyCC d
-    let Dom : List U8 → Prop := fun _ => True
-    let w₀ : UMsg codeTypes Unit := .confirmation ()
-    RngTotal toyP.cryptoRngInst.RngCoreInst Dom ∧
-    RngTotal toyP.rngInst.rand_core_1RngCoreInst Dom ∧
-    (∀ r ∈ support toyP.coins, Dom r) ∧
-    CoinsDrawsUniform toyP ∧
-    (∀ kp ∈ support toyP.pqKeygen, PQKeyPairShape kp) ∧
-    (AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b) ∧
-    ((idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK kind cc)).SendsFittingCodeMessages ∧
-      (idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK kind cc)).Within
-        AKE.UAKE.Budget.zero) ∧
-    ((guardedHonestA (proto := uakeCode toyP prm () hasOPK kind cc) w₀).SendsFittingCodeMessages ∧
-      (guardedHonestA (proto := uakeCode toyP prm () hasOPK kind cc) w₀).Within honestBudget) := by
-  refine ⟨rngTotal_buf, rngTotal_buf, fun _ _ => trivial, coinsDrawsUniform_buf 160 (by decide) _ _,
-    ?_, toyPrm_addrFits d, ⟨idleA_fitting, idleA_within⟩,
-    ⟨guardedHonestA_fitting trivial, guardedHonestA_within _⟩⟩
+theorem toy_pqKeyShape (n : ℕ) :
+    ∀ kp ∈ support (bufParams n nullCodeAE (pure fixturePQ)).pqKeygen, PQKeyPairShape kp := by
   intro kp hkp
-  simp only [toyP, bufParams, MonadAttach.support_pure, Set.mem_singleton_iff] at hkp
+  simp only [bufParams, MonadAttach.support_pure, Set.mem_singleton_iff] at hkp
   subst hkp
   exact fixturePQ_shape
 
-/-- Joint satisfiability of all non-contract premises of `pqxdh_secure_pq_extracted` at `toyP`
-(`εpk = 1`, `δ = 1`) for both `idleA`/`Budget.zero` and `guardedHonestA`/`honestBudget`, for every
-`hasOPK` and `kind`. -/
-theorem jointSat_pq (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind) :
+/-- From the contracts on outside crates, the buffer parameters with `160 * q` bytes satisfy every
+field of `ExtractedContracts` for `q` draws: the remaining fields are the buffer generator's
+totality on the universal domain, `coinsDrawsFresh_buf`, the key shape, and the addresses. -/
+theorem extractedContracts_buf {Msg C : Type} (n q : ℕ) (hn : 160 * q ≤ n)
+    (ae : AEAD.Scheme ProbComp Msg Key (ECPub × ECPub × PQPub) C) (pqDist : ProbComp PQKeyPair)
+    (hpq : ∀ kp ∈ support pqDist, PQKeyPairShape kp) (prm : UParams codeTypes)
+    (hAddr : AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
+    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hUuid : UuidTryParseTotal) :
+    ExtractedContracts (bufParams n ae pqDist) prm q where
+  x25519Secret := hX
+  x25519Agreement := hXA
+  pkFrom := hPkFrom
+  skFrom := hSkFrom
+  ctFrom := hCtFrom
+  ctRef := hCtRef
+  encapsTotal := hEncL
+  decapsTotal := hDecL
+  sig := hS
+  hkdf := ⟨H, hH⟩
+  uuid := hUuid
+  rng := ⟨fun _ => True, rngTotal_buf, rngTotal_buf, fun _ _ => trivial⟩
+  drawsFresh := coinsDrawsFresh_buf q n hn ae pqDist
+  pqKeyShape := hpq
+  addrFits := hAddr
+
+/-- The KEM-only premises hold at the toy parameters with `εpk = 1` and `δ = 1`, given the
+ciphertext round-trip contract. -/
+theorem toy_extractedKEMContracts (n : ℕ) (hCtRT : LibcruxCiphertextRoundTrip) :
+    ExtractedKEMContracts (bufParams n nullCodeAE (pure fixturePQ)) 1 1 where
+  ctRoundTrip := hCtRT
+  pkMaxProb pk := by
+    calc (Pr{let y ← (·.public_key) <$> (bufParams n nullCodeAE (pure fixturePQ)).pqKeygen}[
+          y = pk]).toReal
+        ≤ (1 : ℝ≥0∞).toReal := ENNReal.toReal_mono ENNReal.one_ne_top (prEvent_le_one _)
+      _ = 1 := ENNReal.toReal_one
+  deltaCorrect := by simp [LibcruxKyberDeltaCorrect]
+
+/-- Joint satisfiability of the premises of `pqxdh_secure_dh_extracted`: from the contracts on
+outside crates, the shared record holds at `toyP` for `idleA` and `Budget.zero` (one draw), and at
+`toyP320` for `guardedHonestA` and `honestBudget` (two draws), together with the adversary
+premises, for every `hasOPK` and `kind`. -/
+theorem jointSat_dh (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
+    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hUuid : UuidTryParseTotal) :
     let prm := toyPrm d
     let cc := toyCC d
-    let Dom : List U8 → Prop := fun _ => True
     let w₀ : UMsg codeTypes Unit := .confirmation ()
-    RngTotal toyP.cryptoRngInst.RngCoreInst Dom ∧
-    RngTotal toyP.rngInst.rand_core_1RngCoreInst Dom ∧
-    (∀ r ∈ support toyP.coins, Dom r) ∧
-    CoinsDrawsUniform toyP ∧
-    (∀ kp ∈ support toyP.pqKeygen, PQKeyPairShape kp) ∧
-    (AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b) ∧
-    (∀ pk : PQPub, (Pr{let y ← (·.public_key) <$> toyP.pqKeygen}[y = pk]).toReal ≤ (1 : ℝ)) ∧
-    LibcruxKyberDeltaCorrect toyP (1 : ℝ≥0) ∧
-    ((idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK kind cc)).SendsFittingCodeMessages ∧
+    (ExtractedContracts toyP prm (max 1 AKE.UAKE.Budget.zero.ch.challenges) ∧
+      (idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK kind cc)).SendsFittingCodeMessages ∧
+      (idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK kind cc)).Within
+        AKE.UAKE.Budget.zero) ∧
+    (ExtractedContracts toyP320 prm (max 1 honestBudget.ch.challenges) ∧
+      (guardedHonestA (proto := uakeCode toyP320 prm () hasOPK kind cc) w₀).SendsFittingCodeMessages ∧
+      (guardedHonestA (proto := uakeCode toyP320 prm () hasOPK kind cc) w₀).Within
+        honestBudget) := by
+  intro prm cc w₀
+  refine ⟨⟨extractedContracts_buf 160 _ (by decide) _ _ (toy_pqKeyShape 160) prm
+      (toyPrm_addrFits d) hX hXA hPkFrom hSkFrom hCtFrom hCtRef hEncL hDecL hS H hH hUuid,
+      idleA_fitting, idleA_within⟩,
+    ⟨extractedContracts_buf 320 _ (by decide) _ _ (toy_pqKeyShape 320) prm
+      (toyPrm_addrFits d) hX hXA hPkFrom hSkFrom hCtFrom hCtRef hEncL hDecL hS H hH hUuid,
+      guardedHonestA_fitting trivial, guardedHonestA_within _⟩⟩
+
+/-- Joint satisfiability of the premises of `pqxdh_secure_kem_extracted`: the premises of
+`jointSat_dh`, the KEM-only record with `εpk = 1` and `δ = 1`, and the budget bound `hβF` for both
+budgets. -/
+theorem jointSat_kem (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hCtRT : LibcruxCiphertextRoundTrip)
+    (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
+    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hUuid : UuidTryParseTotal) :
+    let prm := toyPrm d
+    let cc := toyCC d
+    let w₀ : UMsg codeTypes Unit := .confirmation ()
+    (ExtractedContracts toyP prm (max 1 AKE.UAKE.Budget.zero.ch.challenges) ∧
+      ExtractedKEMContracts toyP 1 1 ∧
+      (idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK kind cc)).SendsFittingCodeMessages ∧
       (idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK kind cc)).Within
         AKE.UAKE.Budget.zero ∧
       AKE.UAKE.Budget.zero.ch.steps + AKE.UAKE.Budget.zero.po.steps + 1 < 2 ^ 768) ∧
-    ((guardedHonestA (proto := uakeCode toyP prm () hasOPK kind cc) w₀).SendsFittingCodeMessages ∧
-      (guardedHonestA (proto := uakeCode toyP prm () hasOPK kind cc) w₀).Within honestBudget ∧
+    (ExtractedContracts toyP320 prm (max 1 honestBudget.ch.challenges) ∧
+      ExtractedKEMContracts toyP320 1 1 ∧
+      (guardedHonestA (proto := uakeCode toyP320 prm () hasOPK kind cc) w₀).SendsFittingCodeMessages ∧
+      (guardedHonestA (proto := uakeCode toyP320 prm () hasOPK kind cc) w₀).Within
+        honestBudget ∧
       honestBudget.ch.steps + honestBudget.po.steps + 1 < 2 ^ 768) := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, ⟨h7a, h7b⟩, ⟨h8a, h8b⟩⟩ := jointSat_dh d hasOPK kind
-  refine ⟨h1, h2, h3, h4, h5, h6, ?_, ?_,
-    ⟨h7a, h7b, lt_two_pow_768 (by decide)⟩, ⟨h8a, h8b, lt_two_pow_768 (by decide)⟩⟩
-  · intro pk
-    calc (Pr{let y ← (·.public_key) <$> toyP.pqKeygen}[y = pk]).toReal
-        ≤ (1 : ℝ≥0∞).toReal := ENNReal.toReal_mono ENNReal.one_ne_top (prEvent_le_one _)
-      _ = 1 := ENNReal.toReal_one
-  · simp [LibcruxKyberDeltaCorrect]
+  intro prm cc w₀
+  obtain ⟨⟨h1, h2, h3⟩, ⟨h4, h5, h6⟩⟩ := jointSat_dh d hasOPK kind hX hXA hPkFrom hSkFrom hCtFrom
+    hCtRef hEncL hDecL hS H hH hUuid
+  exact ⟨⟨h1, toy_extractedKEMContracts 160 hCtRT, h2, h3, lt_two_pow_768 (by decide)⟩,
+    ⟨h4, toy_extractedKEMContracts 320 hCtRT, h5, h6, lt_two_pow_768 (by decide)⟩⟩
 
 /-- Joint satisfiability of all non-contract premises of `fullExp_noLostMass` at `toyP` for both
 `idleA` and `guardedHonestA`, for every `hasOPK` and `kind`. -/
@@ -865,9 +1285,96 @@ theorem jointSat_noLostMass (d : libsignal_core.address.DeviceId) (hasOPK : Bool
     (∀ kp ∈ support toyP.pqKeygen, PQKeyPairShape kp) ∧
     (AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b) ∧
     (idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK kind cc)).SendsFittingCodeMessages ∧
-    (guardedHonestA (proto := uakeCode toyP prm () hasOPK kind cc) w₀).SendsFittingCodeMessages := by
-  obtain ⟨h1, h2, h3, -, h5, h6, ⟨h7a, -⟩, ⟨h8a, -⟩⟩ := jointSat_dh d hasOPK kind
-  exact ⟨h1, h2, h3, h5, h6, h7a, h8a⟩
+    (guardedHonestA (proto := uakeCode toyP prm () hasOPK kind cc) w₀).SendsFittingCodeMessages :=
+  ⟨rngTotal_buf, rngTotal_buf, fun _ _ => trivial, toy_pqKeyShape 160, toyPrm_addrFits d,
+    idleA_fitting, guardedHonestA_fitting trivial⟩
+
+/-! ## Group 3b: The bundled headlines state exactly the unbundled bounds
+
+The headlines of `Protocols/PQXDH/Security.lean` take their premises in `ExtractedContracts` and
+`ExtractedKEMContracts`. Their proofs derive them from the unbundled `_total` forms of
+`Protocols/PQXDH/Security/Full.lean`; the two examples below give the other direction, so each
+headline is logically equivalent to its `_total` form. -/
+
+/-- The bundled Diffie-Hellman headline implies the unbundled `uakeInitiator_secure_dh_total`. -/
+example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
+    (kind : PrekeyKind) (cc : CodeConsts)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
+    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hUuid : UuidTryParseTotal)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (hAddr : AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b)
+    (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
+    (hA : A.SendsFittingCodeMessages)
+    (β : AKE.UAKE.Budget) (hβ : A.Within β)
+    (hFresh : CoinsDrawsFresh P (max 1 β.ch.challenges)) :
+    let o := codeOps P.withCodeKeygen
+    let A' : AKE.UAKE.Adversary
+        (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
+      dropReplays kind A
+    fullAdvantage P prm msg hasOPK kind cc A ≤
+      (sigRed o P.aead prm msg hasOPK kind .dh A').advantage.toReal
+      + (β.ch.steps : ℝ) * (1 / 2 ^ 250)
+      + genODHAdvantage o codeGood (odhRed₅ o P.aead prm msg hasOPK kind A')
+      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₅ o P.aead prm msg hasOPK kind .dh A')
+      + genODHAdvantage o codeGood (odhRed₆ o P.aead prm msg hasOPK kind A')
+      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₆ o P.aead prm msg hasOPK kind .dh A') :=
+  pqxdh_secure_dh_extracted P prm msg hasOPK kind cc A hA β hβ
+    ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hS, ⟨H, hH⟩, hUuid,
+      ⟨Dom, hRng, hSigRng, hCoins⟩, hFresh, hPQ, hAddr⟩
+
+/-- The bundled KEM-based headline implies the unbundled `uakeInitiator_secure_kem_total`. -/
+example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
+    (kind : PrekeyKind) (cc : CodeConsts)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hCtRT : LibcruxCiphertextRoundTrip)
+    (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
+    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hUuid : UuidTryParseTotal)
+    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
+    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
+    (hCoins : ∀ r ∈ support P.coins, Dom r)
+    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
+    (hAddr : AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b)
+    (εpk : ℝ) (hpk : ∀ pk : PQPub,
+      (Pr{let y ← (·.public_key) <$> P.pqKeygen}[y = pk]).toReal ≤ εpk)
+    (δ : ℝ≥0) (hδ : LibcruxKyberDeltaCorrect P δ)
+    (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
+    (hA : A.SendsFittingCodeMessages)
+    (β : AKE.UAKE.Budget) (hβ : A.Within β) (hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768)
+    (hFresh : CoinsDrawsFresh P (max 1 β.ch.challenges)) :
+    let o := codeOps P.withCodeKeygen
+    let A' : AKE.UAKE.Adversary
+        (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
+      dropReplays kind A
+    fullAdvantage P prm msg hasOPK kind cc A ≤
+      (sigRed o P.aead prm msg hasOPK kind .pq A').advantage.toReal + collTerm kind β εpk
+      + (mult kind β : ℝ) * ((δ : ℝ≥0∞)).toReal
+      + (mult kind β : ℝ) *
+          (genCCAAdvantage o keyToSlice (ccaRed₅ o P.aead prm msg hasOPK kind A' β)
+          + genPRFAdvantage o codeGood keyToSlice (prfRed₅ o P.aead prm msg hasOPK kind A' β))
+      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₅ o P.aead prm msg hasOPK kind .pq A')
+      + (mult kind β : ℝ) *
+          (genCCAAdvantage o keyToSlice (ccaRed₆ o P.aead prm msg hasOPK kind A' β)
+          + genPRFAdvantage o codeGood keyToSlice (prfRed₆ o P.aead prm msg hasOPK kind A' β)
+          + genPRFAdvantage o codeGood keyToSlice
+              (prfHitRed o P.aead prm msg hasOPK kind codeFreshIn A' β)
+          + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
+      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₆ o P.aead prm msg hasOPK kind .pq A') :=
+  pqxdh_secure_kem_extracted P prm msg hasOPK kind cc A hA β hβ hβF
+    ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hS, ⟨H, hH⟩, hUuid,
+      ⟨Dom, hRng, hSigRng, hCoins⟩, hFresh, hPQ, hAddr⟩
+    εpk δ ⟨hCtRT, hpk, hδ⟩
 
 /-! ## Group 4: No fault for the idle adversary (`codeExp_idle_noFault`) -/
 
@@ -1641,68 +2148,6 @@ private theorem prfHitRed_idle_zero {Rand Msg C IdC IdK : Type} [DecidableEq Msg
           (prfHitRed o P.aead prm msg hasOPK kind codeFreshIn A' AKE.UAKE.Budget.zero).run hz []]
   simp only [heq, sub_self, abs_zero]
 
-private theorem genRed_idle_zero {Rand Msg C IdC IdK : Type} [DecidableEq Msg]
-    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) :
-    let o := codeOps P.withCodeKeygen
-    let A' : AKE.UAKE.Adversary
-        (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
-      dropReplays kind (idleA : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
-    genFreshAdvantage P (genRed P prm msg hasOPK kind A') = 0 := by
-  intro o A'
-  unfold genFreshAdvantage GenFreshExp
-  have hch_ex : ∃ st0 : A'.State, ∀ uk w, A'.challenge uk w = pure st0 := by
-    cases kind with
-    | oneTime => exact ⟨(), dropReplays_idleA_challenge_oneTime P prm msg hasOPK cc⟩
-    | lastResort => exact ⟨((), []), dropReplays_idleA_challenge_lastResort P prm msg hasOPK cc⟩
-  obtain ⟨st0, hch⟩ := hch_ex
-  have hpo : ∀ st k, A'.post st k = pure false :=
-    dropReplays_idleA_post P prm msg hasOPK kind cc
-  have hz : (genRed P prm msg hasOPK kind A').run.IsQueryBoundP (· matches Sum.inr _) 0 := by
-    unfold genRed AKE.UAKE.PartneredExp
-    refine isQueryBoundP_bind_zero (fun _ => by simp)
-      (isQueryBoundP_liftM_zero (fun _ => by simp) (uakeSetup o msg kind)) fun ⟨uk, tk⟩ => ?_
-    refine isQueryBoundP_bind_zero (fun _ => by simp)
-      (isQueryBoundP_liftM_zero (fun _ => by simp) ($ᵗ Bool)) fun b => ?_
-    have hinit : (uakeSim prm (genHooks P prm msg hasOPK kind)).U.init uk =
-        pure (.waitForMsg (AliceState.start uk)) := rfl
-    have hout : (uakeSim prm (genHooks P prm msg hasOPK kind)).U.output (AliceState.start uk) =
-        pure none := rfl
-    have hch' : AKE.UAKE.challengeSession (ProbCompLift.ofMonadLift (OracleComp GenFreshSpec))
-        (A'.reindex (proto' := uakeSim prm (genHooks P prm msg hasOPK kind))) uk tk =
-        pure (⟨none, ⟨[]⟩, []⟩, (st0, ⟨0, ⟨AliceState.start uk, ⟨[]⟩⟩, false, []⟩, tk)) := by
-      unfold AKE.UAKE.challengeSession
-      rw [hinit, pure_bind]
-      dsimp only [AKE.UAKE.Adversary.reindex, AKE.UAKE.Party.InitResult.state,
-        AKE.UAKE.Party.InitResult.opening, AKE.UAKE.recordOpt]
-      simp only [hch, simulateQ_pure, StateT.run_pure, pure_bind, List.map_nil, hout,
-        Option.join_none]
-    have hfin' : AKE.UAKE.finalizePartnered (ProbCompLift.ofMonadLift (OracleComp GenFreshSpec))
-        (⟨(genPartnering (codeOps P.withCodeKeygen) P.aead prm msg hasOPK kind).partner⟩ :
-          AKE.UAKE.Partnering (uakeSim prm (genHooks P prm msg hasOPK kind)))
-        (A'.reindex (proto' := uakeSim prm (genHooks P prm msg hasOPK kind)))
-        (st0, ⟨0, ⟨AliceState.start uk, ⟨[]⟩⟩, false, []⟩, tk) ⟨none, ⟨[]⟩, []⟩ b none =
-        pure (false == b) := by
-      unfold AKE.UAKE.finalizePartnered
-      dsimp only [AKE.UAKE.Adversary.reindex]
-      simp only [hpo, simulateQ_pure, StateT.run_pure, pure_bind, AKE.UAKE.revealedPartnered,
-        List.mem_nil_iff, false_and, exists_false, decide_false, Bool.false_eq_true, ↓reduceIte]
-    dsimp only
-    rw [hch']
-    erw [pure_bind]
-    simp only [Option.isNone_none, ↓reduceIte]
-    erw [hfin']
-    exact OracleComp.isQueryBoundP_pure _ _ _
-  have heq : ∀ R₀ : Rand,
-      (simulateQ (AEAD.withUnif (genFreshImpl P true)) (genRed P prm msg hasOPK kind A').run).run' R₀ =
-      (simulateQ (AEAD.withUnif (genFreshImpl P false)) (genRed P prm msg hasOPK kind A').run).run' R₀ :=
-    fun R₀ => by
-      simp only [StateT.run'_eq,
-        simulateQ_withUnif_irrel_of_zero (fun _ => by simp)
-          (genFreshImpl P true) (genFreshImpl P false)
-          (genRed P prm msg hasOPK kind A').run hz R₀]
-  simp only [heq, sub_self, abs_zero]
-
 /-- Non-triviality of the extracted Diffie-Hellman bound for one-time Kyber prekeys at `toyP`,
 `idleA`, and `Budget.zero`. -/
 theorem extracted_rhs_lt_half_dh_oneTime (d : libsignal_core.address.DeviceId) (hasOPK : Bool) :
@@ -1717,18 +2162,16 @@ theorem extracted_rhs_lt_half_dh_oneTime (d : libsignal_core.address.DeviceId) (
     + genODHAdvantage o codeGood (odhRed₅ o toyP.aead prm () hasOPK .oneTime A')
     + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₅ o toyP.aead prm () hasOPK .oneTime .dh A')
     + genODHAdvantage o codeGood (odhRed₆ o toyP.aead prm () hasOPK .oneTime A')
-    + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₆ o toyP.aead prm () hasOPK .oneTime .dh A')
-    + genFreshAdvantage toyP (genRed toyP prm () hasOPK .oneTime A') < 1 / 2 := by
+    + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₆ o toyP.aead prm () hasOPK .oneTime .dh A') < 1 / 2 := by
   intro o prm cc A'
   have hs := sigRed_idle_zero toyP prm () hasOPK .oneTime cc .dh
   have ho5 := odhRed₅_idle_zero toyP prm () hasOPK .oneTime cc
   have ho6 := odhRed₆_idle_zero toyP prm () hasOPK .oneTime cc
-  have hg := genRed_idle_zero toyP prm () hasOPK .oneTime cc
   have ha5 : AEAD.INT_CTXT_D_Advantage toyP.aead
       (aeRed₅ o toyP.aead prm () hasOPK .oneTime .dh A') = 0 := nullCodeAE_int_ctxt_zero _
   have ha6 : AEAD.INT_CTXT_D_Advantage toyP.aead
       (aeRed₆ o toyP.aead prm () hasOPK .oneTime .dh A') = 0 := nullCodeAE_int_ctxt_zero _
-  rw [hs, ho5, ho6, hg, ha5, ha6]
+  rw [hs, ho5, ho6, ha5, ha6]
   norm_num [AKE.UAKE.Budget.zero, AKE.UAKE.PhaseBudget.zero]
 
 /-- Non-triviality of the extracted Diffie-Hellman bound for last-resort Kyber prekeys at `toyP`,
@@ -1746,23 +2189,21 @@ theorem extracted_rhs_lt_half_dh_lastResort (d : libsignal_core.address.DeviceId
     + genODHAdvantage o codeGood (odhRed₅ o toyP.aead prm () hasOPK .lastResort A')
     + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₅ o toyP.aead prm () hasOPK .lastResort .dh A')
     + genODHAdvantage o codeGood (odhRed₆ o toyP.aead prm () hasOPK .lastResort A')
-    + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₆ o toyP.aead prm () hasOPK .lastResort .dh A')
-    + genFreshAdvantage toyP (genRed toyP prm () hasOPK .lastResort A') < 1 / 2 := by
+    + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₆ o toyP.aead prm () hasOPK .lastResort .dh A') < 1 / 2 := by
   intro o prm cc A'
   have hs := sigRed_idle_zero toyP prm () hasOPK .lastResort cc .dh
   have ho5 := odhRed₅_idle_zero toyP prm () hasOPK .lastResort cc
   have ho6 := odhRed₆_idle_zero toyP prm () hasOPK .lastResort cc
-  have hg := genRed_idle_zero toyP prm () hasOPK .lastResort cc
   have ha5 : AEAD.INT_CTXT_D_Advantage toyP.aead
       (aeRed₅ o toyP.aead prm () hasOPK .lastResort .dh A') = 0 := nullCodeAE_int_ctxt_zero _
   have ha6 : AEAD.INT_CTXT_D_Advantage toyP.aead
       (aeRed₆ o toyP.aead prm () hasOPK .lastResort .dh A') = 0 := nullCodeAE_int_ctxt_zero _
-  rw [hs, ho5, ho6, hg, ha5, ha6]
+  rw [hs, ho5, ho6, ha5, ha6]
   norm_num [AKE.UAKE.Budget.zero, AKE.UAKE.PhaseBudget.zero]
 
-/-- Non-triviality of the extracted post-quantum bound for one-time Kyber prekeys at `toyP`,
+/-- Non-triviality of the extracted KEM-based bound for one-time Kyber prekeys at `toyP`,
 `idleA`, and `Budget.zero`. -/
-theorem extracted_rhs_lt_half_pq_oneTime (d : libsignal_core.address.DeviceId) (hasOPK : Bool)
+theorem extracted_rhs_lt_half_kem_oneTime (d : libsignal_core.address.DeviceId) (hasOPK : Bool)
     (εpk : ℝ) (δ : ℝ≥0) :
     let o := codeOps toyP.withCodeKeygen
     let prm := toyPrm d
@@ -1783,8 +2224,7 @@ theorem extracted_rhs_lt_half_pq_oneTime (d : libsignal_core.address.DeviceId) (
         + genPRFAdvantage o codeGood keyToSlice
             (prfHitRed o toyP.aead prm () hasOPK .oneTime codeFreshIn A' β)
         + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
-    + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₆ o toyP.aead prm () hasOPK .oneTime .pq A')
-    + genFreshAdvantage toyP (genRed toyP prm () hasOPK .oneTime A') < 1 / 2 := by
+    + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₆ o toyP.aead prm () hasOPK .oneTime .pq A') < 1 / 2 := by
   intro o prm cc β A'
   have hs := sigRed_idle_zero toyP prm () hasOPK .oneTime cc .pq
   have hc5 := ccaRed₅_idle_zero toyP prm () hasOPK .oneTime cc
@@ -1792,19 +2232,18 @@ theorem extracted_rhs_lt_half_pq_oneTime (d : libsignal_core.address.DeviceId) (
   have hp5 := prfRed₅_idle_zero toyP prm () hasOPK .oneTime cc
   have hp6 := prfRed₆_idle_zero toyP prm () hasOPK .oneTime cc
   have hph := prfHitRed_idle_zero toyP prm () hasOPK .oneTime cc
-  have hg := genRed_idle_zero toyP prm () hasOPK .oneTime cc
   have ha5 : AEAD.INT_CTXT_D_Advantage toyP.aead
       (aeRed₅ o toyP.aead prm () hasOPK .oneTime .pq A') = 0 := nullCodeAE_int_ctxt_zero _
   have ha6 : AEAD.INT_CTXT_D_Advantage toyP.aead
       (aeRed₆ o toyP.aead prm () hasOPK .oneTime .pq A') = 0 := nullCodeAE_int_ctxt_zero _
-  rw [hs, hc5, hc6, hp5, hp6, hph, hg, ha5, ha6]
+  rw [hs, hc5, hc6, hp5, hp6, hph, ha5, ha6]
   simp only [β, ENNReal.toReal_zero, collTerm, mult, AKE.UAKE.Budget.zero,
     AKE.UAKE.PhaseBudget.zero, Nat.cast_zero, add_zero, zero_add, zero_div, mul_zero, zero_mul]
   norm_num
 
-/-- Non-triviality of the extracted post-quantum bound for last-resort Kyber prekeys at `toyP`,
+/-- Non-triviality of the extracted KEM-based bound for last-resort Kyber prekeys at `toyP`,
 `idleA`, `Budget.zero`, and `δ ≤ 1 / 8`. -/
-theorem extracted_rhs_lt_half_pq_lastResort (d : libsignal_core.address.DeviceId) (hasOPK : Bool)
+theorem extracted_rhs_lt_half_kem_lastResort (d : libsignal_core.address.DeviceId) (hasOPK : Bool)
     (εpk : ℝ) (δ : ℝ≥0) (hδ8 : (δ : ℝ) ≤ 1 / 8) :
     let o := codeOps toyP.withCodeKeygen
     let prm := toyPrm d
@@ -1829,8 +2268,7 @@ theorem extracted_rhs_lt_half_pq_lastResort (d : libsignal_core.address.DeviceId
         + genPRFAdvantage o codeGood keyToSlice
             (prfHitRed o toyP.aead prm () hasOPK .lastResort codeFreshIn A' β)
         + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
-    + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₆ o toyP.aead prm () hasOPK .lastResort .pq A')
-    + genFreshAdvantage toyP (genRed toyP prm () hasOPK .lastResort A') < 1 / 2 := by
+    + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₆ o toyP.aead prm () hasOPK .lastResort .pq A') < 1 / 2 := by
   intro o prm cc β A'
   have hs := sigRed_idle_zero toyP prm () hasOPK .lastResort cc .pq
   have hc5 := ccaRed₅_idle_zero toyP prm () hasOPK .lastResort cc
@@ -1838,12 +2276,11 @@ theorem extracted_rhs_lt_half_pq_lastResort (d : libsignal_core.address.DeviceId
   have hp5 := prfRed₅_idle_zero toyP prm () hasOPK .lastResort cc
   have hp6 := prfRed₆_idle_zero toyP prm () hasOPK .lastResort cc
   have hph := prfHitRed_idle_zero toyP prm () hasOPK .lastResort cc
-  have hg := genRed_idle_zero toyP prm () hasOPK .lastResort cc
   have ha5 : AEAD.INT_CTXT_D_Advantage toyP.aead
       (aeRed₅ o toyP.aead prm () hasOPK .lastResort .pq A') = 0 := nullCodeAE_int_ctxt_zero _
   have ha6 : AEAD.INT_CTXT_D_Advantage toyP.aead
       (aeRed₆ o toyP.aead prm () hasOPK .lastResort .pq A') = 0 := nullCodeAE_int_ctxt_zero _
-  rw [hs, hc5, hc6, hp5, hp6, hph, hg, ha5, ha6]
+  rw [hs, hc5, hc6, hp5, hp6, hph, ha5, ha6]
   simp only [β, ENNReal.toReal_zero, collTerm, mult, Nat.cast_one, ENNReal.coe_toReal,
     AKE.UAKE.Budget.zero, AKE.UAKE.PhaseBudget.zero, Nat.cast_zero, add_zero, zero_add, zero_div,
     mul_zero, zero_mul, one_mul]
@@ -2393,6 +2830,262 @@ theorem genFresh_zero_buffer {Msg C : Type}
     rw [hcoins, prEvent_eq_evalDist_singleton, prEvent_eq_evalDist_singleton, hdist, sub_self,
       abs_zero]
 
+/-! ## Group 6c: One-draw uniformity does not cover two threaded draws
+
+`bufParams 160` satisfies the one-draw contract `CoinsDrawsUniform`, yet an adversary that makes two
+draw queries distinguishes its threaded generator from fresh draws with advantage at least
+`255 / 256`: after the first draw with encapsulation the 160-byte buffer is empty, so the second key
+pair comes from 32 zero bytes. The adversary tests byte 1 of the private key, which clamping keeps.
+-/
+
+private theorem byte1_ofDigits (l : List UInt8) :
+    (l.getD 1 0).toNat = Nat.ofDigits 256 (l.map UInt8.toNat) / 256 % 256 := by
+  rcases l with _ | ⟨a, _ | ⟨b, rest⟩⟩
+  · simp
+  · have ha : a.toNat < 256 := a.toNat_lt
+    simp [Nat.ofDigits_cons]
+    omega
+  · have ha : a.toNat < 256 := a.toNat_lt
+    have hb : b.toNat < 256 := b.toNat_lt
+    simp only [List.getD_cons_succ, List.getD_cons_zero, List.map_cons, Nat.ofDigits_cons]
+    omega
+
+private theorem clamp_byte1_nat (D : ℕ) :
+    curve25519.clamp D / 256 % 256 = D / 256 % 256 := by
+  obtain ⟨K, hK⟩ : ∃ K, (2 : ℕ) ^ 254 = 65536 * K := ⟨2 ^ 238, by norm_num⟩
+  have hKpos : 0 < K := by
+    rcases Nat.eq_zero_or_pos K with h | h
+    · rw [h] at hK; norm_num at hK
+    · exact h
+  unfold curve25519.clamp
+  rw [hK]
+  have hdm := Nat.div_add_mod D (65536 * K)
+  have hlt := Nat.mod_lt D (by omega : 0 < 65536 * K)
+  generalize D % (65536 * K) = x at hdm hlt ⊢
+  generalize hv : 65536 * K * (D / (65536 * K)) = w at hdm
+  obtain ⟨v, rfl⟩ : ∃ v, w = 65536 * v := ⟨K * (D / (65536 * K)), by rw [← hv]; ring⟩
+  subst hdm
+  omega
+
+/-- Clamping keeps byte 1. -/
+private theorem clamp_byte1 (b c : Key) (h : curve25519_dalek.scalar.clamp_integer b = .ok c) :
+    c.val.getD 1 0#u8 = b.val.getD 1 0#u8 := by
+  have hc := clampIntegerContract b
+  rw [h, Result.ok.injEq] at hc
+  subst hc
+  apply UScalar.eq_of_val_eq
+  have hbv : (b.val.getD 1 0#u8).val = (b.toVector.toList.getD 1 0).toNat := by
+    rw [Array.toList_toVector]
+    rcases b.val with _ | ⟨x, _ | ⟨y, rest⟩⟩ <;> simp
+  rw [hbv, byte1_ofDigits, ← curve25519.decodeLittleEndian, ← clamp_byte1_nat,
+    ← curve25519.decodeScalar25519]
+  rw [Array.val_ofVector]
+  simp [curve25519.encodeLittleEndian, Vector.toList_ofFn]
+  rfl
+
+private theorem bufKey_byte1 (r : List U8) :
+    (Array.from_slice (Array.repeat 32#usize 0#u8)
+      (bufFillBytes r (Array.repeat 32#usize 0#u8).to_slice).2).val.getD 1 0#u8 = r.getD 1 0#u8 := by
+  rw [Array.from_slice_val _ _ (by simp [bufFillBytes])]
+  simp [bufFillBytes]
+
+/-- On the buffer generator, the generated key pair has a private key whose byte 1 is byte 1 of
+the buffer, and generation consumes 32 bytes. -/
+private theorem buf_codeGenerate (hX : X25519SecretContract) (r : List U8) :
+    ∃ (pubk : ECPub) (c : Key), codeGenerate bufRng bufCryptoRng r =
+      (.ok (pubk, ⟨.DjbPrivateKey c⟩), r.drop 32) ∧ c.val.getD 1 0#u8 = r.getD 1 0#u8 := by
+  have hbyte := bufKey_byte1 r
+  have hfst := bufFill_fst r
+  rcases hfb : bufFillBytes r (Array.repeat 32#usize 0#u8).to_slice with ⟨r₁, s⟩
+  rw [hfb] at hbyte hfst
+  dsimp only at hbyte hfst
+  subst hfst
+  let k : Key := Array.from_slice (Array.repeat 32#usize 0#u8) s
+  obtain ⟨c, hc, -⟩ := clampIntegerContract.idem k
+  obtain ⟨sec, hsec, hbytes⟩ := hX.1 c
+  obtain ⟨pk, a, hpk, ha⟩ := hX.derive_total sec
+  refine ⟨⟨.DjbPublicKey a⟩, c, ?_, (clamp_byte1 k c hc).trans hbyte⟩
+  have hfill : bufCryptoRng.RngCoreInst.fill_bytes r (Array.repeat 32#usize 0#u8).to_slice =
+      .ok (r.drop 32, s) := by
+    rw [← hfb]; rfl
+  have hgen : curve.KeyPair.generate bufRng bufCryptoRng r =
+      .ok (⟨⟨.DjbPublicKey a⟩, ⟨.DjbPrivateKey c⟩⟩, r.drop 32) := by
+    have h1 : curve.KeyPair.generate bufRng bufCryptoRng r =
+        libsignal_core.curve.KeyPair.readClampDerive bufCryptoRng r :=
+      libsignal_core.curve.KeyPair.generate_eq_readClampDerive bufRng bufCryptoRng r
+    rw [h1]
+    simp only [libsignal_core.curve.KeyPair.readClampDerive, hfill, Aeneas.Std.bind_ok,
+      uncurry_apply_pair]
+    simp only [k] at hc
+    simp only [hc, Aeneas.Std.bind_ok, hsec, hpk, ha, hbytes]
+  unfold codeGenerate
+  rw [Copy.returnedOr_of_eq_ok (by rw [hgen]; simp [Aeneas.Std.bind_ok, pure_tc_eq]; rfl)]
+  rfl
+
+/-- Whether an answer of key generation has a private key whose byte 1 is zero. -/
+def privByte1Zero : GenAns → Bool
+  | .ok k => match k.2.key with
+    | .DjbPrivateKey c => decide (c.val.getD 1 0#u8 = 0#u8)
+  | .error _ => false
+
+/-- Two draw queries with encapsulation to `pk`, then a test of byte 1 of the second private
+key. -/
+def twoDrawAttack {Msg C : Type} (P : Params (List U8) Msg C Unit Unit) (pk : PQPub) :
+    GenFreshAdversary P where
+  run := do
+    let _ ← query (spec := GenFreshSpec) (Sum.inr (pk, fun _ => true))
+    let a ← query (spec := GenFreshSpec) (Sum.inr (pk, fun _ => true))
+    pure (privByte1Zero a.1)
+
+theorem twoDrawAttack_bound {Msg C : Type} (P : Params (List U8) Msg C Unit Unit) (pk : PQPub) :
+    (twoDrawAttack P pk).run.IsQueryBoundP (· matches Sum.inr _) 2 := by
+  simp [twoDrawAttack, isQueryBoundP_query_bind_iff]
+
+private theorem sim_inr_true {Msg C : Type} (P : Params (List U8) Msg C Unit Unit) {α : Type}
+    (pk : PQPub) (wantEncaps : GenAns → Bool)
+    (cont : GenAns × Option EncAns → OracleComp GenFreshSpec α) (r : List U8) :
+    (simulateQ (AEAD.withUnif (genFreshImpl P true))
+      (liftM (OracleSpec.query (spec := GenFreshSpec) (Sum.inr (pk, wantEncaps))) >>= cont)).run' r =
+    (simulateQ (AEAD.withUnif (genFreshImpl P true))
+      (cont (realStep P pk wantEncaps r).1)).run' (realStep P pk wantEncaps r).2 := by
+  rw [simulateQ_bind, simulateQ_query]
+  simp only [OracleQuery.input_query, OracleQuery.cont_query, id_map]
+  have hq : ((AEAD.withUnif (genFreshImpl P true)) (Sum.inr (pk, wantEncaps))).run r =
+      pure (realStep P pk wantEncaps r) := by
+    simp only [AEAD.withUnif, QueryImpl.add_apply_inr]
+    exact genFreshImpl_true_run P pk wantEncaps r
+  simp only [StateT.run'_eq, StateT.run_bind, hq, pure_bind]
+
+private theorem sim_inr_false {Msg C : Type} (P : Params (List U8) Msg C Unit Unit) {α : Type}
+    (pk : PQPub) (wantEncaps : GenAns → Bool)
+    (cont : GenAns × Option EncAns → OracleComp GenFreshSpec α) (R : List U8) :
+    (simulateQ (AEAD.withUnif (genFreshImpl P false))
+      (liftM (OracleSpec.query (spec := GenFreshSpec) (Sum.inr (pk, wantEncaps))) >>= cont)).run' R =
+    P.coins >>= fun r => (simulateQ (AEAD.withUnif (genFreshImpl P false))
+      (cont (maskedDraw P pk wantEncaps r))).run' R := by
+  rw [simulateQ_bind, simulateQ_query]
+  simp only [OracleQuery.input_query, OracleQuery.cont_query, id_map]
+  have hq : ((AEAD.withUnif (genFreshImpl P false)) (Sum.inr (pk, wantEncaps))).run R =
+      (fun r => (maskedDraw P pk wantEncaps r, R)) <$> P.coins := by
+    simp only [AEAD.withUnif, QueryImpl.add_apply_inr]
+    exact genFreshImpl_false_run P pk wantEncaps R
+  simp only [StateT.run'_eq, StateT.run_bind, hq, map_eq_bind_pure_comp, bind_assoc,
+    Function.comp_apply, pure_bind]
+
+private theorem bufCoins_one : bufCoins 1 = (fun b => [b]) <$> ($ᵗ U8 : ProbComp U8) := by
+  simp [bufCoins, map_eq_bind_pure_comp]
+
+private theorem prEvent_byte1_bufCoins :
+    Pr{let r ← bufCoins 160}[r.getD 1 0#u8 = 0#u8] = (256 : ℝ≥0∞)⁻¹ := by
+  let _ : MeasurableSpace U8 := ⊤
+  have hm : Pr{let r ← bufCoins 160}[r.getD 1 0#u8 = 0#u8] =
+      Pr{let b ← (fun r : List U8 => r.getD 1 0#u8) <$> bufCoins 160}[b = 0#u8] := by
+    rw [prEvent_map]
+  have hc : (fun r : List U8 => r.getD 1 0#u8) <$> bufCoins 160 = (do
+      let _ ← ($ᵗ U8 : ProbComp U8)
+      let b ← ($ᵗ U8 : ProbComp U8)
+      let _ ← bufCoins 158
+      pure b) := by
+    rw [show (160 : ℕ) = 1 + (1 + 158) from rfl, bufCoins_add, bufCoins_add, bufCoins_one]
+    simp only [map_bind, bind_map_left, bind_assoc, map_pure, pure_bind, List.singleton_append,
+      List.getD_cons_succ, List.getD_cons_zero]
+  rw [hm, hc, prEvent_eq_evalDist_singleton, OracleComp.evalDist_bind_const]
+  have hin : 𝒟[(do
+      let b ← ($ᵗ U8 : ProbComp U8)
+      let _ ← bufCoins 158
+      pure b)] = 𝒟[($ᵗ U8 : ProbComp U8)] := by
+    conv_rhs => rw [← bind_pure ($ᵗ U8 : ProbComp U8)]
+    exact evalDist_bind_congr _ _ _ fun b => OracleComp.evalDist_bind_const _ _
+  rw [hin, SampleableType.evalDist_uniformSample_singleton, card_u8]
+  norm_num
+
+/-- **Two-draw attack.** `bufParams 160` satisfies the one-draw contract `CoinsDrawsUniform`, and
+the two-draw adversary `twoDrawAttack` has generator advantage at least `255 / 256` on it: the
+threaded world always outputs `true`, and the fresh world outputs `true` with probability
+`1 / 256`. -/
+theorem twoDrawAttack_advantage {Msg C : Type} (hX : X25519SecretContract)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hEncL : LibcruxKyberEncapsTotal)
+    (hCtRef : LibcruxCiphertextAsRef)
+    (ae : AEAD.Scheme ProbComp Msg Key (ECPub × ECPub × PQPub) C) (pqDist : ProbComp PQKeyPair)
+    (pk : PQPub) (hpk : pk.key_data.data.length = 1568) :
+    CoinsDrawsUniform (bufParams 160 ae pqDist) ∧
+      255 / 256 ≤ genFreshAdvantage (bufParams 160 ae pqDist)
+        (twoDrawAttack (bufParams 160 ae pqDist) pk) := by
+  refine ⟨coinsDrawsUniform_buf 160 (by decide) ae pqDist, ?_⟩
+  set P := bufParams 160 ae pqDist with hP
+  have hcoins : P.coins = bufCoins 160 := rfl
+  have hgenP : ∀ r, codeGenerate P.rngInst P.cryptoRngInst r = codeGenerate bufRng bufCryptoRng r :=
+    fun _ => rfl
+  have hencP : ∀ r, codeEncaps P.cryptoRngInst pk r = codeEncaps bufCryptoRng pk r := fun _ => rfl
+  have hrun : (twoDrawAttack P pk).run =
+      liftM (OracleSpec.query (spec := GenFreshSpec) (Sum.inr (pk, fun _ => true))) >>= fun _ =>
+        liftM (OracleSpec.query (spec := GenFreshSpec) (Sum.inr (pk, fun _ => true))) >>= fun a =>
+          pure (privByte1Zero a.1) := rfl
+  -- The threaded world outputs `true` on every 160-byte buffer.
+  have hreal : ∀ R₀ ∈ support (bufCoins 160),
+      (simulateQ (AEAD.withUnif (genFreshImpl P true)) (twoDrawAttack P pk).run).run' R₀ =
+        pure true := by
+    intro R₀ hR₀
+    have hlen : R₀.length = 160 := bufCoins_length hR₀
+    obtain ⟨pubk, c, hg, -⟩ := buf_codeGenerate hX R₀
+    have hys : (R₀.drop 32).take 128 ++ [] = R₀.drop 32 := by
+      rw [List.append_nil]; exact List.take_of_length_le (by simp [hlen])
+    have henc := (buf_encapsulate_append hPkFrom hEncL hCtRef pk ((R₀.drop 32).take 128) []
+      (by simp [hlen])).2 hpk
+    rw [hys] at henc
+    obtain ⟨pubk₀, c₀, hg₀, hc₀⟩ := buf_codeGenerate hX []
+    have hstep₁ : (realStep P pk (fun _ => true) R₀).2 = [] := by
+      simp only [realStep, hgenP, hg, hencP, henc, ↓reduceIte]
+    have hstep₂ : (realStep P pk (fun _ => true) []).1.1 =
+        .ok (pubk₀, ⟨.DjbPrivateKey c₀⟩) := by
+      simp only [realStep, hgenP, hg₀, ↓reduceIte]
+    rw [hrun, sim_inr_true, sim_inr_true, hstep₁]
+    simp only [List.getD_nil] at hc₀
+    simp only [simulateQ_pure, StateT.run'_eq, StateT.run_pure, map_pure, hstep₂, privByte1Zero,
+      hc₀, decide_true]
+  -- The fresh world outputs whether byte 1 of the last fresh buffer is zero.
+  have hideal : ∀ R₀,
+      (simulateQ (AEAD.withUnif (genFreshImpl P false)) (twoDrawAttack P pk).run).run' R₀ =
+        bufCoins 160 >>= fun _ => bufCoins 160 >>= fun r =>
+          pure (decide (r.getD 1 0#u8 = 0#u8)) := by
+    intro R₀
+    rw [hrun, sim_inr_false, hcoins]
+    refine bind_congr fun _ => ?_
+    rw [sim_inr_false, hcoins]
+    refine bind_congr fun r => ?_
+    obtain ⟨pubk, c, hg, hcb⟩ := buf_codeGenerate hX r
+    simp only [simulateQ_pure, StateT.run'_eq, StateT.run_pure, map_pure]
+    simp only [maskedDraw, codeAliceDraw, hgenP, hg, privByte1Zero, hcb]
+  have h1 : 𝒟[GenFreshExp P (twoDrawAttack P pk) true] = 𝒟[(pure true : ProbComp Bool)] := by
+    let _ : MeasurableSpace Bool := ⊤
+    unfold GenFreshExp
+    rw [hcoins]
+    rw [evalDist_bind_congr_of_support _ _ (fun _ => pure true) fun R₀ hR₀ => by
+      rw [hreal R₀ hR₀]]
+    exact OracleComp.evalDist_bind_const _ _
+  have h2 : 𝒟[GenFreshExp P (twoDrawAttack P pk) false] =
+      𝒟[(fun r : List U8 => decide (r.getD 1 0#u8 = 0#u8)) <$> bufCoins 160] := by
+    let _ : MeasurableSpace Bool := ⊤
+    unfold GenFreshExp
+    rw [hcoins]
+    simp_rw [hideal]
+    rw [OracleComp.evalDist_bind_const, OracleComp.evalDist_bind_const, map_eq_bind_pure_comp]
+    rfl
+  have hp1 : Pr{let b ← GenFreshExp P (twoDrawAttack P pk) true}[b = true] = 1 := by
+    let _ : MeasurableSpace Bool := ⊤
+    rw [prEvent_eq_evalDist_singleton, h1, ← prEvent_eq_evalDist_singleton]
+    simp
+  have hp2 : Pr{let b ← GenFreshExp P (twoDrawAttack P pk) false}[b = true] = (256 : ℝ≥0∞)⁻¹ := by
+    let _ : MeasurableSpace Bool := ⊤
+    rw [prEvent_eq_evalDist_singleton, h2, ← prEvent_eq_evalDist_singleton, prEvent_map]
+    simp only [decide_eq_true_eq]
+    exact prEvent_byte1_bufCoins
+  unfold genFreshAdvantage
+  rw [hp1, hp2]
+  have : ((256 : ℝ≥0∞)⁻¹).toReal = 1 / 256 := by norm_num
+  rw [this, ENNReal.toReal_one]
+  norm_num [abs_of_pos]
+
 /-! ## Group 7: Unbounded-adversary inversion (`invertSPK`, `invertA`) -/
 
 open Classical in
@@ -2713,28 +3406,30 @@ theorem invertA_recovers_spk {Rand Msg C IdC IdK : Type} [DecidableEq Msg]
     subst ht
     exact absurd rfl hne
 
-/-- All non-contract premises of both headlines hold jointly for `invertA` and `honestBudget` at
-`toyP`. -/
-theorem invertA_premises (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind) :
+/-- All premises of both headlines hold jointly for `invertA` and `honestBudget` at `toyP320`,
+given the contracts on outside crates: the shared record for two draws, the KEM-only record with
+`εpk = 1` and `δ = 1`, and the adversary premises. -/
+theorem invertA_premises (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hCtRT : LibcruxCiphertextRoundTrip)
+    (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
+    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hUuid : UuidTryParseTotal) :
     let prm := toyPrm d
     let cc := toyCC d
-    let Dom : List U8 → Prop := fun _ => True
     let w₀ : UMsg codeTypes Unit := .confirmation ()
-    let A := invertA toyP (proto := uakeCode toyP prm () hasOPK kind cc) w₀
-    RngTotal toyP.cryptoRngInst.RngCoreInst Dom ∧
-    RngTotal toyP.rngInst.rand_core_1RngCoreInst Dom ∧
-    (∀ r ∈ support toyP.coins, Dom r) ∧
-    CoinsDrawsUniform toyP ∧
-    (∀ kp ∈ support toyP.pqKeygen, PQKeyPairShape kp) ∧
-    (AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b) ∧
-    (∀ pk : PQPub, (Pr{let y ← (·.public_key) <$> toyP.pqKeygen}[y = pk]).toReal ≤ (1 : ℝ)) ∧
-    LibcruxKyberDeltaCorrect toyP (1 : ℝ≥0) ∧
+    let A := invertA toyP320 (proto := uakeCode toyP320 prm () hasOPK kind cc) w₀
+    ExtractedContracts toyP320 prm (max 1 honestBudget.ch.challenges) ∧
+    ExtractedKEMContracts toyP320 1 1 ∧
     A.SendsFittingCodeMessages ∧
     A.Within honestBudget ∧
     honestBudget.ch.steps + honestBudget.po.steps + 1 < 2 ^ 768 := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, hpk, hδ, -, ⟨-, -, hβF⟩⟩ := jointSat_pq d hasOPK kind
-  exact ⟨h1, h2, h3, h4, h5, h6, hpk, hδ, invertA_fitting toyP trivial,
-    invertA_within toyP _, hβF⟩
+  intro prm cc w₀ A
+  obtain ⟨-, ⟨h1, h2, -, -, hβF⟩⟩ := jointSat_kem d hasOPK kind hX hXA hPkFrom hSkFrom hCtFrom
+    hCtRef hCtRT hEncL hDecL hS H hH hUuid
+  exact ⟨h1, h2, invertA_fitting toyP320 trivial, invertA_within toyP320 _, hβF⟩
 
 /-! ## Group 8 (part 1): Selective AEAD `tagAE`, `compP`, `replayP`, and direct replay observations -/
 
@@ -5408,6 +6103,61 @@ info: 'Protocols.PQXDH.Fixtures.coinsDrawsUniform_buf' depends on axioms: [prope
 #print axioms coinsDrawsUniform_buf
 
 /--
+info: 'Protocols.PQXDH.Fixtures.coinsDrawsFresh_buf' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms coinsDrawsFresh_buf
+
+/--
+info: 'Protocols.PQXDH.Fixtures.not_coinsDrawsFresh_buf_le_192' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms not_coinsDrawsFresh_buf_le_192
+
+/--
+info: 'Protocols.PQXDH.Fixtures.not_coinsDrawsFresh_buf_160' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms not_coinsDrawsFresh_buf_160
+
+/--
+info: 'Protocols.PQXDH.Fixtures.mixedSchedule_buf_192' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms mixedSchedule_buf_192
+
+/--
+info: 'Protocols.PQXDH.Fixtures.mixedProbe_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms mixedProbe_bound
+
+/--
+info: 'Protocols.PQXDH.Fixtures.mixedProbe_advantage_zero' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms mixedProbe_advantage_zero
+
+/--
 info: 'Protocols.PQXDH.Fixtures.fitGuard_fits' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
@@ -5484,6 +6234,63 @@ info: 'Protocols.PQXDH.Fixtures.toyPrm_addrFits' depends on axioms: [propext,
 #print axioms toyPrm_addrFits
 
 /--
+info: 'Protocols.PQXDH.Fixtures.toy_pqKeyShape' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms toy_pqKeyShape
+
+/--
+info: 'Protocols.PQXDH.Fixtures.extractedContracts_buf' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms extractedContracts_buf
+
+/--
+info: 'Protocols.PQXDH.Fixtures.toy_extractedKEMContracts' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms toy_extractedKEMContracts
+
+/--
 info: 'Protocols.PQXDH.Fixtures.jointSat_dh' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
@@ -5536,7 +6343,7 @@ info: 'Protocols.PQXDH.Fixtures.jointSat_dh' depends on axioms: [propext,
 #print axioms jointSat_dh
 
 /--
-info: 'Protocols.PQXDH.Fixtures.jointSat_pq' depends on axioms: [propext,
+info: 'Protocols.PQXDH.Fixtures.jointSat_kem' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
@@ -5585,7 +6392,7 @@ info: 'Protocols.PQXDH.Fixtures.jointSat_pq' depends on axioms: [propext,
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms jointSat_pq
+#print axioms jointSat_kem
 
 /--
 info: 'Protocols.PQXDH.Fixtures.jointSat_noLostMass' depends on axioms: [propext,
@@ -5796,7 +6603,7 @@ info: 'Protocols.PQXDH.Fixtures.extracted_rhs_lt_half_dh_lastResort' depends on 
 #print axioms extracted_rhs_lt_half_dh_lastResort
 
 /--
-info: 'Protocols.PQXDH.Fixtures.extracted_rhs_lt_half_pq_oneTime' depends on axioms: [propext,
+info: 'Protocols.PQXDH.Fixtures.extracted_rhs_lt_half_kem_oneTime' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
@@ -5845,10 +6652,10 @@ info: 'Protocols.PQXDH.Fixtures.extracted_rhs_lt_half_pq_oneTime' depends on axi
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms extracted_rhs_lt_half_pq_oneTime
+#print axioms extracted_rhs_lt_half_kem_oneTime
 
 /--
-info: 'Protocols.PQXDH.Fixtures.extracted_rhs_lt_half_pq_lastResort' depends on axioms: [propext,
+info: 'Protocols.PQXDH.Fixtures.extracted_rhs_lt_half_kem_lastResort' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
  crypto.hkdf_sha256,
@@ -5897,7 +6704,7 @@ info: 'Protocols.PQXDH.Fixtures.extracted_rhs_lt_half_pq_lastResort' depends on 
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms extracted_rhs_lt_half_pq_lastResort
+#print axioms extracted_rhs_lt_half_kem_lastResort
 
 /--
 info: 'Protocols.PQXDH.Fixtures.genFresh_zero_buffer' depends on axioms: [propext,
@@ -5919,6 +6726,37 @@ info: 'Protocols.PQXDH.Fixtures.genFresh_zero_buffer' depends on axioms: [propex
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms genFresh_zero_buffer
+
+/--
+info: 'Protocols.PQXDH.Fixtures.twoDrawAttack_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms twoDrawAttack_bound
+
+/--
+info: 'Protocols.PQXDH.Fixtures.twoDrawAttack_advantage' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.StaticSecret,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms twoDrawAttack_advantage
 
 /--
 info: 'Protocols.PQXDH.Fixtures.invertA_within' depends on axioms: [propext,

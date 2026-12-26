@@ -12,7 +12,7 @@ import Protocols.PQXDH.Security
 This file freezes the axiom closures of the four headline security theorems. The two theorems of
 the model with fallible primitives, `pqxdh_secure_dh` and `pqxdh_secure_pq`
 (`Protocols/Models/PQXDHGen/Security.lean`), depend on the three standard axioms only. The two
-theorems of the Full realization, `pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted`
+theorems of the Full realization, `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`
 (`Protocols/PQXDH/Security.lean`), also depend on `sorryAx`, from the stubs that
 `Protocols/LEDGER.md` lists under "Security placeholders", and on the opaque declarations of the
 extraction that `Protocols/CONTRACTS.md` reviews. Each theorem has a `#guard_msgs` check on
@@ -98,7 +98,7 @@ info: 'Protocols.PQXDH.pqxdh_secure_dh_extracted' depends on axioms:
 #print axioms Protocols.PQXDH.pqxdh_secure_dh_extracted
 
 /--
-info: 'Protocols.PQXDH.pqxdh_secure_pq_extracted' depends on axioms:
+info: 'Protocols.PQXDH.pqxdh_secure_kem_extracted' depends on axioms:
  [propext,
  sorryAx,
  Classical.choice,
@@ -150,4 +150,4 @@ info: 'Protocols.PQXDH.pqxdh_secure_pq_extracted' depends on axioms:
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.pqxdh_secure_pq_extracted
+#print axioms Protocols.PQXDH.pqxdh_secure_kem_extracted
