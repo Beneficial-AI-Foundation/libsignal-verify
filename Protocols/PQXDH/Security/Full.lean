@@ -40,11 +40,11 @@ terminate, from any cause. Both fault forms cover `PrekeyKind.oneTime` and `Prek
 for classical adversaries only. The module docstring of `Protocols/PQXDH/Security.lean` records all
 scope limits and input-domain premises.
 
-**Supersession of earlier contract-usage notes.** The restated bounds `uakeInitiator_secure_dh`,
-`uakeInitiator_secure_kem`, `fullExp_noLostMass`, and the two `_total` corollaries supersede the
-older contract-usage notes in `Protocols/CONTRACTS.md` (earlier sections that describe partial
-HKDF and omit generator totality on the fault bounds) and in `Protocols/PQXDH/Security/Defs.lean`
-(older single-step game and message-premise notes). The restated statements take these premises:
+**Premise summary of the restated bounds.** Unlike an earlier formulation that used
+`PartialContracts` (with partial HKDF and no generator totality on the fault bounds) and
+`Adversary.SendsFittingMessages`, the restated bounds `uakeInitiator_secure_dh`,
+`uakeInitiator_secure_kem`, `fullExp_noLostMass`, and the two `_total` corollaries take narrow
+outside-crate contracts:
 
 * Both fault forms take total HKDF (`HkdfSha256Contract`), both generator totality views
   (`RngTotal` on `P.cryptoRngInst.RngCoreInst` and on `P.rngInst.rand_core_1RngCoreInst`),
@@ -101,13 +101,15 @@ abbrev fullAdvantage [DecidableEq Msg] (P : Params Rand Msg C IdC IdK) (prm : UP
     (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc)) : ℝ :=
   codeAdvantage P prm msg hasOPK kind cc A
 
-/-- **Code-side UAKE security, Diffie-Hellman bound with fault term (classical adversaries only).**
+/-- **Code-side UAKE security bound with fault term: Diffie-Hellman route, classical adversaries
+only.**
 
 For every adversary `A` within budget `β`, the advantage of `A` in `fullExp` (covering either
 `PrekeyKind.oneTime` or `PrekeyKind.lastResort`) is bounded by the frozen model's Diffie-Hellman
 bound at `codeOps P.withCodeKeygen` on `dropReplays kind A`, plus the probability `Pr[⊥]` that
 `fullExp` panics or does not terminate from any cause. The generator contract
 `CoinsDrawsFresh P (max 1 β.ch.challenges)` covers Alice's threaded generator, so it adds no term.
+Computational advantages are not bounded by the theorem, and there is no running-time claim.
 
 The proof combines `codeExp_refines_threaded`, `refines_abs_sub_half`,
 `threadedStoreExp_eq_dropReplays`, `genRed_eq_threaded`, `genRed_eq_fresh`,
@@ -186,15 +188,16 @@ theorem uakeInitiator_secure_dh [DecidableEq Msg] [DecidableEq C]
       + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₆ o P.aead prm msg hasOPK kind .dh A') := h₂
   linarith
 
-/-- **Code-side UAKE security, KEM-based bound with fault term (KEM route, classical adversaries
-only).**
+/-- **Code-side UAKE security bound with fault term: KEM route, classical adversaries only.**
 
 For every adversary `A` within budget `β` that satisfies `β.ch.steps + β.po.steps + 1 < 2 ^ 768`,
 the advantage of `A` in `fullExp` (covering either `PrekeyKind.oneTime` or `PrekeyKind.lastResort`)
-is bounded by the frozen model's KEM-based bound at `codeOps P.withCodeKeygen` on
+is bounded by the frozen model's KEM-route bound at `codeOps P.withCodeKeygen` on
 `dropReplays kind A`, plus the probability `Pr[⊥]` that `fullExp` panics or does not terminate
 from any cause. The generator contract `CoinsDrawsFresh P (max 1 β.ch.challenges)` covers Alice's
-threaded generator, so it adds no term.
+threaded generator, so it adds no term. There is no quantum adversary, no quantum oracle, no
+post-quantum signature (classical XEdDSA `sigRed` remains), and no running-time claim; computational
+advantages are not bounded by the theorem.
 
 The proof combines `codeExp_refines_threaded`, `refines_abs_sub_half`,
 `threadedStoreExp_eq_dropReplays`, `genRed_eq_threaded`, `genRed_eq_fresh`,
@@ -316,8 +319,8 @@ theorem fullExp_noLostMass [DecidableEq Msg]
     rustRuntime.prFail (fullExp P prm msg hasOPK kind cc A) = 0 := by
   sorry
 
-/-- **Code-side UAKE security, Diffie-Hellman bound without the fault term (classical adversaries
-only).**
+/-- **Code-side UAKE security bound without the fault term: Diffie-Hellman route, classical
+adversaries only.**
 
 Combines `uakeInitiator_secure_dh` with `fullExp_noLostMass` (using `hS.signTotal` for `SignTotal`)
 to drop the `Pr[⊥]` term. `pqxdh_secure_dh_extracted` in `Protocols/PQXDH/Security.lean` restates
@@ -361,8 +364,8 @@ theorem uakeInitiator_secure_dh_total [DecidableEq Msg] [DecidableEq C]
   dsimp only [o, A'] at h ⊢
   rwa [hfail, ENNReal.toReal_zero, add_zero] at h
 
-/-- **Code-side UAKE security, KEM-based bound without the fault term (KEM route, classical
-adversaries only).**
+/-- **Code-side UAKE security bound without the fault term: KEM route, classical adversaries
+only.**
 
 Combines `uakeInitiator_secure_kem` with `fullExp_noLostMass` (using `hS.signTotal` for `SignTotal`
 and taking the three `libcrux` decapsulation totality contracts alongside

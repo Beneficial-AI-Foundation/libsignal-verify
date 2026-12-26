@@ -16,7 +16,7 @@ The two headline theorems of `Protocols/PQXDH/Security.lean` take their premises
   a domain `Dom` on which both views of the generator are total and which contains every state
   from `P.coins`, the generator contract `CoinsDrawsFresh P q` for `q` draws, the Kyber1024 shape
   of the key pairs from `P.pqKeygen`, and the size of the two protocol addresses.
-* `ExtractedKEMContracts P εpk δ` holds the premises of the KEM-based headline only: the libcrux
+* `ExtractedKEMContracts P εpk δ` holds the premises of the KEM-route headline only: the libcrux
   ciphertext round trip, the bound `εpk` on the probability of each Kyber public key, and the
   Kyber correctness error `δ`.
 
@@ -77,7 +77,7 @@ structure ExtractedContracts (P : Params Rand Msg C IdC IdK) (prm : UParams code
   /-- Both protocol addresses fit in memory (`AddressFitsInMemory`). -/
   addrFits : AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b
 
-/-- The premises of the KEM-based code-side headline only: the libcrux ciphertext round trip, the
+/-- The premises of the KEM-route code-side headline only: the libcrux ciphertext round trip, the
 bound `εpk` on the probability that `P.pqKeygen` returns any given public key, and the Kyber
 correctness error `δ`. -/
 structure ExtractedKEMContracts (P : Params Rand Msg C IdC IdK) (εpk : ℝ) (δ : ℝ≥0) : Prop where

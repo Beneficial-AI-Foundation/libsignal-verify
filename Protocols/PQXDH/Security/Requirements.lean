@@ -412,7 +412,7 @@ theorem code_dhReqs (P : Params Rand Msg C IdC IdK)
     decapsGood := code_decapsGood P hSkFrom hCtFrom hDecL hPQ
     agreeUnpredictable := code_aliceAgreeUnpredictable P hX hXA hDraws Dom hRng hSigRng hCoins }
 
-/-- The post-quantum model requirements hold at `codeOps P.withCodeKeygen` (without any
+/-- The KEM-route model requirements (`PQReqs`) hold at `codeOps P.withCodeKeygen` (without any
 decapsulation totality contract). -/
 theorem code_pqReqs (P : Params Rand Msg C IdC IdK)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)

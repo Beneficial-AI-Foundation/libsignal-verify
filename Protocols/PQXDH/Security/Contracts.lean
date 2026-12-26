@@ -57,10 +57,13 @@ def drawLowBytes32 {R : Type} (core : rand_core_1.RngCore R) (r : R) :
   let (v, r') ← drawLowBytesAux core 32 r
   pure (Array.from v.1 v.2, r')
 
-/-- OS generator contract (idealization): on a state drawn from `P.coins`, the 32 bytes that
-`fill_bytes` writes into a zeroed 32-byte buffer, followed by the low bytes of 32 consecutive
-`next_u32` calls on the resulting state through `P.cryptoRngInst.RngCoreInst`, are jointly
-uniform. Exact uniformity idealizes the caller's operating-system entropy source. -/
+/-- OS generator contract for one draw (idealization): on a state drawn from `P.coins`, the 32
+bytes that `fill_bytes` writes into a zeroed 32-byte buffer, followed by the low bytes of 32
+consecutive `next_u32` calls on the resulting state through `P.cryptoRngInst.RngCoreInst`, are
+jointly uniform. Exact uniformity idealizes the caller's operating-system entropy source. The
+code-side security bounds take the multi-draw contract `CoinsDrawsFresh` to cover retries on
+Alice's threaded generator; `coinsDrawsUniform_of_fresh` derives `CoinsDrawsUniform` from it for
+every `q ≥ 1`. -/
 def CoinsDrawsUniform (P : Params Rand Msg C IdC IdK) : Prop :=
   letI : MeasurableSpace (Key × Key) := ⊤
   rustRuntime.evalDist (do

@@ -11,21 +11,24 @@ import Protocols.PQXDH.Security.Witness
 import VCVio.CryptoFoundations.PRF
 
 /-!
-# Premises of the security statements of the Full realization
+# Earlier primitive-game and fitting-message definitions
 
-The security statements of the Full realization bound an adversary's advantage by its advantages
-in primitive games. This file defines those games, on the extracted code or on the interfaces
-that its contracts name, and the other premises of the statements.
+This file defines primitive games and message-size predicates on the Full realization's
+`FullMessage` interface: the joint unforgeability game of the identity key (`jointSigAdvantage`),
+the oracle Diffie-Hellman game on the protocol's own Diffie-Hellman values and key derivation
+(`pqxdhODHAdvantage`), the key derivation as a pseudorandom function keyed by the Kyber secret
+(`kdfPRF`), the bridge from an abstract KEM to the extracted Kyber calls (`KyberBridge`), and
+`Adversary.SendsFittingMessages`.
 
-Both statements use the joint unforgeability game of the identity key (`jointSigAdvantage`). The
-DH statement adds the oracle Diffie-Hellman game on the protocol's own Diffie-Hellman values and
-key derivation (`pqxdhODHAdvantage`). The PQ statement adds the key derivation as a pseudorandom
-function keyed by the Kyber secret (`kdfPRF`), and the bridge from an abstract KEM to the
-extracted Kyber calls (`KyberBridge`). `Adversary.SendsFittingMessages` is a premise of
-`fullExp_noLostMass`, of the corollaries `uakeInitiator_secure_dh_total` and
-`uakeInitiator_secure_pq_total`, and of the headline theorems `pqxdh_secure_dh_extracted` and
-`pqxdh_secure_pq_extracted`. The two bounds with the fault term, `uakeInitiator_secure_dh` and
-`uakeInitiator_secure_pq`, do not take it, because they count faults in `Pr[⊥]`.
+The restated code-side security bounds in `Protocols/PQXDH/Security/Full.lean`
+(`uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`, `fullExp_noLostMass`, and the `_total`
+corollaries) and the headline theorems `pqxdh_secure_dh_extracted` and
+`pqxdh_secure_kem_extracted` (`Protocols/PQXDH/Security.lean`) do not use the games or
+`KyberBridge` from this file; they assemble their bounds from the frozen model theorems at
+`codeOps P.withCodeKeygen` using `ExtractedContracts` and `ExtractedKEMContracts`
+(`Protocols/PQXDH/Security/Premises.lean`), and the no-fault forms take
+`Adversary.SendsFittingCodeMessages` (`Protocols/PQXDH/Security/Experiment.lean`) in place of
+`Adversary.SendsFittingMessages`.
 -/
 
 open OracleSpec OracleComp AKE AKE.UAKE ENNReal
@@ -124,8 +127,9 @@ def kdfSpec (H : crypto.HmacSha256) (d1 d2 d3 : Key) (d4 : Option Key) (ss : Key
     Key × Key × Key :=
   kdfOfBytes H (kdfInputBytes d1 d2 d3 d4 ss)
 
-/-- The key derivation as a pseudorandom function keyed by the Kyber secret, for the PQ
-statement: the key is a uniform 32-byte secret and the input is the Diffie-Hellman values. -/
+/-- The key derivation as a pseudorandom function keyed by the Kyber secret, from the earlier
+formulation of the KEM-route statement: the key is a uniform 32-byte secret and the input is the
+Diffie-Hellman values. -/
 def kdfPRF (H : crypto.HmacSha256) : PRFScheme Key (Key × Key × Key × Option Key) (Key × Key × Key)
     where
   keygen := $ᵗ Key
@@ -290,9 +294,11 @@ section Kyber
 
 The bridge claims no termination. `KyberPartial` covers the branches on keys of other lengths.
 
-The PQ statement assumes IND-CCA security of `K`, VCVio's notion, as the model's PQ theorem does.
-Production runs libcrux's pre-standard Kyber-1024, not ML-KEM-1024. Three items are out of scope
-here:
+The earlier KEM-route formulation assumed IND-CCA security of `K`, VCVio's notion; the restated
+code-side security bounds `uakeInitiator_secure_kem`, `uakeInitiator_secure_kem_total`, and
+`pqxdh_secure_kem_extracted` do not take `KyberBridge`, using `GenINDCCA` directly at
+`codeOps P.withCodeKeygen` instead. Production runs libcrux's pre-standard Kyber-1024, not
+ML-KEM-1024. Three items are out of scope here:
 * the correctness of libcrux's Kyber against the Kyber specification, which belongs to libcrux
   and Cryspen;
 * the IND-CCA security of Kyber itself, a hardness assumption;
@@ -324,12 +330,14 @@ def FitsInMemory : FullMessage C IdC IdK → Prop
   | _ => True
 
 open Classical in
-/-- The adversary sends only messages that fit in memory, in both of its stages. A bundle with a
-Kyber key of the largest `usize` length makes the serialization in Alice's signature check
-overflow, a fault that cannot occur in production. `fullExp_noLostMass`, the two `_total`
-corollaries and the two headline theorems `pqxdh_secure_dh_extracted` and
-`pqxdh_secure_pq_extracted` take this premise. The two bounds with the fault term,
-`uakeInitiator_secure_dh` and `uakeInitiator_secure_pq`, do not take it: such a fault only
+/-- The adversary sends only messages that fit in memory, in both of its stages, on the
+`FullMessage` interface. A bundle with a Kyber key of the largest `usize` length makes the
+serialization in Alice's signature check overflow, a fault that cannot occur in production. The
+restated no-fault security statements (`fullExp_noLostMass`, `uakeInitiator_secure_dh_total`,
+`uakeInitiator_secure_kem_total`, `pqxdh_secure_dh_extracted`, and `pqxdh_secure_kem_extracted`)
+run on `uakeCode` and take `Adversary.SendsFittingCodeMessages`
+(`Protocols/PQXDH/Security/Experiment.lean`) in place of this predicate; the fault bounds
+`uakeInitiator_secure_dh` and `uakeInitiator_secure_kem` take neither, because such a fault only
 enlarges their term `Pr[⊥]`. -/
 def Adversary.SendsFittingMessages {K UK TK : Type}
     {proto : UAKE.Scheme (RustOracleComp unifSpec) K UK TK (FullMessage C IdC IdK)}

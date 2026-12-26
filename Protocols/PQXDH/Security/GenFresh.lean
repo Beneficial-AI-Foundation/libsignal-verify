@@ -25,6 +25,12 @@ through a masked oracle:
 checks fail (`preGenerateOk`) and setting `wantEncaps` via `reachesEncaps`. `genRed_eq_threaded`
 and `genRed_eq_fresh` identify its two worlds with `threadedExp` and the frozen model's
 `PartneredExp`, and `genRed_within` bounds its oracle queries by `β.ch.challenges`.
+
+`Protocols/PQXDH/Security/GenFreshZero.lean` proves without `sorry` that `genFreshAdvantage` is `0`
+in two cases: unconditionally when the adversary makes at most one draw query
+(`genFresh_one_draw_eq_zero`), and for at most `q` draw queries under `CoinsDrawsFresh P q` and the
+key-generation and encapsulation contracts (`genFreshAdvantage_eq_zero_of_fresh`), specialized to
+`genRed` via `genRed_within` as `genFreshAdvantage_genRed_eq_zero`.
 -/
 
 open OracleSpec OracleComp ENNReal
