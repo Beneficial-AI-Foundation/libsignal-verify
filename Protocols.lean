@@ -35,6 +35,7 @@ import Protocols.PQXDH.Security.Requirements
 import Protocols.PQXDH.Security.Replay
 import Protocols.PQXDH.Security.Threaded
 import Protocols.PQXDH.Security.GenFresh
+import Protocols.PQXDH.Security.GenFreshZero
 import Protocols.PQXDH.Security.Bridge
 import Protocols.PQXDH.Security.PromotionFacts
 
