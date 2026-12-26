@@ -7,14 +7,14 @@ the admission counts of the State table. The command is at the end.
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-23 |
+| Date | 2026-12-26 |
 | Lean | v4.36.0 |
 | Mathlib | fc4f59e5 (v4.36.0) |
 | VCVio | 8781becf |
 | Aeneas | nightly-2026.11.21-2e3d448 |
 | EllipticCurve | 17946d26 |
 | curve25519-dalek | 0040d7b0 |
-| `sorry` or `sorryAx` under `Protocols/` | 3 |
+| `sorry` or `sorryAx` under `Protocols/` | 41 |
 | `sorry` or `sorryAx` under `ProtocolsTest/` | 0 |
 | `axiom`, `native_decide`, `set_option` under `Protocols/` and `ProtocolsTest/` | 0 |
 
@@ -105,8 +105,8 @@ The checks are in:
   generators `divergingRng` and `counterRng`. Its examples on `str::to_owned` and on address names
   have no names and no checks. The file has no summary, and its checks are at its end.
 
-The `sorryAx` in the closures of the Full realization statements comes from the stubs under "Security
-placeholders", which are the only admitted declarations of the library. The two clamping
+The `sorryAx` in the closures of the Full realization statements comes from the deferred proofs under
+"Security placeholders", which are the only admitted declarations of the library. The two clamping
 invariants and the eight statements of `Protocols.PQXDH` on the callers' steps with prekey records
 are proved, and their closures have no `sorryAx`; see "Prekey records in Bob's stores"
 below. The statements `honestRun_ad`, `honest_firstMessageSent` and `pqxdh_correct` of the model with
@@ -136,44 +136,39 @@ holds the same three axioms.
 
 ## Admitted lemmas
 
-No lemma is admitted: the three security placeholders below are the only admitted declarations. The
-issue trackers of Beneficial-AI-Foundation/PQXDH-model and of this repository track the gaps inherited
-from PQXDH-model; those in the statements themselves carry the label `deferred-fix` here.
+The 41 statements listed under "Security placeholders" below are the only admitted declarations: each
+is stated and its proof is deferred. The issue trackers of Beneficial-AI-Foundation/PQXDH-model and of
+this repository track the gaps inherited from PQXDH-model; those in the statements themselves carry the
+label `deferred-fix` here.
 
 ## Security placeholders
 
-These statements of the Full realization are stubs by design. All are in
-`Protocols/PQXDH/Security/Full.lean`. They cover Bob's sessions with one-time Kyber prekeys only, and they await a
-restatement. The restatement will:
+The code-side security statements are stated, and the proofs of the lemmas below are deferred. The
+headline theorems `pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted` in
+`Protocols/PQXDH/Security.lean` restate the corollaries `uakeInitiator_secure_dh_total` and
+`uakeInitiator_secure_pq_total` of `Protocols/PQXDH/Security/Full.lean`. These combine the fault forms
+`uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` with `fullExp_noLostMass`. The fault forms
+are proved from the frozen model theorems `Protocols.Models.PQXDHGen.pqxdh_secure_dh` and
+`Protocols.Models.PQXDHGen.pqxdh_secure_pq` at `codeOps P.withCodeKeygen` and from the lemmas below.
+So the closures of these seven statements contain `sorryAx`. The module docstrings of the two files
+list the premises and the scope limits. The docstring of `Protocols/PQXDH/Security/Full.lean` also
+names the earlier notes of `Protocols/CONTRACTS.md` that the restated premises replace.
 
-- move them to a Full-side experiment with a replay store for the last-resort Kyber prekey and a step of Alice
-  that keeps the generator state;
-- add a joint distribution of `generate` on `P.coins` as a premise;
-- cover both kinds of Kyber prekey;
-- relate the new experiment to the shared UAKE experiment by a proved bridge.
+| File | Deferred lemmas | Content |
+| --- | --- | --- |
+| `Protocols/Realization/StateRefinement.lean` | `simulateQ_refinesS`, `simulateQ_refinesS₂` | refinement of an oracle simulation over one or two state layers |
+| `Protocols/PQXDH/Curve25519Facts.lean` | `x25519_clamped_zero_iff`, `x25519_clamped_fibre_le_64` | X25519: whether the output is the zero encoding does not depend on the scalar, and for a fixed derived public key at most 64 scalars give each output |
+| `Protocols/PQXDH/Security/Experiment.lean` | `codeOpImpl_used_prefix`, `codeExp_post_used_persists` | the used-key record of the code-side experiment only grows |
+| `Protocols/PQXDH/Security/Requirements.lean` | `code_ecValid`, `code_agreeGood`, `code_agreeErrorPublic`, `code_encodeSeparated`, `code_decapsGood`, `code_aliceAgreeUnpredictable`, `kyberDeltaAfterGenerate_of_contracts`, `codeFreshIn_good` | the requirements of the model theorems at `codeOps P.withCodeKeygen` |
+| `Protocols/PQXDH/Security/Replay.lean` | `dropReplays_within` | the replay wrapper keeps the adversary's budget |
+| `Protocols/PQXDH/Security/Threaded.lean` | `storeOpImpl_used_prefix`, `threadedStoreExp_post_used_persists`, `threadedStoreExp_eq_dropReplays` | the intermediate game with Alice's threaded generator, and its equality with the replay-wrapped game |
+| `Protocols/PQXDH/Security/GenFresh.lean` | `genRed_eq_threaded`, `genRed_eq_fresh`, `genRed_within` | the generator-freshness reduction in its two worlds, and its budget |
+| `Protocols/PQXDH/Security/Bridge.lean` | `codeRecords_decoded`, `codeHooks_refine`, `oracleImpl_refinesS₂`, `partneredExp_refines`, `codeExp_refines_threaded`, `codeHooks_gen_dom`, `oracleImpl_prefix_ok`, `challengeSession_prefix_ok`, `codeExp_gen_dom`, `aliceStep_initiate_ok`, `bobStep_accept_ok`, `aliceStep_bundle_ids_irrel`, `codePartnering_iff_kdfInput`, `aliceStep_noFault`, `bobStep_noFault` | the refinement bridge from the code-side experiment to the intermediate game, the callers' steps inside it, and partnering faithfulness |
+| `Protocols/PQXDH/Security/PromotionFacts.lean` | `reuse_matching_session_identity_mismatch`, `bobStep_rejects_identity_substituted_promotion`, `reuse_matching_session_outer_fields_irrel`, `bobStep_promoted_short_circuit` | session promotion in `reuse_matching_session` and `bobStep` on arbitrary records; no headline uses them |
+| `Protocols/PQXDH/Security/Full.lean` | `fullExp_noLostMass` | the code-side experiment faults with probability 0 under the total contracts |
 
-| Statement | Content | Premises beyond the contracts | Status |
-| --- | --- | --- | --- |
-| `Protocols.PQXDH.uakeInitiator_secure_dh` | advantage ≤ `εsig + 2q(εodh + 2εaead) + 3q²εpk` + `Pr[⊥]` | joint EUF-CMA of the identity key, the PQXDH oracle Diffie-Hellman assumption on the extracted X25519 and key derivation (an adaptation of mmPRF-ODH, assumed separately; the paper's random-oracle proof under ClawStDH and GapDH does not cover it), AEAD integrity, Kyber public-key guessing | stub, pending restatement |
-| `Protocols.PQXDH.uakeInitiator_secure_pq` | advantage ≤ `εsig + 2q(εkem + εaead + εkdf) + 3q²εpk` + `Pr[⊥]` | as above without Diffie-Hellman, with IND-CCA of an abstract KEM and the Kyber bridge contract, KDF as a PRF keyed by the Kyber secret | stub, pending restatement |
-| `Protocols.PQXDH.fullExp_noLostMass` | the Full experiment faults with probability 0 | the total contracts, including `GenerateTotal`, RNG totality on the coin domain, Kyber1024-shaped honest Kyber pairs, an adversary sending only messages that fit in memory | stub, pending restatement |
-
-The corollaries `uakeInitiator_secure_dh_total` and `uakeInitiator_secure_pq_total` are proved from these and
-need no stub of their own. They take `GenerateTotal`, and they are pending restatement with the statements
-above. `pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted` in `Protocols/PQXDH/Security.lean` restate
-the two corollaries.
-
-Until the restatement, these statements differ from production in three ways.
-
-- A retry reuses the ephemeral key. A rejected step of Alice keeps her generator state `R`, so the next
-  bundle runs `generate` on the same `R` and draws the same ephemeral key. Production has advanced its generator
-  and draws a fresh key. A rejected attempt is visible to the adversary and sends no message, and a later
-  accepted attempt uses a key that a rejected attempt already drew.
-- The premises do not describe Alice's ephemeral draw. `ECKeyPairValid` on `P.ecKeygen` and the key `a` of
-  `pqxdhODHExp` are stated for `P.ecKeygen`. `KyberBridge` is stated for a state drawn from `P.coins`. The
-  wrapper draws her key with `generate` and encapsulates on the state that `generate` returns, and no premise
-  relates the two.
-- `PartialContracts` has no fault-or-value form of `generate`.
+All names are in the namespace `Protocols.PQXDH`, except the two of `StateRefinement.lean`, which are
+in `Protocols.Realization`.
 
 ## Prekey records in Bob's stores
 
@@ -330,17 +325,17 @@ something outside the extracted code. Most of the contracts, and all the fault-o
 
 | Item | Kind | Describes | Discharged by |
 | --- | --- | --- | --- |
-| `AgreementDerived`, `AgreementTotal` | contract | `calculate_agreement`, extracted with its body: commutation and success on derived keys; 32 bytes or `InvalidKeyAgreement`. Proved from `X25519SecretContract` and `X25519AgreementContract` (`agreementDerived_of_contracts`, `agreementTotal_of_contracts`, `Protocols/PQXDH/Agreement.lean`, using `clampIntegerContract` for `AgreementTotal`); the theorems on the callers' steps `callerSteps_joint_ok` and `callerAliceSteps_ok` and the component theorems `callerReturnsKeys_extracted` and `callerJointKeyAgreement_extracted` take `AgreementDerived` and not `AgreementTotal`; the four theorems of `Protocols/PQXDH/Correctness/Full.lean`, the lemmas `uakeInitiator_agreement_le` and `uakeRecipient_agreement_le`, `fullExp_noLostMass` and the two `_total` security corollaries take both as fields of `CoreContracts`; `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` take only the fault-or-value form `AgreementPartial`, as a field of `PartialContracts`; the three main correctness theorems and `callerFirstMessageSent_extracted` take the two contracts on x25519-dalek in place of `AgreementDerived` | the two contracts on x25519-dalek (and upstream `dalek-cryptography/curve25519-dalek` for `clamp_integer`) |
+| `AgreementDerived`, `AgreementTotal` | contract | `calculate_agreement`, extracted with its body: commutation and success on derived keys; 32 bytes or `InvalidKeyAgreement`. Proved from `X25519SecretContract` and `X25519AgreementContract` (`agreementDerived_of_contracts`, `agreementTotal_of_contracts`, `Protocols/PQXDH/Agreement.lean`, using `clampIntegerContract` for `AgreementTotal`); the theorems on the callers' steps `callerSteps_joint_ok` and `callerAliceSteps_ok` and the component theorems `callerReturnsKeys_extracted` and `callerJointKeyAgreement_extracted` take `AgreementDerived` and not `AgreementTotal`; the four theorems of `Protocols/PQXDH/Correctness/Full.lean`, the lemmas `uakeInitiator_agreement_le` and `uakeRecipient_agreement_le`, the security statements of `Protocols/PQXDH/Security/Full.lean` take the two contracts on x25519-dalek in place of both; the three main correctness theorems and `callerFirstMessageSent_extracted` take the two contracts on x25519-dalek in place of `AgreementDerived` | the two contracts on x25519-dalek (and upstream `dalek-cryptography/curve25519-dalek` for `clamp_integer`) |
 | `TorsionFreeTotal`, `DerivedCanonical` | contract | `is_torsion_free`, extracted with its body; derived keys pass `is_canonical`. `TorsionFreeTotal` is proved unconditionally (`torsionFreeTotal`, `Protocols/PQXDH/Torsion.lean`) from upstream `dalek-cryptography/curve25519-dalek`'s `to_edwards_spec` and `is_torsion_free_spec` on `64bit-tables`, and `DerivedCanonical` is proved from `X25519SecretContract` alone (`derivedCanonical_of_contracts`) | upstream `dalek-cryptography/curve25519-dalek` (and `X25519SecretContract` for `DerivedCanonical`) |
 | `SignTotal`, `SignVerify`, `VerifyTotal` | contract | XEdDSA signing and verification on the single identity key | upstream `dalek-cryptography/curve25519-dalek` plus XEdDSA extraction and proofs |
-| `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | contract | libsignal's Kyber1024 wrappers `encapsulate` and `decapsulate`, which have extracted bodies: length branches, backend panic freedom and termination (libcrux's unbounded sampling loop). Proved from the six contracts on `libcrux-ml-kem` (`kyberEncapsBadLength_of_libcrux`, `kyberEncapsBackend_of_libcrux`, `kyberDecaps_of_libcrux`, `Protocols/PQXDH/Correctness/KyberWrappers.lean`); the statements listed in the row of `AgreementDerived` as taking `CoreContracts` still take all three as its fields; `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` take only the fault-or-value form `KyberPartial`, as a field of `PartialContracts` | the contracts on `libcrux-ml-kem` |
+| `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | contract | libsignal's Kyber1024 wrappers `encapsulate` and `decapsulate`, which have extracted bodies: length branches, backend panic freedom and termination (libcrux's unbounded sampling loop). Proved from the six contracts on `libcrux-ml-kem` (`kyberEncapsBadLength_of_libcrux`, `kyberEncapsBackend_of_libcrux`, `kyberDecaps_of_libcrux`, `Protocols/PQXDH/Correctness/KyberWrappers.lean`); the statements listed in the row of `AgreementDerived` as taking `CoreContracts` still take all three as its fields; the security statements of `Protocols/PQXDH/Security/Full.lean` take the contracts on `libcrux-ml-kem` directly | the contracts on `libcrux-ml-kem` |
 | `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal` | contract | `libcrux-ml-kem` 0.0.10: the three `try_from` conversions return a value exactly on inputs of the right length and the error `TryFromSliceError` otherwise, `as_ref` of a ciphertext returns 1568 bytes, and `kyber1024::encapsulate` and `decapsulate` return. Hypotheses of `pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted` and `sessionSetup_returnsSessions` | a model or an extraction of the conversions; for the two functions, a model of libcrux's Kyber-1024 with a proof of termination |
 | `LibcruxCiphertextRoundTrip` | contract | `try_from` and `as_ref` of `MlKemCiphertext::<1568>` are inverses of each other. Only `decapsulate_of_exported` takes it, and no correctness statement does | a model or an extraction of the two conversions |
 | `UuidTryParseTotal` | contract | `Uuid::try_parse` of `uuid` 1.23.4 returns a UUID or an error on every string. Hypothesis of the three statements above. Together with `AddressFitsInMemory`, `isSameAccount_returns` proves that the account check returns | an extraction of `uuid`'s parser, or a model of it with a proof that it returns |
 | `RngTotal` | contract | totality of the caller's generator on a domain containing the drawn states | the caller's choice of generator |
 | `HkdfSha256RfcContract` | contract | `crypto.hkdf_sha256` computes RFC 5869 from the MAC interface `H`, for every optional salt and every output of at most 255 · 32 bytes, on input lengths that keep every SHA-256 input of the call below 2^61 bytes (`HkdfSha256Domain`) | a verified HMAC-SHA256 and HKDF, or an extraction of `hkdf`, `hmac` and `sha2`, with a proof that it meets the contract |
 | `HkdfSha256Contract` | contract | the case of `HkdfSha256RfcContract` with no salt and 96 bytes of output, on the same input lengths. Proved from `HkdfSha256RfcContract` (`hkdfSha256Contract_of_rfc`); the statements that take it still take it as a hypothesis | `HkdfSha256RfcContract` |
-| `GenerateTotal` | contract | Core's `KeyPair::generate`, the call that draws Alice's ephemeral key in `initiate`: on a state in the domain of a total generator it returns a valid pair and a state in the domain. Only the total form exists; `PartialContracts` has no fault-or-value form. `generate` is extracted with its body; the outside x25519-dalek items that it calls have no body, while `clamp_integer` is bound to upstream `dalek-cryptography/curve25519-dalek`. Proved from `X25519SecretContract` (`generateTotal_of_contracts`, using `clampIntegerContract`), with its premise `RngTotal` of the `CryptoRng` view. `fullExp_noLostMass`, the two `_total` corollaries and both `wrapperAgreement_*` still take it as a hypothesis; the four extracted correctness statements (`pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted`, `sessionSetup_returnsSessions` and `callerFirstMessageSent_extracted`) take `X25519SecretContract` in its place | `X25519SecretContract` (and upstream `clamp_integer_spec`) |
+| `GenerateTotal` | contract | Core's `KeyPair::generate`, the call that draws Alice's ephemeral key in `initiate`: on a state in the domain of a total generator it returns a valid pair and a state in the domain. Only the total form exists; `PartialContracts` has no fault-or-value form. `generate` is extracted with its body; the outside x25519-dalek items that it calls have no body, while `clamp_integer` is bound to upstream `dalek-cryptography/curve25519-dalek`. Proved from `X25519SecretContract` (`generateTotal_of_contracts`, using `clampIntegerContract`), with its premise `RngTotal` of the `CryptoRng` view. both `wrapperAgreement_*` still take it as a hypothesis; the security statements of `Protocols/PQXDH/Security/Full.lean` take `X25519SecretContract` in its place; the four extracted correctness statements (`pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted`, `sessionSetup_returnsSessions` and `callerFirstMessageSent_extracted`) take `X25519SecretContract` in its place | `X25519SecretContract` (and upstream `clamp_integer_spec`) |
 | `ClampIntegerContract` | proved proposition | curve25519-dalek's `clamp_integer`, which `KeyPair::generate`, `PrivateKey::public_key` and `PrivateKey::calculate_agreement` call: on every 32-byte array `b` it returns the 32 little-endian bytes of RFC 7748's `decodeScalar25519` of `b` (RFC 7748 §5). No longer a hypothesis: proved unconditionally as `clampIntegerContract` (`Protocols/PQXDH/Contracts.lean`) from upstream `Curve25519Dalek.scalar.clamp_integer_spec`, using only Lean's three standard axioms | discharged by upstream `dalek-cryptography/curve25519-dalek` (`clamp_integer_spec`) |
 | `X25519SecretContract` | contract | x25519-dalek's `StaticSecret::from` keeps its bytes `x`, which `StaticSecret::to_bytes` returns, and the public key that `PublicKey::from(&StaticSecret)` derives from it has the bytes `X25519(x, 9)` (`PublicKey::as_bytes`; RFC 7748 §6.1). Hypothesis of the four extracted correctness statements | an extraction or a verification of x25519-dalek, which `dalek-cryptography/curve25519-dalek` does not translate to Lean |
 | `X25519AgreementContract` | contract | x25519-dalek's `PublicKey::from([u8; 32])` keeps its bytes `b`, and `StaticSecret::diffie_hellman` of a secret with bytes `x` and that key returns a shared secret with the bytes `X25519(x, b)` (`SharedSecret::as_bytes`; RFC 7748 §5 and §6.1). Hypothesis of the four extracted correctness statements | an extraction or a verification of x25519-dalek |
@@ -454,7 +449,7 @@ an admission.
 | Single identity key, `Parameters.sig` | modelling choice | Bob's identity key pair signs his pre-keys and takes part in Diffie-Hellman, as in production; the signature scheme `Parameters.sig` draws its keys with `dhKeygen`, so completeness and unforgeability of `P.sig` refer to Diffie-Hellman identity keys | matches production's key use |
 | Joint EUF-CMA of the identity key (hop 3) | premise | the premise `hsig` of hop 3 (`sigForgeProb_le_sig`) bounds every adversary in `SignatureAlg.jointUnforgeableExp` for `P.sig`: signing queries and agreement queries `Y ↦ DH x Y` on the one key pair, with no freshness condition on agreement queries, and a win by a valid signature on a message that was never signed. The signature forgery event compares signed keys and not signature bytes, because XEdDSA signatures are malleable. The bound has no resource limit (#41) | assumed; the Full realization states the same premise as `jointSigForgeExp` |
 | Original-key partnering, `originalKeyPartnering` | modelling choice | hop 1 starts from the experiment `PartneredExp` over this partnering, and the forgery events of hops 1 and 2 use its test of an authentication partner: Alice's challenge session and a session of Bob are partners when both accepted with the same associated data and the same key material `km`, the input of `P.kdf`, which each session context stores; an authentication partner must have accepted no later than Alice; the key identifiers, the signatures and the bytes of an unsigned one-time pre-key are not authenticated | the same relation as the Full realization's `fullPartnering`, which takes `km` from the entry-point call |
-| Full EC key generation and abstract-generator relation | open bridge obligation | the abstract model draws identity, signed and one-time keys with `dhKeygen`, a uniform exponent; the Full realization draws with `P.ecKeygen`, whose distribution, public/private relation (`ECKeyPairValid`), clamping and generator assumption are separate. No correctness statement uses the distribution of a curve25519 key: they use only `ECKeyPairValid` and the contract `GenerateTotal`. They use `ECKeyPairValid` on the support of `P.ecKeygen` or, in the correctness statements that take the curve25519 identity and prekey pairs as fixed data of the inputs `c`, among them `pqxdh_keyAgreement_correct_extracted`, as a hypothesis on each of these pairs. They use `GenerateTotal` in the `wrapperAgreement_*` statements, where Core's `generate` draws Alice's ephemeral key, and in those statements on fixed inputs `c`, where it draws Alice's base key pair in the callers' steps; the four extracted correctness statements take `X25519SecretContract` in its place, from which `generateTotal_of_contracts` (using `clampIntegerContract`) proves it. So for the correctness statements (#72) the difference is a modelling choice. The restated security statements of the Full realization (#84) will state their premises on the distribution of the key pair that Core's `generate` gives on 32 uniform bytes, so that the experiment and the premises draw keys with the same distribution. These premises are then assumptions on X25519 with its own key generation. The relation between these premises and the uniform exponent of the abstract model is a separate proof, which the bridge of #84 must give | open: the bridge of #84; no statement transfers results on the uniform exponent to production |
+| Full EC key generation and abstract-generator relation | open bridge obligation | the abstract model draws identity, signed and one-time keys with `dhKeygen`, a uniform exponent; the Full realization draws with `P.ecKeygen`, whose distribution, public/private relation (`ECKeyPairValid`), clamping and generator assumption are separate. No correctness statement uses the distribution of a curve25519 key: they use only `ECKeyPairValid` and the contract `GenerateTotal`. They use `ECKeyPairValid` on the support of `P.ecKeygen` or, in the correctness statements that take the curve25519 identity and prekey pairs as fixed data of the inputs `c`, among them `pqxdh_keyAgreement_correct_extracted`, as a hypothesis on each of these pairs. They use `GenerateTotal` in the `wrapperAgreement_*` statements, where Core's `generate` draws Alice's ephemeral key, and in those statements on fixed inputs `c`, where it draws Alice's base key pair in the callers' steps; the four extracted correctness statements take `X25519SecretContract` in its place, from which `generateTotal_of_contracts` (using `clampIntegerContract`) proves it. So for the correctness statements (#72) the difference is a modelling choice. The restated security statements of the Full realization (#84) run the model theorems at `codeOps P.withCodeKeygen` and take `CoinsDrawsUniform`, a premise on the bytes that Core's `generate` reads, so that the experiment and the premises draw keys with the same distribution. These premises are then assumptions on X25519 with its own key generation. The relation between these premises and the uniform exponent of the abstract model is a separate proof, which the bridge of #84 must give | open: the bridge of #84; no statement transfers results on the uniform exponent to production |
 
 ## How to check
 
