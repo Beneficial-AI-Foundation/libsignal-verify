@@ -255,22 +255,15 @@ def maskedDraw (P : Params Rand Msg C IdC IdK) (pk : PQPub) (wantEncaps : GenAns
   let z := codeAliceDraw P pk r
   (z.1, if wantEncaps z.1 then some z.2 else none)
 
-private theorem stateT_run_get' {σ : Type} {m : Type → Type} [Monad m] (s : σ) :
-    (StateT.get : StateT σ m σ).run s = pure (s, s) := rfl
-
-private theorem stateT_run_set' {σ : Type} {m : Type → Type} [Monad m] (s' s : σ) :
-    (StateT.set s' : StateT σ m PUnit).run s = pure ((), s') := rfl
-
 /-- The threaded oracle is the deterministic `realStep`. -/
 theorem genFreshImpl_true_run (P : Params Rand Msg C IdC IdK) (pk : PQPub)
     (wantEncaps : GenAns → Bool) (r : Rand) :
     (genFreshImpl P true (pk, wantEncaps)).run r = pure (realStep P pk wantEncaps r) := by
   unfold genFreshImpl realStep
-  simp only [↓reduceIte, get, MonadStateOf.get, getThe, set, MonadStateOf.set, StateT.run_bind,
-    stateT_run_get', pure_bind]
+  simp only [↓reduceIte, StateT.run_bind, StateT.run_get, pure_bind]
   split
-  · split <;> simp [stateT_run_set', *]
-  · simp [stateT_run_set', *]
+  · split <;> simp [StateT.run_set, *]
+  · simp [StateT.run_set, *]
 
 /-- The fresh oracle draws a fresh state and answers `maskedDraw`, keeping the game state. -/
 theorem genFreshImpl_false_run (P : Params Rand Msg C IdC IdK) (pk : PQPub)
@@ -441,13 +434,6 @@ private theorem drawStep_unique {R : Type} {core : rand_core_1.RngCore R} {c : K
   rw [e, h] at h'
   simp only [Result.ok.injEq, Prod.mk.injEq] at h'
   exact ⟨h'.1.symm, h'.2.symm⟩
-
-open Classical in
-private theorem tsum_ite_ok {R : Type} (x : Result ((Key × Option Key) × R))
-    (y : Key × Option Key) (f : R → ℝ≥0∞) :
-    ∑' r', (if x = .ok (y, r') then 1 else 0) * f r' =
-      ∑' r', if x = .ok (y, r') then f r' else 0 := by
-  congr 1; funext r'; split <;> simp
 
 open Classical in
 private theorem stepSum_of_ok {R : Type} {core : rand_core_1.RngCore R} {c : Key → Bool}

@@ -24,11 +24,13 @@ The restated code-side security bounds in `Protocols/PQXDH/Security/Full.lean`
 (`uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`, `fullExp_noLostMass`, and the `_total`
 corollaries) and the headline theorems `pqxdh_secure_dh_extracted` and
 `pqxdh_secure_kem_extracted` (`Protocols/PQXDH/Security.lean`) do not use the games or
-`KyberBridge` from this file; they assemble their bounds from the frozen model theorems at
-`codeOps P.withCodeKeygen` using `ExtractedContracts` and `ExtractedKEMContracts`
-(`Protocols/PQXDH/Security/Premises.lean`), and the no-fault forms take
-`Adversary.SendsFittingCodeMessages` (`Protocols/PQXDH/Security/Experiment.lean`) in place of
-`Adversary.SendsFittingMessages`.
+`KyberBridge` from this file. The four bounds assemble their bounds from the frozen model theorems
+at `codeOps P.withCodeKeygen`, taking each outside-crate contract as a separate hypothesis; only the
+two headlines take those contracts through the records `ExtractedContracts` and
+`ExtractedKEMContracts` (`Protocols/PQXDH/Security/Premises.lean`). `fullExp_noLostMass` takes
+separate contracts, takes no generator-freshness premise, and has a deferred proof. The no-fault
+forms take `Adversary.SendsFittingCodeMessages` (`Protocols/PQXDH/Security/Experiment.lean`) in
+place of `Adversary.SendsFittingMessages`, as an explicit hypothesis in every case.
 -/
 
 open OracleSpec OracleComp AKE AKE.UAKE ENNReal

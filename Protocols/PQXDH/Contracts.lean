@@ -76,14 +76,16 @@ and `GenerateTotal`, the total form for Core's key generator `KeyPair::generate`
 `uakeInitiator_agreement_le` and `uakeRecipient_agreement_le`
 (`Protocols/PQXDH/Correctness/WrapperRun.lean`) take `CoreContracts`, `SignTotal`, `SignVerify` and
 `GenerateTotal`. The restated code-side security bounds `uakeInitiator_secure_dh`,
-`uakeInitiator_secure_kem`, `fullExp_noLostMass`, and the two `_total` corollaries
-(`Protocols/PQXDH/Security/Full.lean`) take neither `CoreContracts` nor `PartialContracts`: they
-take narrow outside-crate contracts (`X25519SecretContract`, `X25519AgreementContract`, the
-`libcrux-ml-kem` contracts, total HKDF `HkdfSha256Contract`, `RngTotal` for both generator views,
-`CoinsDrawsFresh`, and on the no-fault forms `SignatureContracts` and `UuidTryParseTotal`), which
-the headline theorems `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`
-(`Protocols/PQXDH/Security.lean`) bundle in `ExtractedContracts` and `ExtractedKEMContracts`
-(`Protocols/PQXDH/Security/Premises.lean`).
+`uakeInitiator_secure_kem`, and the two `_total` corollaries, and the no-lost-mass theorem
+`fullExp_noLostMass` (`Protocols/PQXDH/Security/Full.lean`), take neither `CoreContracts` nor
+`PartialContracts`. Each takes narrow outside-crate contracts as separate hypotheses
+(`X25519SecretContract`, `X25519AgreementContract`, the `libcrux-ml-kem` contracts, total HKDF
+`HkdfSha256Contract`, `RngTotal` for both generator views, and on the no-fault forms
+`SignatureContracts` and `UuidTryParseTotal`). The four bounds also take `CoinsDrawsFresh`;
+`fullExp_noLostMass` does not. Only the headline theorems `pqxdh_secure_dh_extracted` and
+`pqxdh_secure_kem_extracted` (`Protocols/PQXDH/Security.lean`) bundle these premises, in
+`ExtractedContracts` and `ExtractedKEMContracts` (`Protocols/PQXDH/Security/Premises.lean`); the
+adversary conditions stay explicit hypotheses there.
 
 The theorems on the callers' steps `callerSteps_joint_ok` and `callerAliceSteps_ok`
 (`Protocols/PQXDH/Correctness/CallerSteps.lean`) and the component theorems

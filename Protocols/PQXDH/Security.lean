@@ -67,7 +67,8 @@ address-length premise (`AddressFitsInMemory`), and the fitting-messages premise
 Three external input-domain premises remain explicit rather than derived from extracted code:
 
 * `hA : A.SendsFittingCodeMessages` restricts every bundle sent by `A` in `stepT` or
-  `stepChallenge` (in both stages) to Kyber public keys whose byte length fits in `Usize.max`.
+  `stepChallenge` (in both stages) to Kyber public-key data of byte length strictly less than
+  `Usize.max`, leaving room for the 1-byte tag that `serialize` adds. It checks no other field.
 * The field `addrFits : AddressFitsInMemory prm.a ∧ AddressFitsInMemory prm.b` of
   `ExtractedContracts` restricts the two parties' protocol addresses to UTF-8 lengths that fit in
   memory.
@@ -193,10 +194,18 @@ variable {Rand Msg C IdC IdK : Type}
 *Experiment and advantage.* Consider one initiator (Alice) and one responder (Bob), with one fixed
 Kyber prekey kind `kind` (`PrekeyKind.oneTime` or `PrekeyKind.lastResort`). The adversary `A`
 controls the network, receives Alice's long-term input (including her identity key pair), and stays
-within the two-stage query budget `β` (`β.ch` before the test key and `β.po` after it). In
-`fullExp`, `A` wins if Alice accepts without a matching, already-completed partner session of Bob,
-or if `A` distinguishes Alice's root key from a uniform 32-byte key (if `A` reveals the partner's
-root key, a fair coin replaces its guess). The advantage is `Adv(A) = |Pr[win] - 1/2|`
+within the two-stage query budget `β` (`β.ch` before the test key and `β.po` after it). In `fullExp`
+(`AKE.UAKE.PartneredExp`), a uniform challenge bit `b` is drawn, `A` runs its challenge stage, and
+one of three branches follows:
+
+* if Alice does not accept, the post stage runs with no key (`none`) in both worlds, and `A` wins if
+  its guess equals `b` (a random guess wins with probability `1/2`);
+* if Alice accepts without a matching, already-completed partner session of Bob, `A` wins;
+* otherwise the post stage receives Alice's root key (`b = false`) or a uniform 32-byte key
+  (`b = true`), and `A` wins if its guess equals `b`.
+
+In both post-stage branches, if `A` has revealed the root key of a partner session of Bob, a fair
+coin replaces the comparison of its guess with `b`. The advantage is `Adv(A) = |Pr[win] - 1/2|`
 (`fullAdvantage`), which lies in `[0, 1/2]`; a right-hand side of `1/2` or more is vacuous.
 
 *Statement.* Write `q_B = β.ch.steps` for the cap on messages delivered to Bob before the test key,
@@ -205,16 +214,23 @@ Under `hA`, `hβ`, and `hC`, with no `Pr[⊥]` fault term and no generator-fresh
 
   `Adv(A) ≤ ε_sig + q_B / 2^250 + ε_odh,5 + ε_ae,5 + ε_odh,6 + ε_ae,6`.
 
-Here `A' = dropReplays kind A` is `A` with replayed messages to Bob removed, and each `ε` is the
-advantage of one explicit classical reduction built from `A'` at `o = codeOps P.withCodeKeygen`.
+Here `A' = dropReplays kind A`. For `PrekeyKind.oneTime`, `A'` is `A` reindexed to the model scheme,
+with no filtering. For `PrekeyKind.lastResort`, `A'` answers locally, without forwarding, every
+initial message to Bob (in either stage) whose triple `(kyber_pre_key_id, signed_pre_key_id,
+base_key)` equals the triple of an initial message Bob already accepted, and forwards every other
+query. Each `ε` is the advantage of one explicit classical reduction built from `A'` at
+`o = codeOps P.withCodeKeygen`.
 Index `5` marks a reduction that runs only the challenge stage (before the test key), and index `6`
 marks one that runs both stages:
 
 * `ε_sig` (`sigRed ... .dh A'`): winning probability in the joint signature unforgeability game for
   Bob's identity key, with both a signing oracle and a Diffie-Hellman agreement oracle on that same
   key;
-* `q_B / 2^250` (`(β.ch.steps : ℝ) * (1 / 2 ^ 250)`): statistical bound on the probability that
-  Alice's fresh ephemeral key gives a fixed X25519 agreement value with a valid peer key;
+* `q_B / 2^250` (`(β.ch.steps : ℝ) * (1 / 2 ^ 250)`): statistical bound on the event that, in a
+  run without a signature forgery, a session of Bob evaluates Alice's key material on an honest
+  bundle before she computes it (`preHitProb_le`). It combines the single-value bound `1 / 2^250`
+  (the probability that Alice's fresh ephemeral key gives any fixed X25519 agreement value with a
+  valid peer key) with at most `q_B` earlier steps of Bob;
 * `ε_odh,5`, `ε_odh,6` (`odhRed₅`, `odhRed₆` in `GenODH`): real-versus-random distinguishing
   advantage for Alice's derived keys with a KDF derivation oracle on Bob's signed prekey (at most
   `q_B` derivations in stage 5 and `s` derivations in stage 6);
@@ -236,8 +252,9 @@ its premises bundled in `ExtractedContracts P prm (max 1 β.ch.challenges)`
 (`Protocols/PQXDH/Security/Premises.lean`): the curve, `libcrux`, signature, HKDF, and `uuid`
 contracts; a common generator domain containing `support P.coins`;
 `CoinsDrawsFresh P (max 1 β.ch.challenges)`; the Kyber1024 shape of key pairs from `P.pqKeygen`;
-and `AddressFitsInMemory` for both addresses. `hA : A.SendsFittingCodeMessages` keeps every bundle
-that `A` sends within `Usize.max`, and `hβ` enforces the budget `β`. -/
+and `AddressFitsInMemory` for both addresses. `hA : A.SendsFittingCodeMessages` requires that every
+bundle `A` sends has Kyber public-key data of byte length strictly less than `Usize.max`, leaving
+room for the 1-byte tag that `serialize` adds, and `hβ` enforces the budget `β`. -/
 theorem pqxdh_secure_dh_extracted [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
     (kind : PrekeyKind) (cc : CodeConsts)
@@ -270,11 +287,19 @@ theorem pqxdh_secure_dh_extracted [DecidableEq Msg] [DecidableEq C]
 and one responder (Bob), with one fixed Kyber prekey kind `kind` (`PrekeyKind.oneTime` or
 `PrekeyKind.lastResort`). The adversary `A` controls the network, receives Alice's long-term input
 (including her identity key pair), and stays within the two-stage query budget `β` (`β.ch` before
-the test key and `β.po` after it). In `fullExp`, `A` wins if Alice accepts without a matching,
-already-completed partner session of Bob, or if `A` distinguishes Alice's root key from a uniform
-32-byte key (if `A` reveals the partner's root key, a fair coin replaces its guess). The advantage
-is `Adv(A) = |Pr[win] - 1/2|` (`fullAdvantage`), which lies in `[0, 1/2]`; a right-hand side of
-`1/2` or more is vacuous.
+the test key and `β.po` after it). In `fullExp`
+(`AKE.UAKE.PartneredExp`), a uniform challenge bit `b` is drawn, `A` runs its challenge stage, and
+one of three branches follows:
+
+* if Alice does not accept, the post stage runs with no key (`none`) in both worlds, and `A` wins if
+  its guess equals `b` (a random guess wins with probability `1/2`);
+* if Alice accepts without a matching, already-completed partner session of Bob, `A` wins;
+* otherwise the post stage receives Alice's root key (`b = false`) or a uniform 32-byte key
+  (`b = true`), and `A` wins if its guess equals `b`.
+
+In both post-stage branches, if `A` has revealed the root key of a partner session of Bob, a fair
+coin replaces the comparison of its guess with `b`. The advantage is `Adv(A) = |Pr[win] - 1/2|`
+(`fullAdvantage`), which lies in `[0, 1/2]`; a right-hand side of `1/2` or more is vacuous.
 
 *Statement.* Write `s = β.ch.steps + β.po.steps` for the cap on all messages delivered to Bob
 across both stages, `N = mult kind β` for the guessing factor (`β.ch.opens` for
@@ -286,8 +311,12 @@ no generator-freshness term:
   `Adv(A) ≤ ε_sig + coll + N · δ + N · (ε_cca,5 + ε_prf,5) + ε_ae,5`
           `+ N · (ε_cca,6 + ε_prf,6 + ε_hit + s / 2^768) + ε_ae,6`.
 
-Here `A' = dropReplays kind A` is `A` with replayed messages to Bob removed, and each `ε` is the
-advantage of one explicit classical reduction built from `A'` at `o = codeOps P.withCodeKeygen`
+Here `A' = dropReplays kind A`. For `PrekeyKind.oneTime`, `A'` is `A` reindexed to the model scheme,
+with no filtering. For `PrekeyKind.lastResort`, `A'` answers locally, without forwarding, every
+initial message to Bob (in either stage) whose triple `(kyber_pre_key_id, signed_pre_key_id,
+base_key)` equals the triple of an initial message Bob already accepted, and forwards every other
+query. Each `ε` is the advantage of one explicit classical reduction built from `A'` at
+`o = codeOps P.withCodeKeygen`
 (`Fintype.card Key = 2^256`, so `(Fintype.card Key)^3 = 2^768`). Index `5` marks a reduction that
 runs only the challenge stage (before the test key), and index `6` marks one that runs both stages:
 
@@ -303,10 +332,13 @@ runs only the challenge stage (before the test key), and index `6` marks one tha
   challenge ciphertext (at most `β.ch.steps` decapsulations in stage 5 and `s` in stage 6);
 * `ε_prf,5`, `ε_prf,6`, `ε_hit` (`prfRed₅`, `prfRed₆`, `prfHitRed` in `GenPRF`): distinguishing
   advantage between the real HKDF keyed by a uniform 32-byte Kyber secret and a random function
-  returning three independent uniform 32-byte keys, with `prfHitRed` querying the computable fresh
-  input `codeFreshIn`;
-* `N · s / 2^768`: statistical bound on the probability that one of at most `s` recorded candidate
-  secrets matches a uniform 96-byte output triple;
+  returning three independent uniform 32-byte keys. `prfHitRed` queries the computable fresh input
+  `codeFreshIn` and tests whether some decapsulation secret recorded in Bob's steps derives the
+  answer on that input;
+* `N · s / 2^768`: statistical bound on the probability that, in the ideal world, the uniform
+  triple of three 32-byte keys returned on the fresh input equals one of at most `s` triples
+  derived on that input from the recorded decapsulation secrets; `N` is the outside guessing
+  factor;
 * `ε_ae,5`, `ε_ae,6` (`aeRed₅`, `aeRed₆` in `INT_CTXT_D`): probability of forging a ciphertext
   accepted by the decryption oracle of the synthetic wrapper cipher `P.aead`.
 

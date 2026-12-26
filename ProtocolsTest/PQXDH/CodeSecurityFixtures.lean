@@ -15,18 +15,24 @@ import ProtocolsTest.PQXDH.PremiseFixtures
 
 This file exercises the definitions, premises, non-triviality, completion, generator game,
 unbounded-adversary inversion, replay store, and partnering properties of the code-side PQXDH
-security stack with complete proofs and without invoking any deferred lemma. Every mandatory
-fixture carries an individual `#guard_msgs` axiom check confirming that its closure is free of
-unfinished-proof axioms.
+security stack. Each mandatory named fixture theorem carries an individual `#guard_msgs` axiom
+check confirming that its closure is free of `sorryAx`, so its proof, including the helpers it uses,
+invokes no deferred lemma.
 
 For the generator contract `CoinsDrawsFresh`, the fixtures show that a buffer of `160 * q` bytes
 satisfies it for `q` draws (`coinsDrawsFresh_buf`), that a buffer of at most 192 bytes fails it for
 two draws (`not_coinsDrawsFresh_buf_le_192`), that a two-query adversary mixing both kinds of draw
-has generator advantage `0` on 320 bytes (`mixedProbe_advantage_zero`), and that the one-draw
-contract `CoinsDrawsUniform` alone does not bound the generator game (`twoDrawAttack_advantage`).
-The premise records `ExtractedContracts` and `ExtractedKEMContracts` are built at the toy
-parameters (`jointSat_dh`, `jointSat_kem`, `invertA_premises`), and two examples show that each
-bundled headline implies its unbundled `_total` form.
+and comparing byte 1 of the two sampled private keys has generator advantage `0` on 320 bytes
+(`mixedProbe_advantage_zero`), and that the one-draw contract `CoinsDrawsUniform` alone does not
+bound the standalone `GenFresh` game (`twoDrawAttack_advantage`). The premise records
+`ExtractedContracts` and `ExtractedKEMContracts` are built at the toy parameters (`jointSat_dh`,
+`jointSat_kem`, `invertA_premises`).
+
+The exception is two unnamed `example`s, which show that each bundled headline implies its
+unbundled `_total` form. They are interface checks: they apply the headlines
+`pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted` directly, so they inherit the deferred
+proofs behind those headlines, and their axiom closures contain `sorryAx`. They are not independent
+proofs of the inequalities.
 -/
 
 open OracleSpec OracleComp ENNReal NNReal
@@ -926,21 +932,30 @@ theorem mixedSchedule_buf_192 {Msg C : Type}
   ⟨coinsDrawsFresh_buf_sched 192 ae pqDist [false, true] (by simp [schedCost]),
     not_coinsDrawsFresh_buf_le_192 192 le_rfl ae pqDist⟩
 
+/-- Whether an answer of key generation has a private key whose byte 1 is zero. -/
+def privByte1Zero : GenAns → Bool
+  | .ok k => match k.2.key with
+    | .DjbPrivateKey c => decide (c.val.getD 1 0#u8 = 0#u8)
+  | .error _ => false
+
 /-- A two-query `GenFresh` adversary: one draw without the encapsulation, then one draw with it.
-It outputs whether the second answer carries an encapsulation. -/
+It outputs whether `privByte1Zero` takes the same value on both generated key pairs, so its output
+depends on the sampled private keys. A generator that returned the same key-generation answer
+twice would make it output `true` on every run. -/
 def mixedProbe {Msg C : Type} (P : Params (List U8) Msg C Unit Unit) (pk : PQPub) :
     GenFreshAdversary P where
   run := do
-    let _ ← query (spec := GenFreshSpec) (Sum.inr (pk, fun _ => false))
-    let a ← query (spec := GenFreshSpec) (Sum.inr (pk, fun _ => true))
-    pure a.2.isSome
+    let a₁ ← query (spec := GenFreshSpec) (Sum.inr (pk, fun _ => false))
+    let a₂ ← query (spec := GenFreshSpec) (Sum.inr (pk, fun _ => true))
+    pure (privByte1Zero a₁.1 == privByte1Zero a₂.1)
 
 theorem mixedProbe_bound {Msg C : Type} (P : Params (List U8) Msg C Unit Unit) (pk : PQPub) :
     (mixedProbe P pk).run.IsQueryBoundP (· matches Sum.inr _) 2 := by
   simp [mixedProbe, isQueryBoundP_query_bind_iff]
 
 /-- **Mixed-pattern probe.** On a 320-byte buffer, the adversary `mixedProbe`, which mixes a
-draw without encapsulation with a draw with it, has generator advantage `0`. -/
+draw without encapsulation with a draw with it and compares byte 1 of the two sampled private keys,
+has generator advantage `0`. -/
 theorem mixedProbe_advantage_zero {Msg C : Type} (hX : X25519SecretContract)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hEncL : LibcruxKyberEncapsTotal)
     (hCtRef : LibcruxCiphertextAsRef)
@@ -1296,7 +1311,9 @@ The headlines of `Protocols/PQXDH/Security.lean` take their premises in `Extract
 `Protocols/PQXDH/Security/Full.lean`; the two examples below give the other direction, so each
 headline is logically equivalent to its `_total` form. -/
 
-/-- The bundled Diffie-Hellman headline implies the unbundled `uakeInitiator_secure_dh_total`. -/
+/-- The bundled Diffie-Hellman headline implies the unbundled `uakeInitiator_secure_dh_total`.
+This is an interface check: it applies `pqxdh_secure_dh_extracted`, so it inherits the deferred
+proofs behind that headline and its axiom closure contains `sorryAx`. -/
 example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
     (kind : PrekeyKind) (cc : CodeConsts)
@@ -1330,7 +1347,9 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hS, ⟨H, hH⟩, hUuid,
       ⟨Dom, hRng, hSigRng, hCoins⟩, hFresh, hPQ, hAddr⟩
 
-/-- The bundled KEM-based headline implies the unbundled `uakeInitiator_secure_kem_total`. -/
+/-- The bundled KEM-based headline implies the unbundled `uakeInitiator_secure_kem_total`.
+This is an interface check: it applies `pqxdh_secure_kem_extracted`, so it inherits the deferred
+proofs behind that headline and its axiom closure contains `sorryAx`. -/
 example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
     (kind : PrekeyKind) (cc : CodeConsts)
@@ -2921,12 +2940,6 @@ private theorem buf_codeGenerate (hX : X25519SecretContract) (r : List U8) :
   unfold codeGenerate
   rw [Copy.returnedOr_of_eq_ok (by rw [hgen]; simp [Aeneas.Std.bind_ok, pure_tc_eq]; rfl)]
   rfl
-
-/-- Whether an answer of key generation has a private key whose byte 1 is zero. -/
-def privByte1Zero : GenAns → Bool
-  | .ok k => match k.2.key with
-    | .DjbPrivateKey c => decide (c.val.getD 1 0#u8 = 0#u8)
-  | .error _ => false
 
 /-- Two draw queries with encapsulation to `pk`, then a test of byte 1 of the second private
 key. -/

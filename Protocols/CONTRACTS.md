@@ -58,9 +58,15 @@ The security bounds of the Full realization are six. The two bounds with the fau
 `_total` corollaries (`uakeInitiator_secure_dh_total` and `uakeInitiator_secure_kem_total`) drop
 that term, and the headline theorems `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`
 restate the corollaries with their premises bundled in `ExtractedContracts` and
-`ExtractedKEMContracts` (`Protocols/PQXDH/Security/Premises.lean`). Where this file says that the
-`_total` corollaries take a contract or a premise, the two headline theorems take it through those
-records.
+`ExtractedKEMContracts` (`Protocols/PQXDH/Security/Premises.lean`). Only these two headlines use the
+records. The four unbundled bounds take each contract as a separate hypothesis, and so does the
+separate no-lost-mass theorem `fullExp_noLostMass`, which takes no generator-freshness premise
+(no `CoinsDrawsFresh`) and no budget. Where this file says that the `_total` corollaries take an
+outside-crate contract, `CoinsDrawsFresh`, `pqKeyShape` or `addrFits`, the two headlines take it
+through those records; the fields are listed once in section 20. The adversary conditions stay
+explicit hypotheses wherever they appear: the budget `A.Within β` in all six bounds,
+`A.SendsFittingCodeMessages` in the four no-fault statements and in `fullExp_noLostMass`, and
+`β.ch.steps + β.po.steps + 1 < 2 ^ 768` in the three KEM-route bounds.
 
 Policies and modelling choices (`ECKeyPairValid`, `PQKeyPairShape`, `Adversary.SendsFittingMessages`,
 `Adversary.SendsFittingCodeMessages`,
@@ -144,7 +150,7 @@ numbers in that patched copy. This file cites the committed tree unless it says 
 | `ClampIntegerContract` | `clamp_integer` of `curve25519-dalek` 5.0.0: the bytes of RFC 7748's `decodeScalar25519` (section 10) | proved with no premise from upstream's `clamp_integer_spec` (`clampIntegerContract`) |
 | `X25519SecretContract` (the correctness statements and the restated code-side security bounds) | `StaticSecret`, `StaticSecret::to_bytes`, `PublicKey::from(&StaticSecret)` and `PublicKey::as_bytes` of `x25519-dalek` 3.0.0: the derived public key has the bytes `X25519(x, 9)` (section 11) | an extraction or a verification of `x25519-dalek` |
 | `X25519AgreementContract` (the correctness statements and the restated code-side security bounds) | `PublicKey::from([u8; 32])`, `StaticSecret::diffie_hellman` and `SharedSecret::as_bytes` of `x25519-dalek` 3.0.0: agreement returns the bytes `X25519(x, b)` (section 16) | an extraction or a verification of `x25519-dalek` |
-| `CoinsDrawsFresh`, `CoinsDrawsUniform` (the restated code-side security bounds) | OS generator (`rand_core::RngCore`) draws across up to `q` threaded attempts (`CoinsDrawsFresh`) and on one draw (`CoinsDrawsUniform`, proved from `CoinsDrawsFresh` for `q ≥ 1`; section 18) | PRG/statistical-distance assumption for a deterministic generator, or an OS entropy assumption outside Lean |
+| `CoinsDrawsFresh`, `CoinsDrawsUniform` (the restated code-side security bounds) | OS generator (`rand_core::RngCore`) draws across up to `q` threaded attempts (`CoinsDrawsFresh`) and on one draw (`CoinsDrawsUniform`, proved from `CoinsDrawsFresh` for `q ≥ 1`; section 18) | no PRG or statistical-distance assumption discharges them: `CoinsDrawsFresh` states exact equality of the threaded and the ideal uniform schedule distributions, which is what gives `genFreshAdvantage = 0`, and `CoinsDrawsUniform` states exact uniformity of one draw, which gives only the one-draw transfers; a computational or approximate replacement would need separately proved non-zero terms in the bounds (section 18); for `OsRng`, exact uniformity is an idealization of the OS entropy source outside Lean |
 | `LibcruxKyberDeltaCorrect` (the KEM-route code-side security bounds) | decryption correctness of `libcrux-ml-kem` 0.0.10 Kyber-1024 on `P.pqKeygen` and uniform 32-byte encapsulation randomness (section 19) | a model or extraction of `libcrux-ml-kem` Kyber-1024 paired with a proof of its decryption-failure probability on `P.pqKeygen` |
 | `InitialStateContract` (proposed assumption) | `spqr::initial_state` of SPQR 1.6.0, which both session set-up calls reach with version `V1`: it returns, with an inner `Ok`, for a parameter record of version `V1` whose authentication key has at most `Usize.max − 32` bytes | SPQR-verify's theorem `initial_state_spec_v1` (#102), with the source, types and toolchain of the extraction matched to it, and the protobuf, HKDF and HMAC assumptions of that theorem |
 
@@ -1646,17 +1652,30 @@ bounded and on the curve. `rust/Libsignal/Translated/Core/TypesExternal.lean` an
   monotonicity in `q`, and `coinsDrawsUniform_of_fresh` derives `CoinsDrawsUniform P` from
   `CoinsDrawsFresh P q` for every `q ≥ 1` (by applying it to the schedule `[true]`).
 
-**Why multi-draw retries need `CoinsDrawsFresh`.** `CoinsDrawsUniform` constrains only the first 64
-bytes read from a fresh state and says nothing about the state after a draw. In the code-side
+**Why multi-draw retries need `CoinsDrawsFresh`.** `CoinsDrawsUniform` constrains only the 64 output
+bytes of one draw from a fresh state (32 `fill_bytes` bytes and 32 low bytes, which may consume more
+bytes of the state, 160 for a byte buffer) and says nothing about the state after that draw. In the code-side
 experiment `uakeCode`, Alice's generator state is threaded across retries: if an adversary sends a
 bundle that passes the identity pin and signature checks, Alice calls `KeyPair::generate` (consuming
 bytes from her generator state) and may then fail an agreement check (for example, on an all-zero
 unsigned one-time prekey) and remain open to a later bundle. A generator that satisfies
-`CoinsDrawsUniform` only for one draw (such as a 160-byte uniform buffer that outputs zeros once
-exhausted) makes Alice's later draws predictable, allowing an adversary to distinguish Alice's
-threaded generator from fresh draws with advantage close to `1 / 2`.
-`ProtocolsTest/PQXDH/CodeSecurityFixtures.lean` witnesses this separation with
-`not_coinsDrawsFresh_buf_160`, `mixedSchedule_buf_192`, and `twoDrawAttack_advantage`.
+`CoinsDrawsUniform` only for one draw can make Alice's later draws predictable.
+`ProtocolsTest/PQXDH/CodeSecurityFixtures.lean` witnesses this separation in the standalone
+`GenFresh` game, not in the UAKE experiment. The fixture generator `bufParams 160` is a uniform
+160-byte buffer that outputs zeros once exhausted. A draw with encapsulation outputs 64 bytes (the
+32 bytes of `fill_bytes` and the 32 low bytes of `drawLowBytes32`) but consumes all 160 buffer
+bytes, because each of the 32 `next_u32` calls reads 4 bytes. So `bufParams 160` satisfies
+`CoinsDrawsUniform` (`coinsDrawsUniform_buf`), fails `CoinsDrawsFresh` for two draws
+(`not_coinsDrawsFresh_buf_160`; `mixedSchedule_buf_192` gives the same failure at 192 bytes even
+though the mixed schedule `[false, true]` is ideal there), and `twoDrawAttack_advantage` proves
+`255 / 256 ≤ genFreshAdvantage` for the adversary `twoDrawAttack`, assuming the key-generation and
+encapsulation contracts and a 1568-byte Kyber public key. `genFreshAdvantage` is the absolute
+difference of the probabilities that the adversary outputs `true` in the threaded and the fresh
+world, so it lies in `[0, 1]`. `twoDrawAttack` makes two direct draw queries to the `GenFresh`
+oracle and tests byte 1 of the second private key: the threaded world always outputs `true`, and
+the fresh world outputs `true` with probability `1 / 256`. The fixture is not a UAKE adversary, and
+it proves no bound on the UAKE advantage `|Pr[win] − 1/2|`. A UAKE adversary reaches the same
+generator only through bundles that make Alice retry, and no fixture constructs such a trace.
 
 Under `CoinsDrawsFresh P q` and the key-generation and encapsulation contracts,
 `Protocols/PQXDH/Security/GenFreshZero.lean` proves without `sorry` that every `GenFresh` adversary
@@ -1683,13 +1702,36 @@ the OS generator. Production passes `UnwrapErr<OsRng>`, whose output distributio
 depend on the host operating system outside Lean. In addition, the query bound `genRed_within` used
 by `genFreshAdvantage_genRed_eq_zero` still has a deferred proof (`Protocols/LEDGER.md`).
 
-**If false.** The ephemeral curve25519 agreement unpredictability bound (`1 / 2 ^ 250`), the
-transfer of `LibcruxKyberDeltaCorrect` to `KyberDeltaCorrectAfterGenerate`, and the zero-advantage
-reduction `genFreshAdvantage_genRed_eq_zero` for Alice's threaded generator do not apply to the
-caller's generator.
+**If false.** The two contracts are separate premises, and the consequences differ.
 
-**Discharge.** For a deterministic PRNG with a body, a statistical-distance or PRG assumption could
-replace exact uniformity. For `OsRng`, an entropy assumption on the OS stays outside Lean.
+- If the one-draw contract `CoinsDrawsUniform P` fails, the ephemeral curve25519 agreement
+  unpredictability bound (`1 / 2 ^ 250`, `code_aliceAgreeUnpredictable`) and the transfer of
+  `LibcruxKyberDeltaCorrect` to `KyberDeltaCorrectAfterGenerate`
+  (`kyberDeltaAfterGenerate_of_contracts`) do not apply to the caller's generator. Since
+  `CoinsDrawsFresh P q` implies `CoinsDrawsUniform P` for `q ≥ 1`, the multi-draw contract then
+  fails too.
+- If only the multi-draw contract `CoinsDrawsFresh P q` fails at some `q ≥ 2`, the two one-draw
+  transfers above still apply whenever `CoinsDrawsUniform P` holds, as for `bufParams 160`. What is
+  lost, for every budget `β` with `max 1 β.ch.challenges ≥ q`, is the zero-advantage reduction
+  `genFreshAdvantage_genRed_eq_zero` for Alice's threaded generator, and with it the six restated
+  code-side security bounds at that budget, which all take
+  `CoinsDrawsFresh P (max 1 β.ch.challenges)` (the two headlines through `ExtractedContracts`).
+  Budgets with `max 1 β.ch.challenges < q` need only `CoinsDrawsFresh` at that smaller bound,
+  which may still hold.
+
+**Discharge.** Both contracts state exact equality of distributions. `CoinsDrawsFresh P q` says
+that the threaded draws of every schedule of length at most `q` have exactly the distribution of
+independent uniform draws, and the proof that `genFreshAdvantage` is `0` uses this equality for
+every history and every query-bounded adversary, with no running-time bound. `CoinsDrawsUniform P`
+says only that the 64 output bytes of one draw from a fresh state are exactly uniform; it supports
+the one-draw transfers and does not by itself give `genFreshAdvantage = 0` (`bufParams 160`
+satisfies it while `twoDrawAttack_advantage` gives `255 / 256 ≤ genFreshAdvantage`). A
+computational PRG assumption or a positive statistical-distance bound on a deterministic PRNG with a
+body permits unequal distributions, so it does not discharge `CoinsDrawsFresh` or
+`CoinsDrawsUniform`. Replacing exact uniformity by such an assumption would need a separately proved
+bound with a non-zero `genFreshAdvantage` term (and, for the one-draw transfers, non-zero error
+terms) in place of the current zero. For `OsRng`, exact uniformity is an idealization of the OS
+entropy source, and any assumption on that source stays outside Lean.
 
 ## 19. `LibcruxKyberDeltaCorrect`
 
@@ -1754,12 +1796,14 @@ each public key from `P.pqKeygen`) and the budget bound `hβF`.
 corollaries (`uakeInitiator_secure_dh_total`, `uakeInitiator_secure_kem_total`) also take
 `SignatureContracts` (supplying `SignTotal` and `VerifyTotal`), `UuidTryParseTotal`,
 `AddressFitsInMemory` for both addresses, and `A.SendsFittingCodeMessages`. The KEM-route total
-forms also add the three decapsulation contracts omitted by `uakeInitiator_secure_kem`. The proof
-of `fullExp_noLostMass` is deferred.
+forms also add the three decapsulation contracts omitted by `uakeInitiator_secure_kem`.
+`fullExp_noLostMass` takes each contract as a separate hypothesis and takes neither
+`CoinsDrawsFresh` nor a budget; its proof is deferred.
 
-The headline theorems `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted` restate the
-`_total` corollaries with their premises bundled in two records of
-`Protocols/PQXDH/Security/Premises.lean`:
+The headline theorems `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`, and no other
+theorem, restate the `_total` corollaries with their premises bundled in two records of
+`Protocols/PQXDH/Security/Premises.lean`. The adversary conditions (`A.SendsFittingCodeMessages`,
+`A.Within β` and, for the KEM route, `hβF`) stay explicit hypotheses of the headlines:
 
 - `ExtractedContracts P prm (max 1 β.ch.challenges)` holds the shared outside-crate contracts (with
   the HMAC interface `H` and generator domain `Dom` existential, since neither appears in the
