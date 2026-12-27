@@ -173,7 +173,7 @@ def INT_CTXT_D_Game (aead : Scheme ProbComp Msg Key AD C)
   let (_, _, won) ← (simulateQ (withUnif (ctxtDecImpl aead k)) A.run).run ([], false)
   pure won
 
-noncomputable def INT_CTXT_D_Advantage (aead : Scheme ProbComp Msg Key AD C)
+noncomputable def INT_CTXT_D_Advantage {aead : Scheme ProbComp Msg Key AD C}
     (A : INT_CTXT_D_Adversary aead) : ℝ :=
   (Pr{let b ← INT_CTXT_D_Game aead A}[b = true]).toReal
 
@@ -278,7 +278,7 @@ omit [DecidableEq Msg] in
 /-- `ctxtToDec A` has exactly the plain advantage of `A`. -/
 theorem INT_CTXT_D_Advantage_ctxtToDec
     (aead : Scheme ProbComp Msg Key AD C) (A : INT_CTXT_Adversary aead) :
-    INT_CTXT_D_Advantage aead (ctxtToDec A) = INT_CTXT_Advantage aead A := by
+    INT_CTXT_D_Advantage (ctxtToDec A) = INT_CTXT_Advantage aead A := by
   rw [INT_CTXT_D_Advantage, INT_CTXT_D_Game_ctxtToDec, INT_CTXT_Advantage]
 
 /-! ## Query bounds of the reductions
@@ -1127,12 +1127,12 @@ submits its forgery to the decryption oracle, and the two advantages are equal
 theorems assume a bound on `INT_CTXT_D_Advantage` directly. -/
 theorem INT_CTXT_Advantage_le_INT_CTXT_D_Advantage
     (aead : Scheme ProbComp Msg Key AD C) (A : INT_CTXT_Adversary aead) :
-    INT_CTXT_Advantage aead A ≤ INT_CTXT_D_Advantage aead (ctxtToDec A) :=
+    INT_CTXT_Advantage aead A ≤ INT_CTXT_D_Advantage (ctxtToDec A) :=
   (INT_CTXT_D_Advantage_ctxtToDec aead A).ge
 
 /-- If `aead` is perfectly correct and `B` makes at most `v` decryption queries, then for every
 `fallback : AD × C`,
-`INT_CTXT_D_Advantage aead B ≤ v * INT_CTXT_Advantage aead (decToCtxt fallback v B)`.
+`INT_CTXT_D_Advantage B ≤ v * INT_CTXT_Advantage aead (decToCtxt fallback v B)`.
 
 The reduction `decToCtxt fallback v B` works as `vfToCtxt`: it guesses which of `B`'s
 decryption queries is the first fresh valid one, and answers the earlier ones with `logLookup`,
@@ -1144,7 +1144,7 @@ theorem INT_CTXT_D_Advantage_le_mul_INT_CTXT_Advantage
     (aead : Scheme ProbComp Msg Key AD C) (hcorrect : PerfectlyCorrect aead)
     (fallback : AD × C) (B : INT_CTXT_D_Adversary aead) (v : ℕ)
     (hv : B.run.IsQueryBoundP (· matches Sum.inr (Sum.inr _)) v) :
-    INT_CTXT_D_Advantage aead B ≤ (v : ℝ) * INT_CTXT_Advantage aead (decToCtxt fallback v B) := by
+    INT_CTXT_D_Advantage B ≤ (v : ℝ) * INT_CTXT_Advantage aead (decToCtxt fallback v B) := by
   have key := probOutput_INT_CTXT_D_Game_le_sum aead hcorrect fallback B v hv
   unfold INT_CTXT_D_Advantage INT_CTXT_Advantage
   cases v with

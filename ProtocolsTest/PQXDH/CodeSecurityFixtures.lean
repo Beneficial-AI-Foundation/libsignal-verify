@@ -1339,10 +1339,10 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     fullAdvantage P prm msg hasOPK kind cc A ≤
       (sigRed .dh A').advantage.toReal
       + (β.ch.steps : ℝ) * (1 / 2 ^ 250)
-      + genODHAdvantage o codeGood (odhRed₅ A')
-      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₅ .dh A')
-      + genODHAdvantage o codeGood (odhRed₆ A')
-      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₆ .dh A') :=
+      + genODHAdvantage codeGood (odhRed₅ A')
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A')
+      + genODHAdvantage codeGood (odhRed₆ A')
+      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') :=
   pqxdh_secure_dh_extracted P prm msg hasOPK kind cc A hA β hβ
     ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hS, ⟨H, hH⟩, hUuid,
       ⟨Dom, hRng, hSigRng, hCoins⟩, hFresh, hPQ, hAddr⟩
@@ -1380,16 +1380,16 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
       (sigRed .pq A').advantage.toReal + collTerm kind β εpk
       + (mult kind β : ℝ) * ((δ : ℝ≥0∞)).toReal
       + (mult kind β : ℝ) *
-          (genCCAAdvantage o keyToSlice (ccaRed₅ A' β)
-          + genPRFAdvantage o codeGood keyToSlice (prfRed₅ A' β))
-      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₅ .pq A')
+          (genCCAAdvantage keyToSlice (ccaRed₅ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β))
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A')
       + (mult kind β : ℝ) *
-          (genCCAAdvantage o keyToSlice (ccaRed₆ A' β)
-          + genPRFAdvantage o codeGood keyToSlice (prfRed₆ A' β)
-          + genPRFAdvantage o codeGood keyToSlice
+          (genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
+          + genPRFAdvantage codeGood keyToSlice
               (prfHitRed codeFreshIn A' β)
           + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
-      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₆ .pq A') :=
+      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') :=
   pqxdh_secure_kem_extracted P prm msg hasOPK kind cc A hA β hβ hβF
     ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hS, ⟨H, hH⟩, hUuid,
       ⟨Dom, hRng, hSigRng, hCoins⟩, hFresh, hPQ, hAddr⟩
@@ -1574,7 +1574,7 @@ private theorem dropReplays_idleA_post {Rand Msg C IdC IdK : Type} [DecidableEq 
   cases kind <;> simp [dropReplays, AKE.UAKE.Adversary.reindex, idleA]
 
 private theorem nullCodeAE_int_ctxt_zero (B : AEAD.INT_CTXT_D_Adversary nullCodeAE) :
-    AEAD.INT_CTXT_D_Advantage nullCodeAE B = 0 := by
+    AEAD.INT_CTXT_D_Advantage B = 0 := by
   rw [AEAD.INT_CTXT_D_Advantage, AEAD.INT_CTXT_D_Game, ENNReal.toReal_eq_zero_iff]
   left
   rw [prEvent_eq_zero_iff]
@@ -1858,7 +1858,7 @@ private theorem odhRed₅_idle_zero {Rand Msg C IdC IdK : Type} [DecidableEq Msg
     let A' : AKE.UAKE.Adversary
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
       dropReplays kind (idleA : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
-    genODHAdvantage o codeGood (odhRed₅ A') = 0 := by
+    genODHAdvantage codeGood (odhRed₅ A') = 0 := by
   intro o A'
   unfold genODHAdvantage Protocols.Models.PQXDHGen.UAKE.GenODHExp
   have hch_ex : ∃ st0 : A'.State, ∀ uk w, A'.challenge uk w = pure st0 := by
@@ -1891,7 +1891,7 @@ private theorem odhRed₆_idle_zero {Rand Msg C IdC IdK : Type} [DecidableEq Msg
     let A' : AKE.UAKE.Adversary
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
       dropReplays kind (idleA : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
-    genODHAdvantage o codeGood (odhRed₆ A') = 0 := by
+    genODHAdvantage codeGood (odhRed₆ A') = 0 := by
   intro o A'
   unfold genODHAdvantage Protocols.Models.PQXDHGen.UAKE.GenODHExp
   have hch_ex : ∃ st0 : A'.State, ∀ uk w, A'.challenge uk w = pure st0 := by
@@ -1938,7 +1938,7 @@ private theorem ccaRed₅_idle_zero {Rand Msg C IdC IdK : Type} [DecidableEq Msg
     let A' : AKE.UAKE.Adversary
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
       dropReplays kind (idleA : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
-    genCCAAdvantage o keyToSlice
+    genCCAAdvantage keyToSlice
       (ccaRed₅ A' AKE.UAKE.Budget.zero) = 0 := by
   intro o A'
   unfold genCCAAdvantage Protocols.Models.PQXDHGen.UAKE.GenINDCCAExp
@@ -1979,7 +1979,7 @@ private theorem ccaRed₆_idle_zero {Rand Msg C IdC IdK : Type} [DecidableEq Msg
     let A' : AKE.UAKE.Adversary
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
       dropReplays kind (idleA : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
-    genCCAAdvantage o keyToSlice
+    genCCAAdvantage keyToSlice
       (ccaRed₆ A' AKE.UAKE.Budget.zero) = 0 := by
   intro o A'
   unfold genCCAAdvantage Protocols.Models.PQXDHGen.UAKE.GenINDCCAExp
@@ -2035,7 +2035,7 @@ private theorem prfRed₅_idle_zero {Rand Msg C IdC IdK : Type} [DecidableEq Msg
     let A' : AKE.UAKE.Adversary
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
       dropReplays kind (idleA : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
-    genPRFAdvantage o codeGood keyToSlice
+    genPRFAdvantage codeGood keyToSlice
       (prfRed₅ A' AKE.UAKE.Budget.zero) = 0 := by
   intro o A'
   unfold genPRFAdvantage Protocols.Models.PQXDHGen.UAKE.GenPRFExp
@@ -2071,7 +2071,7 @@ private theorem prfRed₆_idle_zero {Rand Msg C IdC IdK : Type} [DecidableEq Msg
     let A' : AKE.UAKE.Adversary
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
       dropReplays kind (idleA : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
-    genPRFAdvantage o codeGood keyToSlice
+    genPRFAdvantage codeGood keyToSlice
       (prfRed₆ A' AKE.UAKE.Budget.zero) = 0 := by
   intro o A'
   unfold genPRFAdvantage Protocols.Models.PQXDHGen.UAKE.GenPRFExp
@@ -2122,7 +2122,7 @@ private theorem prfHitRed_idle_zero {Rand Msg C IdC IdK : Type} [DecidableEq Msg
     let A' : AKE.UAKE.Adversary
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
       dropReplays kind (idleA : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
-    genPRFAdvantage o codeGood keyToSlice
+    genPRFAdvantage codeGood keyToSlice
       (prfHitRed codeFreshIn A' AKE.UAKE.Budget.zero) = 0 := by
   intro o A'
   unfold genPRFAdvantage Protocols.Models.PQXDHGen.UAKE.GenPRFExp
@@ -2178,17 +2178,17 @@ theorem extracted_rhs_lt_half_dh_oneTime (d : libsignal_core.address.DeviceId) (
       dropReplays .oneTime (idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK .oneTime cc))
     (sigRed .dh A').advantage.toReal
     + (AKE.UAKE.Budget.zero.ch.steps : ℝ) * (1 / 2 ^ 250)
-    + genODHAdvantage o codeGood (odhRed₅ A')
-    + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₅ .dh A')
-    + genODHAdvantage o codeGood (odhRed₆ A')
-    + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₆ .dh A') < 1 / 2 := by
+    + genODHAdvantage codeGood (odhRed₅ A')
+    + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A')
+    + genODHAdvantage codeGood (odhRed₆ A')
+    + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') < 1 / 2 := by
   intro o prm cc A'
   have hs := sigRed_idle_zero toyP prm () hasOPK .oneTime cc .dh
   have ho5 := odhRed₅_idle_zero toyP prm () hasOPK .oneTime cc
   have ho6 := odhRed₆_idle_zero toyP prm () hasOPK .oneTime cc
-  have ha5 : AEAD.INT_CTXT_D_Advantage toyP.aead
+  have ha5 : AEAD.INT_CTXT_D_Advantage
       (aeRed₅ .dh A') = 0 := nullCodeAE_int_ctxt_zero _
-  have ha6 : AEAD.INT_CTXT_D_Advantage toyP.aead
+  have ha6 : AEAD.INT_CTXT_D_Advantage
       (aeRed₆ .dh A') = 0 := nullCodeAE_int_ctxt_zero _
   rw [hs, ho5, ho6, ha5, ha6]
   norm_num [AKE.UAKE.Budget.zero, AKE.UAKE.PhaseBudget.zero]
@@ -2205,17 +2205,17 @@ theorem extracted_rhs_lt_half_dh_lastResort (d : libsignal_core.address.DeviceId
         (idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK .lastResort cc))
     (sigRed .dh A').advantage.toReal
     + (AKE.UAKE.Budget.zero.ch.steps : ℝ) * (1 / 2 ^ 250)
-    + genODHAdvantage o codeGood (odhRed₅ A')
-    + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₅ .dh A')
-    + genODHAdvantage o codeGood (odhRed₆ A')
-    + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₆ .dh A') < 1 / 2 := by
+    + genODHAdvantage codeGood (odhRed₅ A')
+    + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A')
+    + genODHAdvantage codeGood (odhRed₆ A')
+    + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') < 1 / 2 := by
   intro o prm cc A'
   have hs := sigRed_idle_zero toyP prm () hasOPK .lastResort cc .dh
   have ho5 := odhRed₅_idle_zero toyP prm () hasOPK .lastResort cc
   have ho6 := odhRed₆_idle_zero toyP prm () hasOPK .lastResort cc
-  have ha5 : AEAD.INT_CTXT_D_Advantage toyP.aead
+  have ha5 : AEAD.INT_CTXT_D_Advantage
       (aeRed₅ .dh A') = 0 := nullCodeAE_int_ctxt_zero _
-  have ha6 : AEAD.INT_CTXT_D_Advantage toyP.aead
+  have ha6 : AEAD.INT_CTXT_D_Advantage
       (aeRed₆ .dh A') = 0 := nullCodeAE_int_ctxt_zero _
   rw [hs, ho5, ho6, ha5, ha6]
   norm_num [AKE.UAKE.Budget.zero, AKE.UAKE.PhaseBudget.zero]
@@ -2234,16 +2234,16 @@ theorem extracted_rhs_lt_half_kem_oneTime (d : libsignal_core.address.DeviceId) 
     (sigRed .pq A').advantage.toReal + collTerm .oneTime β εpk
     + (mult .oneTime β : ℝ) * ((δ : ℝ≥0∞)).toReal
     + (mult .oneTime β : ℝ) *
-        (genCCAAdvantage o keyToSlice (ccaRed₅ A' β)
-        + genPRFAdvantage o codeGood keyToSlice (prfRed₅ A' β))
-    + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₅ .pq A')
+        (genCCAAdvantage keyToSlice (ccaRed₅ A' β)
+        + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β))
+    + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A')
     + (mult .oneTime β : ℝ) *
-        (genCCAAdvantage o keyToSlice (ccaRed₆ A' β)
-        + genPRFAdvantage o codeGood keyToSlice (prfRed₆ A' β)
-        + genPRFAdvantage o codeGood keyToSlice
+        (genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+        + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
+        + genPRFAdvantage codeGood keyToSlice
             (prfHitRed codeFreshIn A' β)
         + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
-    + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₆ .pq A') < 1 / 2 := by
+    + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') < 1 / 2 := by
   intro o prm cc β A'
   have hs := sigRed_idle_zero toyP prm () hasOPK .oneTime cc .pq
   have hc5 := ccaRed₅_idle_zero toyP prm () hasOPK .oneTime cc
@@ -2251,9 +2251,9 @@ theorem extracted_rhs_lt_half_kem_oneTime (d : libsignal_core.address.DeviceId) 
   have hp5 := prfRed₅_idle_zero toyP prm () hasOPK .oneTime cc
   have hp6 := prfRed₆_idle_zero toyP prm () hasOPK .oneTime cc
   have hph := prfHitRed_idle_zero toyP prm () hasOPK .oneTime cc
-  have ha5 : AEAD.INT_CTXT_D_Advantage toyP.aead
+  have ha5 : AEAD.INT_CTXT_D_Advantage
       (aeRed₅ .pq A') = 0 := nullCodeAE_int_ctxt_zero _
-  have ha6 : AEAD.INT_CTXT_D_Advantage toyP.aead
+  have ha6 : AEAD.INT_CTXT_D_Advantage
       (aeRed₆ .pq A') = 0 := nullCodeAE_int_ctxt_zero _
   rw [hs, hc5, hc6, hp5, hp6, hph, ha5, ha6]
   simp only [β, ENNReal.toReal_zero, collTerm, mult, AKE.UAKE.Budget.zero,
@@ -2276,18 +2276,18 @@ theorem extracted_rhs_lt_half_kem_lastResort (d : libsignal_core.address.DeviceI
     + collTerm .lastResort β εpk
     + (mult .lastResort β : ℝ) * ((δ : ℝ≥0∞)).toReal
     + (mult .lastResort β : ℝ) *
-        (genCCAAdvantage o keyToSlice (ccaRed₅ A' β)
-        + genPRFAdvantage o codeGood keyToSlice
+        (genCCAAdvantage keyToSlice (ccaRed₅ A' β)
+        + genPRFAdvantage codeGood keyToSlice
             (prfRed₅ A' β))
-    + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₅ .pq A')
+    + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A')
     + (mult .lastResort β : ℝ) *
-        (genCCAAdvantage o keyToSlice (ccaRed₆ A' β)
-        + genPRFAdvantage o codeGood keyToSlice
+        (genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+        + genPRFAdvantage codeGood keyToSlice
             (prfRed₆ A' β)
-        + genPRFAdvantage o codeGood keyToSlice
+        + genPRFAdvantage codeGood keyToSlice
             (prfHitRed codeFreshIn A' β)
         + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
-    + AEAD.INT_CTXT_D_Advantage toyP.aead (aeRed₆ .pq A') < 1 / 2 := by
+    + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') < 1 / 2 := by
   intro o prm cc β A'
   have hs := sigRed_idle_zero toyP prm () hasOPK .lastResort cc .pq
   have hc5 := ccaRed₅_idle_zero toyP prm () hasOPK .lastResort cc
@@ -2295,9 +2295,9 @@ theorem extracted_rhs_lt_half_kem_lastResort (d : libsignal_core.address.DeviceI
   have hp5 := prfRed₅_idle_zero toyP prm () hasOPK .lastResort cc
   have hp6 := prfRed₆_idle_zero toyP prm () hasOPK .lastResort cc
   have hph := prfHitRed_idle_zero toyP prm () hasOPK .lastResort cc
-  have ha5 : AEAD.INT_CTXT_D_Advantage toyP.aead
+  have ha5 : AEAD.INT_CTXT_D_Advantage
       (aeRed₅ .pq A') = 0 := nullCodeAE_int_ctxt_zero _
-  have ha6 : AEAD.INT_CTXT_D_Advantage toyP.aead
+  have ha6 : AEAD.INT_CTXT_D_Advantage
       (aeRed₆ .pq A') = 0 := nullCodeAE_int_ctxt_zero _
   rw [hs, hc5, hc6, hp5, hp6, hph, ha5, ha6]
   simp only [β, ENNReal.toReal_zero, collTerm, mult, Nat.cast_one, ENNReal.coe_toReal,

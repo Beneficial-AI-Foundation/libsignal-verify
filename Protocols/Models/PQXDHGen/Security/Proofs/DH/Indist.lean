@@ -1323,8 +1323,8 @@ theorem indistGood_le_dh_aux (shape : PQ t → Prop) (cipher : t.CT → Prop)
     (h : ModelReqs o valid shape good cipher) (hDecGood : DecapsGood o good)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     indistGoodAdvantage o ae prm msg hasOPK kind .dh A ≤
-      genODHAdvantage o good (odhRed₆ A) +
-        AEAD.INT_CTXT_D_Advantage ae (aeRed₆ .dh A) := by
+      genODHAdvantage good (odhRed₆ A) +
+        AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A) := by
   have eR := real_eq o ae prm msg hasOPK kind valid good shape cipher h hDecGood A
   have eH := hitProb_frozen o ae prm msg hasOPK kind good A
   have eV := off_add_hit o ae prm msg hasOPK kind good A
@@ -1369,10 +1369,10 @@ theorem uakeInitiator_secure_dh_aux (shape : PQ t → Prop) (cipher : t.CT → P
     AKE.UAKE.partneredAdvantage ProbCompRuntime.probComp
         (genPartnering o ae prm msg hasOPK kind) A ≤
       (sigRed .dh A).advantage.toReal + (β.ch.steps : ℝ) * εdh
-      + genODHAdvantage o good (odhRed₅ A)
-      + AEAD.INT_CTXT_D_Advantage ae (aeRed₅ .dh A)
-      + genODHAdvantage o good (odhRed₆ A)
-      + AEAD.INT_CTXT_D_Advantage ae (aeRed₆ .dh A) := by
+      + genODHAdvantage good (odhRed₅ A)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A)
+      + genODHAdvantage good (odhRed₆ A)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A) := by
   have h1 := Erasure.partneredAdvantage_le_bad_add_good_aux o ae prm msg hasOPK kind .dh A
   have h2 := Union.badProb_dh_le_aux o ae prm msg hasOPK kind A
   have h3 := SigBad.sigBadProb_le_aux o ae prm msg hasOPK kind valid h.ecValid h.signReturns

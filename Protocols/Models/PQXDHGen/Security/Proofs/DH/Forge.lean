@@ -1878,8 +1878,8 @@ theorem forgeGood_le_dh_aux (valid : EC t → Prop) (shape : PQ t → Prop) (goo
     (h : ModelReqs o valid shape good cipher) (hDecGood : DecapsGood o good)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     forgeGoodProb o ae prm msg hasOPK kind .dh A ≤
-      genODHAdvantage o good (odhRed₅ A) +
-        AEAD.INT_CTXT_D_Advantage ae (aeRed₅ .dh A) := by
+      genODHAdvantage good (odhRed₅ A) +
+        AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A) := by
   have h1 := Coupling.forgeGood_le_real o ae prm msg hasOPK kind good valid shape cipher h
     hDecGood A
   have h2 := forgeGood_ideal_le o ae prm msg hasOPK kind valid shape good cipher h hDecGood A

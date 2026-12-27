@@ -80,10 +80,10 @@ theorem pqxdh_secure_dh {t : Types} {Msg C : Type}
     AKE.UAKE.partneredAdvantage ProbCompRuntime.probComp
         (genPartnering o ae prm msg hasOPK kind) A ≤
       (sigRed .dh A).advantage.toReal + (β.ch.steps : ℝ) * εdh
-      + genODHAdvantage o good (odhRed₅ A)
-      + AEAD.INT_CTXT_D_Advantage ae (aeRed₅ .dh A)
-      + genODHAdvantage o good (odhRed₆ A)
-      + AEAD.INT_CTXT_D_Advantage ae (aeRed₆ .dh A) :=
+      + genODHAdvantage good (odhRed₅ A)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A)
+      + genODHAdvantage good (odhRed₆ A)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A) :=
   uakeInitiator_secure_dh o ae prm msg hasOPK kind valid shape good cipher εdh h A β hβ
 
 /-- **UAKE security, post-quantum bound.**
@@ -123,14 +123,14 @@ theorem pqxdh_secure_pq {t : Types} {Msg C : Type}
         (genPartnering o ae prm msg hasOPK kind) A ≤
       (sigRed .pq A).advantage.toReal + collTerm kind β εpk
       + (mult kind β : ℝ) * δ.toReal
-      + (mult kind β : ℝ) * (genCCAAdvantage o enc (ccaRed₅ A β)
-          + genPRFAdvantage o good enc (prfRed₅ A β))
-      + AEAD.INT_CTXT_D_Advantage ae (aeRed₅ .pq A)
-      + (mult kind β : ℝ) * (genCCAAdvantage o enc (ccaRed₆ A β)
-          + genPRFAdvantage o good enc (prfRed₆ A β)
-          + genPRFAdvantage o good enc (prfHitRed freshIn A β)
+      + (mult kind β : ℝ) * (genCCAAdvantage enc (ccaRed₅ A β)
+          + genPRFAdvantage good enc (prfRed₅ A β))
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A)
+      + (mult kind β : ℝ) * (genCCAAdvantage enc (ccaRed₆ A β)
+          + genPRFAdvantage good enc (prfRed₆ A β)
+          + genPRFAdvantage good enc (prfHitRed freshIn A β)
           + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3)
-      + AEAD.INT_CTXT_D_Advantage ae (aeRed₆ .pq A) :=
+      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A) :=
   uakeInitiator_secure_pq o ae prm msg hasOPK kind valid shape good cipher κ enc εpk δ A β hβ
     freshIn h
 

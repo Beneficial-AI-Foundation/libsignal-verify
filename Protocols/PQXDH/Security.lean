@@ -269,10 +269,10 @@ theorem pqxdh_secure_dh_extracted [DecidableEq Msg] [DecidableEq C]
     fullAdvantage P prm msg hasOPK kind cc A ≤
       (sigRed .dh A').advantage.toReal
       + (β.ch.steps : ℝ) * (1 / 2 ^ 250)
-      + genODHAdvantage o codeGood (odhRed₅ A')
-      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₅ .dh A')
-      + genODHAdvantage o codeGood (odhRed₆ A')
-      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₆ .dh A') := by
+      + genODHAdvantage codeGood (odhRed₅ A')
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A')
+      + genODHAdvantage codeGood (odhRed₆ A')
+      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') := by
   obtain ⟨H, hH⟩ := hC.hkdf
   obtain ⟨Dom, hRng, hSigRng, hCoins⟩ := hC.rng
   exact uakeInitiator_secure_dh_total P prm msg hasOPK kind cc
@@ -376,16 +376,16 @@ theorem pqxdh_secure_kem_extracted [DecidableEq Msg] [DecidableEq C]
       (sigRed .pq A').advantage.toReal + collTerm kind β εpk
       + (mult kind β : ℝ) * ((δ : ℝ≥0∞)).toReal
       + (mult kind β : ℝ) *
-          (genCCAAdvantage o keyToSlice (ccaRed₅ A' β)
-          + genPRFAdvantage o codeGood keyToSlice (prfRed₅ A' β))
-      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₅ .pq A')
+          (genCCAAdvantage keyToSlice (ccaRed₅ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β))
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A')
       + (mult kind β : ℝ) *
-          (genCCAAdvantage o keyToSlice (ccaRed₆ A' β)
-          + genPRFAdvantage o codeGood keyToSlice (prfRed₆ A' β)
-          + genPRFAdvantage o codeGood keyToSlice
+          (genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
+          + genPRFAdvantage codeGood keyToSlice
               (prfHitRed codeFreshIn A' β)
           + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
-      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₆ .pq A') := by
+      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') := by
   obtain ⟨H, hH⟩ := hC.hkdf
   obtain ⟨Dom, hRng, hSigRng, hCoins⟩ := hC.rng
   exact uakeInitiator_secure_kem_total P prm msg hasOPK kind cc
