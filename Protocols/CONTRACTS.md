@@ -37,8 +37,8 @@ The file covers:
   These are the axioms of the extraction among those that the `#guard_msgs` checks of
   `rust/Libsignal/Specs/Protocol/Pqxdh.lean`, `rust/Libsignal/Specs/Protocol/Kem.lean`,
   `ProtocolsTest/PQXDH/FullAxioms.lean` and `ProtocolsTest/PQXDH/SecurityAxioms.lean` print. The
-  checks also print `propext`, `Classical.choice` and `Quot.sound`, and three checks print
-  `sorryAx`: one in `ProtocolsTest/PQXDH/FullAxioms.lean` and two in
+  checks also print `propext`, `Classical.choice` and `Quot.sound`, and five checks print
+  `sorryAx`: one in `ProtocolsTest/PQXDH/FullAxioms.lean` and four in
   `ProtocolsTest/PQXDH/SecurityAxioms.lean`. None of these comes from the extraction (section 9). The
   `guard_axioms` checks of `ProtocolsTest/PQXDH/CorrectnessAxioms.lean` name more leaves of the
   extraction in their sets, such as the `prost` message functions. This file reviews only
@@ -53,20 +53,27 @@ The two remaining contracts on x25519-dalek (`X25519SecretContract` and `X25519A
 and the now-proved `ClampIntegerContract` are stated in one form, as exact equations. What each
 gives as a fault-or-value form is in sections 10, 11 and 16.
 
-The security bounds of the Full realization are six. The two bounds with the fault term,
-`uakeInitiator_secure_dh` and `uakeInitiator_secure_kem`, count faults in `Pr[⊥]`. Their two
-`_total` corollaries (`uakeInitiator_secure_dh_total` and `uakeInitiator_secure_kem_total`) drop
-that term, and the headline theorems `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`
-restate the corollaries with their premises bundled in `ExtractedContracts` and
-`ExtractedKEMContracts` (`Protocols/PQXDH/Security/Premises.lean`). Only these two headlines use the
-records. The four unbundled bounds take each contract as a separate hypothesis, and so does the
-separate no-lost-mass theorem `fullExp_noLostMass`, which takes no generator-freshness premise
-(no `CoinsDrawsFresh`) and no budget. Where this file says that the `_total` corollaries take an
-outside-crate contract, `CoinsDrawsFresh`, `pqKeyShape` or `addrFits`, the two headlines take it
-through those records; the fields are listed once in section 20. The adversary conditions stay
-explicit hypotheses wherever they appear: the budget `A.Within β` in all six bounds,
-`A.SendsFittingCodeMessages` in the four no-fault statements and in `fullExp_noLostMass`, and
-`β.ch.steps + β.po.steps + 1 < 2 ^ 768` in the three KEM-route bounds.
+The security bounds of the Full realization are six reduction-form bounds and two ε-form
+corollaries. The two bounds with the fault term, `uakeInitiator_secure_dh` and
+`uakeInitiator_secure_kem`, count faults in `Pr[⊥]`. Their two `_total` corollaries
+(`uakeInitiator_secure_dh_total` and `uakeInitiator_secure_kem_total`) drop that term, and the
+headline theorems `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted` restate the
+corollaries with their premises bundled in `ExtractedContracts` and `ExtractedKEMContracts`
+(`Protocols/PQXDH/Security/Premises.lean`). Two ε-form corollaries in
+`Protocols/PQXDH/Security.lean`, `pqxdh_secure_dh_eps_extracted` and
+`pqxdh_secure_kem_eps_extracted`, follow from those headlines and take the same premise records
+together with separate all-adversary `∀ B` premises bounding every adversary of each computational
+game by a constant `ε`. Those `∀ B` premises quantify over unbounded adversaries and are distinct
+from the outside-crate contract records (section 20). Only the two headlines and the two ε-form
+corollaries use the records. The four unbundled bounds take each contract as a separate hypothesis,
+and so does the separate no-lost-mass theorem `fullExp_noLostMass`, which takes no
+generator-freshness premise (no `CoinsDrawsFresh`) and no budget. Where this file says that the
+`_total` corollaries take an outside-crate contract, `CoinsDrawsFresh`, `pqKeyShape` or `addrFits`,
+the two headlines and the two ε-form corollaries take it through those records; the fields are
+listed once in section 20. The adversary conditions stay explicit hypotheses wherever they appear:
+the budget `A.Within β` in all eight bounds, `A.SendsFittingCodeMessages` in the six no-fault
+bounds and in `fullExp_noLostMass`, and `β.ch.steps + β.po.steps + 1 < 2 ^ 768` in the four
+KEM-route bounds.
 
 Policies and modelling choices (`ECKeyPairValid`, `PQKeyPairShape`, `Adversary.SendsFittingMessages`,
 `Adversary.SendsFittingCodeMessages`,
@@ -330,7 +337,8 @@ are bytes 0 to 32, 32 to 64 and 64 to 96 of the HKDF output. The same hypothesis
 `uakeInitiator_agreement_le` and `uakeRecipient_agreement_le`, `fullExp_noLostMass`, the two fault
 bounds `uakeInitiator_secure_dh` and `uakeInitiator_secure_kem`, their two `_total` corollaries,
 and their bundled restatements `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`
-(through `ExtractedContracts.hkdf`). All six restated code-side security bounds take total
+(and the two ε-form corollaries, through `ExtractedContracts.hkdf`). All restated code-side
+security bounds take total
 `HkdfSha256Contract H`, not `HkdfSha256Partial` or `PartialContracts` (section 20). If the helper
 returns anything else (an error, another length, or other bytes), or faults, that hypothesis fails,
 and the security bounds say nothing about production's key derivation.
@@ -403,12 +411,12 @@ statements hold for every generator that satisfies `RngTotal`.
 
 **If false.** Signing, Kyber encapsulation and Core's `generate` could fault, because `SignTotal`,
 `KyberEncapsBackend` and `GenerateTotal` take `RngTotal` as a premise. The statements that both
-return keys, the agreement statements, and `fullExp_noLostMass` depend on it. All six restated
+return keys, the agreement statements, and `fullExp_noLostMass` depend on it. All restated
 code-side security bounds (the two fault bounds `uakeInitiator_secure_dh` and
-`uakeInitiator_secure_kem`, their two `_total` corollaries, and the two headlines
-`pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`, through `ExtractedContracts.rng`)
+`uakeInitiator_secure_kem`, their two `_total` corollaries, and the two headlines and two ε-form
+corollaries in `Protocols/PQXDH/Security.lean`, through `ExtractedContracts.rng`)
 take `RngTotal` for both views of the generator on a domain that contains `support P.coins`
-(`Protocols/PQXDH/Security/Full.lean`), so all six depend on it.
+(`Protocols/PQXDH/Security/Full.lean`), so all of them depend on it.
 
 **Discharge.** The draws from `P.coins` stay a modelling choice for the correctness statements. How
 they relate to a caller's generator across sessions belongs to the Full-side security experiment
@@ -858,7 +866,8 @@ original Full statements, they are those of `ProtocolsTest/PQXDH/FullAxioms.lean
 exception. The two bounds with the fault term and their two `_total` corollaries have no check of
 their own. The closure of each of these four is contained in the closure of the headline theorem
 that uses or restates it, and `ProtocolsTest/PQXDH/SecurityAxioms.lean` checks the closures of the
-two headlines `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`. No other axiom of the
+two headlines `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted` and of their two ε-form
+corollaries `pqxdh_secure_dh_eps_extracted` and `pqxdh_secure_kem_eps_extracted`. No other axiom of the
 extraction is reached in those closures. The closures of the callers' steps and the session set-up reach more
 extraction leaves, such as `prost.message.Message.decode.external` (under `bobStep_ok`) and
 `spqr.initial_state` (section 12). The named sets in `ProtocolsTest/AxiomSets.lean` (including
@@ -870,11 +879,13 @@ hold the leaves that the extracted dictionaries of the prekey records reach and 
 calls: `Shared0T.Insts.CoreConvertAsRef.as_ref` and
 `state.signed_prekey.GenericSignedPreKey.deserialize.external`. No contract speaks of them, and the
 statements assume nothing about what they return. Besides these declarations, those closures contain `propext`,
-`Classical.choice` and `Quot.sound`. Among the Full realization statements, seven closures also
+`Classical.choice` and `Quot.sound`. Among the Full realization statements, nine closures also
 contain `sorryAx`: those of `uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`, their two `_total`
-corollaries, `fullExp_noLostMass`, and `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`,
-which restate the corollaries. `ProtocolsTest/PQXDH/FullAxioms.lean` checks the closure of
-`fullExp_noLostMass`, and `ProtocolsTest/PQXDH/SecurityAxioms.lean` those of the two headlines. This
+corollaries, `fullExp_noLostMass`, `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`
+(which restate the corollaries), and `pqxdh_secure_dh_eps_extracted` and
+`pqxdh_secure_kem_eps_extracted` (which follow from the headlines).
+`ProtocolsTest/PQXDH/FullAxioms.lean` checks the closure of `fullExp_noLostMass`, and
+`ProtocolsTest/PQXDH/SecurityAxioms.lean` those of the two headlines and the two ε-form corollaries. This
 `sorryAx` comes from the admitted statements that `Protocols/LEDGER.md` lists under "Security placeholders",
 not from the extraction.
 
@@ -1683,8 +1694,9 @@ making at most `q` draw queries has advantage `0` (`genFreshAdvantage_eq_zero_of
 most one draw query, `genFresh_one_draw_eq_zero` proves advantage `0` with no premise). Applied to
 `genRed` through `genRed_within`, `genFreshAdvantage_genRed_eq_zero` shows that Alice's threaded
 generator adds `0` under `CoinsDrawsFresh P (max 1 β.ch.challenges)`, removing `genFreshAdvantage`
-from all six restated code-side security bounds. The headlines `pqxdh_secure_dh_extracted` and
-`pqxdh_secure_kem_extracted` take `CoinsDrawsFresh P (max 1 β.ch.challenges)` as the field
+from all restated code-side security bounds. The headlines `pqxdh_secure_dh_extracted` and
+`pqxdh_secure_kem_extracted` (and their two ε-form corollaries) take
+`CoinsDrawsFresh P (max 1 β.ch.challenges)` as the field
 `drawsFresh` of `ExtractedContracts` (`Protocols/PQXDH/Security/Premises.lean`).
 
 **Stands for.** The caller's operating-system entropy source (`UnwrapErr<OsRng>`, `rand_core`
@@ -1713,9 +1725,10 @@ by `genFreshAdvantage_genRed_eq_zero` still has a deferred proof (`Protocols/LED
 - If only the multi-draw contract `CoinsDrawsFresh P q` fails at some `q ≥ 2`, the two one-draw
   transfers above still apply whenever `CoinsDrawsUniform P` holds, as for `bufParams 160`. What is
   lost, for every budget `β` with `max 1 β.ch.challenges ≥ q`, is the zero-advantage reduction
-  `genFreshAdvantage_genRed_eq_zero` for Alice's threaded generator, and with it the six restated
+  `genFreshAdvantage_genRed_eq_zero` for Alice's threaded generator, and with it the restated
   code-side security bounds at that budget, which all take
-  `CoinsDrawsFresh P (max 1 β.ch.challenges)` (the two headlines through `ExtractedContracts`).
+  `CoinsDrawsFresh P (max 1 β.ch.challenges)` (the two headlines and two ε-form corollaries through
+  `ExtractedContracts`).
   Budgets with `max 1 β.ch.challenges < q` need only `CoinsDrawsFresh` at that smaller bound,
   which may still hold.
 
@@ -1757,8 +1770,9 @@ which bridge to `KyberDeltaCorrectAfterGenerate` via `CoinsDrawsUniform` (suppli
 **Gaps.** Lean does not derive a concrete `δ < 1` from `libcrux-ml-kem`'s Rust code. `δ` remains a
 symbolic parameter, and `P.pqKeygen` remains a stand-in for the unextracted Kyber key generator.
 
-**If false.** The decryption-failure term `(mult kind β) * δ` in the KEM-route security bound does
-not apply to `libcrux-ml-kem`'s Kyber-1024 implementation at that `δ`.
+**If false.** The decryption-failure summand `(δ : ℝ)` inside the `(mult kind β : ℝ)` factor of
+the KEM-route security bound does not apply to `libcrux-ml-kem`'s Kyber-1024 implementation at that
+`δ`.
 
 **Discharge.** A model or extraction of `libcrux-ml-kem` 0.0.10's Kyber-1024 paired with a proof
 of its decryption-failure probability on keys generated by `P.pqKeygen`.
@@ -1767,9 +1781,10 @@ of its decryption-failure probability on keys generated by `P.pqKeygen`.
 
 The restated code-side security bounds in `Protocols/PQXDH/Security/Full.lean`
 (`uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`, `fullExp_noLostMass`, and the two `_total`
-corollaries) and the two headline theorems in `Protocols/PQXDH/Security.lean`
-(`pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`) take narrow outside-crate contracts
-directly rather than `CoreContracts`, `PartialContracts`, or `KyberBridge`.
+corollaries) and the two headline theorems and two ε-form corollaries in
+`Protocols/PQXDH/Security.lean` (`pqxdh_secure_dh_extracted`, `pqxdh_secure_kem_extracted`,
+`pqxdh_secure_dh_eps_extracted`, and `pqxdh_secure_kem_eps_extracted`) take narrow outside-crate
+contracts directly rather than `CoreContracts`, `PartialContracts`, or `KyberBridge`.
 
 **Fault forms.** `uakeInitiator_secure_dh` and `uakeInitiator_secure_kem` both take:
 
@@ -1800,16 +1815,34 @@ forms also add the three decapsulation contracts omitted by `uakeInitiator_secur
 `fullExp_noLostMass` takes each contract as a separate hypothesis and takes neither
 `CoinsDrawsFresh` nor a budget; its proof is deferred.
 
-The headline theorems `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`, and no other
-theorem, restate the `_total` corollaries with their premises bundled in two records of
-`Protocols/PQXDH/Security/Premises.lean`. The adversary conditions (`A.SendsFittingCodeMessages`,
-`A.Within β` and, for the KEM route, `hβF`) stay explicit hypotheses of the headlines:
+The headline theorems `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted` restate the
+`_total` corollaries with their premises bundled in two records of
+`Protocols/PQXDH/Security/Premises.lean`. Only those two headlines and their two ε-form corollaries
+below use the records. The adversary conditions (`A.SendsFittingCodeMessages`, `A.Within β` and,
+for the KEM route, `hβF`) stay explicit hypotheses of all four statements:
 
 - `ExtractedContracts P prm (max 1 β.ch.challenges)` holds the shared outside-crate contracts (with
   the HMAC interface `H` and generator domain `Dom` existential, since neither appears in the
   conclusions), `CoinsDrawsFresh P (max 1 β.ch.challenges)`, `pqKeyShape`, and `addrFits`.
 - `ExtractedKEMContracts P εpk δ` holds `LibcruxCiphertextRoundTrip`, `pkMaxProb` (`εpk`), and
   `LibcruxKyberDeltaCorrect P δ`.
+
+In the conclusions of the four bounds in `Full.lean` and the two headlines in `Security.lean`, the
+Diffie-Hellman statistical term is written `(β.ch.steps : ℝ) / 2 ^ 250` (with the `GenODH` terms
+before the `INT_CTXT_D` terms), and the KEM-route bound groups `(δ : ℝ)`, the `GenINDCCA` and
+`GenPRF` terms, and `(β.ch.steps + β.po.steps : ℝ) / 2 ^ 768` under one factor `(mult kind β : ℝ)`,
+followed by the two `INT_CTXT_D` terms.
+
+**ε-form corollaries and all-adversary `∀ B` premises.** `pqxdh_secure_dh_eps_extracted` and
+`pqxdh_secure_kem_eps_extracted` (`Protocols/PQXDH/Security.lean`) take the same
+`ExtractedContracts` (and, for the KEM route, `ExtractedKEMContracts`) records and explicit
+adversary hypotheses as the two headlines, and add all-adversary `∀ B` premises bounding every
+adversary of each computational game by a constant `ε` (`SignatureAlg.JointAdversary`,
+`GenODHAdversary`, `GenCCAAdversary`, `GenPRFAdversary`, and `AEAD.INT_CTXT_D_Adversary`). These
+`∀ B` premises are not part of the contract records and are not outside-crate code contracts: they
+quantify over every adversary of a computational game with no running-time bound, so they hold only
+for large `ε` until the bounds carry a resource model. The two headlines above do not take any
+all-adversary `∀ B` premise.
 
 **`PartialContracts` and `KyberBridge`.** The restated bounds do not use `PartialContracts` or
 `KyberBridge`. The frozen model theorems require total HKDF and total key-generation operations, so

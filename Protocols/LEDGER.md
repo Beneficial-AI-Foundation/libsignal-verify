@@ -79,11 +79,13 @@ The checks are in:
 - `ProtocolsTest/PQXDH/RecordFixtures.lean`: the three fixtures on Bob's step with prekey records,
   `bobStep_signed31`, `bobStep_kyberBadTag` and `exists_valid_clamped`. The file has no summary, and
   its checks are at its end;
-- `ProtocolsTest/PQXDH/SecurityAxioms.lean`: the four headline security theorems,
-  `Protocols.Models.PQXDHGen.pqxdh_secure_dh` and `Protocols.Models.PQXDHGen.pqxdh_secure_pq`, whose
-  closures are the three standard axioms, and `Protocols.PQXDH.pqxdh_secure_dh_extracted` and
-  `Protocols.PQXDH.pqxdh_secure_kem_extracted`, whose closures also contain `sorryAx` from the security
-  placeholders below. The statements themselves are not restated;
+- `ProtocolsTest/PQXDH/SecurityAxioms.lean`: the four headline security theorems and the two ε-form
+  corollaries. `Protocols.Models.PQXDHGen.pqxdh_secure_dh` and
+  `Protocols.Models.PQXDHGen.pqxdh_secure_pq` have closures consisting of the three standard axioms
+  only. `Protocols.PQXDH.pqxdh_secure_dh_extracted`, `Protocols.PQXDH.pqxdh_secure_kem_extracted`,
+  `Protocols.PQXDH.pqxdh_secure_dh_eps_extracted`, and
+  `Protocols.PQXDH.pqxdh_secure_kem_eps_extracted` have closures that also contain `sorryAx` from
+  the security placeholders below. The statements themselves are not restated;
 - `ProtocolsTest/PQXDH/X25519Vectors.lean`: the RFC 7748 test vectors on the extracted curve25519
   code, `toVector_literals`, `clamp_vector₁`, `clamp_vector₂`, `clamp_integer_vectors`,
   `X25519_vectors`, `alice_rfc7748`, `calculate_agreement_zero` and `is_torsion_free_vectors`. The
@@ -149,9 +151,12 @@ headline theorems `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted` i
 `uakeInitiator_secure_kem_total` of `Protocols/PQXDH/Security/Full.lean` with their premises bundled
 in `ExtractedContracts` and `ExtractedKEMContracts` (`Protocols/PQXDH/Security/Premises.lean`), using
 the multi-draw generator contract `CoinsDrawsFresh P (max 1 β.ch.challenges)`
-(`Protocols/PQXDH/Security/Contracts.lean`). These combine the fault forms `uakeInitiator_secure_dh`
-and `uakeInitiator_secure_kem` with `fullExp_noLostMass`. The fault forms are proved from the frozen
-model theorems `Protocols.Models.PQXDHGen.pqxdh_secure_dh` and
+(`Protocols/PQXDH/Security/Contracts.lean`). Two ε-form corollaries in
+`Protocols/PQXDH/Security.lean`, `pqxdh_secure_dh_eps_extracted` and
+`pqxdh_secure_kem_eps_extracted`, derive constant-`ε` bounds from the two headlines under
+all-adversary premises (`∀ B`). The `_total` corollaries combine the fault forms
+`uakeInitiator_secure_dh` and `uakeInitiator_secure_kem` with `fullExp_noLostMass`. The fault forms
+are proved from the frozen model theorems `Protocols.Models.PQXDHGen.pqxdh_secure_dh` and
 `Protocols.Models.PQXDHGen.pqxdh_secure_pq` at `codeOps P.withCodeKeygen`, from
 `Protocols/PQXDH/Security/GenFreshZero.lean`, and from the lemmas below. In `GenFreshZero.lean`, the
 two general zero lemmas `genFresh_one_draw_eq_zero` and `genFreshAdvantage_eq_zero_of_fresh` are
@@ -160,15 +165,18 @@ proved without `sorry` and their closures are free of `sorryAx`. The corollary
 applies the second lemma to `genRed` through the query bound `genRed_within`, whose proof is
 deferred, so its closure contains `sorryAx`. In
 `Protocols/PQXDH/Security/Requirements.lean`, the fresh-input witness `codeFreshIn` is computable and
-`codeFreshIn_good` is proved without `sorry`. The closures of the seven security statements still
-contain `sorryAx` from the remaining deferred lemmas below. The module docstrings of `Security.lean`
-and `Security/Full.lean` list the premises and the scope limits, and `Protocols/CONTRACTS.md`
-reviews the contracts. In `ProtocolsTest/PQXDH/CodeSecurityFixtures.lean`, every mandatory named
-fixture theorem has an individual `#guard_msgs` axiom check showing a closure free of `sorryAx`. The
-two unnamed `example`s that derive each unbundled `_total` corollary from its bundled headline are
-interface checks: they apply `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted` directly,
-so they inherit the deferred proofs behind the headlines and are not independent proofs of the
-inequalities.
+`codeFreshIn_good` is proved without `sorry`. The closures of the nine code-side security statements
+(the two fault forms, `fullExp_noLostMass`, the two `_total` corollaries, the two bundled headlines,
+and the two ε-form corollaries) still contain `sorryAx` from the remaining deferred lemmas below.
+The module docstrings of `Security.lean` and `Security/Full.lean` list the premises and the scope
+limits, and `Protocols/CONTRACTS.md` reviews the contracts. In
+`ProtocolsTest/PQXDH/CodeSecurityFixtures.lean`, every mandatory named fixture theorem (including
+`eps_one_premises`, `jointSat_dh_eps`, and `jointSat_kem_eps`) has an individual `#guard_msgs` axiom
+check showing a closure free of `sorryAx`. The unnamed `example`s are interface checks (relating
+each bundled headline to its `_total` form and to its earlier statement, restating the two model
+theorems with explicit setting arguments, and applying both ε-form corollaries at `ε = 1`). Those
+examples that apply a code-side headline or corollary inherit the deferred proofs behind it and are
+not independent proofs of the inequalities.
 
 | File | Deferred lemmas | Content |
 | --- | --- | --- |

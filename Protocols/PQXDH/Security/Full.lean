@@ -104,10 +104,13 @@ abbrev fullAdvantage [DecidableEq Msg] (P : Params Rand Msg C IdC IdK) (prm : UP
 /-- **Code-side UAKE security bound with fault term: Diffie-Hellman route, classical adversaries
 only.**
 
+  `Adv(A) ≤ ε_sig + q_B / 2^250 + ε_odh,5 + ε_odh,6 + ε_ae,5 + ε_ae,6 + Pr[⊥]`.
+
 For every adversary `A` within budget `β`, the advantage of `A` in `fullExp` (covering either
 `PrekeyKind.oneTime` or `PrekeyKind.lastResort`) is bounded by the frozen model's Diffie-Hellman
-bound at `codeOps P.withCodeKeygen` on `dropReplays kind A`, plus the probability `Pr[⊥]` that
-`fullExp` panics or does not terminate from any cause. The generator contract
+bound at `codeOps P.withCodeKeygen` on `dropReplays kind A` (with `(β.ch.steps : ℝ) / 2 ^ 250`
+and the two `GenODH` terms grouped before the two `INT_CTXT_D` terms), plus the probability
+`Pr[⊥]` that `fullExp` panics or does not terminate from any cause. The generator contract
 `CoinsDrawsFresh P (max 1 β.ch.challenges)` covers Alice's threaded generator, so it adds no term.
 Computational advantages are not bounded by the theorem, and there is no running-time claim.
 
@@ -188,14 +191,20 @@ theorem uakeInitiator_secure_dh [DecidableEq Msg] [DecidableEq C]
 
 /-- **Code-side UAKE security bound with fault term: KEM route, classical adversaries only.**
 
+  `Adv(A) ≤ ε_sig + coll`
+          `+ N · (δ + ε_cca,5 + ε_cca,6 + ε_prf,5 + ε_prf,6 + ε_hit + s / 2^768)`
+          `+ ε_ae,5 + ε_ae,6 + Pr[⊥]`.
+
 For every adversary `A` within budget `β` that satisfies `β.ch.steps + β.po.steps + 1 < 2 ^ 768`,
 the advantage of `A` in `fullExp` (covering either `PrekeyKind.oneTime` or `PrekeyKind.lastResort`)
 is bounded by the frozen model's KEM-route bound at `codeOps P.withCodeKeygen` on
-`dropReplays kind A`, plus the probability `Pr[⊥]` that `fullExp` panics or does not terminate
-from any cause. The generator contract `CoinsDrawsFresh P (max 1 β.ch.challenges)` covers Alice's
-threaded generator, so it adds no term. There is no quantum adversary, no quantum oracle, no
-post-quantum signature (classical XEdDSA `sigRed` remains), and no running-time claim; computational
-advantages are not bounded by the theorem.
+`dropReplays kind A` (grouped under one factor `(mult kind β : ℝ)` with `(δ : ℝ)` and
+`(β.ch.steps + β.po.steps : ℝ) / 2 ^ 768`, followed by the two `INT_CTXT_D` terms), plus the
+probability `Pr[⊥]` that `fullExp` panics or does not terminate from any cause. The generator
+contract `CoinsDrawsFresh P (max 1 β.ch.challenges)` covers Alice's threaded generator, so it adds
+no term. There is no quantum adversary, no quantum oracle, no post-quantum signature (classical
+XEdDSA `sigRed` remains), and no running-time claim. Computational advantages are not bounded by
+the theorem.
 
 The proof combines `codeExp_refines_threaded`, `refines_abs_sub_half`,
 `threadedStoreExp_eq_dropReplays`, `genRed_eq_threaded`, `genRed_eq_fresh`,
@@ -320,6 +329,8 @@ theorem fullExp_noLostMass [DecidableEq Msg]
 /-- **Code-side UAKE security bound without the fault term: Diffie-Hellman route, classical
 adversaries only.**
 
+  `Adv(A) ≤ ε_sig + q_B / 2^250 + ε_odh,5 + ε_odh,6 + ε_ae,5 + ε_ae,6`.
+
 Combines `uakeInitiator_secure_dh` with `fullExp_noLostMass` (using `hS.signTotal` for `SignTotal`)
 to drop the `Pr[⊥]` term. `pqxdh_secure_dh_extracted` in `Protocols/PQXDH/Security.lean` restates
 this corollary with its premises bundled in `ExtractedContracts`. -/
@@ -361,6 +372,10 @@ theorem uakeInitiator_secure_dh_total [DecidableEq Msg] [DecidableEq C]
 
 /-- **Code-side UAKE security bound without the fault term: KEM route, classical adversaries
 only.**
+
+  `Adv(A) ≤ ε_sig + coll`
+          `+ N · (δ + ε_cca,5 + ε_cca,6 + ε_prf,5 + ε_prf,6 + ε_hit + s / 2^768)`
+          `+ ε_ae,5 + ε_ae,6`.
 
 Combines `uakeInitiator_secure_kem` with `fullExp_noLostMass` (using `hS.signTotal` for `SignTotal`
 and taking the three `libcrux` decapsulation totality contracts alongside
