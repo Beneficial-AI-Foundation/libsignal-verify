@@ -710,7 +710,7 @@ handler from the signing log of the setup, then the forgery. -/
 theorem main_joint (notion : Notion)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (pk : t.Pub) (sk : t.Priv) :
     (simulateQ (SignatureAlg.jointImpl (sigOf o) o.agree pk sk)
-      ((sigRed o ae prm msg hasOPK kind notion A).main pk)).run [] = (do
+      ((sigRed notion A).main pk)).run [] = (do
       let dummy ← o.ecKeys
       let ikA ← o.ecKeys
       let spk ← o.ecKeys
@@ -1123,7 +1123,7 @@ the logged challenge stage. -/
 theorem adv_joint (notion : Notion)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (valid : EC t → Prop)
     (hEC : EcKeysValid o valid) (hSign : SignReturns o valid) :
-    (sigRed o ae prm msg hasOPK kind notion A).advantage =
+    (sigRed notion A).advantage =
       prEvent (o.ecKeys >>= fun k => o.ecKeys >>= fun dummy => o.ecKeys >>= fun ikA =>
         o.ecKeys >>= fun spk => o.sign k.2 (o.encodeEC spk.1) >>= fun σ =>
         lastResortDraw o kind k >>= fun lr =>
@@ -1185,10 +1185,10 @@ theorem sigBadProb_le_aux (valid : EC t → Prop) (hEC : EcKeysValid o valid)
     (hSign : SignReturns o valid) (hEnc : EncodeSeparated o) (notion : Notion)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     sigBadProb o ae prm msg hasOPK kind notion A ≤
-      (sigRed o ae prm msg hasOPK kind notion A).advantage.toReal := by
+      (sigRed notion A).advantage.toReal := by
   have hle : Pr{let x ← loggedRun o ae prm msg hasOPK kind notion A}[
       sigBad kind x.1.tk x.1.envCh = true] ≤
-        (sigRed o ae prm msg hasOPK kind notion A).advantage := by
+        (sigRed notion A).advantage := by
     rw [sigBad_logged, adv_joint o ae prm msg hasOPK kind notion A valid hEC hSign,
       prEvent_bind_bind_swap]
     refine prEvent_bind_mono_of_support _ _ _ fun ikB hB => ?_
@@ -1207,7 +1207,7 @@ theorem sigBadProb_le_aux (valid : EC t → Prop) (hEC : EcKeysValid o valid)
       simp [hs, hw]
     · simp [hs]
   unfold sigBadProb
-  have h1 : (sigRed o ae prm msg hasOPK kind notion A).advantage ≤ 1 := by
+  have h1 : (sigRed notion A).advantage ≤ 1 := by
     unfold SignatureAlg.JointAdversary.advantage; exact prEvent_le_one _
   exact ENNReal.toReal_mono (ne_top_of_le_ne_top ENNReal.one_ne_top h1) hle
 

@@ -564,14 +564,14 @@ accepts. -/
 theorem nullToy_dh_rhs_lt_half (prm : UParams toyTypes) (hasOPK : Bool) (kind : PrekeyKind)
     (A : AKE.UAKE.Adversary (uakeInitiator (toyOps false) nullAE prm () hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : β.ch.steps ≤ 1) :
-    (sigRed (toyOps false) nullAE prm () hasOPK kind .dh A).advantage.toReal
+    (sigRed .dh A).advantage.toReal
       + (β.ch.steps : ℝ) * (1 / 3)
       + genODHAdvantage (toyOps false) toyGood
-          (odhRed₅ (toyOps false) nullAE prm () hasOPK kind A)
-      + AEAD.INT_CTXT_D_Advantage nullAE (aeRed₅ (toyOps false) nullAE prm () hasOPK kind .dh A)
+          (odhRed₅ A)
+      + AEAD.INT_CTXT_D_Advantage nullAE (aeRed₅ .dh A)
       + genODHAdvantage (toyOps false) toyGood
-          (odhRed₆ (toyOps false) nullAE prm () hasOPK kind A)
-      + AEAD.INT_CTXT_D_Advantage nullAE (aeRed₆ (toyOps false) nullAE prm () hasOPK kind .dh A)
+          (odhRed₆ A)
+      + AEAD.INT_CTXT_D_Advantage nullAE (aeRed₆ .dh A)
       < 1 / 2 := by
   rw [nullToy_sig_zero, toy_odh_zero, toy_odh_zero, nullToy_ae_zero, nullToy_ae_zero]
   have h1 : (β.ch.steps : ℝ) ≤ 1 := by exact_mod_cast hβ

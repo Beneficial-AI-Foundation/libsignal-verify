@@ -119,7 +119,7 @@ theorem sigBadProb_le (valid : EC t → Prop) (hEC : EcKeysValid o valid)
     (hSign : SignReturns o valid) (hEnc : EncodeSeparated o) (notion : Notion)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     sigBadProb o ae prm msg hasOPK kind notion A ≤
-      (sigRed o ae prm msg hasOPK kind notion A).advantage.toReal := by
+      (sigRed notion A).advantage.toReal := by
   exact SigBad.sigBadProb_le_aux o ae prm msg hasOPK kind valid hEC hSign hEnc notion A
 
 /-- Bounds the probability of the collision event by `collTerm`. -/
@@ -160,8 +160,8 @@ theorem forgeGood_le_dh (valid : EC t → Prop) (shape : PQ t → Prop) (good : 
     (h : ModelReqs o valid shape good cipher) (hDecGood : DecapsGood o good)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     forgeGoodProb o ae prm msg hasOPK kind .dh A ≤
-      genODHAdvantage o good (odhRed₅ o ae prm msg hasOPK kind A) +
-        AEAD.INT_CTXT_D_Advantage ae (aeRed₅ o ae prm msg hasOPK kind .dh A) := by
+      genODHAdvantage o good (odhRed₅ A) +
+        AEAD.INT_CTXT_D_Advantage ae (aeRed₅ .dh A) := by
   exact DH.Forge.forgeGood_le_dh_aux o ae prm msg hasOPK kind valid shape good cipher h hDecGood
     A
 
@@ -171,8 +171,8 @@ theorem indistGood_le_dh (valid : EC t → Prop) (shape : PQ t → Prop) (good :
     (h : ModelReqs o valid shape good cipher) (hDecGood : DecapsGood o good)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     indistGoodAdvantage o ae prm msg hasOPK kind .dh A ≤
-      genODHAdvantage o good (odhRed₆ o ae prm msg hasOPK kind A) +
-        AEAD.INT_CTXT_D_Advantage ae (aeRed₆ o ae prm msg hasOPK kind .dh A) := by
+      genODHAdvantage o good (odhRed₆ A) +
+        AEAD.INT_CTXT_D_Advantage ae (aeRed₆ .dh A) := by
   exact DH.Indist.indistGood_le_dh_aux o ae prm msg hasOPK kind valid good shape cipher h hDecGood
     A
 
@@ -184,9 +184,9 @@ theorem forgeGood_le_pq (valid : EC t → Prop) (shape : PQ t → Prop) (good : 
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
     forgeGoodProb o ae prm msg hasOPK kind .pq A ≤
-      (mult kind β : ℝ) * (genCCAAdvantage o enc (ccaRed₅ o ae prm msg hasOPK kind A β) +
-          genPRFAdvantage o good enc (prfRed₅ o ae prm msg hasOPK kind A β)) +
-        AEAD.INT_CTXT_D_Advantage ae (aeRed₅ o ae prm msg hasOPK kind .pq A) := by
+      (mult kind β : ℝ) * (genCCAAdvantage o enc (ccaRed₅ A β) +
+          genPRFAdvantage o good enc (prfRed₅ A β)) +
+        AEAD.INT_CTXT_D_Advantage ae (aeRed₅ .pq A) := by
   exact PQ.Indist.forgeGood_le_pq_aux o ae prm msg hasOPK kind valid shape good cipher h κ enc
     hEncGood A β hβ
 
@@ -201,11 +201,11 @@ theorem indistGood_le_pq [Fintype t.Key] (valid : EC t → Prop) (shape : PQ t �
     (hFreshIn : ∀ L : List (GIn t), L.length ≤ β.ch.steps + β.po.steps + 1 →
       goodIn good (freshIn L) ∧ freshIn L ∉ L) :
     indistGoodAdvantage o ae prm msg hasOPK kind .pq A ≤
-      (mult kind β : ℝ) * (genCCAAdvantage o enc (ccaRed₆ o ae prm msg hasOPK kind A β) +
-          genPRFAdvantage o good enc (prfRed₆ o ae prm msg hasOPK kind A β) +
-          genPRFAdvantage o good enc (prfHitRed o ae prm msg hasOPK kind freshIn A β) +
+      (mult kind β : ℝ) * (genCCAAdvantage o enc (ccaRed₆ A β) +
+          genPRFAdvantage o good enc (prfRed₆ A β) +
+          genPRFAdvantage o good enc (prfHitRed freshIn A β) +
           (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3) +
-        AEAD.INT_CTXT_D_Advantage ae (aeRed₆ o ae prm msg hasOPK kind .pq A) := by
+        AEAD.INT_CTXT_D_Advantage ae (aeRed₆ .pq A) := by
   exact PQ.Indist.indistGood_le_pq_aux o ae prm msg hasOPK kind valid shape good cipher h κ enc
     hEncGood A β hβ freshIn hFreshIn
 

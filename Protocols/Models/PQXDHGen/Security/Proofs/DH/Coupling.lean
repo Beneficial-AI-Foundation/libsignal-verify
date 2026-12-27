@@ -1770,7 +1770,7 @@ def ukOf (ikA ikB : EC t) : AliceLT t Msg := ⟨ikA, ikB.1, msg⟩
 stage of the composed handler, and the score with the game's mark. -/
 theorem odhExp₅_eq (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (real : Bool) :
-    GenODHExp o good (odhRed₅ o ae prm msg hasOPK kind A) real = (do
+    GenODHExp o good (odhRed₅ A) real = (do
       let b ← o.ecKeys
       let dummy ← o.ecKeys
       let ikA ← o.ecKeys
@@ -1828,7 +1828,7 @@ theorem forgeGood_le_real (valid : EC t → Prop) (shape : PQ t → Prop) (ciphe
     (h : ModelReqs o valid shape good cipher) (hDG : DecapsGood o good)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     Pr{let b ← forgeGoodExp o ae prm msg hasOPK kind .dh A}[b = true] ≤
-      Pr{let b ← GenODHExp o good (odhRed₅ o ae prm msg hasOPK kind A) true}[b = true] := by
+      Pr{let b ← GenODHExp o good (odhRed₅ A) true}[b = true] := by
   rw [forgeExp_eq, odhExp₅_eq]
   simp only [map_bind, map_pure]
   -- move the signed prekey draw to the front

@@ -409,7 +409,7 @@ theorem hookBound_sig_agree :
 per opening of a one-time key in the challenge stage. -/
 theorem sigRed_within_sign (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) (pk : t.Pub) :
-    ((sigRed o ae prm msg hasOPK kind notion A).main pk).IsQueryBoundP
+    ((sigRed notion A).main pk).IsQueryBoundP
         (· matches Sum.inr (Sum.inl _)) (1 + mult kind β) := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ (t.Bytes ⊕ t.Pub)) matches Sum.inr (Sum.inl _)) := by simp
   cases kind
@@ -429,7 +429,7 @@ theorem sigRed_within_sign (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg h
 /-- The agreement bound of `sigRed`: one agreement query per `stepT` query. -/
 theorem sigRed_within_agree (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) (pk : t.Pub) :
-    ((sigRed o ae prm msg hasOPK kind notion A).main pk).IsQueryBoundP
+    ((sigRed notion A).main pk).IsQueryBoundP
         (· matches Sum.inr (Sum.inr _)) β.ch.steps := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ (t.Bytes ⊕ t.Pub)) matches Sum.inr (Sum.inr _)) := by simp
   cases kind <;> simp only [sigRed] <;>
@@ -473,7 +473,7 @@ theorem hookBound_odh_der :
 `stepChallenge` query of the adversary, and the key-distinguishing stage none. -/
 theorem odhRed₆_within_chal (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) (bpub : t.Pub) :
-    ((odhRed₆ o ae prm msg hasOPK kind A).run bpub).IsQueryBoundP
+    ((odhRed₆ A).run bpub).IsQueryBoundP
         (· matches Sum.inr (Sum.inr _)) β.ch.challenges := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ (GTemplate t ⊕ GChallenge t)) matches
     Sum.inr (Sum.inr _)) := by simp
@@ -497,7 +497,7 @@ theorem odhRed₆_within_chal (A : AKE.UAKE.Adversary (uakeInitiator o ae prm ms
 /-- The derivation bound of `odhRed₆`: one derivation query per `stepT` query of either stage. -/
 theorem odhRed₆_within_der (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) (bpub : t.Pub) :
-    ((odhRed₆ o ae prm msg hasOPK kind A).run bpub).IsQueryBoundP
+    ((odhRed₆ A).run bpub).IsQueryBoundP
         (· matches Sum.inr (Sum.inl _)) (β.ch.steps + β.po.steps) := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ (GTemplate t ⊕ GChallenge t)) matches
     Sum.inr (Sum.inl _)) := by simp
@@ -512,7 +512,7 @@ theorem odhRed₆_within_der (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg
 /-- The derivation bound of `odhRed₅`: one derivation query per `stepT` query. -/
 theorem odhRed₅_within_der (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) (bpub : t.Pub) :
-    ((odhRed₅ o ae prm msg hasOPK kind A).run bpub).IsQueryBoundP
+    ((odhRed₅ A).run bpub).IsQueryBoundP
         (· matches Sum.inr (Sum.inl _)) β.ch.steps := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ (GTemplate t ⊕ GChallenge t)) matches
     Sum.inr (Sum.inl _)) := by simp
@@ -525,7 +525,7 @@ theorem odhRed₅_within_der (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg
 /-- The challenge bound of `odhRed₅`: one challenge query per `stepChallenge` query. -/
 theorem odhRed₅_within_chal (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) (bpub : t.Pub) :
-    ((odhRed₅ o ae prm msg hasOPK kind A).run bpub).IsQueryBoundP
+    ((odhRed₅ A).run bpub).IsQueryBoundP
         (· matches Sum.inr (Sum.inr _)) β.ch.challenges := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ (GTemplate t ⊕ GChallenge t)) matches
     Sum.inr (Sum.inr _)) := by simp
@@ -564,7 +564,7 @@ theorem hookBound_cca_chal :
 /-- The decapsulation bound of `ccaRed₅`: one query per `stepT` query. -/
 theorem ccaRed₅_within_dec (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) (pk : t.PK) :
-    ((ccaRed₅ o ae prm msg hasOPK kind A β).run pk).IsQueryBoundP
+    ((ccaRed₅ A β).run pk).IsQueryBoundP
         (· matches Sum.inr (Sum.inl _)) β.ch.steps := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ (t.CT ⊕ Unit)) matches Sum.inr (Sum.inl _)) := by simp
   simp only [ccaRed₅]
@@ -576,7 +576,7 @@ theorem ccaRed₅_within_dec (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg
 /-- The challenge bound of `ccaRed₅`: one query per `stepChallenge` query. -/
 theorem ccaRed₅_within_chal (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) (pk : t.PK) :
-    ((ccaRed₅ o ae prm msg hasOPK kind A β).run pk).IsQueryBoundP
+    ((ccaRed₅ A β).run pk).IsQueryBoundP
         (· matches Sum.inr (Sum.inr _)) β.ch.challenges := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ (t.CT ⊕ Unit)) matches Sum.inr (Sum.inr _)) := by simp
   simp only [ccaRed₅]
@@ -588,7 +588,7 @@ theorem ccaRed₅_within_chal (A : AKE.UAKE.Adversary (uakeInitiator o ae prm ms
 /-- The decapsulation bound of `ccaRed₆`: one query per `stepT` query of either stage. -/
 theorem ccaRed₆_within_dec (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) (pk : t.PK) :
-    ((ccaRed₆ o ae prm msg hasOPK kind A β).run pk).IsQueryBoundP
+    ((ccaRed₆ A β).run pk).IsQueryBoundP
         (· matches Sum.inr (Sum.inl _)) (β.ch.steps + β.po.steps) := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ (t.CT ⊕ Unit)) matches Sum.inr (Sum.inl _)) := by simp
   simp only [ccaRed₆]
@@ -603,7 +603,7 @@ theorem ccaRed₆_within_dec (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg
 and none after it. -/
 theorem ccaRed₆_within_chal (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) (pk : t.PK) :
-    ((ccaRed₆ o ae prm msg hasOPK kind A β).run pk).IsQueryBoundP
+    ((ccaRed₆ A β).run pk).IsQueryBoundP
         (· matches Sum.inr (Sum.inr _)) β.ch.challenges := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ (t.CT ⊕ Unit)) matches Sum.inr (Sum.inr _)) := by simp
   have hsim := fun pkS skS slot uk tk => simRun_bound
@@ -648,7 +648,7 @@ theorem prf_hch (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)
 /-- The derivation bound of `prfRed₅`. -/
 theorem prfRed₅_bound (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
-    (prfRed₅ o ae prm msg hasOPK kind A β).run.IsQueryBoundP
+    (prfRed₅ A β).run.IsQueryBoundP
         (· matches Sum.inr _) (β.ch.steps + β.ch.challenges) := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ GIn t) matches Sum.inr _) := by simp
   simp only [prfRed₅]
@@ -680,7 +680,7 @@ theorem prf_sim (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)
 /-- The derivation bound of `prfRed₆`. -/
 theorem prfRed₆_bound (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
-    (prfRed₆ o ae prm msg hasOPK kind A β).run.IsQueryBoundP
+    (prfRed₆ A β).run.IsQueryBoundP
         (· matches Sum.inr _) (β.ch.steps + β.po.steps + β.ch.challenges) := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ GIn t) matches Sum.inr _) := by simp
   simp only [prfRed₆]
@@ -690,7 +690,7 @@ theorem prfRed₆_bound (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasO
 theorem prfHitRed_bound (freshIn : List (GIn t) → GIn t)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
-    (prfHitRed o ae prm msg hasOPK kind freshIn A β).run.IsQueryBoundP
+    (prfHitRed freshIn A β).run.IsQueryBoundP
         (· matches Sum.inr _) (β.ch.steps + β.po.steps + β.ch.challenges + 1) := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ GIn t) matches Sum.inr _) := by simp
   simp only [prfHitRed]
@@ -734,7 +734,7 @@ theorem hookBound_ae₅_dec :
 /-- The encryption bound of `aeRed₅`: one query per `stepT` query. -/
 theorem aeRed₅_within_enc (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
-    (aeRed₅ o ae prm msg hasOPK kind notion A).run.IsQueryBoundP
+    (aeRed₅ notion A).run.IsQueryBoundP
       (· matches Sum.inr (Sum.inl _)) β.ch.steps := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ (((t.Pub × t.Pub × t.PK) × Msg) ⊕
     ((t.Pub × t.Pub × t.PK) × C))) matches Sum.inr (Sum.inl _)) := by simp
@@ -747,7 +747,7 @@ theorem aeRed₅_within_enc (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg 
 /-- The decryption bound of `aeRed₅`: one query per `stepChallenge` query. -/
 theorem aeRed₅_within_dec (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
-    (aeRed₅ o ae prm msg hasOPK kind notion A).run.IsQueryBoundP
+    (aeRed₅ notion A).run.IsQueryBoundP
       (· matches Sum.inr (Sum.inr _)) β.ch.challenges := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ (((t.Pub × t.Pub × t.PK) × Msg) ⊕
     ((t.Pub × t.Pub × t.PK) × C))) matches Sum.inr (Sum.inr _)) := by simp
@@ -824,7 +824,7 @@ theorem aeRed₆_alice_credit (st : AliceState t Msg Bool) (w : UMsg t C) :
 /-- **Encryption bound of `aeRed₆`.** The challenge stage makes at most one encryption query,
 paid by the credit of Alice in `start`; the key-distinguishing stage makes none. -/
 theorem aeRed₆_within_enc (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
-    (aeRed₆ o ae prm msg hasOPK kind notion A).run.IsQueryBoundP
+    (aeRed₆ notion A).run.IsQueryBoundP
       (· matches Sum.inr (Sum.inl _)) 1 := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ (((t.Pub × t.Pub × t.PK) × Msg) ⊕
     ((t.Pub × t.Pub × t.PK) × C))) matches Sum.inr (Sum.inl _)) := by simp
@@ -860,7 +860,7 @@ theorem aeRed₆_within_enc (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg 
 decryption query, and no other operation makes one. -/
 theorem aeRed₆_within_dec (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
-    (aeRed₆ o ae prm msg hasOPK kind notion A).run.IsQueryBoundP
+    (aeRed₆ notion A).run.IsQueryBoundP
       (· matches Sum.inr (Sum.inr _)) (β.ch.steps + β.po.steps) := by
   have hq : ∀ i, ¬ ((Sum.inl i : ℕ ⊕ (((t.Pub × t.Pub × t.PK) × Msg) ⊕
     ((t.Pub × t.Pub × t.PK) × C))) matches Sum.inr (Sum.inr _)) := by simp
@@ -898,9 +898,9 @@ theorem sigRed_within_aux [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.
     (hasOPK : Bool) (kind : PrekeyKind) (notion : Notion)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) (pk : t.Pub) :
-    ((sigRed o ae prm msg hasOPK kind notion A).main pk).IsQueryBoundP
+    ((sigRed notion A).main pk).IsQueryBoundP
         (· matches Sum.inr (Sum.inl _)) (1 + mult kind β) ∧
-    ((sigRed o ae prm msg hasOPK kind notion A).main pk).IsQueryBoundP
+    ((sigRed notion A).main pk).IsQueryBoundP
         (· matches Sum.inr (Sum.inr _)) β.ch.steps :=
   ⟨sigRed_within_sign o ae prm msg hasOPK kind notion A β hβ pk,
     sigRed_within_agree o ae prm msg hasOPK kind notion A β hβ pk⟩
@@ -913,9 +913,9 @@ theorem odhRed₅_within_aux [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq
     (hasOPK : Bool) (kind : PrekeyKind)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) (bpub : t.Pub) :
-    ((odhRed₅ o ae prm msg hasOPK kind A).run bpub).IsQueryBoundP
+    ((odhRed₅ A).run bpub).IsQueryBoundP
         (· matches Sum.inr (Sum.inl _)) β.ch.steps ∧
-    ((odhRed₅ o ae prm msg hasOPK kind A).run bpub).IsQueryBoundP
+    ((odhRed₅ A).run bpub).IsQueryBoundP
         (· matches Sum.inr (Sum.inr _)) β.ch.challenges :=
   ⟨odhRed₅_within_der o ae prm msg hasOPK kind A β hβ bpub,
     odhRed₅_within_chal o ae prm msg hasOPK kind A β hβ bpub⟩
@@ -928,9 +928,9 @@ theorem odhRed₆_within_aux [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq
     (hasOPK : Bool) (kind : PrekeyKind)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) (bpub : t.Pub) :
-    ((odhRed₆ o ae prm msg hasOPK kind A).run bpub).IsQueryBoundP
+    ((odhRed₆ A).run bpub).IsQueryBoundP
         (· matches Sum.inr (Sum.inl _)) (β.ch.steps + β.po.steps) ∧
-    ((odhRed₆ o ae prm msg hasOPK kind A).run bpub).IsQueryBoundP
+    ((odhRed₆ A).run bpub).IsQueryBoundP
         (· matches Sum.inr (Sum.inr _)) β.ch.challenges :=
   ⟨odhRed₆_within_der o ae prm msg hasOPK kind A β hβ bpub,
     odhRed₆_within_chal o ae prm msg hasOPK kind A β hβ bpub⟩
@@ -943,9 +943,9 @@ theorem ccaRed₅_within_aux [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq
     (hasOPK : Bool) (kind : PrekeyKind)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) (pk : t.PK) :
-    ((ccaRed₅ o ae prm msg hasOPK kind A β).run pk).IsQueryBoundP
+    ((ccaRed₅ A β).run pk).IsQueryBoundP
         (· matches Sum.inr (Sum.inl _)) β.ch.steps ∧
-    ((ccaRed₅ o ae prm msg hasOPK kind A β).run pk).IsQueryBoundP
+    ((ccaRed₅ A β).run pk).IsQueryBoundP
         (· matches Sum.inr (Sum.inr _)) β.ch.challenges :=
   ⟨ccaRed₅_within_dec o ae prm msg hasOPK kind A β hβ pk,
     ccaRed₅_within_chal o ae prm msg hasOPK kind A β hβ pk⟩
@@ -958,9 +958,9 @@ theorem ccaRed₆_within_aux [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq
     (hasOPK : Bool) (kind : PrekeyKind)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) (pk : t.PK) :
-    ((ccaRed₆ o ae prm msg hasOPK kind A β).run pk).IsQueryBoundP
+    ((ccaRed₆ A β).run pk).IsQueryBoundP
         (· matches Sum.inr (Sum.inl _)) (β.ch.steps + β.po.steps) ∧
-    ((ccaRed₆ o ae prm msg hasOPK kind A β).run pk).IsQueryBoundP
+    ((ccaRed₆ A β).run pk).IsQueryBoundP
         (· matches Sum.inr (Sum.inr _)) β.ch.challenges :=
   ⟨ccaRed₆_within_dec o ae prm msg hasOPK kind A β hβ pk,
     ccaRed₆_within_chal o ae prm msg hasOPK kind A β hβ pk⟩
@@ -972,7 +972,7 @@ theorem prfRed₅_within_aux [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq
     (hasOPK : Bool) (kind : PrekeyKind)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) :
-    (prfRed₅ o ae prm msg hasOPK kind A β).run.IsQueryBoundP
+    (prfRed₅ A β).run.IsQueryBoundP
         (· matches Sum.inr _) (β.ch.steps + β.ch.challenges) :=
   prfRed₅_bound o ae prm msg hasOPK kind A β hβ
 
@@ -983,7 +983,7 @@ theorem prfRed₆_within_aux [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq
     (hasOPK : Bool) (kind : PrekeyKind)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) :
-    (prfRed₆ o ae prm msg hasOPK kind A β).run.IsQueryBoundP
+    (prfRed₆ A β).run.IsQueryBoundP
         (· matches Sum.inr _) (β.ch.steps + β.po.steps + β.ch.challenges) :=
   prfRed₆_bound o ae prm msg hasOPK kind A β hβ
 
@@ -994,7 +994,7 @@ theorem prfHitRed_within_aux [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq
     (hasOPK : Bool) (kind : PrekeyKind) (freshIn : List (GIn t) → GIn t)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
-    (prfHitRed o ae prm msg hasOPK kind freshIn A β).run.IsQueryBoundP
+    (prfHitRed freshIn A β).run.IsQueryBoundP
         (· matches Sum.inr _) (β.ch.steps + β.po.steps + β.ch.challenges + 1) :=
   prfHitRed_bound o ae prm msg hasOPK kind freshIn A β hβ
 
@@ -1006,9 +1006,9 @@ theorem aeRed₅_within_aux [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq 
     (hasOPK : Bool) (kind : PrekeyKind) (notion : Notion)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) :
-    (aeRed₅ o ae prm msg hasOPK kind notion A).run.IsQueryBoundP
+    (aeRed₅ notion A).run.IsQueryBoundP
         (· matches Sum.inr (Sum.inl _)) β.ch.steps ∧
-    (aeRed₅ o ae prm msg hasOPK kind notion A).run.IsQueryBoundP
+    (aeRed₅ notion A).run.IsQueryBoundP
         (· matches Sum.inr (Sum.inr _)) β.ch.challenges :=
   ⟨aeRed₅_within_enc o ae prm msg hasOPK kind notion A β hβ,
     aeRed₅_within_dec o ae prm msg hasOPK kind notion A β hβ⟩
@@ -1021,9 +1021,9 @@ theorem aeRed₆_within_aux [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq 
     (hasOPK : Bool) (kind : PrekeyKind) (notion : Notion)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) :
-    (aeRed₆ o ae prm msg hasOPK kind notion A).run.IsQueryBoundP
+    (aeRed₆ notion A).run.IsQueryBoundP
         (· matches Sum.inr (Sum.inl _)) 1 ∧
-    (aeRed₆ o ae prm msg hasOPK kind notion A).run.IsQueryBoundP
+    (aeRed₆ notion A).run.IsQueryBoundP
         (· matches Sum.inr (Sum.inr _)) (β.ch.steps + β.po.steps) :=
   ⟨aeRed₆_within_enc o ae prm msg hasOPK kind notion A,
     aeRed₆_within_dec o ae prm msg hasOPK kind notion A β hβ⟩

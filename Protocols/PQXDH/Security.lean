@@ -267,12 +267,12 @@ theorem pqxdh_secure_dh_extracted [DecidableEq Msg] [DecidableEq C]
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
       dropReplays kind A
     fullAdvantage P prm msg hasOPK kind cc A ≤
-      (sigRed o P.aead prm msg hasOPK kind .dh A').advantage.toReal
+      (sigRed .dh A').advantage.toReal
       + (β.ch.steps : ℝ) * (1 / 2 ^ 250)
-      + genODHAdvantage o codeGood (odhRed₅ o P.aead prm msg hasOPK kind A')
-      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₅ o P.aead prm msg hasOPK kind .dh A')
-      + genODHAdvantage o codeGood (odhRed₆ o P.aead prm msg hasOPK kind A')
-      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₆ o P.aead prm msg hasOPK kind .dh A') := by
+      + genODHAdvantage o codeGood (odhRed₅ A')
+      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₅ .dh A')
+      + genODHAdvantage o codeGood (odhRed₆ A')
+      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₆ .dh A') := by
   obtain ⟨H, hH⟩ := hC.hkdf
   obtain ⟨Dom, hRng, hSigRng, hCoins⟩ := hC.rng
   exact uakeInitiator_secure_dh_total P prm msg hasOPK kind cc
@@ -373,19 +373,19 @@ theorem pqxdh_secure_kem_extracted [DecidableEq Msg] [DecidableEq C]
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
       dropReplays kind A
     fullAdvantage P prm msg hasOPK kind cc A ≤
-      (sigRed o P.aead prm msg hasOPK kind .pq A').advantage.toReal + collTerm kind β εpk
+      (sigRed .pq A').advantage.toReal + collTerm kind β εpk
       + (mult kind β : ℝ) * ((δ : ℝ≥0∞)).toReal
       + (mult kind β : ℝ) *
-          (genCCAAdvantage o keyToSlice (ccaRed₅ o P.aead prm msg hasOPK kind A' β)
-          + genPRFAdvantage o codeGood keyToSlice (prfRed₅ o P.aead prm msg hasOPK kind A' β))
-      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₅ o P.aead prm msg hasOPK kind .pq A')
+          (genCCAAdvantage o keyToSlice (ccaRed₅ A' β)
+          + genPRFAdvantage o codeGood keyToSlice (prfRed₅ A' β))
+      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₅ .pq A')
       + (mult kind β : ℝ) *
-          (genCCAAdvantage o keyToSlice (ccaRed₆ o P.aead prm msg hasOPK kind A' β)
-          + genPRFAdvantage o codeGood keyToSlice (prfRed₆ o P.aead prm msg hasOPK kind A' β)
+          (genCCAAdvantage o keyToSlice (ccaRed₆ A' β)
+          + genPRFAdvantage o codeGood keyToSlice (prfRed₆ A' β)
           + genPRFAdvantage o codeGood keyToSlice
-              (prfHitRed o P.aead prm msg hasOPK kind codeFreshIn A' β)
+              (prfHitRed codeFreshIn A' β)
           + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
-      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₆ o P.aead prm msg hasOPK kind .pq A') := by
+      + AEAD.INT_CTXT_D_Advantage P.aead (aeRed₆ .pq A') := by
   obtain ⟨H, hH⟩ := hC.hkdf
   obtain ⟨Dom, hRng, hSigRng, hCoins⟩ := hC.rng
   exact uakeInitiator_secure_kem_total P prm msg hasOPK kind cc

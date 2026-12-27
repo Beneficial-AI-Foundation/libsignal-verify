@@ -396,9 +396,9 @@ def sigHooks [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidabl
 /-- The signature reduction. The game's key pair is Bob's identity key pair; the reduction draws
 the other keys itself, runs the challenge stage, and outputs `forgery`. -/
 def sigRed [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
-    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
-    (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind) (notion : Notion)
+    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] {o : Ops t}
+    {ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C} {prm : UParams t} {msg : Msg}
+    {hasOPK : Bool} {kind : PrekeyKind} (notion : Notion)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     SignatureAlg.JointAdversary (sigOf o) o.agree where
   main pk := do
@@ -481,9 +481,9 @@ def odhHooks [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidabl
 /-- The `GenODH` reduction of the challenge stage. Bob's signed prekey is the game's public key;
 it outputs a win without a partner on an honest bundle. -/
 def odhRed₅ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
-    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
-    (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind)
+    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] {o : Ops t}
+    {ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C} {prm : UParams t} {msg : Msg}
+    {hasOPK : Bool} {kind : PrekeyKind}
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) : GenODHAdversary o where
   run bpub := do
     let dummy ← (o.ecKeys : ProbComp (EC t))
@@ -505,9 +505,9 @@ def odhRed₅ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidab
 /-- The `GenODH` reduction of both stages. Bob's signed prekey is the game's public key; it
 outputs the outcome of the run, with a fair coin on `sigBad` and on a win without a partner. -/
 def odhRed₆ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
-    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
-    (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind)
+    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] {o : Ops t}
+    {ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C} {prm : UParams t} {msg : Msg}
+    {hasOPK : Bool} {kind : PrekeyKind}
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) : GenODHAdversary o where
   run bpub := do
     let dummy ← (o.ecKeys : ProbComp (EC t))
@@ -604,9 +604,9 @@ def ccaHooks [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidabl
 /-- The `GenINDCCA` reduction of the challenge stage, with a guessed opening. It outputs a win
 without a partner on a gated run with no coin event of the challenge stage. -/
 def ccaRed₅ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
-    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
-    (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind)
+    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] {o : Ops t}
+    {ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C} {prm : UParams t} {msg : Msg}
+    {hasOPK : Bool} {kind : PrekeyKind}
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget) :
     GenCCAAdversary o where
   run pkS := do
@@ -639,9 +639,9 @@ def ccaRed₅ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidab
 /-- The `GenINDCCA` reduction of both stages, with a guessed opening. On a gated run it outputs
 the outcome of the run, with a fair coin on `sigBad`, on `coll`, and on a win without a partner. -/
 def ccaRed₆ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
-    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
-    (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind)
+    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] {o : Ops t}
+    {ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C} {prm : UParams t} {msg : Msg}
+    {hasOPK : Bool} {kind : PrekeyKind}
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget) :
     GenCCAAdversary o where
   run pkS := do
@@ -768,9 +768,9 @@ def prfHooks [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidabl
 /-- The `GenPRF` reduction of the challenge stage, with a guessed opening. It outputs a win
 without a partner on a gated run with no coin event of the challenge stage. -/
 def prfRed₅ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
-    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
-    (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind)
+    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] {o : Ops t}
+    {ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C} {prm : UParams t} {msg : Msg}
+    {hasOPK : Bool} {kind : PrekeyKind}
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget) :
     GenPRFAdversary o where
   run := do
@@ -803,9 +803,9 @@ def prfRed₅ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidab
 /-- The `GenPRF` reduction of both stages, with a guessed opening. On a gated run it outputs the
 outcome of the run, with a fair coin on `sigBad`, on `coll`, and on a win without a partner. -/
 def prfRed₆ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
-    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
-    (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind)
+    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] {o : Ops t}
+    {ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C} {prm : UParams t} {msg : Msg}
+    {hasOPK : Bool} {kind : PrekeyKind}
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget) :
     GenPRFAdversary o where
   run := do
@@ -845,9 +845,9 @@ the slot public key, in steps of Bob that are not matched to the key and ciphert
 target attempt. They include every step before that attempt, and a result is recorded even if the
 rest of Bob's step then rejects. -/
 def prfHitRed [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
-    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
-    (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind) (freshIn : List (GIn t) → GIn t)
+    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] {o : Ops t}
+    {ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C} {prm : UParams t} {msg : Msg}
+    {hasOPK : Bool} {kind : PrekeyKind} (freshIn : List (GIn t) → GIn t)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget) :
     GenPRFAdversary o where
   run := do
@@ -1005,9 +1005,9 @@ def aeHooks [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidable
 
 /-- The INT-CTXT reduction of the challenge stage, keyed by Alice's post-quantum ratchet key. -/
 def aeRed₅ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
-    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
-    (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind) (notion : Notion)
+    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] {o : Ops t}
+    {ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C} {prm : UParams t} {msg : Msg}
+    {hasOPK : Bool} {kind : PrekeyKind} (notion : Notion)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     AEAD.INT_CTXT_D_Adversary ae where
   run := do
@@ -1030,9 +1030,9 @@ def aeRed₅ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [Decidabl
 
 /-- The INT-CTXT reduction of both stages, keyed by Alice's chain key. -/
 def aeRed₆ [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
-    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] (o : Ops t)
-    (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C) (prm : UParams t) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind) (notion : Notion)
+    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] {o : Ops t}
+    {ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C} {prm : UParams t} {msg : Msg}
+    {hasOPK : Bool} {kind : PrekeyKind} (notion : Notion)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     AEAD.INT_CTXT_D_Adversary ae where
   run := do
