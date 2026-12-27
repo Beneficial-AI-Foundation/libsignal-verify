@@ -22,17 +22,26 @@ invokes no deferred lemma.
 For the generator contract `CoinsDrawsFresh`, the fixtures show that a buffer of `160 * q` bytes
 satisfies it for `q` draws (`coinsDrawsFresh_buf`), that a buffer of at most 192 bytes fails it for
 two draws (`not_coinsDrawsFresh_buf_le_192`), that a two-query adversary mixing both kinds of draw
-and comparing byte 1 of the two sampled private keys has generator advantage `0` on 320 bytes
-(`mixedProbe_advantage_zero`), and that the one-draw contract `CoinsDrawsUniform` alone does not
-bound the standalone `GenFresh` game (`twoDrawAttack_advantage`). The premise records
-`ExtractedContracts` and `ExtractedKEMContracts` are built at the toy parameters (`jointSat_dh`,
-`jointSat_kem`, `invertA_premises`).
+and comparing the two Booleans `privByte1Zero` (whether byte 1 of each sampled private key is zero)
+has generator advantage `0` on 320 bytes (`mixedProbe_advantage_zero`), and that the one-draw
+contract `CoinsDrawsUniform` alone does not bound the standalone `GenFresh` game
+(`twoDrawAttack_advantage`). The premise records `ExtractedContracts` and `ExtractedKEMContracts`
+are built at the toy parameters (`jointSat_dh`, `jointSat_kem`, `invertA_premises`). The
+all-adversary premises of the two ε-form corollaries hold with `ε = 1` (`eps_one_premises`),
+jointly with the other premises (`jointSat_dh_eps`, `jointSat_kem_eps`).
 
-The exception is two unnamed `example`s, which show that each bundled headline implies its
-unbundled `_total` form. They are interface checks: they apply the headlines
-`pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted` directly, so they inherit the deferred
-proofs behind those headlines, and their axiom closures contain `sorryAx`. They are not independent
-proofs of the inequalities.
+The exceptions are unnamed `example`s, which are interface checks:
+
+* two show that each bundled headline implies its unbundled `_total` form;
+* four compare each code-side headline with its earlier statement, which had the reduction and
+  scheme arguments explicit, `(β.ch.steps : ℝ) * (1 / 2 ^ 250)`, `((δ : ℝ≥0∞)).toReal`,
+  `(Fintype.card Key : ℝ) ^ 3`, with the KEM terms in three groups;
+* two restate the model theorems `pqxdh_secure_dh` and `pqxdh_secure_pq` in their earlier spelling,
+  with the now implicit arguments given by name, and prove each with one `exact`;
+* two apply the ε-form corollaries at `ε = 1`.
+
+The examples that apply a code-side headline or corollary inherit the deferred proofs behind it,
+and their axiom closures contain `sorryAx`; they are not independent proofs of the inequalities.
 -/
 
 open OracleSpec OracleComp ENNReal NNReal
@@ -46,6 +55,7 @@ open Protocols.Models.PQXDHGen.UAKE (UParams UMsg PrekeyKind AliceLT BobLT Hooks
   bundleOf wireOf mult collTerm GIn goodIn
   sigRed odhRed₅ odhRed₆ ccaRed₅ ccaRed₆ prfRed₅ prfRed₆ prfHitRed aeRed₅ aeRed₆
   genODHAdvantage genCCAAdvantage genPRFAdvantage
+  sigOf GenODHAdversary GenCCAAdversary GenPRFAdversary
   idleA idleA_within honestA honestBudget honestA_within)
 
 namespace Protocols.PQXDH.Fixtures
@@ -939,7 +949,8 @@ def privByte1Zero : GenAns → Bool
   | .error _ => false
 
 /-- A two-query `GenFresh` adversary: one draw without the encapsulation, then one draw with it.
-It outputs whether `privByte1Zero` takes the same value on both generated key pairs, so its output
+It compares two Booleans: whether byte 1 of the first sampled private key is zero, and whether
+byte 1 of the second is zero (`privByte1Zero`). It outputs whether they are equal, so its output
 depends on the sampled private keys. A generator that returned the same key-generation answer
 twice would make it output `true` on every run. -/
 def mixedProbe {Msg C : Type} (P : Params (List U8) Msg C Unit Unit) (pk : PQPub) :
@@ -954,8 +965,8 @@ theorem mixedProbe_bound {Msg C : Type} (P : Params (List U8) Msg C Unit Unit) (
   simp [mixedProbe, isQueryBoundP_query_bind_iff]
 
 /-- **Mixed-pattern probe.** On a 320-byte buffer, the adversary `mixedProbe`, which mixes a
-draw without encapsulation with a draw with it and compares byte 1 of the two sampled private keys,
-has generator advantage `0`. -/
+draw without encapsulation with a draw with it and compares the two Booleans `privByte1Zero` of the
+two answers (whether byte 1 of each sampled private key is zero), has generator advantage `0`. -/
 theorem mixedProbe_advantage_zero {Msg C : Type} (hX : X25519SecretContract)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hEncL : LibcruxKyberEncapsTotal)
     (hCtRef : LibcruxCiphertextAsRef)
@@ -1337,12 +1348,9 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
       dropReplays kind A
     fullAdvantage P prm msg hasOPK kind cc A ≤
-      (sigRed .dh A').advantage.toReal
-      + (β.ch.steps : ℝ) * (1 / 2 ^ 250)
-      + genODHAdvantage codeGood (odhRed₅ A')
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A')
-      + genODHAdvantage codeGood (odhRed₆ A')
-      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') :=
+      (sigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
+      + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') :=
   pqxdh_secure_dh_extracted P prm msg hasOPK kind cc A hA β hβ
     ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hS, ⟨H, hH⟩, hUuid,
       ⟨Dom, hRng, hSigRng, hCoins⟩, hFresh, hPQ, hAddr⟩
@@ -1378,22 +1386,460 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
       dropReplays kind A
     fullAdvantage P prm msg hasOPK kind cc A ≤
       (sigRed .pq A').advantage.toReal + collTerm kind β εpk
-      + (mult kind β : ℝ) * ((δ : ℝ≥0∞)).toReal
       + (mult kind β : ℝ) *
-          (genCCAAdvantage keyToSlice (ccaRed₅ A' β)
-          + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β))
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A')
-      + (mult kind β : ℝ) *
-          (genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+          ((δ : ℝ)
+          + genCCAAdvantage keyToSlice (ccaRed₅ A' β) + genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β)
           + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
-          + genPRFAdvantage codeGood keyToSlice
-              (prfHitRed codeFreshIn A' β)
-          + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
-      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') :=
+          + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
+          + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') :=
   pqxdh_secure_kem_extracted P prm msg hasOPK kind cc A hA β hβ hβF
     ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hS, ⟨H, hH⟩, hUuid,
       ⟨Dom, hRng, hSigRng, hCoins⟩, hFresh, hPQ, hAddr⟩
     εpk δ ⟨hCtRT, hpk, hδ⟩
+
+/-! ## Group 3c: The code-side headlines and their earlier statements
+
+The earlier statements of the two code-side headlines passed the reduction and scheme arguments
+explicitly and wrote the statistical terms as `(β.ch.steps : ℝ) * (1 / 2 ^ 250)`,
+`((δ : ℝ≥0∞)).toReal` and `(Fintype.card Key : ℝ) ^ 3`, with the KEM terms in three groups. The
+examples below write each earlier right-hand side word for word, naming the arguments that are now
+implicit, and show both directions using only `mul_one_div`, `ENNReal.coe_toReal`, `card_key`,
+`pow_mul` and `ring`. With the scheme implicit, `AEAD.INT_CTXT_D_Advantage` takes its key and
+associated-data types from the adversary instead of from `P.aead`; the two spellings are equal by
+`rfl`, which bridges them before `ring`. The earlier-to-current examples are sorry-free; the
+current-to-earlier ones apply the live headline and inherit `sorryAx`. -/
+
+/-- The earlier Diffie-Hellman right-hand side implies the current one. -/
+example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
+    (kind : PrekeyKind) (cc : CodeConsts)
+    (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc)) (β : AKE.UAKE.Budget) :
+    let o := codeOps P.withCodeKeygen
+    let A' : AKE.UAKE.Adversary
+        (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
+      dropReplays kind A
+    fullAdvantage P prm msg hasOPK kind cc A ≤
+      (sigRed (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK) (kind := kind)
+          .dh A').advantage.toReal
+      + (β.ch.steps : ℝ) * (1 / 2 ^ 250)
+      + genODHAdvantage (o := o) codeGood
+          (odhRed₅ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+            (kind := kind) A')
+      + AEAD.INT_CTXT_D_Advantage (aead := P.aead)
+          (aeRed₅ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+            (kind := kind) .dh A')
+      + genODHAdvantage (o := o) codeGood
+          (odhRed₆ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+            (kind := kind) A')
+      + AEAD.INT_CTXT_D_Advantage (aead := P.aead)
+          (aeRed₆ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+            (kind := kind) .dh A') →
+    fullAdvantage P prm msg hasOPK kind cc A ≤
+      (sigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
+      + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') := by
+  intro o A' h
+  have e₅ : AEAD.INT_CTXT_D_Advantage (aead := P.aead) (aeRed₅ .dh A') =
+      AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') := rfl
+  have e₆ : AEAD.INT_CTXT_D_Advantage (aead := P.aead) (aeRed₆ .dh A') =
+      AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') := rfl
+  rw [e₅, e₆, mul_one_div] at h
+  exact h.trans_eq (by ring)
+
+/-- The current Diffie-Hellman headline implies its earlier statement. -/
+example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
+    (kind : PrekeyKind) (cc : CodeConsts)
+    (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
+    (hA : A.SendsFittingCodeMessages)
+    (β : AKE.UAKE.Budget) (hβ : A.Within β)
+    (hC : ExtractedContracts P prm (max 1 β.ch.challenges)) :
+    let o := codeOps P.withCodeKeygen
+    let A' : AKE.UAKE.Adversary
+        (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
+      dropReplays kind A
+    fullAdvantage P prm msg hasOPK kind cc A ≤
+      (sigRed (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK) (kind := kind)
+          .dh A').advantage.toReal
+      + (β.ch.steps : ℝ) * (1 / 2 ^ 250)
+      + genODHAdvantage (o := o) codeGood
+          (odhRed₅ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+            (kind := kind) A')
+      + AEAD.INT_CTXT_D_Advantage (aead := P.aead)
+          (aeRed₅ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+            (kind := kind) .dh A')
+      + genODHAdvantage (o := o) codeGood
+          (odhRed₆ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+            (kind := kind) A')
+      + AEAD.INT_CTXT_D_Advantage (aead := P.aead)
+          (aeRed₆ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+            (kind := kind) .dh A') := by
+  have h := pqxdh_secure_dh_extracted P prm msg hasOPK kind cc A hA β hβ hC
+  intro o A'
+  have e₅ : AEAD.INT_CTXT_D_Advantage (aead := P.aead) (aeRed₅ .dh A') =
+      AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') := rfl
+  have e₆ : AEAD.INT_CTXT_D_Advantage (aead := P.aead) (aeRed₆ .dh A') =
+      AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') := rfl
+  rw [e₅, e₆, mul_one_div]
+  dsimp only [o, A'] at h ⊢
+  exact h.trans_eq (by ring)
+
+/-- The earlier KEM-based right-hand side implies the current one. -/
+example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
+    (kind : PrekeyKind) (cc : CodeConsts)
+    (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc)) (β : AKE.UAKE.Budget)
+    (εpk : ℝ) (δ : ℝ≥0) :
+    let o := codeOps P.withCodeKeygen
+    let A' : AKE.UAKE.Adversary
+        (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
+      dropReplays kind A
+    fullAdvantage P prm msg hasOPK kind cc A ≤
+      (sigRed (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK) (kind := kind)
+          .pq A').advantage.toReal + collTerm kind β εpk
+      + (mult kind β : ℝ) * ((δ : ℝ≥0∞)).toReal
+      + (mult kind β : ℝ) *
+          (genCCAAdvantage (o := o) keyToSlice
+            (ccaRed₅ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+              (kind := kind) A' β)
+          + genPRFAdvantage (o := o) codeGood keyToSlice
+            (prfRed₅ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+              (kind := kind) A' β))
+      + AEAD.INT_CTXT_D_Advantage (aead := P.aead)
+          (aeRed₅ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+            (kind := kind) .pq A')
+      + (mult kind β : ℝ) *
+          (genCCAAdvantage (o := o) keyToSlice
+            (ccaRed₆ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+              (kind := kind) A' β)
+          + genPRFAdvantage (o := o) codeGood keyToSlice
+            (prfRed₆ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+              (kind := kind) A' β)
+          + genPRFAdvantage (o := o) codeGood keyToSlice
+              (prfHitRed (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+                (kind := kind) codeFreshIn A' β)
+          + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
+      + AEAD.INT_CTXT_D_Advantage (aead := P.aead)
+          (aeRed₆ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+            (kind := kind) .pq A') →
+    fullAdvantage P prm msg hasOPK kind cc A ≤
+      (sigRed .pq A').advantage.toReal + collTerm kind β εpk
+      + (mult kind β : ℝ) *
+          ((δ : ℝ)
+          + genCCAAdvantage keyToSlice (ccaRed₅ A' β) + genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
+          + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') := by
+  intro o A' h
+  have e₅ : AEAD.INT_CTXT_D_Advantage (aead := P.aead) (aeRed₅ .pq A') =
+      AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') := rfl
+  have e₆ : AEAD.INT_CTXT_D_Advantage (aead := P.aead) (aeRed₆ .pq A') =
+      AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') := rfl
+  have hcard : (Fintype.card Key : ℝ) ^ 3 = 2 ^ 768 := by
+    rw [card_key, Nat.cast_pow, Nat.cast_ofNat, ← pow_mul]
+  rw [e₅, e₆, ENNReal.coe_toReal] at h
+  rw [← hcard]
+  exact h.trans_eq (by ring)
+
+/-- The current KEM-based headline implies its earlier statement. -/
+example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
+    (kind : PrekeyKind) (cc : CodeConsts)
+    (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
+    (hA : A.SendsFittingCodeMessages)
+    (β : AKE.UAKE.Budget) (hβ : A.Within β) (hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768)
+    (hC : ExtractedContracts P prm (max 1 β.ch.challenges))
+    (εpk : ℝ) (δ : ℝ≥0) (hKem : ExtractedKEMContracts P εpk δ) :
+    let o := codeOps P.withCodeKeygen
+    let A' : AKE.UAKE.Adversary
+        (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
+      dropReplays kind A
+    fullAdvantage P prm msg hasOPK kind cc A ≤
+      (sigRed (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK) (kind := kind)
+          .pq A').advantage.toReal + collTerm kind β εpk
+      + (mult kind β : ℝ) * ((δ : ℝ≥0∞)).toReal
+      + (mult kind β : ℝ) *
+          (genCCAAdvantage (o := o) keyToSlice
+            (ccaRed₅ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+              (kind := kind) A' β)
+          + genPRFAdvantage (o := o) codeGood keyToSlice
+            (prfRed₅ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+              (kind := kind) A' β))
+      + AEAD.INT_CTXT_D_Advantage (aead := P.aead)
+          (aeRed₅ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+            (kind := kind) .pq A')
+      + (mult kind β : ℝ) *
+          (genCCAAdvantage (o := o) keyToSlice
+            (ccaRed₆ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+              (kind := kind) A' β)
+          + genPRFAdvantage (o := o) codeGood keyToSlice
+            (prfRed₆ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+              (kind := kind) A' β)
+          + genPRFAdvantage (o := o) codeGood keyToSlice
+              (prfHitRed (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+                (kind := kind) codeFreshIn A' β)
+          + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
+      + AEAD.INT_CTXT_D_Advantage (aead := P.aead)
+          (aeRed₆ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+            (kind := kind) .pq A') := by
+  have h := pqxdh_secure_kem_extracted P prm msg hasOPK kind cc A hA β hβ hβF hC εpk δ hKem
+  intro o A'
+  have e₅ : AEAD.INT_CTXT_D_Advantage (aead := P.aead) (aeRed₅ .pq A') =
+      AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') := rfl
+  have e₆ : AEAD.INT_CTXT_D_Advantage (aead := P.aead) (aeRed₆ .pq A') =
+      AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') := rfl
+  have hcard : (Fintype.card Key : ℝ) ^ 3 = 2 ^ 768 := by
+    rw [card_key, Nat.cast_pow, Nat.cast_ofNat, ← pow_mul]
+  rw [e₅, e₆, ENNReal.coe_toReal]
+  rw [← hcard] at h
+  dsimp only [o, A'] at h ⊢
+  exact h.trans_eq (by ring)
+
+/-! ## Group 3d: The model theorems in their earlier spelling
+
+The reductions and game advantages now take their setting arguments implicitly. Each example
+states the earlier text of a model theorem word for word, giving those arguments by name, and
+proves it with one `exact` of the current theorem. Both are sorry-free (the model theorems' axiom
+closures are checked in `ProtocolsTest/PQXDH/SecurityAxioms.lean`). -/
+
+/-- The earlier statement of `Protocols.Models.PQXDHGen.pqxdh_secure_dh`. -/
+example {t : Types} {Msg C : Type}
+    [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
+    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key]
+    (o : Ops t) (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C)
+    (prm : UParams t) (msg : Msg) (hasOPK : Bool) (kind : PrekeyKind)
+    (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
+    (εdh : ℝ) (h : Protocols.Models.PQXDHGen.UAKE.DHReqs o valid shape good cipher εdh)
+    (A : AKE.UAKE.Adversary (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o ae prm msg hasOPK kind))
+    (β : AKE.UAKE.Budget) (hβ : A.Within β) :
+    AKE.UAKE.partneredAdvantage ProbCompRuntime.probComp
+        (genPartnering o ae prm msg hasOPK kind) A ≤
+      (sigRed (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK) (kind := kind)
+          .dh A).advantage.toReal + (β.ch.steps : ℝ) * εdh
+      + genODHAdvantage (o := o) good
+          (odhRed₅ (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK) (kind := kind)
+            A)
+      + AEAD.INT_CTXT_D_Advantage (aead := ae)
+          (aeRed₅ (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK) (kind := kind)
+            .dh A)
+      + genODHAdvantage (o := o) good
+          (odhRed₆ (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK) (kind := kind)
+            A)
+      + AEAD.INT_CTXT_D_Advantage (aead := ae)
+          (aeRed₆ (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK) (kind := kind)
+            .dh A) :=
+  Protocols.Models.PQXDHGen.pqxdh_secure_dh o ae prm msg hasOPK kind valid shape good cipher εdh h
+    A β hβ
+
+/-- The earlier statement of `Protocols.Models.PQXDHGen.pqxdh_secure_pq`. -/
+example {t : Types} {Msg C : Type}
+    [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
+    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] [Fintype t.Key]
+    (o : Ops t) (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C)
+    (prm : UParams t) (msg : Msg) (hasOPK : Bool) (kind : PrekeyKind)
+    (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
+    (κ : Type) [SampleableType κ] (enc : κ → t.Bytes) (εpk : ℝ) (δ : ℝ≥0∞)
+    (A : AKE.UAKE.Adversary (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o ae prm msg hasOPK kind))
+    (β : AKE.UAKE.Budget) (hβ : A.Within β) (freshIn : List (GIn t) → GIn t)
+    (h : Protocols.Models.PQXDHGen.UAKE.PQReqs o enc valid shape good cipher εpk δ β freshIn) :
+    AKE.UAKE.partneredAdvantage ProbCompRuntime.probComp
+        (genPartnering o ae prm msg hasOPK kind) A ≤
+      (sigRed (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK) (kind := kind)
+          .pq A).advantage.toReal + collTerm kind β εpk
+      + (mult kind β : ℝ) * δ.toReal
+      + (mult kind β : ℝ) * (genCCAAdvantage (o := o) enc
+            (ccaRed₅ (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+              (kind := kind) A β)
+          + genPRFAdvantage (o := o) good enc
+            (prfRed₅ (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+              (kind := kind) A β))
+      + AEAD.INT_CTXT_D_Advantage (aead := ae)
+          (aeRed₅ (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK) (kind := kind)
+            .pq A)
+      + (mult kind β : ℝ) * (genCCAAdvantage (o := o) enc
+            (ccaRed₆ (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+              (kind := kind) A β)
+          + genPRFAdvantage (o := o) good enc
+            (prfRed₆ (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+              (kind := kind) A β)
+          + genPRFAdvantage (o := o) good enc
+            (prfHitRed (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK)
+              (kind := kind) freshIn A β)
+          + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3)
+      + AEAD.INT_CTXT_D_Advantage (aead := ae)
+          (aeRed₆ (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK) (kind := kind)
+            .pq A) :=
+  Protocols.Models.PQXDHGen.pqxdh_secure_pq o ae prm msg hasOPK kind valid shape good cipher κ enc
+    εpk δ A β hβ freshIn h
+
+/-! ## Group 3e: The ε-form corollaries at `ε = 1`
+
+The corollaries `pqxdh_secure_dh_eps_extracted` and `pqxdh_secure_kem_eps_extracted` take premises
+that bound the advantage of every adversary of a game. With `ε = 1` these premises hold for every
+`P`, so they are jointly satisfiable with the other premises of the corollaries. The resulting
+bounds exceed `1 / 2` and say nothing about security. -/
+
+private theorem prob_toReal_le_one (p : ℝ≥0∞) (hp : p ≤ 1) : p.toReal ≤ 1 := by
+  simpa using ENNReal.toReal_mono ENNReal.one_ne_top hp
+
+private theorem abs_sub_toReal_le_one (p q : ℝ≥0∞) (hp : p ≤ 1) (hq : q ≤ 1) :
+    |p.toReal - q.toReal| ≤ 1 := by
+  have h1 := prob_toReal_le_one p hp
+  have h2 := prob_toReal_le_one q hq
+  have h3 := ENNReal.toReal_nonneg (a := p)
+  have h4 := ENNReal.toReal_nonneg (a := q)
+  rw [abs_le]; constructor <;> linarith
+
+/-- The five all-adversary premises of the ε-form corollaries hold with `ε = 1`, for every `P`. -/
+theorem eps_one_premises {Rand Msg C IdC IdK : Type} [DecidableEq C]
+    (P : Params Rand Msg C IdC IdK) :
+    let o := codeOps P.withCodeKeygen
+    (∀ B : SignatureAlg.JointAdversary (sigOf o) o.agree, B.advantage.toReal ≤ 1) ∧
+    (∀ B : GenODHAdversary o, genODHAdvantage codeGood B ≤ 1) ∧
+    (∀ B : GenCCAAdversary o, genCCAAdvantage keyToSlice B ≤ 1) ∧
+    (∀ B : GenPRFAdversary o, genPRFAdvantage codeGood keyToSlice B ≤ 1) ∧
+    (∀ B : AEAD.INT_CTXT_D_Adversary P.aead, AEAD.INT_CTXT_D_Advantage B ≤ 1) := by
+  intro o
+  refine ⟨fun B => ?_, fun B => ?_, fun B => ?_, fun B => ?_, fun B => ?_⟩
+  · exact prob_toReal_le_one _ (by
+      unfold SignatureAlg.JointAdversary.advantage; exact prEvent_le_one _)
+  · exact abs_sub_toReal_le_one _ _ (prEvent_le_one _) (prEvent_le_one _)
+  · exact abs_sub_toReal_le_one _ _ (prEvent_le_one _) (prEvent_le_one _)
+  · exact abs_sub_toReal_le_one _ _ (prEvent_le_one _) (prEvent_le_one _)
+  · exact prob_toReal_le_one _ (prEvent_le_one _)
+
+/-- Joint satisfiability of the premises of `pqxdh_secure_dh_eps_extracted` with `ε = 1`: the
+premises of `jointSat_dh` and the three all-adversary bounds, at `toyP` for `idleA` and at
+`toyP320` for `guardedHonestA`. -/
+theorem jointSat_dh_eps (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
+    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hUuid : UuidTryParseTotal) :
+    let prm := toyPrm d
+    let cc := toyCC d
+    let w₀ : UMsg codeTypes Unit := .confirmation ()
+    let o := codeOps toyP.withCodeKeygen
+    let o' := codeOps toyP320.withCodeKeygen
+    (ExtractedContracts toyP prm (max 1 AKE.UAKE.Budget.zero.ch.challenges) ∧
+      (idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK kind cc)).SendsFittingCodeMessages ∧
+      (idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK kind cc)).Within
+        AKE.UAKE.Budget.zero ∧
+      (∀ B : SignatureAlg.JointAdversary (sigOf o) o.agree, B.advantage.toReal ≤ 1) ∧
+      (∀ B : GenODHAdversary o, genODHAdvantage codeGood B ≤ 1) ∧
+      (∀ B : AEAD.INT_CTXT_D_Adversary toyP.aead, AEAD.INT_CTXT_D_Advantage B ≤ 1)) ∧
+    (ExtractedContracts toyP320 prm (max 1 honestBudget.ch.challenges) ∧
+      (guardedHonestA (proto := uakeCode toyP320 prm () hasOPK kind cc)
+        w₀).SendsFittingCodeMessages ∧
+      (guardedHonestA (proto := uakeCode toyP320 prm () hasOPK kind cc) w₀).Within
+        honestBudget ∧
+      (∀ B : SignatureAlg.JointAdversary (sigOf o') o'.agree, B.advantage.toReal ≤ 1) ∧
+      (∀ B : GenODHAdversary o', genODHAdvantage codeGood B ≤ 1) ∧
+      (∀ B : AEAD.INT_CTXT_D_Adversary toyP320.aead, AEAD.INT_CTXT_D_Advantage B ≤ 1)) := by
+  intro prm cc w₀ o o'
+  obtain ⟨⟨h1, h2, h3⟩, ⟨h4, h5, h6⟩⟩ := jointSat_dh d hasOPK kind hX hXA hPkFrom hSkFrom hCtFrom
+    hCtRef hEncL hDecL hS H hH hUuid
+  obtain ⟨s, e, -, -, a⟩ := eps_one_premises toyP
+  obtain ⟨s', e', -, -, a'⟩ := eps_one_premises toyP320
+  exact ⟨⟨h1, h2, h3, s, e, a⟩, ⟨h4, h5, h6, s', e', a'⟩⟩
+
+/-- Joint satisfiability of the premises of `pqxdh_secure_kem_eps_extracted` with `ε = 1`: the
+premises of `jointSat_kem` and the four all-adversary bounds, at `toyP` for `idleA` and at
+`toyP320` for `guardedHonestA`. -/
+theorem jointSat_kem_eps (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hCtRT : LibcruxCiphertextRoundTrip)
+    (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
+    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hUuid : UuidTryParseTotal) :
+    let prm := toyPrm d
+    let cc := toyCC d
+    let w₀ : UMsg codeTypes Unit := .confirmation ()
+    let o := codeOps toyP.withCodeKeygen
+    let o' := codeOps toyP320.withCodeKeygen
+    (ExtractedContracts toyP prm (max 1 AKE.UAKE.Budget.zero.ch.challenges) ∧
+      ExtractedKEMContracts toyP 1 1 ∧
+      (idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK kind cc)).SendsFittingCodeMessages ∧
+      (idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK kind cc)).Within
+        AKE.UAKE.Budget.zero ∧
+      AKE.UAKE.Budget.zero.ch.steps + AKE.UAKE.Budget.zero.po.steps + 1 < 2 ^ 768 ∧
+      (∀ B : SignatureAlg.JointAdversary (sigOf o) o.agree, B.advantage.toReal ≤ 1) ∧
+      (∀ B : GenCCAAdversary o, genCCAAdvantage keyToSlice B ≤ 1) ∧
+      (∀ B : GenPRFAdversary o, genPRFAdvantage codeGood keyToSlice B ≤ 1) ∧
+      (∀ B : AEAD.INT_CTXT_D_Adversary toyP.aead, AEAD.INT_CTXT_D_Advantage B ≤ 1)) ∧
+    (ExtractedContracts toyP320 prm (max 1 honestBudget.ch.challenges) ∧
+      ExtractedKEMContracts toyP320 1 1 ∧
+      (guardedHonestA (proto := uakeCode toyP320 prm () hasOPK kind cc)
+        w₀).SendsFittingCodeMessages ∧
+      (guardedHonestA (proto := uakeCode toyP320 prm () hasOPK kind cc) w₀).Within
+        honestBudget ∧
+      honestBudget.ch.steps + honestBudget.po.steps + 1 < 2 ^ 768 ∧
+      (∀ B : SignatureAlg.JointAdversary (sigOf o') o'.agree, B.advantage.toReal ≤ 1) ∧
+      (∀ B : GenCCAAdversary o', genCCAAdvantage keyToSlice B ≤ 1) ∧
+      (∀ B : GenPRFAdversary o', genPRFAdvantage codeGood keyToSlice B ≤ 1) ∧
+      (∀ B : AEAD.INT_CTXT_D_Adversary toyP320.aead, AEAD.INT_CTXT_D_Advantage B ≤ 1)) := by
+  intro prm cc w₀ o o'
+  obtain ⟨⟨h1, h2, h3, h4, h5⟩, ⟨h6, h7, h8, h9, h10⟩⟩ := jointSat_kem d hasOPK kind hX hXA hPkFrom
+    hSkFrom hCtFrom hCtRef hCtRT hEncL hDecL hS H hH hUuid
+  obtain ⟨s, -, c, p, a⟩ := eps_one_premises toyP
+  obtain ⟨s', -, c', p', a'⟩ := eps_one_premises toyP320
+  exact ⟨⟨h1, h2, h3, h4, h5, s, c, p, a⟩, ⟨h6, h7, h8, h9, h10, s', c', p', a'⟩⟩
+
+/-- `pqxdh_secure_dh_eps_extracted` applies to `guardedHonestA` at `toyP320` with `ε = 1`. The
+bound exceeds `1 / 2`, and the example inherits `sorryAx` from the corollary. -/
+example (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
+    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hUuid : UuidTryParseTotal) :
+    let prm := toyPrm d
+    let cc := toyCC d
+    let w₀ : UMsg codeTypes Unit := .confirmation ()
+    fullAdvantage toyP320 prm () hasOPK kind cc
+        (guardedHonestA (proto := uakeCode toyP320 prm () hasOPK kind cc) w₀) ≤
+      1 + (honestBudget.ch.steps : ℝ) / 2 ^ 250 + 2 * 1 + 2 * 1 := by
+  intro prm cc w₀
+  obtain ⟨-, ⟨hC, hA, hβ, hs, ho, ha⟩⟩ := jointSat_dh_eps d hasOPK kind hX hXA hPkFrom hSkFrom
+    hCtFrom hCtRef hEncL hDecL hS H hH hUuid
+  exact pqxdh_secure_dh_eps_extracted toyP320 prm () hasOPK kind cc _ hA honestBudget hβ hC 1 1 1
+    hs ho ha
+
+/-- `pqxdh_secure_kem_eps_extracted` applies to `guardedHonestA` at `toyP320` with `ε = 1`,
+`εpk = 1` and `δ = 1`. The bound exceeds `1 / 2`, and the example inherits `sorryAx` from the
+corollary. -/
+example (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hCtRT : LibcruxCiphertextRoundTrip)
+    (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
+    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hUuid : UuidTryParseTotal) :
+    let prm := toyPrm d
+    let cc := toyCC d
+    let w₀ : UMsg codeTypes Unit := .confirmation ()
+    fullAdvantage toyP320 prm () hasOPK kind cc
+        (guardedHonestA (proto := uakeCode toyP320 prm () hasOPK kind cc) w₀) ≤
+      1 + collTerm kind honestBudget 1
+      + (mult kind honestBudget : ℝ) *
+          (((1 : ℝ≥0) : ℝ) + 2 * 1 + 3 * 1
+          + (honestBudget.ch.steps + honestBudget.po.steps : ℝ) / 2 ^ 768)
+      + 2 * 1 := by
+  intro prm cc w₀
+  obtain ⟨-, ⟨hC, hKem, hA, hβ, hβF, hs, hc, hp, ha⟩⟩ := jointSat_kem_eps d hasOPK kind hX hXA
+    hPkFrom hSkFrom hCtFrom hCtRef hCtRT hEncL hDecL hS H hH hUuid
+  exact pqxdh_secure_kem_eps_extracted toyP320 prm () hasOPK kind cc _ hA honestBudget hβ hβF hC
+    1 1 hKem 1 1 1 1 hs hc hp ha
 
 /-! ## Group 4: No fault for the idle adversary (`codeExp_idle_noFault`) -/
 
@@ -2176,12 +2622,10 @@ theorem extracted_rhs_lt_half_dh_oneTime (d : libsignal_core.address.DeviceId) (
     let A' : AKE.UAKE.Adversary
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o toyP.aead prm () hasOPK .oneTime) :=
       dropReplays .oneTime (idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK .oneTime cc))
-    (sigRed .dh A').advantage.toReal
-    + (AKE.UAKE.Budget.zero.ch.steps : ℝ) * (1 / 2 ^ 250)
-    + genODHAdvantage codeGood (odhRed₅ A')
-    + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A')
-    + genODHAdvantage codeGood (odhRed₆ A')
-    + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') < 1 / 2 := by
+    (sigRed .dh A').advantage.toReal + (AKE.UAKE.Budget.zero.ch.steps : ℝ) / 2 ^ 250
+    + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')
+    + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A')
+      < 1 / 2 := by
   intro o prm cc A'
   have hs := sigRed_idle_zero toyP prm () hasOPK .oneTime cc .dh
   have ho5 := odhRed₅_idle_zero toyP prm () hasOPK .oneTime cc
@@ -2203,12 +2647,10 @@ theorem extracted_rhs_lt_half_dh_lastResort (d : libsignal_core.address.DeviceId
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o toyP.aead prm () hasOPK .lastResort) :=
       dropReplays .lastResort
         (idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK .lastResort cc))
-    (sigRed .dh A').advantage.toReal
-    + (AKE.UAKE.Budget.zero.ch.steps : ℝ) * (1 / 2 ^ 250)
-    + genODHAdvantage codeGood (odhRed₅ A')
-    + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A')
-    + genODHAdvantage codeGood (odhRed₆ A')
-    + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') < 1 / 2 := by
+    (sigRed .dh A').advantage.toReal + (AKE.UAKE.Budget.zero.ch.steps : ℝ) / 2 ^ 250
+    + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')
+    + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A')
+      < 1 / 2 := by
   intro o prm cc A'
   have hs := sigRed_idle_zero toyP prm () hasOPK .lastResort cc .dh
   have ho5 := odhRed₅_idle_zero toyP prm () hasOPK .lastResort cc
@@ -2232,18 +2674,15 @@ theorem extracted_rhs_lt_half_kem_oneTime (d : libsignal_core.address.DeviceId) 
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o toyP.aead prm () hasOPK .oneTime) :=
       dropReplays .oneTime (idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK .oneTime cc))
     (sigRed .pq A').advantage.toReal + collTerm .oneTime β εpk
-    + (mult .oneTime β : ℝ) * ((δ : ℝ≥0∞)).toReal
     + (mult .oneTime β : ℝ) *
-        (genCCAAdvantage keyToSlice (ccaRed₅ A' β)
-        + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β))
-    + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A')
-    + (mult .oneTime β : ℝ) *
-        (genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+        ((δ : ℝ)
+        + genCCAAdvantage keyToSlice (ccaRed₅ A' β) + genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+        + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β)
         + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
-        + genPRFAdvantage codeGood keyToSlice
-            (prfHitRed codeFreshIn A' β)
-        + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
-    + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') < 1 / 2 := by
+        + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
+        + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
+    + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A')
+      < 1 / 2 := by
   intro o prm cc β A'
   have hs := sigRed_idle_zero toyP prm () hasOPK .oneTime cc .pq
   have hc5 := ccaRed₅_idle_zero toyP prm () hasOPK .oneTime cc
@@ -2257,7 +2696,7 @@ theorem extracted_rhs_lt_half_kem_oneTime (d : libsignal_core.address.DeviceId) 
       (aeRed₆ .pq A') = 0 := nullCodeAE_int_ctxt_zero _
   rw [hs, hc5, hc6, hp5, hp6, hph, ha5, ha6]
   simp only [β, ENNReal.toReal_zero, collTerm, mult, AKE.UAKE.Budget.zero,
-    AKE.UAKE.PhaseBudget.zero, Nat.cast_zero, add_zero, zero_add, zero_div, mul_zero, zero_mul]
+    AKE.UAKE.PhaseBudget.zero, Nat.cast_zero, add_zero, zero_add, zero_div, zero_mul]
   norm_num
 
 /-- Non-triviality of the extracted KEM-based bound for last-resort Kyber prekeys at `toyP`,
@@ -2272,22 +2711,16 @@ theorem extracted_rhs_lt_half_kem_lastResort (d : libsignal_core.address.DeviceI
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o toyP.aead prm () hasOPK .lastResort) :=
       dropReplays .lastResort
         (idleA : AKE.UAKE.Adversary (uakeCode toyP prm () hasOPK .lastResort cc))
-    (sigRed .pq A').advantage.toReal
-    + collTerm .lastResort β εpk
-    + (mult .lastResort β : ℝ) * ((δ : ℝ≥0∞)).toReal
+    (sigRed .pq A').advantage.toReal + collTerm .lastResort β εpk
     + (mult .lastResort β : ℝ) *
-        (genCCAAdvantage keyToSlice (ccaRed₅ A' β)
-        + genPRFAdvantage codeGood keyToSlice
-            (prfRed₅ A' β))
-    + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A')
-    + (mult .lastResort β : ℝ) *
-        (genCCAAdvantage keyToSlice (ccaRed₆ A' β)
-        + genPRFAdvantage codeGood keyToSlice
-            (prfRed₆ A' β)
-        + genPRFAdvantage codeGood keyToSlice
-            (prfHitRed codeFreshIn A' β)
-        + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
-    + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') < 1 / 2 := by
+        ((δ : ℝ)
+        + genCCAAdvantage keyToSlice (ccaRed₅ A' β) + genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+        + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β)
+        + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
+        + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
+        + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
+    + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A')
+      < 1 / 2 := by
   intro o prm cc β A'
   have hs := sigRed_idle_zero toyP prm () hasOPK .lastResort cc .pq
   have hc5 := ccaRed₅_idle_zero toyP prm () hasOPK .lastResort cc
@@ -2300,9 +2733,9 @@ theorem extracted_rhs_lt_half_kem_lastResort (d : libsignal_core.address.DeviceI
   have ha6 : AEAD.INT_CTXT_D_Advantage
       (aeRed₆ .pq A') = 0 := nullCodeAE_int_ctxt_zero _
   rw [hs, hc5, hc6, hp5, hp6, hph, ha5, ha6]
-  simp only [β, ENNReal.toReal_zero, collTerm, mult, Nat.cast_one, ENNReal.coe_toReal,
+  simp only [β, ENNReal.toReal_zero, collTerm, mult, Nat.cast_one,
     AKE.UAKE.Budget.zero, AKE.UAKE.PhaseBudget.zero, Nat.cast_zero, add_zero, zero_add, zero_div,
-    mul_zero, zero_mul, one_mul]
+    one_mul]
   linarith
 
 /-! ## Group 6: Generator game `genFresh_zero_buffer` -/
@@ -6458,6 +6891,160 @@ info: 'Protocols.PQXDH.Fixtures.jointSat_noLostMass' depends on axioms: [propext
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms jointSat_noLostMass
+
+/--
+info: 'Protocols.PQXDH.Fixtures.eps_one_premises' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms eps_one_premises
+
+/--
+info: 'Protocols.PQXDH.Fixtures.jointSat_dh_eps' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Shared0T.Insts.CoreConvertAsRef.as_ref,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ state.signed_prekey.GenericSignedPreKey.deserialize.external,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms jointSat_dh_eps
+
+/--
+info: 'Protocols.PQXDH.Fixtures.jointSat_kem_eps' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Shared0T.Insts.CoreConvertAsRef.as_ref,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ state.signed_prekey.GenericSignedPreKey.deserialize.external,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms jointSat_kem_eps
 
 /--
 info: 'Protocols.PQXDH.Fixtures.codeExp_idle_noFault' depends on axioms: [propext,

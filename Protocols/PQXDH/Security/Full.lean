@@ -136,12 +136,9 @@ theorem uakeInitiator_secure_dh [DecidableEq Msg] [DecidableEq C]
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
       dropReplays kind A
     fullAdvantage P prm msg hasOPK kind cc A ≤
-      (sigRed .dh A').advantage.toReal
-      + (β.ch.steps : ℝ) * (1 / 2 ^ 250)
-      + genODHAdvantage codeGood (odhRed₅ A')
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A')
-      + genODHAdvantage codeGood (odhRed₆ A')
-      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A')
+      (sigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
+      + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A')
       + (rustRuntime.prFail (fullExp P prm msg hasOPK kind cc A)).toReal := by
   intro o A'
   have h₀ := refines_abs_sub_half _ _ (codeExp_refines_threaded P prm msg hasOPK kind cc hX hPQ A)
@@ -186,6 +183,7 @@ theorem uakeInitiator_secure_dh [DecidableEq Msg] [DecidableEq C]
       + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A')
       + genODHAdvantage codeGood (odhRed₆ A')
       + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') := h₂
+  rw [mul_one_div] at h₂'
   linarith
 
 /-- **Code-side UAKE security bound with fault term: KEM route, classical adversaries only.**
@@ -227,18 +225,14 @@ theorem uakeInitiator_secure_kem [DecidableEq Msg] [DecidableEq C]
       dropReplays kind A
     fullAdvantage P prm msg hasOPK kind cc A ≤
       (sigRed .pq A').advantage.toReal + collTerm kind β εpk
-      + (mult kind β : ℝ) * ((δ : ℝ≥0∞)).toReal
       + (mult kind β : ℝ) *
-          (genCCAAdvantage keyToSlice (ccaRed₅ A' β)
-          + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β))
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A')
-      + (mult kind β : ℝ) *
-          (genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+          ((δ : ℝ)
+          + genCCAAdvantage keyToSlice (ccaRed₅ A' β) + genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β)
           + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
-          + genPRFAdvantage codeGood keyToSlice
-              (prfHitRed codeFreshIn A' β)
-          + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
-      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A')
+          + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
+          + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A')
       + (rustRuntime.prFail (fullExp P prm msg hasOPK kind cc A)).toReal := by
   intro o A'
   have h₀ := refines_abs_sub_half _ _ (codeExp_refines_threaded P prm msg hasOPK kind cc hX hPQ A)
@@ -291,6 +285,10 @@ theorem uakeInitiator_secure_kem [DecidableEq Msg] [DecidableEq C]
               (prfHitRed codeFreshIn A' β)
           + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
       + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') := h₂
+  have hcard : (Fintype.card Key : ℝ) ^ 3 = 2 ^ 768 := by
+    rw [card_key, Nat.cast_pow, Nat.cast_ofNat, ← pow_mul]
+  rw [ENNReal.coe_toReal] at h₂'
+  rw [← hcard]
   linarith
 
 /-- The code-side experiment loses no probability mass (`Pr[⊥] = 0`).
@@ -348,12 +346,9 @@ theorem uakeInitiator_secure_dh_total [DecidableEq Msg] [DecidableEq C]
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
       dropReplays kind A
     fullAdvantage P prm msg hasOPK kind cc A ≤
-      (sigRed .dh A').advantage.toReal
-      + (β.ch.steps : ℝ) * (1 / 2 ^ 250)
-      + genODHAdvantage codeGood (odhRed₅ A')
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A')
-      + genODHAdvantage codeGood (odhRed₆ A')
-      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') := by
+      (sigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
+      + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') := by
   have h := uakeInitiator_secure_dh P prm msg hasOPK kind cc
     hX hXA hPkFrom hSkFrom hCtFrom hCtRef hEncL hDecL hS.signTotal H hH
     Dom hRng hSigRng hCoins hPQ A β hβ hFresh
@@ -400,18 +395,14 @@ theorem uakeInitiator_secure_kem_total [DecidableEq Msg] [DecidableEq C]
       dropReplays kind A
     fullAdvantage P prm msg hasOPK kind cc A ≤
       (sigRed .pq A').advantage.toReal + collTerm kind β εpk
-      + (mult kind β : ℝ) * ((δ : ℝ≥0∞)).toReal
       + (mult kind β : ℝ) *
-          (genCCAAdvantage keyToSlice (ccaRed₅ A' β)
-          + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β))
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A')
-      + (mult kind β : ℝ) *
-          (genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+          ((δ : ℝ)
+          + genCCAAdvantage keyToSlice (ccaRed₅ A' β) + genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β)
           + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
-          + genPRFAdvantage codeGood keyToSlice
-              (prfHitRed codeFreshIn A' β)
-          + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
-      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') := by
+          + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
+          + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') := by
   have h := uakeInitiator_secure_kem P prm msg hasOPK kind cc
     hX hXA hPkFrom hCtRef hCtRT hEncL hS.signTotal H hH
     Dom hRng hSigRng hCoins hPQ εpk hpk δ hδ A β hβ hβF hFresh

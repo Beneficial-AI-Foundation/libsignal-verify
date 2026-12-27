@@ -19,15 +19,22 @@ Two headline theorems bound the advantage of every budget-bounded classical adve
 * `pqxdh_secure_dh_extracted` bounds the advantage by the advantages of named classical
   reductions against joint signature unforgeability, oracle Diffie-Hellman (`GenODH`), and AEAD
   ciphertext integrity (`INT_CTXT_D`), plus the statistical term
-  `(β.ch.steps : ℝ) * (1 / 2 ^ 250)`. It uses no security property of the KEM.
+  `(β.ch.steps : ℝ) / 2 ^ 250`. It uses no security property of the KEM.
 * `pqxdh_secure_kem_extracted` bounds the advantage by the advantages of named classical
   reductions against joint signature unforgeability, KEM IND-CCA (`GenINDCCA`), KDF
   pseudorandomness (`GenPRF`), and AEAD ciphertext integrity (`INT_CTXT_D`), plus statistical terms
   in the Kyber correctness error `δ`, the Kyber public-key guessing bound `εpk` (through
-  `collTerm`), and `Fintype.card Key ^ 3`. It uses no Diffie-Hellman advantage term.
+  `collTerm`), and `2 ^ 768 = Fintype.card Key ^ 3`. It uses no Diffie-Hellman advantage term.
 
-Both theorems take their premises in two records of `Protocols/PQXDH/Security/Premises.lean`:
-`ExtractedContracts P prm (max 1 β.ch.challenges)`, shared by both, and
+Two corollaries, `pqxdh_secure_dh_eps_extracted` and `pqxdh_secure_kem_eps_extracted`, replace
+each named advantage term by a constant `ε` that bounds the advantage of **every** adversary of
+its game, with no limit on running time. They are the only statements of this file whose premises
+bound every adversary of a game. Such premises are much stronger than hardness assumptions, which
+bound efficient adversaries only; the fixtures show that `ε = 1` satisfies them.
+
+Both headline theorems take their premises in two records of
+`Protocols/PQXDH/Security/Premises.lean`: `ExtractedContracts P prm (max 1 β.ch.challenges)`,
+shared by both, and
 `ExtractedKEMContracts P εpk δ`, for the KEM-based theorem only.
 
 The advantage terms on the right-hand side are unquantified computational quantities, not hardness
@@ -181,13 +188,20 @@ open Protocols.Models.PQXDHGen (Types Ops EC PQ Ans Keys Bundle Wire AView BView
 open Protocols.Models.PQXDHGen.UAKE (UParams UMsg PrekeyKind AliceLT BobLT Hooks uakeSim
   AliceState BobState genPartnering DHReqs PQReqs ModelReqs mult collTerm GIn goodIn
   sigRed odhRed₅ odhRed₆ ccaRed₅ ccaRed₆ prfRed₅ prfRed₆ prfHitRed aeRed₅ aeRed₆
-  genODHAdvantage genCCAAdvantage genPRFAdvantage)
+  genODHAdvantage genCCAAdvantage genPRFAdvantage
+  sigOf GenODHAdversary GenCCAAdversary GenPRFAdversary)
 
 namespace Protocols.PQXDH
 
 open scoped Protocols.PQXDH
 
 variable {Rand Msg C IdC IdK : Type}
+
+section
+
+variable [DecidableEq Msg] [DecidableEq C]
+  (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
+  (kind : PrekeyKind) (cc : CodeConsts)
 
 /-- **Code-side UAKE security bound: Diffie-Hellman route, classical adversaries only.**
 
@@ -212,7 +226,7 @@ coin replaces the comparison of its guess with `b`. The advantage is `Adv(A) = |
 and `s = β.ch.steps + β.po.steps` for the cap on all messages delivered to Bob across both stages.
 Under `hA`, `hβ`, and `hC`, with no `Pr[⊥]` fault term and no generator-freshness term:
 
-  `Adv(A) ≤ ε_sig + q_B / 2^250 + ε_odh,5 + ε_ae,5 + ε_odh,6 + ε_ae,6`.
+  `Adv(A) ≤ ε_sig + q_B / 2^250 + ε_odh,5 + ε_odh,6 + ε_ae,5 + ε_ae,6`.
 
 Here `A' = dropReplays kind A`. For `PrekeyKind.oneTime`, `A'` is `A` reindexed to the model scheme,
 with no filtering. For `PrekeyKind.lastResort`, `A'` answers locally, without forwarding, every
@@ -226,7 +240,7 @@ marks one that runs both stages:
 * `ε_sig` (`sigRed ... .dh A'`): winning probability in the joint signature unforgeability game for
   Bob's identity key, with both a signing oracle and a Diffie-Hellman agreement oracle on that same
   key;
-* `q_B / 2^250` (`(β.ch.steps : ℝ) * (1 / 2 ^ 250)`): statistical bound on the event that, in a
+* `q_B / 2^250` (`(β.ch.steps : ℝ) / 2 ^ 250`): statistical bound on the event that, in a
   run without a signature forgery, a session of Bob evaluates Alice's key material on an honest
   bundle before she computes it (`preHitProb_le`). It combines the single-value bound `1 / 2^250`
   (the probability that Alice's fresh ephemeral key gives any fixed X25519 agreement value with a
@@ -255,24 +269,17 @@ contracts; a common generator domain containing `support P.coins`;
 and `AddressFitsInMemory` for both addresses. `hA : A.SendsFittingCodeMessages` requires that every
 bundle `A` sends has Kyber public-key data of byte length strictly less than `Usize.max`, leaving
 room for the 1-byte tag that `serialize` adds, and `hβ` enforces the budget `β`. -/
-theorem pqxdh_secure_dh_extracted [DecidableEq Msg] [DecidableEq C]
-    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
-    (kind : PrekeyKind) (cc : CodeConsts)
+theorem pqxdh_secure_dh_extracted
     (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
     (hA : A.SendsFittingCodeMessages)
     (β : AKE.UAKE.Budget) (hβ : A.Within β)
     (hC : ExtractedContracts P prm (max 1 β.ch.challenges)) :
-    let o := codeOps P.withCodeKeygen
-    let A' : AKE.UAKE.Adversary
-        (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
-      dropReplays kind A
+    let A' : AKE.UAKE.Adversary (Protocols.Models.PQXDHGen.UAKE.uakeInitiator
+        (codeOps P.withCodeKeygen) P.aead prm msg hasOPK kind) := dropReplays kind A
     fullAdvantage P prm msg hasOPK kind cc A ≤
-      (sigRed .dh A').advantage.toReal
-      + (β.ch.steps : ℝ) * (1 / 2 ^ 250)
-      + genODHAdvantage codeGood (odhRed₅ A')
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A')
-      + genODHAdvantage codeGood (odhRed₆ A')
-      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') := by
+      (sigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
+      + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') := by
   obtain ⟨H, hH⟩ := hC.hkdf
   obtain ⟨Dom, hRng, hSigRng, hCoins⟩ := hC.rng
   exact uakeInitiator_secure_dh_total P prm msg hasOPK kind cc
@@ -308,8 +315,9 @@ Kyber public-key collision term (`(β.ch.opens ^ 2 + β.po.opens) * εpk` for on
 for a last-resort key). Under `hA`, `hβ`, `hβF`, `hC`, and `hKem`, with no `Pr[⊥]` fault term and
 no generator-freshness term:
 
-  `Adv(A) ≤ ε_sig + coll + N · δ + N · (ε_cca,5 + ε_prf,5) + ε_ae,5`
-          `+ N · (ε_cca,6 + ε_prf,6 + ε_hit + s / 2^768) + ε_ae,6`.
+  `Adv(A) ≤ ε_sig + coll`
+          `+ N · (δ + ε_cca,5 + ε_cca,6 + ε_prf,5 + ε_prf,6 + ε_hit + s / 2^768)`
+          `+ ε_ae,5 + ε_ae,6`.
 
 Here `A' = dropReplays kind A`. For `PrekeyKind.oneTime`, `A'` is `A` reindexed to the model scheme,
 with no filtering. For `PrekeyKind.lastResort`, `A'` answers locally, without forwarding, every
@@ -325,8 +333,8 @@ runs only the challenge stage (before the test key), and index `6` marks one tha
   agreement oracle on that same key;
 * `coll` (`collTerm kind β εpk`): statistical bound on Kyber public-key collisions, given that
   `P.pqKeygen` returns any fixed public key with probability at most `εpk`;
-* `N · δ` (`(mult kind β : ℝ) * ((δ : ℝ≥0∞)).toReal`): statistical bound on Kyber decryption
-  failures from `LibcruxKyberDeltaCorrect P δ`;
+* `N · δ` (the summand `(δ : ℝ)` of the product with `(mult kind β : ℝ)`): statistical bound on
+  Kyber decryption failures from `LibcruxKyberDeltaCorrect P δ`;
 * `ε_cca,5`, `ε_cca,6` (`ccaRed₅`, `ccaRed₆` in `GenINDCCA`): real-versus-random distinguishing
   advantage for the encapsulated Kyber secret with a decapsulation oracle that refuses the
   challenge ciphertext (at most `β.ch.steps` decapsulations in stage 5 and `s` in stage 6);
@@ -360,32 +368,24 @@ its premises bundled in `ExtractedContracts P prm (max 1 β.ch.challenges)` (as 
 (`Protocols/PQXDH/Security/Premises.lean`: `LibcruxCiphertextRoundTrip`, the point-probability
 bound `εpk` on `P.pqKeygen`, and `LibcruxKyberDeltaCorrect P δ`), together with
 `hA : A.SendsFittingCodeMessages`, `hβ`, and `hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768`. -/
-theorem pqxdh_secure_kem_extracted [DecidableEq Msg] [DecidableEq C]
-    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
-    (kind : PrekeyKind) (cc : CodeConsts)
+theorem pqxdh_secure_kem_extracted
     (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
     (hA : A.SendsFittingCodeMessages)
     (β : AKE.UAKE.Budget) (hβ : A.Within β) (hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768)
     (hC : ExtractedContracts P prm (max 1 β.ch.challenges))
     (εpk : ℝ) (δ : ℝ≥0) (hKem : ExtractedKEMContracts P εpk δ) :
-    let o := codeOps P.withCodeKeygen
-    let A' : AKE.UAKE.Adversary
-        (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
-      dropReplays kind A
+    let A' : AKE.UAKE.Adversary (Protocols.Models.PQXDHGen.UAKE.uakeInitiator
+        (codeOps P.withCodeKeygen) P.aead prm msg hasOPK kind) := dropReplays kind A
     fullAdvantage P prm msg hasOPK kind cc A ≤
       (sigRed .pq A').advantage.toReal + collTerm kind β εpk
-      + (mult kind β : ℝ) * ((δ : ℝ≥0∞)).toReal
       + (mult kind β : ℝ) *
-          (genCCAAdvantage keyToSlice (ccaRed₅ A' β)
-          + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β))
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A')
-      + (mult kind β : ℝ) *
-          (genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+          ((δ : ℝ)
+          + genCCAAdvantage keyToSlice (ccaRed₅ A' β) + genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β)
           + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
-          + genPRFAdvantage codeGood keyToSlice
-              (prfHitRed codeFreshIn A' β)
-          + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card Key : ℝ) ^ 3)
-      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') := by
+          + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
+          + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') := by
   obtain ⟨H, hH⟩ := hC.hkdf
   obtain ⟨Dom, hRng, hSigRng, hCoins⟩ := hC.rng
   exact uakeInitiator_secure_kem_total P prm msg hasOPK kind cc
@@ -394,5 +394,84 @@ theorem pqxdh_secure_kem_extracted [DecidableEq Msg] [DecidableEq C]
     Dom hRng hSigRng hCoins hC.pqKeyShape hC.addrFits
     εpk hKem.pkMaxProb δ hKem.deltaCorrect
     A hA β hβ hβF hC.drawsFresh
+
+
+/-- **ε-form of `pqxdh_secure_dh_extracted`.** Its premises bound the advantage of every
+adversary of each game, including adversaries with unbounded running time, so they are much
+stronger than hardness assumptions, which bound efficient adversaries only. The bound is
+meaningful only for small `ε`, and the fixtures check only that `ε = 1` satisfies the premises.
+
+If every joint signature adversary has advantage at most `εsig`, every `GenODH` adversary at most
+`εodh`, and every `INT_CTXT_D` adversary against `P.aead` at most `εaead`, then under the premises
+of `pqxdh_secure_dh_extracted` the advantage of `A` is at most
+`εsig + q_B / 2^250 + 2 εodh + 2 εaead`. The axiom closure is that of the headline. -/
+theorem pqxdh_secure_dh_eps_extracted
+    (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
+    (hA : A.SendsFittingCodeMessages)
+    (β : AKE.UAKE.Budget) (hβ : A.Within β)
+    (hC : ExtractedContracts P prm (max 1 β.ch.challenges))
+    (εsig εodh εaead : ℝ) :
+    let o := codeOps P.withCodeKeygen
+    (∀ B : SignatureAlg.JointAdversary (sigOf o) o.agree, B.advantage.toReal ≤ εsig) →
+    (∀ B : GenODHAdversary o, genODHAdvantage codeGood B ≤ εodh) →
+    (∀ B : AEAD.INT_CTXT_D_Adversary P.aead, AEAD.INT_CTXT_D_Advantage B ≤ εaead) →
+    fullAdvantage P prm msg hasOPK kind cc A ≤
+      εsig + (β.ch.steps : ℝ) / 2 ^ 250 + 2 * εodh + 2 * εaead := by
+  intro o hsig hodh haead
+  refine (pqxdh_secure_dh_extracted P prm msg hasOPK kind cc A hA β hβ hC).trans ?_
+  calc _ ≤ εsig + (β.ch.steps : ℝ) / 2 ^ 250 + εodh + εodh + εaead + εaead := by
+        gcongr
+        · exact hsig _
+        · exact hodh _
+        · exact hodh _
+        · exact haead _
+        · exact haead _
+    _ = _ := by ring
+
+/-- **ε-form of `pqxdh_secure_kem_extracted`.** Its premises bound the advantage of every
+adversary of each game, including adversaries with unbounded running time, so they are much
+stronger than hardness assumptions, which bound efficient adversaries only. The bound is
+meaningful only for small `ε`, and the fixtures check only that `ε = 1` satisfies the premises.
+
+If every joint signature adversary has advantage at most `εsig`, every `GenINDCCA` adversary at
+most `εkem`, every `GenPRF` adversary at most `εkdf`, and every `INT_CTXT_D` adversary against
+`P.aead` at most `εaead`, then under the premises of `pqxdh_secure_kem_extracted` the advantage of
+`A` is at most `εsig + coll + N · (δ + 2 εkem + 3 εkdf + s / 2^768) + 2 εaead`, with `coll`, `N`
+and `s` as in the headline. The axiom closure is that of the headline. -/
+theorem pqxdh_secure_kem_eps_extracted
+    (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
+    (hA : A.SendsFittingCodeMessages)
+    (β : AKE.UAKE.Budget) (hβ : A.Within β) (hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768)
+    (hC : ExtractedContracts P prm (max 1 β.ch.challenges))
+    (εpk : ℝ) (δ : ℝ≥0) (hKem : ExtractedKEMContracts P εpk δ)
+    (εsig εkem εkdf εaead : ℝ) :
+    let o := codeOps P.withCodeKeygen
+    (∀ B : SignatureAlg.JointAdversary (sigOf o) o.agree, B.advantage.toReal ≤ εsig) →
+    (∀ B : GenCCAAdversary o, genCCAAdvantage keyToSlice B ≤ εkem) →
+    (∀ B : GenPRFAdversary o, genPRFAdvantage codeGood keyToSlice B ≤ εkdf) →
+    (∀ B : AEAD.INT_CTXT_D_Adversary P.aead, AEAD.INT_CTXT_D_Advantage B ≤ εaead) →
+    fullAdvantage P prm msg hasOPK kind cc A ≤
+      εsig + collTerm kind β εpk
+      + (mult kind β : ℝ) *
+          ((δ : ℝ) + 2 * εkem + 3 * εkdf + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
+      + 2 * εaead := by
+  intro o hsig hkem hkdf haead
+  refine (pqxdh_secure_kem_extracted P prm msg hasOPK kind cc A hA β hβ hβF hC εpk δ hKem).trans ?_
+  generalize (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768 = s
+  calc _ ≤ εsig + collTerm kind β εpk
+          + (mult kind β : ℝ) * ((δ : ℝ) + εkem + εkem + εkdf + εkdf + εkdf + s)
+          + εaead + εaead := by
+        gcongr
+        · exact hsig _
+        · exact hkem _
+        · exact hkem _
+        · exact hkdf _
+        · exact hkdf _
+        · exact hkdf _
+        · exact haead _
+        · exact haead _
+    _ = _ := by ring
+
+end
 
 end Protocols.PQXDH
