@@ -39,10 +39,13 @@ The file covers:
   `ProtocolsTest/PQXDH/FullAxioms.lean` and `ProtocolsTest/PQXDH/SecurityAxioms.lean` print. The
   checks also print `propext`, `Classical.choice` and `Quot.sound`, and five checks print
   `sorryAx`: one in `ProtocolsTest/PQXDH/FullAxioms.lean` and four in
-  `ProtocolsTest/PQXDH/SecurityAxioms.lean`. None of these comes from the extraction (section 9). The
-  `guard_axioms` checks of `ProtocolsTest/PQXDH/CorrectnessAxioms.lean` name more leaves of the
-  extraction in their sets, such as the `prost` message functions. This file reviews only
-  `spqr.initial_state` among them (section 12).
+  `ProtocolsTest/PQXDH/SecurityAxioms.lean`. None of these comes from the extraction (section 9).
+  The closures that `ProtocolsTest/PQXDH/SecurityAxioms.lean` prints also hold leaves of the
+  callers, of `prost`, of `uuid`, of byte buffers and of the prekey records, such as
+  `uuid.parser.Uuid.try_parse` and `prost.message.Message.decode.external`. The `guard_axioms` checks of
+  `ProtocolsTest/PQXDH/CorrectnessAxioms.lean` name further leaves of the extraction in their sets,
+  such as `spqr.initial_state`. This file reviews only `spqr.initial_state` among those further
+  leaves (section 12).
 
 The fault-or-value form of a contract says only what a call returns when it returns: each `*Partial`
 definition in `Protocols/PQXDH/Contracts.lean` assumes that the call equals `.ok r` and constrains `r`,
@@ -856,10 +859,11 @@ of its generator (section 3).
 
 ## 9. Opaque declarations reached by the PQXDH statements
 
-The declarations below are all the axioms of the extraction that the frozen closures of the core
-entry points (`pqxdh_initiate` and `pqxdh_accept`) and the original Full statements contain. A
-closure is frozen when a `#guard_msgs` check on its `#print axioms` output, or a `guard_axioms`
-check against a named set of `ProtocolsTest/AxiomSets.lean`, fixes it, so that `lake build` fails
+The table below lists a selection of the axioms of the extraction that the frozen closures of the
+core entry points (`pqxdh_initiate` and `pqxdh_accept`) and the original Full statements contain:
+the leaves that the contracts of this file speak of, and some that need no contract. It is not a
+complete list of those closures. A closure is frozen when a `#guard_msgs` check on its
+`#print axioms` output, or a `guard_axioms` check against a named set of `ProtocolsTest/AxiomSets.lean`, fixes it, so that `lake build` fails
 when it changes. For the core entry points, the checks are those of the spec summaries
 `rust/Libsignal/Specs/Protocol/Pqxdh.lean` and `rust/Libsignal/Specs/Protocol/Kem.lean`. For the
 original Full statements, they are those of `ProtocolsTest/PQXDH/FullAxioms.lean`, with one
@@ -867,13 +871,18 @@ exception. The two bounds with the fault term and their two `_total` corollaries
 their own. The closure of each of these four is contained in the closure of the headline theorem
 that uses or restates it, and `ProtocolsTest/PQXDH/SecurityAxioms.lean` checks the closures of the
 two headlines `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted` and of their two ε-form
-corollaries `pqxdh_secure_dh_eps_extracted` and `pqxdh_secure_kem_eps_extracted`. No other axiom of the
-extraction is reached in those closures. The closures of the callers' steps and the session set-up reach more
-extraction leaves, such as `prost.message.Message.decode.external` (under `bobStep_ok`) and
-`spqr.initial_state` (section 12). The named sets in `ProtocolsTest/AxiomSets.lean` (including
-`aliceStepAxioms`, `callerStepsAxioms`, `recordBobStepAxioms`, `recordCallerStepsAxioms`,
-`recordCallerRunAxioms`, `recordSetupEqAxioms`, `recordSessionSetupAxioms`, `subtleCallerStepsAxioms`,
-`subtleRecordCallerStepsAxioms` and `subtleRecordSessionSetupAxioms`) list those closures in
+corollaries `pqxdh_secure_dh_eps_extracted` and `pqxdh_secure_kem_eps_extracted`. The outputs of
+those checks are the complete closures of these four statements. Each closure has 49 names: 45
+declarations of the extraction, together with `propext`, `Classical.choice`, `Quot.sound` and
+`sorryAx`. Besides the declarations in the table, the 45 include declarations that the security
+statements share with the callers' steps: leaves of `uuid`, of `prost`, of byte buffers and vectors,
+and of the dictionaries of the prekey records, such as `uuid.parser.Uuid.try_parse` and
+`prost.message.Message.decode.external` (under `bobStep_ok`). The session set-up reaches further
+extraction leaves outside those closures, such as `spqr.initial_state` (section 12). The named
+sets in `ProtocolsTest/AxiomSets.lean` (including `aliceStepAxioms`, `callerStepsAxioms`,
+`recordBobStepAxioms`, `recordCallerStepsAxioms`, `recordCallerRunAxioms`, `recordSetupEqAxioms`,
+`recordSessionSetupAxioms`, `subtleCallerStepsAxioms`, `subtleRecordCallerStepsAxioms` and
+`subtleRecordSessionSetupAxioms`) list the closures of the callers' steps and the session set-up in
 full. Bob's stores return prekey records that his step decodes with `key_pair`, so these closures also
 hold the leaves that the extracted dictionaries of the prekey records reach and that no step or run
 calls: `Shared0T.Insts.CoreConvertAsRef.as_ref` and
@@ -1839,10 +1848,15 @@ followed by the two `INT_CTXT_D` terms.
 adversary hypotheses as the two headlines, and add all-adversary `∀ B` premises bounding every
 adversary of each computational game by a constant `ε` (`SignatureAlg.JointAdversary`,
 `GenODHAdversary`, `GenCCAAdversary`, `GenPRFAdversary`, and `AEAD.INT_CTXT_D_Adversary`). These
-`∀ B` premises are not part of the contract records and are not outside-crate code contracts: they
-quantify over every adversary of a computational game with no running-time bound, so they hold only
-for large `ε` until the bounds carry a resource model. The two headlines above do not take any
-all-adversary `∀ B` premise.
+`∀ B` premises are not part of the contract records and are not outside-crate code contracts. Each
+added game bound ranges over every adversary of its game, with no running-time limit. Until the
+bounds carry a resource model, small values of `ε` in these game bounds are generally unjustified
+for computational primitives. A degenerate scheme can still meet a game bound with `ε = 0`: a toy
+AEAD whose decryption always rejects does so for the `INT_CTXT_D` bound. The other premises
+(fitting messages, the budget, the contract records and the KEM size bound) are not quantified
+over adversaries in this way. The reduction forms above are the statements whose right-hand sides
+can be small for concrete primitives. The two headlines above do not take any all-adversary `∀ B`
+premise.
 
 **`PartialContracts` and `KyberBridge`.** The restated bounds do not use `PartialContracts` or
 `KyberBridge`. The frozen model theorems require total HKDF and total key-generation operations, so

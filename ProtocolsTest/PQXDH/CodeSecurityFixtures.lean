@@ -26,9 +26,11 @@ and comparing the two Booleans `privByte1Zero` (whether byte 1 of each sampled p
 has generator advantage `0` on 320 bytes (`mixedProbe_advantage_zero`), and that the one-draw
 contract `CoinsDrawsUniform` alone does not bound the standalone `GenFresh` game
 (`twoDrawAttack_advantage`). The premise records `ExtractedContracts` and `ExtractedKEMContracts`
-are built at the toy parameters (`jointSat_dh`, `jointSat_kem`, `invertA_premises`). The
-all-adversary premises of the two ε-form corollaries hold with `ε = 1` (`eps_one_premises`),
-jointly with the other premises (`jointSat_dh_eps`, `jointSat_kem_eps`).
+are built at the toy parameters (`jointSat_dh`, `jointSat_kem`, `invertA_premises`). The five
+all-adversary game bounds of the two ε-form corollaries hold with `ε = 1` for every `P`, with no
+hypothesis (`eps_one_premises`). Assuming the same outside-crate contracts as `jointSat_dh` and
+`jointSat_kem`, the toy fixtures therefore satisfy the combined premises of the corollaries
+(`jointSat_dh_eps`, `jointSat_kem_eps`). At `ε = 1` the numerical conclusions are vacuous.
 
 The exceptions are unnamed `example`s, which are interface checks:
 
@@ -1679,9 +1681,11 @@ example {t : Types} {Msg C : Type}
 /-! ## Group 3e: The ε-form corollaries at `ε = 1`
 
 The corollaries `pqxdh_secure_dh_eps_extracted` and `pqxdh_secure_kem_eps_extracted` take premises
-that bound the advantage of every adversary of a game. With `ε = 1` these premises hold for every
-`P`, so they are jointly satisfiable with the other premises of the corollaries. The resulting
-bounds exceed `1 / 2` and say nothing about security. -/
+that bound the advantage of every adversary of a game. At `ε = 1` the five game bounds hold for
+every `P`, with no hypothesis (`eps_one_premises`). `jointSat_dh_eps` and `jointSat_kem_eps` take
+the same outside-crate contracts as `jointSat_dh` and `jointSat_kem` as hypotheses. Under them, the
+toy fixtures satisfy the combined premises of the corollaries. The resulting bounds exceed `1 / 2`
+and say nothing about security. -/
 
 private theorem prob_toReal_le_one (p : ℝ≥0∞) (hp : p ≤ 1) : p.toReal ≤ 1 := by
   simpa using ENNReal.toReal_mono ENNReal.one_ne_top hp

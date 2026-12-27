@@ -32,9 +32,12 @@ game, with no limit on running time. Unlike the two headlines above and the mode
 `Protocols/Models/PQXDHGen/Security.lean` (where no hypothesis bounds every adversary of a game),
 `pqxdh_secure_dh_eps_extracted` and `pqxdh_secure_kem_eps_extracted` are the only statements of
 the code-side and fallible-primitive security stack whose premises bound every adversary of a
-game. Because every adversary includes adversaries with unbounded running time, these premises
-hold only for large `ε` until the bounds carry a resource model. The fixtures check them at
-`ε = 1`.
+game. Each added game bound ranges over every adversary of its game, with no running-time limit.
+Until the bounds carry a resource model, small values of `ε` in these game bounds are generally
+unjustified for computational primitives, although a degenerate scheme, such as a toy AEAD whose
+decryption always rejects, can meet a game bound with `ε = 0`. The reduction forms of the two
+headlines are the statements whose right-hand sides can be small for concrete primitives. The
+fixtures check the game bounds at `ε = 1`, which makes the numerical conclusions vacuous.
 
 Both headline theorems take their premises in two records of
 `Protocols/PQXDH/Security/Premises.lean`: `ExtractedContracts P prm (max 1 β.ch.challenges)`,
@@ -246,8 +249,9 @@ the challenge stage only (before the test key), and index `6` marks one that run
   key;
 * `q_B / 2^250` (`(β.ch.steps : ℝ) / 2 ^ 250`): statistical bound on the event that, in a run
   without a signature forgery, a session of Bob evaluates Alice's key material on an honest bundle
-  before she computes it (`preHitProb_le`), combining the single-value bound `1 / 2^250` for
-  Alice's fresh ephemeral X25519 key with at most `q_B` earlier steps of Bob;
+  before she computes it (`preHitProb_le`). It combines the single-value bound `1 / 2^250` (the
+  probability that Alice's fresh ephemeral key gives any fixed X25519 agreement value with a valid
+  peer key) with at most `q_B = β.ch.steps` earlier steps of Bob;
 * `ε_odh,5`, `ε_odh,6` (`odhRed₅ A'`, `odhRed₆ A'` in `GenODH`): real-versus-random distinguishing
   advantage for Alice's derived keys with a KDF derivation oracle on Bob's signed prekey (at most
   `q_B` derivations in stage 5 and `s` derivations in stage 6);
@@ -382,10 +386,13 @@ theorem pqxdh_secure_kem_extracted
 
 /-- **ε-form of `pqxdh_secure_dh_extracted` (Diffie-Hellman route, classical adversaries only).**
 
-Each premise below quantifies over every adversary of its game, including adversaries with
-unbounded running time. Such premises hold only for large `ε` until the bounds carry a resource
-model. The reduction form `pqxdh_secure_dh_extracted` above is the statement whose right-hand side
-can be small. The fixtures check these premises at `ε = 1`.
+Each added game bound (`∀ B`) ranges over all adversaries of that game, without a running-time
+limit. Until the bounds carry a resource model, small values of `ε` in these game bounds are
+generally unjustified for computational primitives, although a degenerate scheme, such as a toy
+AEAD whose decryption always rejects, can meet a game bound with `ε = 0`. The other premises are
+those of `pqxdh_secure_dh_extracted`. The reduction form `pqxdh_secure_dh_extracted` above is
+the statement whose right-hand side can be small for concrete primitives. The fixtures use `ε = 1`,
+which makes the numerical conclusion vacuous.
 
   `Adv(A) ≤ εsig + q_B / 2^250 + 2 · εodh + 2 · εaead`.
 
@@ -418,10 +425,13 @@ theorem pqxdh_secure_dh_eps_extracted
 
 /-- **ε-form of `pqxdh_secure_kem_extracted` (KEM route, classical adversaries only).**
 
-Each premise below quantifies over every adversary of its game, including adversaries with
-unbounded running time. Such premises hold only for large `ε` until the bounds carry a resource
-model. The reduction form `pqxdh_secure_kem_extracted` above is the statement whose right-hand side
-can be small. The fixtures check these premises at `ε = 1`.
+Each added game bound (`∀ B`) ranges over all adversaries of that game, without a running-time
+limit. Until the bounds carry a resource model, small values of `ε` in these game bounds are
+generally unjustified for computational primitives, although a degenerate scheme, such as a toy
+AEAD whose decryption always rejects, can meet a game bound with `ε = 0`. The other premises are
+those of `pqxdh_secure_kem_extracted`. The reduction form `pqxdh_secure_kem_extracted` above is
+the statement whose right-hand side can be small for concrete primitives. The fixtures use `ε = 1`,
+which makes the numerical conclusion vacuous.
 
   `Adv(A) ≤ εsig + coll + N · (δ + 2 · εkem + 3 · εkdf + s / 2^768) + 2 · εaead`.
 
