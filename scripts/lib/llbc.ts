@@ -77,6 +77,13 @@ function checkDeclaration(value: unknown, where: string): LlbcFunction {
   if (!("body" in value) || !(typeof body === "string" || oneVariant)) {
     throw new Error(`${where}: body must be a unit variant or an object with one variant, found ${describe(body)}`);
   }
+  // A structured body is Charon's expression-body record; check the fields that every version has.
+  if (isObject(body) && "Structured" in body) {
+    const record = body.Structured;
+    if (!isObject(record) || !isObject(record.locals) || !("body" in record) || !("span" in record)) {
+      throw new Error(`${where}: a Structured body must be a record with locals, span and body, found ${describe(record)}`);
+    }
+  }
   return value as unknown as LlbcFunction;
 }
 

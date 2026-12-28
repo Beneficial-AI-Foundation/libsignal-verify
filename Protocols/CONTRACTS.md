@@ -940,10 +940,11 @@ dictionaries of the prekey records reach and which no step or run calls.
 - The contracts constrain the same constants that the entry points and the Full realization call. The
   closures of `SignatureContracts` and `PartialContracts` name the leaves that the extracted signer
   and verifier call: `curve.curve25519.sha512_parts` (in `rust/Libsignal/Translated/Core/FunsExternal.lean`)
-  and, for the signer, the x25519-dalek calls of `curve25519::PrivateKey::from`. The closure of
-  `GenerateTotal` names none of them: besides `propext`, `Classical.choice` and `Quot.sound`, it
-  contains only the six outside items that `generate` calls, two types and four functions of
-  `x25519-dalek` (below).
+  and, for the signer, the `x25519-dalek` items that `curve25519::PrivateKey::from` and its own call
+  of `StaticSecret::to_bytes` reach. The closure of `GenerateTotal` does not name `sha512_parts`:
+  besides `propext`, `Classical.choice` and `Quot.sound`, it contains only the six outside items that
+  `generate` calls, two types and four functions of `x25519-dalek` (below), which the signer's
+  closure shares.
   `rust/Libsignal/Translated/Protocol/FunsExternal.lean` declares no axiom for the curve functions in
   the table above. `rust/Libsignal/Translated/Core/CurveProvider.lean` makes the root names
   `curve.KeyPair.generate`, `curve.PrivateKey.public_key`, `curve.PrivateKey.calculate_agreement`,

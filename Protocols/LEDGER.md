@@ -395,7 +395,8 @@ replaces each of their three SHA-512 states by a call to `sha512_parts`, and the
 items their bodies call are bound to upstream's translated definitions on the `«64bit-tables»`
 configuration (section "Upstream `dalek-cryptography/curve25519-dalek` trust" below), so the
 verifier's closure is the three standard axioms and `sha512_parts`, and the signer's adds the
-x25519-dalek calls of `curve25519::PrivateKey::from`. `PrivateKey::calculate_agreement`,
+x25519-dalek items that `curve25519::PrivateKey::from` and its own call of `StaticSecret::to_bytes`
+reach, which `X25519SecretContract` covers. `PrivateKey::calculate_agreement`,
 `PublicKey::is_torsion_free` and `kem::KeyPair::generate` are extracted with their bodies too; the
 first two call items of x25519-dalek (under the two contracts on x25519-dalek) and upstream
 `dalek-cryptography/curve25519-dalek`, and `KeyPair::generate` calls the Kyber-1024 key generation of

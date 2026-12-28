@@ -112,6 +112,12 @@ test("rejects unknown shapes", () => {
       /body must be a unit variant or an object with one variant/],
     ["a body variant without payload", [{ ...(declaration as object), body: { Structured: null } }],
       /body must be a unit variant or an object with one variant/],
+    ["a Structured payload that is false", [{ ...(declaration as object), body: { Structured: false } }],
+      /a Structured body must be a record with locals, span and body/],
+    ["a Structured payload that is an array", [{ ...(declaration as object), body: { Structured: [] } }],
+      /a Structured body must be a record with locals, span and body/],
+    ["an empty Structured record", [{ ...(declaration as object), body: { Structured: {} } }],
+      /a Structured body must be a record with locals, span and body/],
   ];
   for (const [label, entries, message] of cases) {
     assert.throws(() => readFunctions(withEntries(vector, entries)), message, label);
