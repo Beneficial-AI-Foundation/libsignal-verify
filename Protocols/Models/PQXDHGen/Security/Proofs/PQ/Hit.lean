@@ -1226,7 +1226,7 @@ theorem prfHitRed_run (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK
     (β : AKE.UAKE.Budget)
     (Jg : QueryImpl (GIn t →ₒ Option (Keys t)) (StateT (List (GIn t × Keys t)) ProbComp)) :
     Prod.fst <$> (simulateQ (AEAD.withUnif Jg)
-        (prfHitRed o ae prm msg hasOPK kind freshIn A β).run).run [] =
+        (prfHitRed freshIn A β).run).run [] =
       (if mult kind β = 0 then pure false else do
         let i ← ((fun i => i.val) <$> $[0..mult kind β - 1] : ProbComp ℕ)
         let p ← o.pqKeys
@@ -1800,13 +1800,13 @@ theorem fin_real_hit (h : ModelReqs o valid shape good cipher) (hEnc : ∀ k, go
 theorem hitExp_avg (freshIn : List (GIn t) → GIn t)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (real : Bool) (hN : mult kind β ≠ 0) :
-    Pr{let b ← GenPRFExp o good enc (prfHitRed o ae prm msg hasOPK kind freshIn A β) real}[
+    Pr{let b ← GenPRFExp o good enc (prfHitRed freshIn A β) real}[
         b = true] =
       ((mult kind β : ℝ≥0∞))⁻¹ * ∑ i ∈ Finset.range (mult kind β),
         Pr{let k ← ($ᵗ κ); let p ← o.pqKeys
            let b ← prfHitRun o ae prm msg hasOPK kind freshIn A (gprfImpl o good enc k real) p.1 p.2
              i}[b = true] := by
-  have h1 : GenPRFExp o good enc (prfHitRed o ae prm msg hasOPK kind freshIn A β) real = (do
+  have h1 : GenPRFExp o good enc (prfHitRed freshIn A β) real = (do
       let k ← ($ᵗ κ)
       let i ← ((fun i => i.val) <$> $[0..mult kind β - 1] : ProbComp ℕ)
       let p ← o.pqKeys
@@ -1917,7 +1917,7 @@ theorem hit_real (valid : EC t → Prop) (shape : PQ t → Prop) (cipher : t.CT 
        let r ← runH (prm := prm) (HM o ae prm hasOPK kind false (edS (ssDist enc)) s.1 s.2) s.1 s.2
          (A.challenge s.1 none) A.post}[TFired r.sPo.2 ∧ HIT r.sPo.2] ≤
       (mult kind β : ℝ≥0∞) *
-        Pr{let b ← GenPRFExp o good enc (prfHitRed o ae prm msg hasOPK kind freshIn A β) true}[
+        Pr{let b ← GenPRFExp o good enc (prfHitRed freshIn A β) true}[
           b = true] := by
   have hdef : Pr{let s ← uakeSetup o msg kind
                  let c ← ($ᵗ Bool)
@@ -2021,13 +2021,13 @@ theorem hit_ideal_le [Fintype t.Key] (valid : EC t → Prop) (shape : PQ t → P
     (hβ : A.Within β) (freshIn : List (GIn t) → GIn t)
     (hFreshIn : ∀ L : List (GIn t), L.length ≤ β.ch.steps + β.po.steps + 1 →
       goodIn good (freshIn L) ∧ freshIn L ∉ L) :
-    Pr{let b ← GenPRFExp o good enc (prfHitRed o ae prm msg hasOPK kind freshIn A β) false}[
+    Pr{let b ← GenPRFExp o good enc (prfHitRed freshIn A β) false}[
         b = true] ≤
       ((β.ch.steps + β.po.steps : ℕ) : ℝ≥0∞) * ((Fintype.card t.Key : ℝ≥0∞)⁻¹) ^ 3 := by
   set n := β.ch.steps + β.po.steps
   set q := (n : ℝ≥0∞) * ((Fintype.card t.Key : ℝ≥0∞)⁻¹) ^ 3
   by_cases hN : mult kind β = 0
-  · have : GenPRFExp o good enc (prfHitRed o ae prm msg hasOPK kind freshIn A β) false =
+  · have : GenPRFExp o good enc (prfHitRed freshIn A β) false =
         ($ᵗ κ) >>= fun _ => pure false := by
       unfold GenPRFExp
       refine bind_congr fun k => ?_
@@ -2097,7 +2097,7 @@ theorem hit_ideal [Fintype t.Key] (valid : EC t → Prop) (shape : PQ t → Prop
     (hβ : A.Within β) (freshIn : List (GIn t) → GIn t)
     (hFreshIn : ∀ L : List (GIn t), L.length ≤ β.ch.steps + β.po.steps + 1 →
       goodIn good (freshIn L) ∧ freshIn L ∉ L) :
-    (Pr{let b ← GenPRFExp o good enc (prfHitRed o ae prm msg hasOPK kind freshIn A β) false}[
+    (Pr{let b ← GenPRFExp o good enc (prfHitRed freshIn A β) false}[
       b = true]).toReal ≤ (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3 := by
   have := hit_ideal_le o ae prm msg hasOPK kind good enc valid shape cipher h hEnc A β hβ freshIn
     hFreshIn

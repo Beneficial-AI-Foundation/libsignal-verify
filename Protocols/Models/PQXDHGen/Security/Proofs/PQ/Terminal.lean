@@ -2271,7 +2271,7 @@ noncomputable abbrev stagePQ (k dk : t.Key) (uk : AliceLT t Msg) (tk : BobLT t)
 /-- `aeRed₅` for the post-quantum notion under the INT-CTXT game for the key `k`. -/
 theorem aeRed₅_run_pq (k : t.Key)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
-    (simulateQ (ctxJ ae k) (aeRed₅ o ae prm msg hasOPK kind .pq A).run).run ([], false) = (do
+    (simulateQ (ctxJ ae k) (aeRed₅ .pq A).run).run ([], false) = (do
       let dk ← ($ᵗ t.Key : ProbComp t.Key)
       let ikA ← o.ecKeys
       let ikB ← o.ecKeys
@@ -2373,7 +2373,7 @@ theorem forge_terminal (valid : EC t → Prop) (shape : PQ t → Prop) (good : t
          s.2 (A.challenge s.1 none) A.post}[TFired r.sPo.2 ∧
       F5 (tgP (HM o ae prm hasOPK kind true (edOf enc .keysIdeal) s.1 s.2)) kind s.2 r.sCh.1 =
         true] ≤
-      Pr{let b ← AEAD.INT_CTXT_D_Game ae (aeRed₅ o ae prm msg hasOPK kind .pq A)}[b = true] := by
+      Pr{let b ← AEAD.INT_CTXT_D_Game ae (aeRed₅ .pq A)}[b = true] := by
   refine (prEvent_bind_mono_of_support _ _ (fun s => ($ᵗ t.Key : ProbComp t.Key) >>= fun dk =>
     ($ᵗ t.Key : ProbComp t.Key) >>= fun k =>
       (fun w => w.2.2.2 = true) <$> stagePQ o ae prm msg hasOPK kind k dk s.1 s.2 A)
@@ -5455,7 +5455,7 @@ noncomputable abbrev runPQ6 (k dk : t.Key) (uk : AliceLT t Msg) (tk : BobLT t)
 /-- `aeRed₆` for the post-quantum notion under the INT-CTXT game for the key `k`. -/
 theorem aeRed₆_run_pq (k : t.Key)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
-    (simulateQ (ctxJ ae k) (aeRed₆ o ae prm msg hasOPK kind .pq A).run).run ([], false) = (do
+    (simulateQ (ctxJ ae k) (aeRed₆ .pq A).run).run ([], false) = (do
       let dk ← ($ᵗ t.Key : ProbComp t.Key)
       let ikA ← o.ecKeys
       let ikB ← o.ecKeys
@@ -5533,7 +5533,7 @@ theorem nq_le_ctxt_pq (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.
     Pr{let s ← uakeSetup o msg kind
        let r ← runH (prm := prm) (HK o ae prm hasOPK kind enc s.1 s.2 (keysDist t)) s.1 s.2
          (A.challenge s.1 none) A.post}[PQ.Token.NqP prm r.sPo.1] ≤
-      Pr{let b ← AEAD.INT_CTXT_D_Game ae (aeRed₆ o ae prm msg hasOPK kind .pq A)}[b = true] := by
+      Pr{let b ← AEAD.INT_CTXT_D_Game ae (aeRed₆ .pq A)}[b = true] := by
   refine (prEvent_bind_mono_of_support _ _ (fun s => ($ᵗ t.Key : ProbComp t.Key) >>= fun dk =>
     ($ᵗ t.Key : ProbComp t.Key) >>= fun k =>
       (fun w => w.sPo.2.2 = true) <$> runPQ6 o ae prm msg hasOPK kind k dk s.1 s.2 A)
@@ -5592,7 +5592,7 @@ theorem indist_terminal (valid : EC t → Prop) (shape : PQ t → Prop) (good : 
          let c ← ($ᵗ Bool)
          let r ← runH (prm := prm) (HM o ae prm hasOPK kind true (edOf enc .keysIdeal) s.1 s.2)
            s.1 s.2 (A.challenge s.1 none) A.post}[TFired r.sPo.2] +
-        Pr{let b ← AEAD.INT_CTXT_D_Game ae (aeRed₆ o ae prm msg hasOPK kind .pq A)}[b = true] ∧
+        Pr{let b ← AEAD.INT_CTXT_D_Game ae (aeRed₆ .pq A)}[b = true] ∧
     Pr{let s ← uakeSetup o msg kind
        let c ← ($ᵗ Bool)
        let r ← runH (prm := prm) (HM o ae prm hasOPK kind true (edOf enc .keysIdeal) s.1 s.2)
@@ -5602,7 +5602,7 @@ theorem indist_terminal (valid : EC t → Prop) (shape : PQ t → Prop) (good : 
              let r ← runH (prm := prm) (HM o ae prm hasOPK kind true (edOf enc .keysIdeal) s.1 s.2)
                s.1 s.2 (A.challenge s.1 none) A.post}[TFired r.sPo.2 ∧
         F6 (tgP (HM o ae prm hasOPK kind true (edOf enc .keysIdeal) s.1 s.2)) kind s.2 r c = true] +
-        Pr{let b ← AEAD.INT_CTXT_D_Game ae (aeRed₆ o ae prm msg hasOPK kind .pq A)}[b = true] := by
+        Pr{let b ← AEAD.INT_CTXT_D_Game ae (aeRed₆ .pq A)}[b = true] := by
   have hN := nq_le_ctxt_pq o ae prm msg hasOPK kind enc valid shape good cipher h A
   have hP : ∀ s : AliceLT t Msg × BobLT t,
       Pr{let c ← ($ᵗ Bool)

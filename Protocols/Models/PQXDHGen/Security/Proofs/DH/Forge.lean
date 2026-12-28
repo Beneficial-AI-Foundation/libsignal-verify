@@ -1717,7 +1717,7 @@ section Unfold
 output with the final game state. -/
 theorem odhRed₅_run (Jg : GameImpl t) (bpub : t.Pub) (g₀ : GODHState t)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
-    (simulateQ (AEAD.withUnif Jg) ((odhRed₅ o ae prm msg hasOPK kind A).run bpub)).run g₀ = (do
+    (simulateQ (AEAD.withUnif Jg) ((odhRed₅ A).run bpub)).run g₀ = (do
       let dummy ← o.ecKeys
       let ikA ← o.ecKeys
       let ikB ← o.ecKeys
@@ -1745,7 +1745,7 @@ theorem odhRed₅_run (Jg : GameImpl t) (bpub : t.Pub) (g₀ : GODHState t)
 
 /-- `aeRed₅` under the INT-CTXT game for the key `k`. -/
 theorem aeRed₅_run (k : t.Key) (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
-    (simulateQ (ctxJ ae k) (aeRed₅ o ae prm msg hasOPK kind .dh A).run).run ([], false) = (do
+    (simulateQ (ctxJ ae k) (aeRed₅ .dh A).run).run ([], false) = (do
       let dk ← ($ᵗ t.Key : ProbComp t.Key)
       let ikA ← o.ecKeys
       let ikB ← o.ecKeys
@@ -1780,22 +1780,22 @@ most the probability that `aeRed₅` wins the INT-CTXT game. -/
 theorem forgeGood_ideal_le (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop)
     (cipher : t.CT → Prop) (h : ModelReqs o valid shape good cipher) (hDG : DecapsGood o good)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
-    Pr{let b ← GenODHExp o good (odhRed₅ o ae prm msg hasOPK kind A) false}[b = true] ≤
-      Pr{let b ← AEAD.INT_CTXT_D_Game ae (aeRed₅ o ae prm msg hasOPK kind .dh A)}[b = true] := by
+    Pr{let b ← GenODHExp o good (odhRed₅ A) false}[b = true] ≤
+      Pr{let b ← AEAD.INT_CTXT_D_Game ae (aeRed₅ .dh A)}[b = true] := by
   unfold GenODHExp AEAD.INT_CTXT_D_Game
   simp only [map_bind, map_pure]
   -- drop the game's mark
   refine (prEvent_bind_mono_of_support _ _ (fun b => (simulateQ (AEAD.withUnif
-    (godhImpl o good b false)) ((odhRed₅ o ae prm msg hasOPK kind A).run b.1)).run
+    (godhImpl o good b false)) ((odhRed₅ A).run b.1)).run
       ⟨[], none, false⟩ >>= fun x => pure (x.1 = true)) fun b _ =>
     prEvent_bind_mono_of_support _ _ _ fun x _ => prEvent_pure_mono fun hx => by
       simp only [Bool.and_eq_true] at hx; exact hx.1) |>.trans ?_
   -- defer the post-quantum ratchet key of the challenge
   have hdef : ∀ b : EC t, prEvent ((simulateQ (AEAD.withUnif (godhImpl o good b false))
-      ((odhRed₅ o ae prm msg hasOPK kind A).run b.1)).run ⟨[], none, false⟩ >>= fun x =>
+      ((odhRed₅ A).run b.1)).run ⟨[], none, false⟩ >>= fun x =>
         pure (x.1 = true)) = prEvent (($ᵗ t.Key : ProbComp t.Key) >>= fun p =>
       (simulateQ (AEAD.withUnif (godhWith o good b (kf p)))
-        ((odhRed₅ o ae prm msg hasOPK kind A).run b.1)).run ⟨[], none, false⟩ >>= fun x =>
+        ((odhRed₅ A).run b.1)).run ⟨[], none, false⟩ >>= fun x =>
           pure (x.1 = true)) := by
     intro b
     rw [godhImpl_false]
@@ -1878,8 +1878,8 @@ theorem forgeGood_le_dh_aux (valid : EC t → Prop) (shape : PQ t → Prop) (goo
     (h : ModelReqs o valid shape good cipher) (hDecGood : DecapsGood o good)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     forgeGoodProb o ae prm msg hasOPK kind .dh A ≤
-      genODHAdvantage o good (odhRed₅ o ae prm msg hasOPK kind A) +
-        AEAD.INT_CTXT_D_Advantage ae (aeRed₅ o ae prm msg hasOPK kind .dh A) := by
+      genODHAdvantage good (odhRed₅ A) +
+        AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A) := by
   have h1 := Coupling.forgeGood_le_real o ae prm msg hasOPK kind good valid shape cipher h
     hDecGood A
   have h2 := forgeGood_ideal_le o ae prm msg hasOPK kind valid shape good cipher h hDecGood A

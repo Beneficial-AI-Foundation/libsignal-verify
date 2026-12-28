@@ -278,7 +278,7 @@ def GenINDCCAExp [DecidableEq t.CT] (o : Ops t) {κ : Type} [SampleableType κ]
   (simulateQ (AEAD.withUnif (gccaImpl o enc pk sk real)) (A.run pk)).run' ⟨none, false⟩
 
 /-- The advantage in `GenINDCCA`: the distance between the two worlds. -/
-def genCCAAdvantage [DecidableEq t.CT] (o : Ops t) {κ : Type} [SampleableType κ]
+def genCCAAdvantage [DecidableEq t.CT] {o : Ops t} {κ : Type} [SampleableType κ]
     (enc : κ → t.Bytes) (A : GenCCAAdversary o) : ℝ :=
   |(Pr{let b ← GenINDCCAExp o enc A true}[b = true]).toReal -
     (Pr{let b ← GenINDCCAExp o enc A false}[b = true]).toReal|
@@ -319,7 +319,7 @@ def GenPRFExp [DecidableEq t.Bytes] [SampleableType t.Key] (o : Ops t) (good : t
   (simulateQ (AEAD.withUnif (gprfImpl o good enc k real)) A.run).run' []
 
 /-- The advantage in `GenPRF`: the distance between the two worlds. -/
-def genPRFAdvantage [DecidableEq t.Bytes] [SampleableType t.Key] (o : Ops t)
+def genPRFAdvantage [DecidableEq t.Bytes] [SampleableType t.Key] {o : Ops t}
     (good : t.Bytes → Prop) {κ : Type} [SampleableType κ] (enc : κ → t.Bytes)
     (A : GenPRFAdversary o) : ℝ :=
   |(Pr{let b ← GenPRFExp o good enc A true}[b = true]).toReal -
@@ -455,7 +455,7 @@ def GenODHExp [DecidableEq t.Bytes] [SampleableType t.Key] (o : Ops t) (good : t
   pure (out && !st.hit)
 
 /-- The advantage in `GenODH`: the distance between the two worlds. -/
-def genODHAdvantage [DecidableEq t.Bytes] [SampleableType t.Key] (o : Ops t)
+def genODHAdvantage [DecidableEq t.Bytes] [SampleableType t.Key] {o : Ops t}
     (good : t.Bytes → Prop) (A : GenODHAdversary o) : ℝ :=
   |(Pr{let b ← GenODHExp o good A true}[b = true]).toReal -
     (Pr{let b ← GenODHExp o good A false}[b = true]).toReal|

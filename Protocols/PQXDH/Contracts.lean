@@ -71,14 +71,21 @@ bundles `SignTotal`, `SignVerify` and `VerifyTotal`. The total form for HKDF,
 
 In the Full realization (`Protocols/PQXDH/Correctness/Full.lean`), `coreReturnsKeys_extracted` and
 `jointKeyAgreement_extracted` take `CoreContracts`, and neither `SignatureContracts` nor
-`GenerateTotal`. The two `wrapperAgreement_*` statements and `fullExp_noLostMass` take
-`CoreContracts`, `SignatureContracts` and `GenerateTotal`, the total form for Core's key generator
-`KeyPair::generate`. The lemmas `uakeInitiator_agreement_le` and
-`uakeRecipient_agreement_le` (`Protocols/PQXDH/Correctness/WrapperRun.lean`) take `CoreContracts`,
-`SignTotal`, `SignVerify` and `GenerateTotal`. The security statements `uakeInitiator_secure_dh`
-and `uakeInitiator_secure_pq` (`Protocols/PQXDH/Security.lean`) take `PartialContracts`, described
-below, and none of these total forms. Their two `_total` corollaries take `PartialContracts`,
-`CoreContracts`, `SignatureContracts` and `GenerateTotal`.
+`GenerateTotal`. The two `wrapperAgreement_*` statements take `CoreContracts`, `SignatureContracts`
+and `GenerateTotal`, the total form for Core's key generator `KeyPair::generate`. The lemmas
+`uakeInitiator_agreement_le` and `uakeRecipient_agreement_le`
+(`Protocols/PQXDH/Correctness/WrapperRun.lean`) take `CoreContracts`, `SignTotal`, `SignVerify` and
+`GenerateTotal`. The restated code-side security bounds `uakeInitiator_secure_dh`,
+`uakeInitiator_secure_kem`, and the two `_total` corollaries, and the no-lost-mass theorem
+`fullExp_noLostMass` (`Protocols/PQXDH/Security/Full.lean`), take neither `CoreContracts` nor
+`PartialContracts`. Each takes narrow outside-crate contracts as separate hypotheses
+(`X25519SecretContract`, `X25519AgreementContract`, the `libcrux-ml-kem` contracts, total HKDF
+`HkdfSha256Contract`, `RngTotal` for both generator views, and on the no-fault forms
+`SignatureContracts` and `UuidTryParseTotal`). The four bounds also take `CoinsDrawsFresh`;
+`fullExp_noLostMass` does not. Only the headline theorems `pqxdh_secure_dh_extracted` and
+`pqxdh_secure_kem_extracted` (`Protocols/PQXDH/Security.lean`) bundle these premises, in
+`ExtractedContracts` and `ExtractedKEMContracts` (`Protocols/PQXDH/Security/Premises.lean`); the
+adversary conditions stay explicit hypotheses there.
 
 The theorems on the callers' steps `callerSteps_joint_ok` and `callerAliceSteps_ok`
 (`Protocols/PQXDH/Correctness/CallerSteps.lean`) and the component theorems
@@ -104,13 +111,16 @@ fault-or-value forms, except two parts, which are stated for every generator, wh
 `KyberEncapsBackend` assume a total generator (`RngTotal`): the first part of `SignaturePartial` and
 the part of `KyberPartial` for encapsulation on a 1568-byte key. These two parts are separate
 assumptions. For HKDF the implication is proved (`hkdfSha256Partial_of_contract`).
-`PartialContracts` bundles the fault-or-value forms. The two security bounds with the fault term,
-`uakeInitiator_secure_dh` and `uakeInitiator_secure_pq`, take these, because they count every
-faulted run in the term `Pr[⊥]`. The two `_total` corollaries and the headline theorems
-`pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted` take them too, together with the total
-forms, and their bounds have no such term. `generate` has no fault-or-value form yet, so
-`PartialContracts` does not cover it. The two contracts on x25519-dalek and the proved
-`ClampIntegerContract` are stated in one form only.
+`PartialContracts` bundles the fault-or-value forms from an earlier formulation of the security
+bounds. The restated code-side security bounds in `Protocols/PQXDH/Security/Full.lean`
+(`uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`, and their `_total` corollaries) and the
+headline theorems `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`
+(`Protocols/PQXDH/Security.lean`) do not use `PartialContracts`; they take narrow outside-crate
+contracts instead (bundled as `ExtractedContracts` and `ExtractedKEMContracts` in
+`Protocols/PQXDH/Security/Premises.lean`), because the frozen model theorems require total HKDF
+and total key-generation operations. `generate` has no fault-or-value form, so `PartialContracts`
+does not cover it. The two contracts on x25519-dalek and the proved `ClampIntegerContract` are
+stated in one form only.
 -/
 
 open Aeneas Aeneas.Std Result
@@ -376,12 +386,17 @@ end Kyber
 
 /-- The contracts on the opaque leaves that the two entry points and the KEM experiment call:
 curve25519 agreement and checks, and the Kyber1024 backend. The four theorems of
-`Protocols/PQXDH/Correctness/Full.lean`, the lemmas `uakeInitiator_agreement_le` and
-`uakeRecipient_agreement_le`, `fullExp_noLostMass` and the two `_total` security corollaries take
-this bundle. `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` take `PartialContracts`
-instead. The statements on the extracted callers' steps take only the fields they use, as separate
-premises; the three main correctness theorems derive the curve25519 fields among them from the
-two contracts on x25519-dalek and upstream `dalek-cryptography/curve25519-dalek`'s theorems. -/
+`Protocols/PQXDH/Correctness/Full.lean` and the lemmas `uakeInitiator_agreement_le` and
+`uakeRecipient_agreement_le` take this bundle. The restated code-side security bounds in
+`Protocols/PQXDH/Security/Full.lean` (`uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`,
+`fullExp_noLostMass`, and the two `_total` corollaries) and the headlines
+`pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted` (`Protocols/PQXDH/Security.lean`) do
+not take `CoreContracts` or `PartialContracts`; they take narrow outside-crate contracts instead
+(bundled as `ExtractedContracts` and `ExtractedKEMContracts` in
+`Protocols/PQXDH/Security/Premises.lean`). The statements on the extracted callers' steps take only
+the fields they use, as separate premises; the three main correctness theorems derive the
+curve25519 fields among them from the two contracts on x25519-dalek and upstream
+`dalek-cryptography/curve25519-dalek`'s theorems. -/
 structure CoreContracts : Prop where
   /-- Agreement on derived keys; see `AgreementDerived`. -/
   agreementDerived : AgreementDerived
@@ -480,11 +495,13 @@ theorem hkdfSha256Partial_of_contract {H : crypto.HmacSha256} (h : crypto.HkdfSh
 end Partial
 
 /-- The fault-or-value contracts on the opaque leaves that the Full realization calls, for the
-MAC interface `H`, except Core's `generate`, which has only the total form `GenerateTotal`. They
-are premises of every security bound. The two bounds with the fault term,
-`uakeInitiator_secure_dh` and `uakeInitiator_secure_pq`, count faults separately, in `Pr[⊥]`. The
-two `_total` corollaries and the headline theorems that restate them also take the total forms and
-drop that term. -/
+MAC interface `H`, except Core's `generate`, which has only the total form `GenerateTotal`.
+Retained from an earlier formulation of the security bounds: the restated code-side security bounds
+in `Protocols/PQXDH/Security/Full.lean` (`uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`,
+and their `_total` corollaries) and the headlines `pqxdh_secure_dh_extracted` and
+`pqxdh_secure_kem_extracted` (`Protocols/PQXDH/Security.lean`) do not use `PartialContracts`; they
+take narrow outside-crate contracts instead (`ExtractedContracts` and `ExtractedKEMContracts` in
+`Protocols/PQXDH/Security/Premises.lean`). -/
 structure PartialContracts (H : crypto.HmacSha256) : Prop where
   /-- See `AgreementPartial`. -/
   agreement : AgreementPartial

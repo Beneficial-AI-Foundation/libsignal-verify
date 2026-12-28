@@ -523,7 +523,7 @@ theorem nullToy_sig_zero
 /-- At every toy instance, every `GenODH` adversary has advantage `0`: the derived keys and
 `keysDist` both return the only keys. -/
 theorem toy_odh_zero (v : Bool) (good : ℕ → Prop) (B : GenODHAdversary (toyOps v)) :
-    genODHAdvantage (toyOps v) good B = 0 := by
+    genODHAdvantage good B = 0 := by
   have hk : keysDist toyTypes = pure ⟨⟨⟩, ⟨⟩, 0, ⟨⟩⟩ := rfl
   have h : ∀ b, godhImpl (toyOps v) good b true = godhImpl (toyOps v) good b false := by
     intro b
@@ -533,7 +533,7 @@ theorem toy_odh_zero (v : Bool) (good : ℕ → Prop) (B : GenODHAdversary (toyO
 /-- Against `nullAE`, every INT-CTXT adversary with a decryption oracle has advantage `0`: no
 decryption succeeds. -/
 theorem nullToy_ae_zero (B : AEAD.INT_CTXT_D_Adversary nullAE) :
-    AEAD.INT_CTXT_D_Advantage nullAE B = 0 := by
+    AEAD.INT_CTXT_D_Advantage B = 0 := by
   rw [AEAD.INT_CTXT_D_Advantage, AEAD.INT_CTXT_D_Game, ENNReal.toReal_eq_zero_iff]
   left
   rw [prEvent_eq_zero_iff]
@@ -564,14 +564,14 @@ accepts. -/
 theorem nullToy_dh_rhs_lt_half (prm : UParams toyTypes) (hasOPK : Bool) (kind : PrekeyKind)
     (A : AKE.UAKE.Adversary (uakeInitiator (toyOps false) nullAE prm () hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : β.ch.steps ≤ 1) :
-    (sigRed (toyOps false) nullAE prm () hasOPK kind .dh A).advantage.toReal
+    (sigRed .dh A).advantage.toReal
       + (β.ch.steps : ℝ) * (1 / 3)
-      + genODHAdvantage (toyOps false) toyGood
-          (odhRed₅ (toyOps false) nullAE prm () hasOPK kind A)
-      + AEAD.INT_CTXT_D_Advantage nullAE (aeRed₅ (toyOps false) nullAE prm () hasOPK kind .dh A)
-      + genODHAdvantage (toyOps false) toyGood
-          (odhRed₆ (toyOps false) nullAE prm () hasOPK kind A)
-      + AEAD.INT_CTXT_D_Advantage nullAE (aeRed₆ (toyOps false) nullAE prm () hasOPK kind .dh A)
+      + genODHAdvantage toyGood
+          (odhRed₅ A)
+      + AEAD.INT_CTXT_D_Advantage (aead := nullAE) (aeRed₅ .dh A)
+      + genODHAdvantage toyGood
+          (odhRed₆ A)
+      + AEAD.INT_CTXT_D_Advantage (aead := nullAE) (aeRed₆ .dh A)
       < 1 / 2 := by
   rw [nullToy_sig_zero, toy_odh_zero, toy_odh_zero, nullToy_ae_zero, nullToy_ae_zero]
   have h1 : (β.ch.steps : ℝ) ≤ 1 := by exact_mod_cast hβ

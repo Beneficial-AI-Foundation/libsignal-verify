@@ -7,15 +7,17 @@ import Protocols.Models.PQXDHGen.Security
 import Protocols.PQXDH.Security
 
 /-!
-# Axiom checks: the four security theorems
+# Axiom checks: the four security theorems and the two ε-form corollaries
 
 This file freezes the axiom closures of the four headline security theorems. The two theorems of
 the model with fallible primitives, `pqxdh_secure_dh` and `pqxdh_secure_pq`
 (`Protocols/Models/PQXDHGen/Security.lean`), depend on the three standard axioms only. The two
-theorems of the Full realization, `pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted`
+theorems of the Full realization, `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`
 (`Protocols/PQXDH/Security.lean`), also depend on `sorryAx`, from the stubs that
 `Protocols/LEDGER.md` lists under "Security placeholders", and on the opaque declarations of the
-extraction that `Protocols/CONTRACTS.md` reviews. Each theorem has a `#guard_msgs` check on
+extraction that `Protocols/CONTRACTS.md` reviews. The two ε-form corollaries
+`pqxdh_secure_dh_eps_extracted` and `pqxdh_secure_kem_eps_extracted` of the same file follow from
+those headlines and have the same axiom closures. Each theorem has a `#guard_msgs` check on
 `#print axioms`, and the build fails when a closure changes. The file does not restate the
 statements: the two `Security.lean` files hold them.
 -/
@@ -48,27 +50,48 @@ info: 'Protocols.PQXDH.pqxdh_secure_dh_extracted' depends on axioms:
  sorryAx,
  Classical.choice,
  Quot.sound,
+ RustAx.subtle,
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Shared0T.Insts.CoreConvertAsRef.as_ref,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ uuid.parser.Uuid.try_parse,
  x25519_dalek.x25519.PublicKey.as_bytes,
  x25519_dalek.x25519.SharedSecret.as_bytes,
  x25519_dalek.x25519.StaticSecret.diffie_hellman,
  x25519_dalek.x25519.StaticSecret.to_bytes,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ state.signed_prekey.GenericSignedPreKey.deserialize.external,
  libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
  libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
  libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
  libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
  x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
  x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
@@ -77,35 +100,168 @@ info: 'Protocols.PQXDH.pqxdh_secure_dh_extracted' depends on axioms:
 #print axioms Protocols.PQXDH.pqxdh_secure_dh_extracted
 
 /--
-info: 'Protocols.PQXDH.pqxdh_secure_pq_extracted' depends on axioms:
+info: 'Protocols.PQXDH.pqxdh_secure_kem_extracted' depends on axioms:
  [propext,
  sorryAx,
  Classical.choice,
  Quot.sound,
+ RustAx.subtle,
  crypto.hkdf_sha256,
  curve.PrivateKey.calculate_signature,
  curve.PublicKey.verify_signature_for_multipart_message,
  libcrux_ml_kem.types.MlKemCiphertext,
  libcrux_ml_kem.types.MlKemPrivateKey,
  libcrux_ml_kem.types.MlKemPublicKey,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.SharedSecret,
  x25519_dalek.x25519.StaticSecret,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Shared0T.Insts.CoreConvertAsRef.as_ref,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
  libcrux_ml_kem.mlkem1024.kyber.decapsulate,
  libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ uuid.parser.Uuid.try_parse,
  x25519_dalek.x25519.PublicKey.as_bytes,
  x25519_dalek.x25519.SharedSecret.as_bytes,
  x25519_dalek.x25519.StaticSecret.diffie_hellman,
  x25519_dalek.x25519.StaticSecret.to_bytes,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ state.signed_prekey.GenericSignedPreKey.deserialize.external,
  libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
  libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
  libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
  libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
  x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
  x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Protocols.PQXDH.pqxdh_secure_pq_extracted
+#print axioms Protocols.PQXDH.pqxdh_secure_kem_extracted
+
+/-! ## ε-form corollaries of the Full realization -/
+
+/--
+info: 'Protocols.PQXDH.pqxdh_secure_dh_eps_extracted' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ RustAx.subtle,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Shared0T.Insts.CoreConvertAsRef.as_ref,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ state.signed_prekey.GenericSignedPreKey.deserialize.external,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.pqxdh_secure_dh_eps_extracted
+
+/--
+info: 'Protocols.PQXDH.pqxdh_secure_kem_eps_extracted' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ RustAx.subtle,
+ crypto.hkdf_sha256,
+ curve.PrivateKey.calculate_signature,
+ curve.PublicKey.verify_signature_for_multipart_message,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Shared0T.Insts.CoreConvertAsRef.as_ref,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ state.signed_prekey.GenericSignedPreKey.deserialize.external,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.pqxdh_secure_kem_eps_extracted

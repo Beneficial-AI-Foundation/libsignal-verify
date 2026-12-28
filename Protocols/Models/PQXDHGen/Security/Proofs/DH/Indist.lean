@@ -759,7 +759,7 @@ theorem indistExp_eq (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK 
 the output with the final game state. -/
 theorem odhRed₆_run (Jg : GameImpl t) (bpub : t.Pub) (g₀ : GODHState t)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
-    (simulateQ (AEAD.withUnif Jg) ((odhRed₆ o ae prm msg hasOPK kind A).run bpub)).run g₀ = (do
+    (simulateQ (AEAD.withUnif Jg) ((odhRed₆ A).run bpub)).run g₀ = (do
       let dummy ← o.ecKeys
       let ikA ← o.ecKeys
       let ikB ← o.ecKeys
@@ -793,7 +793,7 @@ theorem odhRed₆_run (Jg : GameImpl t) (bpub : t.Pub) (g₀ : GODHState t)
 composed handler, the coin, and the score with the game's mark. -/
 theorem odhExp₆_eq (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (real : Bool) :
-    Pr{let b ← GenODHExp o good (odhRed₆ o ae prm msg hasOPK kind A) real}[b = true] =
+    Pr{let b ← GenODHExp o good (odhRed₆ A) real}[b = true] =
       prEvent (do
         let b ← o.ecKeys
         let dummy ← o.ecKeys
@@ -814,7 +814,7 @@ theorem odhExp₆_eq (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK 
 noncomputable def hitProb (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (real : Bool) : ℝ≥0∞ :=
   Pr{let b ← o.ecKeys; let z ← (simulateQ (AEAD.withUnif (godhImpl o good b real))
-    ((odhRed₆ o ae prm msg hasOPK kind A).run b.1)).run ⟨[], none, false⟩}[z.2.hit = true]
+    ((odhRed₆ A).run b.1)).run ⟨[], none, false⟩}[z.2.hit = true]
 
 theorem hitProb_eq (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (real : Bool) :
@@ -853,7 +853,7 @@ theorem real_eq (shape : PQ t → Prop) (cipher : t.CT → Prop)
     (h : ModelReqs o valid shape good cipher) (hDG : DecapsGood o good)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     Pr{let b ← indistGoodExp o ae prm msg hasOPK kind .dh A}[b = true] =
-      Pr{let b ← GenODHExp o good (odhRed₆ o ae prm msg hasOPK kind A) true}[b = true] +
+      Pr{let b ← GenODHExp o good (odhRed₆ A) true}[b = true] +
         2⁻¹ * hitProb o ae prm msg hasOPK kind good A true := by
   rw [indistExp_eq, odhExp₆_eq, hitProb_eq]
   -- move the signed prekey draw to the front, then add the placeholder draw
@@ -1264,10 +1264,10 @@ twice the charged mass of twice the mass off the game's mark. -/
 theorem ideal_ineq (shape : PQ t → Prop) (cipher : t.CT → Prop)
     (h : ModelReqs o valid shape good cipher) (hDG : DecapsGood o good)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
-    4 * Pr{let b ← GenODHExp o good (odhRed₆ o ae prm msg hasOPK kind A) false}[b = true] ≤
+    4 * Pr{let b ← GenODHExp o good (odhRed₆ A) false}[b = true] ≤
         2 * offHit o ae prm msg hasOPK kind good A + 2 * chargedM o ae prm msg hasOPK kind good A ∧
       2 * offHit o ae prm msg hasOPK kind good A ≤
-        4 * Pr{let b ← GenODHExp o good (odhRed₆ o ae prm msg hasOPK kind A) false}[b = true] +
+        4 * Pr{let b ← GenODHExp o good (odhRed₆ A) false}[b = true] +
           2 * chargedM o ae prm msg hasOPK kind good A := by
   rw [odhExp₆_eq]
   unfold offHit chargedM
@@ -1323,8 +1323,8 @@ theorem indistGood_le_dh_aux (shape : PQ t → Prop) (cipher : t.CT → Prop)
     (h : ModelReqs o valid shape good cipher) (hDecGood : DecapsGood o good)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
     indistGoodAdvantage o ae prm msg hasOPK kind .dh A ≤
-      genODHAdvantage o good (odhRed₆ o ae prm msg hasOPK kind A) +
-        AEAD.INT_CTXT_D_Advantage ae (aeRed₆ o ae prm msg hasOPK kind .dh A) := by
+      genODHAdvantage good (odhRed₆ A) +
+        AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A) := by
   have eR := real_eq o ae prm msg hasOPK kind valid good shape cipher h hDecGood A
   have eH := hitProb_frozen o ae prm msg hasOPK kind good A
   have eV := off_add_hit o ae prm msg hasOPK kind good A
@@ -1332,12 +1332,12 @@ theorem indistGood_le_dh_aux (shape : PQ t → Prop) (cipher : t.CT → Prop)
   have eN := nq_le_ctxt o ae prm msg hasOPK kind valid good shape cipher h hDecGood A
   rw [eH] at eR
   unfold indistGoodAdvantage genODHAdvantage AEAD.INT_CTXT_D_Advantage
-  set pR := Pr{let b ← GenODHExp o good (odhRed₆ o ae prm msg hasOPK kind A) true}[b = true]
-  set pI := Pr{let b ← GenODHExp o good (odhRed₆ o ae prm msg hasOPK kind A) false}[b = true]
+  set pR := Pr{let b ← GenODHExp o good (odhRed₆ A) true}[b = true]
+  set pI := Pr{let b ← GenODHExp o good (odhRed₆ A) false}[b = true]
   set H := hitProb o ae prm msg hasOPK kind good A false
   set V := offHit o ae prm msg hasOPK kind good A
   set N := chargedM o ae prm msg hasOPK kind good A
-  set E := Pr{let x ← AEAD.INT_CTXT_D_Game ae (aeRed₆ o ae prm msg hasOPK kind .dh A)}[x = true]
+  set E := Pr{let x ← AEAD.INT_CTXT_D_Game ae (aeRed₆ .dh A)}[x = true]
   have hH : H ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (by rw [← eV]; exact le_add_self)
   have hV : V ≠ ⊤ := ne_top_of_le_ne_top ENNReal.one_ne_top (by rw [← eV]; exact le_self_add)
   have hN : N ≠ ⊤ := ne_top_of_le_ne_top (prEvent_ne_top _) eN
@@ -1368,11 +1368,11 @@ theorem uakeInitiator_secure_dh_aux (shape : PQ t → Prop) (cipher : t.CT → P
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
     AKE.UAKE.partneredAdvantage ProbCompRuntime.probComp
         (genPartnering o ae prm msg hasOPK kind) A ≤
-      (sigRed o ae prm msg hasOPK kind .dh A).advantage.toReal + (β.ch.steps : ℝ) * εdh
-      + genODHAdvantage o good (odhRed₅ o ae prm msg hasOPK kind A)
-      + AEAD.INT_CTXT_D_Advantage ae (aeRed₅ o ae prm msg hasOPK kind .dh A)
-      + genODHAdvantage o good (odhRed₆ o ae prm msg hasOPK kind A)
-      + AEAD.INT_CTXT_D_Advantage ae (aeRed₆ o ae prm msg hasOPK kind .dh A) := by
+      (sigRed .dh A).advantage.toReal + (β.ch.steps : ℝ) * εdh
+      + genODHAdvantage good (odhRed₅ A)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A)
+      + genODHAdvantage good (odhRed₆ A)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A) := by
   have h1 := Erasure.partneredAdvantage_le_bad_add_good_aux o ae prm msg hasOPK kind .dh A
   have h2 := Union.badProb_dh_le_aux o ae prm msg hasOPK kind A
   have h3 := SigBad.sigBadProb_le_aux o ae prm msg hasOPK kind valid h.ecValid h.signReturns

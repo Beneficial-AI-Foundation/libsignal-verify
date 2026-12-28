@@ -11,6 +11,7 @@ import ProtocolsTest.Models.PQXDHGen.CorrectnessAxioms
 import ProtocolsTest.Models.PQXDHGen.FirstMessageFixtures
 import ProtocolsTest.Models.PQXDHGen.Fixtures
 import ProtocolsTest.PQXDH.CallerFaultFixtures
+import ProtocolsTest.PQXDH.CodeSecurityFixtures
 import ProtocolsTest.PQXDH.CorrectnessAxioms
 import ProtocolsTest.PQXDH.FaultFixtures
 import ProtocolsTest.PQXDH.FirstMessageFixtures

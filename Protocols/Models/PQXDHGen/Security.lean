@@ -79,11 +79,11 @@ theorem pqxdh_secure_dh {t : Types} {Msg C : Type}
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
     AKE.UAKE.partneredAdvantage ProbCompRuntime.probComp
         (genPartnering o ae prm msg hasOPK kind) A ≤
-      (sigRed o ae prm msg hasOPK kind .dh A).advantage.toReal + (β.ch.steps : ℝ) * εdh
-      + genODHAdvantage o good (odhRed₅ o ae prm msg hasOPK kind A)
-      + AEAD.INT_CTXT_D_Advantage ae (aeRed₅ o ae prm msg hasOPK kind .dh A)
-      + genODHAdvantage o good (odhRed₆ o ae prm msg hasOPK kind A)
-      + AEAD.INT_CTXT_D_Advantage ae (aeRed₆ o ae prm msg hasOPK kind .dh A) :=
+      (sigRed .dh A).advantage.toReal + (β.ch.steps : ℝ) * εdh
+      + genODHAdvantage good (odhRed₅ A)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A)
+      + genODHAdvantage good (odhRed₆ A)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A) :=
   uakeInitiator_secure_dh o ae prm msg hasOPK kind valid shape good cipher εdh h A β hβ
 
 /-- **UAKE security, post-quantum bound.**
@@ -121,16 +121,16 @@ theorem pqxdh_secure_pq {t : Types} {Msg C : Type}
     (h : PQReqs o enc valid shape good cipher εpk δ β freshIn) :
     AKE.UAKE.partneredAdvantage ProbCompRuntime.probComp
         (genPartnering o ae prm msg hasOPK kind) A ≤
-      (sigRed o ae prm msg hasOPK kind .pq A).advantage.toReal + collTerm kind β εpk
+      (sigRed .pq A).advantage.toReal + collTerm kind β εpk
       + (mult kind β : ℝ) * δ.toReal
-      + (mult kind β : ℝ) * (genCCAAdvantage o enc (ccaRed₅ o ae prm msg hasOPK kind A β)
-          + genPRFAdvantage o good enc (prfRed₅ o ae prm msg hasOPK kind A β))
-      + AEAD.INT_CTXT_D_Advantage ae (aeRed₅ o ae prm msg hasOPK kind .pq A)
-      + (mult kind β : ℝ) * (genCCAAdvantage o enc (ccaRed₆ o ae prm msg hasOPK kind A β)
-          + genPRFAdvantage o good enc (prfRed₆ o ae prm msg hasOPK kind A β)
-          + genPRFAdvantage o good enc (prfHitRed o ae prm msg hasOPK kind freshIn A β)
+      + (mult kind β : ℝ) * (genCCAAdvantage enc (ccaRed₅ A β)
+          + genPRFAdvantage good enc (prfRed₅ A β))
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A)
+      + (mult kind β : ℝ) * (genCCAAdvantage enc (ccaRed₆ A β)
+          + genPRFAdvantage good enc (prfRed₆ A β)
+          + genPRFAdvantage good enc (prfHitRed freshIn A β)
           + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3)
-      + AEAD.INT_CTXT_D_Advantage ae (aeRed₆ o ae prm msg hasOPK kind .pq A) :=
+      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A) :=
   uakeInitiator_secure_pq o ae prm msg hasOPK kind valid shape good cipher κ enc εpk δ A β hβ
     freshIn h
 

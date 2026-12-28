@@ -97,9 +97,9 @@ theorem forgeGood_le_pq_aux (valid : EC t → Prop) (shape : PQ t → Prop) (goo
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
     forgeGoodProb o ae prm msg hasOPK kind .pq A ≤
-      (mult kind β : ℝ) * (genCCAAdvantage o enc (ccaRed₅ o ae prm msg hasOPK kind A β) +
-          genPRFAdvantage o good enc (prfRed₅ o ae prm msg hasOPK kind A β)) +
-        AEAD.INT_CTXT_D_Advantage ae (aeRed₅ o ae prm msg hasOPK kind .pq A) := by
+      (mult kind β : ℝ) * (genCCAAdvantage enc (ccaRed₅ A β) +
+          genPRFAdvantage good enc (prfRed₅ A β)) +
+        AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A) := by
   have h1 := forge_real o ae prm msg hasOPK kind enc valid shape good cipher h A
   have h2 := ccaExp₅_eq o ae prm msg hasOPK kind enc valid shape good cipher h hEncGood A β hβ true
   have h3 := ccaExp₅_eq o ae prm msg hasOPK kind enc valid shape good cipher h hEncGood A β hβ false
@@ -109,17 +109,17 @@ theorem forgeGood_le_pq_aux (valid : EC t → Prop) (shape : PQ t → Prop) (goo
   have h8 := PQ.Terminal.forge_terminal o ae prm msg hasOPK kind enc valid shape good cipher h A
   have hF : Pr{let b ← forgeGoodExp o ae prm msg hasOPK kind .pq A}[b = true] =
       (mult kind β : ℝ≥0∞) *
-        Pr{let b ← GenINDCCAExp o enc (ccaRed₅ o ae prm msg hasOPK kind A β) true}[b = true] :=
+        Pr{let b ← GenINDCCAExp o enc (ccaRed₅ A β) true}[b = true] :=
     h1.trans h2.symm
   have hA := (h3.trans_le h4).trans_eq h6.symm
   have hB := h7.trans_le h8
   unfold forgeGoodProb genCCAAdvantage genPRFAdvantage AEAD.INT_CTXT_D_Advantage
   rw [hF]
-  set c1 := Pr{let b ← GenINDCCAExp o enc (ccaRed₅ o ae prm msg hasOPK kind A β) true}[b = true]
-  set c2 := Pr{let b ← GenINDCCAExp o enc (ccaRed₅ o ae prm msg hasOPK kind A β) false}[b = true]
-  set p1 := Pr{let b ← GenPRFExp o good enc (prfRed₅ o ae prm msg hasOPK kind A β) true}[b = true]
-  set p2 := Pr{let b ← GenPRFExp o good enc (prfRed₅ o ae prm msg hasOPK kind A β) false}[b = true]
-  set E := Pr{let b ← AEAD.INT_CTXT_D_Game ae (aeRed₅ o ae prm msg hasOPK kind .pq A)}[b = true]
+  set c1 := Pr{let b ← GenINDCCAExp o enc (ccaRed₅ A β) true}[b = true]
+  set c2 := Pr{let b ← GenINDCCAExp o enc (ccaRed₅ A β) false}[b = true]
+  set p1 := Pr{let b ← GenPRFExp o good enc (prfRed₅ A β) true}[b = true]
+  set p2 := Pr{let b ← GenPRFExp o good enc (prfRed₅ A β) false}[b = true]
+  set E := Pr{let b ← AEAD.INT_CTXT_D_Game ae (aeRed₅ .pq A)}[b = true]
   have hN : (mult kind β : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top _
   have rA := ENNReal.toReal_mono (ENNReal.mul_ne_top hN (prEvent_ne_top _)) hA
   have rB := ENNReal.toReal_mono (prEvent_ne_top _) hB
@@ -151,11 +151,11 @@ theorem indistGood_le_pq_aux [Fintype t.Key] (valid : EC t → Prop) (shape : PQ
     (hFreshIn : ∀ L : List (GIn t), L.length ≤ β.ch.steps + β.po.steps + 1 →
       goodIn good (freshIn L) ∧ freshIn L ∉ L) :
     indistGoodAdvantage o ae prm msg hasOPK kind .pq A ≤
-      (mult kind β : ℝ) * (genCCAAdvantage o enc (ccaRed₆ o ae prm msg hasOPK kind A β) +
-          genPRFAdvantage o good enc (prfRed₆ o ae prm msg hasOPK kind A β) +
-          genPRFAdvantage o good enc (prfHitRed o ae prm msg hasOPK kind freshIn A β) +
+      (mult kind β : ℝ) * (genCCAAdvantage enc (ccaRed₆ A β) +
+          genPRFAdvantage good enc (prfRed₆ A β) +
+          genPRFAdvantage good enc (prfHitRed freshIn A β) +
           (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3) +
-        AEAD.INT_CTXT_D_Advantage ae (aeRed₆ o ae prm msg hasOPK kind .pq A) := by
+        AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A) := by
   have e1 := PQ.Hit.indist_real (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK)
     (kind := kind) (enc := enc) valid shape good cipher h A
   have e2 := ccaExp₆_eq o ae prm msg hasOPK kind enc valid shape good cipher h hEncGood A β hβ true
@@ -210,15 +210,15 @@ theorem indistGood_le_pq_aux [Fintype t.Key] (valid : EC t → Prop) (shape : PQ
     ENNReal.toReal_ofNat] at r11
   have hN0 : (0 : ℝ) ≤ mult kind β := Nat.cast_nonneg _
   set N : ℝ := (mult kind β : ℝ)
-  set c1 := (Pr{let b ← GenINDCCAExp o enc (ccaRed₆ o ae prm msg hasOPK kind A β) true}[
+  set c1 := (Pr{let b ← GenINDCCAExp o enc (ccaRed₆ A β) true}[
     b = true]).toReal
-  set c2 := (Pr{let b ← GenINDCCAExp o enc (ccaRed₆ o ae prm msg hasOPK kind A β) false}[
+  set c2 := (Pr{let b ← GenINDCCAExp o enc (ccaRed₆ A β) false}[
     b = true]).toReal
-  set p1 := (Pr{let b ← GenPRFExp o good enc (prfRed₆ o ae prm msg hasOPK kind A β) true}[
+  set p1 := (Pr{let b ← GenPRFExp o good enc (prfRed₆ A β) true}[
     b = true]).toReal
-  set p2 := (Pr{let b ← GenPRFExp o good enc (prfRed₆ o ae prm msg hasOPK kind A β) false}[
+  set p2 := (Pr{let b ← GenPRFExp o good enc (prfRed₆ A β) false}[
     b = true]).toReal
-  set HR := prfHitRed o ae prm msg hasOPK kind freshIn A β
+  set HR := prfHitRed freshIn A β
   set h1 := (Pr{let b ← GenPRFExp o good enc HR true}[b = true]).toReal
   set h2 := (Pr{let b ← GenPRFExp o good enc HR false}[b = true]).toReal
   have a1 := mul_le_mul_of_nonneg_left (le_abs_self (c1 - c2)) hN0
@@ -227,7 +227,7 @@ theorem indistGood_le_pq_aux [Fintype t.Key] (valid : EC t → Prop) (shape : PQ
   have a2' := mul_le_mul_of_nonneg_left (neg_abs_le (p1 - p2)) hN0
   have a3 := mul_le_mul_of_nonneg_left (le_abs_self (h1 - h2)) hN0
   have a4 := mul_le_mul_of_nonneg_left hi hN0
-  have hE : 0 ≤ (Pr{let b ← AEAD.INT_CTXT_D_Game ae (aeRed₆ o ae prm msg hasOPK kind .pq A)}[
+  have hE : 0 ≤ (Pr{let b ← AEAD.INT_CTXT_D_Game ae (aeRed₆ .pq A)}[
     b = true]).toReal := ENNReal.toReal_nonneg
   rw [abs_le]
   constructor <;> nlinarith
@@ -919,16 +919,16 @@ theorem uakeInitiator_secure_pq_aux {t : Types} {Msg C : Type}
     (h : PQReqs o enc valid shape good cipher εpk δ β freshIn) :
     AKE.UAKE.partneredAdvantage ProbCompRuntime.probComp
         (genPartnering o ae prm msg hasOPK kind) A ≤
-      (sigRed o ae prm msg hasOPK kind .pq A).advantage.toReal + collTerm kind β εpk
+      (sigRed .pq A).advantage.toReal + collTerm kind β εpk
       + (mult kind β : ℝ) * δ.toReal
-      + (mult kind β : ℝ) * (genCCAAdvantage o enc (ccaRed₅ o ae prm msg hasOPK kind A β)
-          + genPRFAdvantage o good enc (prfRed₅ o ae prm msg hasOPK kind A β))
-      + AEAD.INT_CTXT_D_Advantage ae (aeRed₅ o ae prm msg hasOPK kind .pq A)
-      + (mult kind β : ℝ) * (genCCAAdvantage o enc (ccaRed₆ o ae prm msg hasOPK kind A β)
-          + genPRFAdvantage o good enc (prfRed₆ o ae prm msg hasOPK kind A β)
-          + genPRFAdvantage o good enc (prfHitRed o ae prm msg hasOPK kind freshIn A β)
+      + (mult kind β : ℝ) * (genCCAAdvantage enc (ccaRed₅ A β)
+          + genPRFAdvantage good enc (prfRed₅ A β))
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A)
+      + (mult kind β : ℝ) * (genCCAAdvantage enc (ccaRed₆ A β)
+          + genPRFAdvantage good enc (prfRed₆ A β)
+          + genPRFAdvantage good enc (prfHitRed freshIn A β)
           + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3)
-      + AEAD.INT_CTXT_D_Advantage ae (aeRed₆ o ae prm msg hasOPK kind .pq A) := by
+      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A) := by
   have h1 := Erasure.partneredAdvantage_le_bad_add_good_aux o ae prm msg hasOPK kind .pq A
   have h2 := Union.badProb_pq_le_aux o ae prm msg hasOPK kind A
   have h3 := SigBad.sigBadProb_le_aux o ae prm msg hasOPK kind valid h.ecValid h.signReturns

@@ -37,12 +37,15 @@ The file covers:
   These are the axioms of the extraction among those that the `#guard_msgs` checks of
   `rust/Libsignal/Specs/Protocol/Pqxdh.lean`, `rust/Libsignal/Specs/Protocol/Kem.lean`,
   `ProtocolsTest/PQXDH/FullAxioms.lean` and `ProtocolsTest/PQXDH/SecurityAxioms.lean` print. The
-  checks also print `propext`, `Classical.choice` and `Quot.sound`, and three checks print
-  `sorryAx`: one in `ProtocolsTest/PQXDH/FullAxioms.lean` and two in
-  `ProtocolsTest/PQXDH/SecurityAxioms.lean`. None of these comes from the extraction (section 9). The
-  `guard_axioms` checks of `ProtocolsTest/PQXDH/CorrectnessAxioms.lean` name more leaves of the
-  extraction in their sets, such as the `prost` message functions. This file reviews only
-  `spqr.initial_state` among them (section 12).
+  checks also print `propext`, `Classical.choice` and `Quot.sound`, and five checks print
+  `sorryAx`: one in `ProtocolsTest/PQXDH/FullAxioms.lean` and four in
+  `ProtocolsTest/PQXDH/SecurityAxioms.lean`. None of these comes from the extraction (section 9).
+  The closures that `ProtocolsTest/PQXDH/SecurityAxioms.lean` prints also hold leaves of the
+  callers, of `prost`, of `uuid`, of byte buffers and of the prekey records, such as
+  `uuid.parser.Uuid.try_parse` and `prost.message.Message.decode.external`. The `guard_axioms` checks of
+  `ProtocolsTest/PQXDH/CorrectnessAxioms.lean` name further leaves of the extraction in their sets,
+  such as `spqr.initial_state`. This file reviews only `spqr.initial_state` among those further
+  leaves (section 12).
 
 The fault-or-value form of a contract says only what a call returns when it returns: each `*Partial`
 definition in `Protocols/PQXDH/Contracts.lean` assumes that the call equals `.ok r` and constrains `r`,
@@ -53,13 +56,30 @@ The two remaining contracts on x25519-dalek (`X25519SecretContract` and `X25519A
 and the now-proved `ClampIntegerContract` are stated in one form, as exact equations. What each
 gives as a fault-or-value form is in sections 10, 11 and 16.
 
-The security bounds of the Full realization are six. The two bounds with the fault term,
-`uakeInitiator_secure_dh` and `uakeInitiator_secure_pq`, count faults in `Pr[⊥]`. Their two
-`_total` corollaries drop that term, and the headline theorems `pqxdh_secure_dh_extracted` and
-`pqxdh_secure_pq_extracted` restate the corollaries with the same premises. Where this file says
-that the `_total` corollaries take a contract or a premise, the two headline theorems take it too.
+The security bounds of the Full realization are six reduction-form bounds and two ε-form
+corollaries. The two bounds with the fault term, `uakeInitiator_secure_dh` and
+`uakeInitiator_secure_kem`, count faults in `Pr[⊥]`. Their two `_total` corollaries
+(`uakeInitiator_secure_dh_total` and `uakeInitiator_secure_kem_total`) drop that term, and the
+headline theorems `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted` restate the
+corollaries with their premises bundled in `ExtractedContracts` and `ExtractedKEMContracts`
+(`Protocols/PQXDH/Security/Premises.lean`). Two ε-form corollaries in
+`Protocols/PQXDH/Security.lean`, `pqxdh_secure_dh_eps_extracted` and
+`pqxdh_secure_kem_eps_extracted`, follow from those headlines and take the same premise records
+together with separate all-adversary `∀ B` premises bounding every adversary of each computational
+game by a constant `ε`. Those `∀ B` premises quantify over unbounded adversaries and are distinct
+from the outside-crate contract records (section 20). Only the two headlines and the two ε-form
+corollaries use the records. The four unbundled bounds take each contract as a separate hypothesis,
+and so does the separate no-lost-mass theorem `fullExp_noLostMass`, which takes no
+generator-freshness premise (no `CoinsDrawsFresh`) and no budget. Where this file says that the
+`_total` corollaries take an outside-crate contract, `CoinsDrawsFresh`, `pqKeyShape` or `addrFits`,
+the two headlines and the two ε-form corollaries take it through those records; the fields are
+listed once in section 20. The adversary conditions stay explicit hypotheses wherever they appear:
+the budget `A.Within β` in all eight bounds, `A.SendsFittingCodeMessages` in the six no-fault
+bounds and in `fullExp_noLostMass`, and `β.ch.steps + β.po.steps + 1 < 2 ^ 768` in the four
+KEM-route bounds.
 
 Policies and modelling choices (`ECKeyPairValid`, `PQKeyPairShape`, `Adversary.SendsFittingMessages`,
+`Adversary.SendsFittingCodeMessages`,
 `P.coins`, `P.ecKeygen`, `P.pqKeygen`, the synthetic AEAD wrapper, the last-resort Kyber prekey,
 `KyberPrekeyKind`) are not contracts, and neither are the limits of the model, such as the missing
 corruption oracle. The ledger lists them, and this file does not review them.
@@ -112,13 +132,14 @@ numbers in that patched copy. This file cites the committed tree unless it says 
    it, which we checked. See section 1.
 5. **Stale citation.** The docstring of `RngTotal` cites `rand_core` 0.9.3. `Cargo.lock` pins 0.9.5.
    The cited lines are the same in both versions.
-6. **The two security bounds with the fault term reach `generate` with no premise on it.** `uakeInitiator_secure_dh` and
-   `uakeInitiator_secure_pq` run Core's extracted `curve.KeyPair.generate`, and their closures contain
-   the outside items that its body calls (section 9). These statements take neither `GenerateTotal`
-   nor a fault-or-value form of it, because `PartialContracts` has none. They count the faults of
-   `generate` in `Pr[⊥]`, but no premise says what a returning call gives: a pair with a derived
-   public half, or a key whose distribution relates to `P.ecKeygen`. `Protocols/LEDGER.md` records
-   this under "Security placeholders". See section 8.
+6. **Closed in the restated security bounds (historically, the fault bounds reached `generate` with
+   no premise on it).** An earlier formulation of the fault bounds took `PartialContracts`, which
+   included no fault-or-value form for Core's `curve.KeyPair.generate`. The restated code-side
+   security bounds `uakeInitiator_secure_dh` and `uakeInitiator_secure_kem`
+   (`Protocols/PQXDH/Security/Full.lean`) no longer use `PartialContracts`: they take
+   `X25519SecretContract`, `RngTotal` for both generator views on a domain containing
+   `support P.coins`, and `CoinsDrawsFresh P (max 1 β.ch.challenges)`, which together cover
+   `KeyPair::generate` and Alice's threaded generator across retries. See sections 8, 18, and 20.
 
 ## Summary
 
@@ -128,17 +149,19 @@ numbers in that patched copy. This file cites the committed tree unless it says 
 | `HkdfSha256Contract` | the same helper with no salt and 96 bytes of output, on the same input lengths | proved from `HkdfSha256RfcContract` (`hkdfSha256Contract_of_rfc`) |
 | `RngTotal` | the caller's generator; production passes `UnwrapErr<OsRng>` | the caller's choice of generator; #84 for how the drawn states relate to it; an OS entropy failure stays outside any proof |
 | `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | `kyber1024::Parameters`, whose `encapsulate` and `decapsulate` have extracted bodies that call libcrux `kyber1024` | proved from the six contracts on `libcrux-ml-kem` 0.0.10 (`kyberEncapsBadLength_of_libcrux`, `kyberEncapsBackend_of_libcrux`, `kyberDecaps_of_libcrux`; section 13); those contracts need a model of libcrux, and for termination a bound in libcrux, an assumption on SHAKE128, or the permutation argument of section 4 once all its steps are checked |
-| `KyberBridge` | libcrux Kyber-1024 as the abstract KEM of the PQ statement | a model of libcrux, with the Full-side security experiment for the coins; libsignal's `encapsulate` and `decapsulate` have extracted bodies (section 13) |
-| `KyberDeltaCorrect`, `KyberDeltaCorrectAfterGenerate` | the decryption-failure probability of Kyber-1024, with encapsulation on a state from `P.coins` or on the state that `generate` returns | a proof that the failure mass on the ideal draws is at most δ, from the published analysis and a model of libcrux, over libsignal's extracted `encapsulate` and `decapsulate` (section 13); for the second, also a description of the state that `generate` returns |
-| `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal` (the three correctness statements) | `TryFrom<&[u8]>` for the three key and ciphertext types, `AsRef<[u8]>` for the ciphertext, and `kyber1024::{encapsulate, decapsulate}` of `libcrux-ml-kem` 0.0.10 | a model or an extraction of the three conversions and `as_ref`; for the two functions, a model of libcrux's Kyber-1024 with a proof of termination (section 4) |
-| `LibcruxCiphertextRoundTrip` (`decapsulate_of_exported` only) | `TryFrom<&[u8]>` and `AsRef<[u8]>` of `MlKemCiphertext::<1568>` as inverse conversions, `libcrux-ml-kem` 0.0.10 | a model or an extraction of the two conversions (section 13) |
-| `UuidTryParseTotal` (the three correctness statements) | `Uuid::try_parse` of `uuid` 1.23.4 | an extraction of `uuid`'s parser, or a model of it with a proof that it returns |
+| `KyberBridge` | libcrux Kyber-1024 as an abstract KEM (retained from an earlier formulation; not a premise of the restated KEM-route security bounds) | a model of libcrux, with the Full-side security experiment for the coins; libsignal's `encapsulate` and `decapsulate` have extracted bodies (section 13) |
+| `KyberDeltaCorrect`, `KyberDeltaCorrectAfterGenerate` | the decryption-failure probability of Kyber-1024, with encapsulation on a state from `P.coins` or on the state that `generate` returns | a proof that the failure mass on the ideal draws is at most δ, from the published analysis and a model of libcrux, over libsignal's extracted `encapsulate` and `decapsulate` (section 13); for the second, also a description of the state that `generate` returns (or `CoinsDrawsUniform` and `LibcruxKyberDeltaCorrect`, section 19) |
+| `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal` (the three correctness statements and the restated code-side security bounds) | `TryFrom<&[u8]>` for the three key and ciphertext types, `AsRef<[u8]>` for the ciphertext, and `kyber1024::{encapsulate, decapsulate}` of `libcrux-ml-kem` 0.0.10 | a model or an extraction of the three conversions and `as_ref`; for the two functions, a model of libcrux's Kyber-1024 with a proof of termination (section 4) |
+| `LibcruxCiphertextRoundTrip` (`decapsulate_of_exported` and the KEM-route code-side security bounds) | `TryFrom<&[u8]>` and `AsRef<[u8]>` of `MlKemCiphertext::<1568>` as inverse conversions, `libcrux-ml-kem` 0.0.10 | a model or an extraction of the two conversions (section 13) |
+| `UuidTryParseTotal` (the three correctness statements, `fullExp_noLostMass`, the `_total` security corollaries, and the two headlines) | `Uuid::try_parse` of `uuid` 1.23.4 | an extraction of `uuid`'s parser, or a model of it with a proof that it returns |
 | `AgreementDerived`, `AgreementTotal`, `TorsionFreeTotal`, `DerivedCanonical` | X25519 agreement and the torsion and canonicality checks of `rust/core/src/curve.rs`, extracted with their bodies, which call items of x25519-dalek that have no body and items of curve25519-dalek bound to upstream's translated definitions | `AgreementDerived` and `AgreementTotal` proved from `X25519SecretContract` and `X25519AgreementContract` (`agreementDerived_of_contracts`, `agreementTotal_of_contracts`); `TorsionFreeTotal` proved with no premise (`torsionFreeTotal`); `DerivedCanonical` proved from `X25519SecretContract` (`derivedCanonical_of_contracts`); section 7 |
 | `SignTotal`, `SignVerify`, `VerifyTotal` | XEdDSA in `rust/core/src/curve.rs` and `rust/core/src/curve/curve25519.rs` | Lean bodies for libsignal's `calculate_signature` and `verify_signature_for_multipart_message` first, then #76 from the curve25519-dalek specifications |
 | `GenerateTotal` | `KeyPair::generate` of libsignal-core (`rust/core/src/curve.rs`), extracted with its body, which calls items of x25519-dalek that have no body and `clamp_integer`, bound to upstream's translated definition | proved from `X25519SecretContract` (`generateTotal_of_contracts`), using the proved `clampIntegerContract`; `RngTotal` is a premise inside `GenerateTotal` |
 | `ClampIntegerContract` | `clamp_integer` of `curve25519-dalek` 5.0.0: the bytes of RFC 7748's `decodeScalar25519` (section 10) | proved with no premise from upstream's `clamp_integer_spec` (`clampIntegerContract`) |
-| `X25519SecretContract` (the three correctness statements) | `StaticSecret`, `StaticSecret::to_bytes`, `PublicKey::from(&StaticSecret)` and `PublicKey::as_bytes` of `x25519-dalek` 3.0.0: the derived public key has the bytes `X25519(x, 9)` (section 11) | an extraction or a verification of `x25519-dalek` |
-| `X25519AgreementContract` (the three correctness statements) | `PublicKey::from([u8; 32])`, `StaticSecret::diffie_hellman` and `SharedSecret::as_bytes` of `x25519-dalek` 3.0.0: agreement returns the bytes `X25519(x, b)` (section 16) | an extraction or a verification of `x25519-dalek` |
+| `X25519SecretContract` (the correctness statements and the restated code-side security bounds) | `StaticSecret`, `StaticSecret::to_bytes`, `PublicKey::from(&StaticSecret)` and `PublicKey::as_bytes` of `x25519-dalek` 3.0.0: the derived public key has the bytes `X25519(x, 9)` (section 11) | an extraction or a verification of `x25519-dalek` |
+| `X25519AgreementContract` (the correctness statements and the restated code-side security bounds) | `PublicKey::from([u8; 32])`, `StaticSecret::diffie_hellman` and `SharedSecret::as_bytes` of `x25519-dalek` 3.0.0: agreement returns the bytes `X25519(x, b)` (section 16) | an extraction or a verification of `x25519-dalek` |
+| `CoinsDrawsFresh`, `CoinsDrawsUniform` (the restated code-side security bounds) | OS generator (`rand_core::RngCore`) draws across up to `q` threaded attempts (`CoinsDrawsFresh`) and on one draw (`CoinsDrawsUniform`, proved from `CoinsDrawsFresh` for `q ≥ 1`; section 18) | no PRG or statistical-distance assumption discharges them: `CoinsDrawsFresh` states exact equality of the threaded and the ideal uniform schedule distributions, which is what gives `genFreshAdvantage = 0`, and `CoinsDrawsUniform` states exact uniformity of one draw, which gives only the one-draw transfers; a computational or approximate replacement would need separately proved non-zero terms in the bounds (section 18); for `OsRng`, exact uniformity is an idealization of the OS entropy source outside Lean |
+| `LibcruxKyberDeltaCorrect` (the KEM-route code-side security bounds) | decryption correctness of `libcrux-ml-kem` 0.0.10 Kyber-1024 on `P.pqKeygen` and uniform 32-byte encapsulation randomness (section 19) | a model or extraction of `libcrux-ml-kem` Kyber-1024 paired with a proof of its decryption-failure probability on `P.pqKeygen` |
 | `InitialStateContract` (proposed assumption) | `spqr::initial_state` of SPQR 1.6.0, which both session set-up calls reach with version `V1`: it returns, with an inner `Ok`, for a parameter record of version `V1` whose authentication key has at most `Usize.max − 32` bytes | SPQR-verify's theorem `initial_state_spec_v1` (#102), with the source, types and toolchain of the extraction matched to it, and the protobuf, HKDF and HMAC assumptions of that theorem |
 
 ## 1. `HkdfSha256RfcContract` and `HkdfSha256Contract`
@@ -314,12 +337,14 @@ production: neither that the derivation returns, nor that the root key, the chai
 are bytes 0 to 32, 32 to 64 and 64 to 96 of the HKDF output. The same hypothesis fails in
 `deriveKeysTotal` and in every Full statement that takes the contract, such as
 `coreReturnsKeys_extracted`, `jointKeyAgreement_extracted`, both `wrapperAgreement_*`, the lemmas
-`uakeInitiator_agreement_le` and `uakeRecipient_agreement_le`, `fullExp_noLostMass`, the two
-`_total` corollaries and their restatements `pqxdh_secure_dh_extracted` and
-`pqxdh_secure_pq_extracted`. All six security bounds take the fault-or-value form
-`HkdfSha256Partial` through `PartialContracts`, and the two bounds with the fault term take only
-that form. If the helper returns anything else (an error, another length or other bytes), that
-hypothesis fails too, and the security bounds say nothing about production's key derivation.
+`uakeInitiator_agreement_le` and `uakeRecipient_agreement_le`, `fullExp_noLostMass`, the two fault
+bounds `uakeInitiator_secure_dh` and `uakeInitiator_secure_kem`, their two `_total` corollaries,
+and their bundled restatements `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`
+(and the two ε-form corollaries, through `ExtractedContracts.hkdf`). All restated code-side
+security bounds take total
+`HkdfSha256Contract H`, not `HkdfSha256Partial` or `PartialContracts` (section 20). If the helper
+returns anything else (an error, another length, or other bytes), or faults, that hypothesis fails,
+and the security bounds say nothing about production's key derivation.
 Each caller passes the result of its own call to `expect`. The `expect` in `derive_with_label`
 panics only if its call, with no salt and a 96-byte buffer, returns an error. The `expect` in
 `create_chain` panics only if its call, with the 32-byte root key as salt and a 64-byte buffer,
@@ -358,7 +383,9 @@ literal on each of them. The honest run evaluates `to_owned` once, on `"missing 
 `session_core::required_kyber_ciphertext`, and the proof of `callerSteps_joint_ok` uses that lemma
 there. `pqxdh_accept` calls `to_owned` on `"incoming base key is invalid"` in the rejection branch
 for a non-canonical ephemeral key (`rust/protocol/src/pqxdh.rs:328-333`; patched 339-344), which an
-adversary can reach. `fullExp_noLostMass` still takes `CoreContracts`, now without this field.
+adversary can reach. `fullExp_noLostMass` takes narrow outside-crate contracts (section 20) rather than `CoreContracts`;
+the statements of `Protocols/PQXDH/Correctness/Full.lean` and
+`Protocols/PQXDH/Correctness/WrapperRun.lean` still take `CoreContracts`, now without this field.
 
 ## 3. `RngTotal`
 
@@ -387,11 +414,12 @@ statements hold for every generator that satisfies `RngTotal`.
 
 **If false.** Signing, Kyber encapsulation and Core's `generate` could fault, because `SignTotal`,
 `KyberEncapsBackend` and `GenerateTotal` take `RngTotal` as a premise. The statements that both
-return keys, the agreement statements and `fullExp_noLostMass` depend on it. The two fault-counting
-security statements, `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq`, do not take it: they
-count faults in `Pr[⊥]`. The two `_total` corollaries take `RngTotal` for both views of the
-generator, on a domain that contains the states from `P.coins` (`Protocols/PQXDH/Security/Full.lean`),
-so they and the two headlines of `Protocols/PQXDH/Security.lean` that restate them depend on it.
+return keys, the agreement statements, and `fullExp_noLostMass` depend on it. All restated
+code-side security bounds (the two fault bounds `uakeInitiator_secure_dh` and
+`uakeInitiator_secure_kem`, their two `_total` corollaries, and the two headlines and two ε-form
+corollaries in `Protocols/PQXDH/Security.lean`, through `ExtractedContracts.rng`)
+take `RngTotal` for both views of the generator on a domain that contains `support P.coins`
+(`Protocols/PQXDH/Security/Full.lean`), so all of them depend on it.
 
 **Discharge.** The draws from `P.coins` stay a modelling choice for the correctness statements. How
 they relate to a caller's generator across sessions belongs to the Full-side security experiment
@@ -423,13 +451,16 @@ therefore claims about extracted code, and `kyberEncapsBadLength_of_libcrux`,
 (`Protocols/PQXDH/Correctness/KyberWrappers.lean`) prove them from the six contracts on
 `libcrux-ml-kem` in section 13. The three correctness statements of
 `Protocols/PQXDH/Correctness.lean` take those six contracts and derive `KyberEncapsBackend` and
-`KyberDecaps` in their proofs. The four theorems of `Protocols/PQXDH/Correctness/Full.lean`, the
+`KyberDecaps` in their proofs. The four theorems of `Protocols/PQXDH/Correctness/Full.lean` and the
 lemmas `uakeInitiator_agreement_le` and `uakeRecipient_agreement_le`
-(`Protocols/PQXDH/Correctness/WrapperRun.lean`), `fullExp_noLostMass` and the two `_total` security
-corollaries still take the three wrapper statements as fields of `CoreContracts`.
-`uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` take only the fault-or-value form
-`KyberPartial`, as a field of `PartialContracts`. What this section says about libcrux applies to
-the six contracts of section 13.
+(`Protocols/PQXDH/Correctness/WrapperRun.lean`) still take the three wrapper statements as fields
+of `CoreContracts`. The restated code-side security bounds (`uakeInitiator_secure_dh`,
+`uakeInitiator_secure_kem`, `fullExp_noLostMass`, the two `_total` corollaries, and the headlines
+`pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`) take neither `CoreContracts` nor
+`PartialContracts`: they take the narrow `libcrux-ml-kem` contracts of section 13 directly (with
+`uakeInitiator_secure_kem` omitting the three decapsulation contracts and taking
+`LibcruxCiphertextRoundTrip` and `LibcruxKyberDeltaCorrect` instead; section 20). What this
+section says about libcrux applies to the six contracts of section 13.
 
 **Checked here.**
 
@@ -496,9 +527,9 @@ the first three steps below in `libcrux-sha3` 0.0.10 and in the portable backend
 The argument gives no useful time bound, because `p` can be as large as 2^1600.
 
 **If false.** Alice's encapsulation or Bob's decapsulation could fault on honest runs. All
-statements that both return keys, all agreement statements and `fullExp_noLostMass` depend on these
-contracts. The security statements use the fault-or-value form `KyberPartial`, which claims no
-termination.
+statements that both return keys and all agreement statements depend on these contracts, and the
+restated code-side security bounds depend on the corresponding `libcrux-ml-kem` contracts of
+section 13 (and `LibcruxKyberDeltaCorrect` in section 19).
 
 **Discharge.** Proved in Lean from the six contracts in section 13, now that libsignal's
 `encapsulate` and `decapsulate` of `kem::kyber1024::Parameters` have bodies. Those contracts need a
@@ -524,8 +555,12 @@ Rust code, because array types fix both sizes.
   key, or an error where `decDet` gives no key.
 - The bridge claims no termination.
 
-**Stands for.** The claim that libcrux's Kyber-1024, with coins drawn from the caller's generator, is
-the KEM whose IND-CCA security the PQ statement assumes.
+**Stands for.** In an earlier formulation of the KEM-route security bound, the claim that libcrux's
+Kyber-1024, with coins drawn from the caller's generator, is the abstract KEM whose IND-CCA
+advantage entered the bound. The restated code-side KEM-route bounds (`uakeInitiator_secure_kem`,
+`uakeInitiator_secure_kem_total`, and `pqxdh_secure_kem_extracted`) do not take `KyberBridge`: they
+run the frozen model's `GenINDCCA` game directly at `codeOps P.withCodeKeygen` under the narrow
+`libcrux-ml-kem` contracts (section 13) and `CoinsDrawsFresh` (section 18).
 
 **Checked here.** We read the statement and the two extracted wrappers it names in
 `rust/Libsignal/Translated/Protocol/Funs.lean`: `kem.KeyPublic.encapsulate`, which also serializes the
@@ -548,20 +583,22 @@ calls must be checked. We did not write this construction in Lean.
 libsignal draws the 32 encapsulation bytes with `csprng.random()`. The premise is the standard Kyber
 assumption only if these bytes are uniform when the state comes from `P.coins`. The Full-side
 security experiment (#84) is where this question belongs. Two more
-differences separate the Lean premise from the usual computational assumption. The premise `hkem` of
-`uakeInitiator_secure_pq` bounds the advantage of every `K.IND_CCA_Adversary`, with no resource bound
-(#41; see the limits in the module docstring of `Protocols/PQXDH/Security.lean`). And the key
-generation of `K` has the distribution of `P.pqKeygen`, so the premise is about Kyber's own key
-generation only if `P.pqKeygen` draws keys as Kyber does. #75 lists `P.pqKeygen` among the ideal
-draws that nothing relates yet, but none of its proposed steps relates it to Kyber's key generation.
-Last, the bridge's clause on the extracted encapsulation holds on every state, but `K`'s
-encapsulation draws its state from `P.coins`. In the wrapper, Alice encapsulates on the state that
-Core's `generate` returns from a state drawn from `P.coins`, and no premise relates the distribution
-of that state to `P.coins` (section 8).
+differences separate the Lean premise from the usual computational assumption. In the earlier
+formulation that used `KyberBridge`, the premise `hkem` bounded the advantage of every
+`K.IND_CCA_Adversary` with no resource bound (#41; in the restated KEM-route bounds
+`uakeInitiator_secure_kem` and `pqxdh_secure_kem_extracted`, `GenINDCCA` is evaluated directly on
+explicit reductions, still with no running-time bound; see the module docstring of
+`Protocols/PQXDH/Security.lean`). And the key generation of `K` has the distribution of
+`P.pqKeygen`, so the premise is about Kyber's own key generation only if `P.pqKeygen` draws keys as
+Kyber does. #75 lists `P.pqKeygen` among the ideal draws that nothing relates yet, but none of its
+proposed steps relates it to Kyber's key generation. Last, `KyberBridge`'s clause on the extracted
+encapsulation holds on every state, whereas `K`'s encapsulation draws its state from `P.coins`; in
+the restated security bounds, `CoinsDrawsFresh` (section 18) covers Alice's threaded generator
+across retries.
 
-**If false.** `uakeInitiator_secure_pq` and `uakeInitiator_secure_pq_total` take `KyberBridge P K` as a
-hypothesis, next to the IND-CCA premise on `K`. If the bridge fails for a `K`, the statements say
-nothing for that `K`, so its IND-CCA premise gives no bound on the extracted Kyber.
+**If false.** No current code-side security bound takes `KyberBridge P K` as a hypothesis
+(section 20). For any statement that does take `KyberBridge P K` next to an IND-CCA premise on `K`,
+if the bridge fails for that `K`, the statement says nothing for that `K`.
 
 **Discharge.** A model of libcrux's Kyber-1024, with the Full-side security experiment for the
 coins. libsignal's `encapsulate` and `decapsulate` of `kem::kyber1024::Parameters` have extracted
@@ -714,18 +751,22 @@ panics.
 **Gaps.** `VerifyTotal` states only that verification returns a Boolean. It does not say which
 signatures or keys give `false`.
 
-**If false.** The statements of the Full realization that both return keys, the agreement
-statements and `fullExp_noLostMass` take `CoreContracts` and, for the wrapper, `SignatureContracts`.
-The three correctness statements of `Protocols/PQXDH/Correctness.lean` take `SignTotal` and
-`SignVerify`, and, in place of `AgreementDerived`, `DerivedCanonical` and `GenerateTotal`, the two
-contracts on x25519-dalek, from which, with upstream's theorems, their proofs derive the three. The
-sender `callerFirstMessageSent_extracted` takes `X25519SecretContract` and
-`X25519AgreementContract` in place of `AgreementDerived` and `GenerateTotal`. The two security
-bounds with the fault term take only the fault-or-value forms, and the two `_total` corollaries
-take both forms. Both `wrapperAgreement_*`, `fullExp_noLostMass` and the
-two `_total` corollaries also take `GenerateTotal` (section 8), and `coreReturnsKeys_extracted` and
-`jointKeyAgreement_extracted` do not. If one of the two contracts on x25519-dalek is false, the
-lemmas above give nothing for it, and the statements that take it say nothing about production.
+**If false.** The statements of the Full realization that both return keys and the agreement
+statements take `CoreContracts` and, for the wrapper, `SignatureContracts`; both
+`wrapperAgreement_*` also take `GenerateTotal` (section 8), while `coreReturnsKeys_extracted` and
+`jointKeyAgreement_extracted` do not. The three correctness statements of
+`Protocols/PQXDH/Correctness.lean` take `SignTotal` and `SignVerify`, and, in place of
+`AgreementDerived`, `DerivedCanonical`, and `GenerateTotal`, the two contracts on x25519-dalek,
+from which, with upstream's theorems, their proofs derive the three. The sender
+`callerFirstMessageSent_extracted` takes `X25519SecretContract` and `X25519AgreementContract` in
+place of `AgreementDerived` and `GenerateTotal`. The restated code-side security bounds
+(`uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`, `fullExp_noLostMass`, the two `_total`
+corollaries, and the two headlines `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`)
+take neither `CoreContracts`, `PartialContracts`, nor `GenerateTotal`: they take
+`X25519SecretContract` and `X25519AgreementContract` directly, together with `SignTotal` on the
+fault bounds and `SignatureContracts` on `fullExp_noLostMass`, the `_total` corollaries, and the
+headlines (section 20). If one of the two contracts on x25519-dalek is false, the lemmas above give
+nothing for it, and the statements that take it say nothing about production.
 
 **Fault-or-value forms.** `AgreementPartial` and `DerivedCanonicalPartial` follow from the total forms.
 The second part of `SignaturePartial` follows from `SignVerify`. The first part says, for every
@@ -784,27 +825,30 @@ part of `RngTotal` that keeps the length of the buffer.
 
 **Gaps.**
 
-- No fault-or-value form. `PartialContracts` does not include `GenerateTotal`.
-  `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` run `curve.KeyPair.generate`, and these
-  statements take no premise on it (finding 6).
-- `ECKeyPairValid` is the only property of the pair. No premise describes the distribution of
-  Alice's ephemeral key, which comes from `generate` and not from `P.ecKeygen`, or the distribution
-  of the state that `generate` returns from a state drawn from `P.coins`. `Protocols/LEDGER.md`
-  records this under "Security placeholders". Sections 5 and 6 meet the same gap for the state.
-- `fullExp_noLostMass`, the two `_total` corollaries and both `wrapperAgreement_*` still take the
-  contract as the hypothesis `hG`. The three correctness statements of
-  `Protocols/PQXDH/Correctness.lean` and `callerFirstMessageSent_extracted` take
-  `X25519SecretContract` in its place.
+- No fault-or-value form (`PartialContracts` does not include `GenerateTotal`). In the restated
+  code-side security bounds this no longer leaves `curve.KeyPair.generate` unconstrained:
+  `uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`, `fullExp_noLostMass`, the two `_total`
+  corollaries, and the two headlines do not use `PartialContracts` or `GenerateTotal`; they take
+  `X25519SecretContract` and `RngTotal` directly (finding 6 and section 20).
+- `GenerateTotal` itself states only `ECKeyPairValid` and says nothing about the distribution of
+  Alice's ephemeral key or of the state that `generate` returns from `P.coins`. For the restated
+  code-side security bounds, `CoinsDrawsFresh P (max 1 β.ch.challenges)` (section 18) supplies the
+  multi-draw uniform-byte premise for Alice's threaded generator (and implies `CoinsDrawsUniform P`
+  for one draw). For `wrapperAgreement_*`, `KyberDeltaCorrectAfterGenerate` (section 6) remains a
+  separate hypothesis over the post-`generate` state.
+- Both `wrapperAgreement_*` still take `GenerateTotal` as the hypothesis `hG`. The three
+  correctness statements of `Protocols/PQXDH/Correctness.lean`, `callerFirstMessageSent_extracted`,
+  and the restated code-side security bounds take `X25519SecretContract` in its place.
 
 **If false.** Then, by `generateTotal_of_contracts`, `X25519SecretContract` is false, since
 `clampIntegerContract` is proved. Alice's ephemeral draw could fault on honest runs, or give a pair
-whose public half is not the one derived from its private half. `fullExp_noLostMass`, the two `_total` corollaries and both
-`wrapperAgreement_*` take `GenerateTotal` as the hypothesis `hG`. If it fails, these statements say
-nothing about production. The three correctness statements and the sender take
-`X25519SecretContract` in its place and lose their support in the same way. `coreReturnsKeys_extracted` and
-`jointKeyAgreement_extracted` do not take
-it: they draw the ephemeral key from `P.ecKeygen` (`coreHonestRun` in
-`Protocols/PQXDH/Correctness/Full.lean`), and they do not run `generate`.
+whose public half is not the one derived from its private half. Both `wrapperAgreement_*` take
+`GenerateTotal` as the hypothesis `hG`; if it fails, those statements say nothing about production.
+The three correctness statements, the sender, and the restated code-side security bounds take
+`X25519SecretContract` in its place and lose their support in the same way.
+`coreReturnsKeys_extracted` and `jointKeyAgreement_extracted` do not take it: they draw the
+ephemeral key from `P.ecKeygen` (`coreHonestRun` in `Protocols/PQXDH/Correctness/Full.lean`), and
+they do not run `generate`.
 
 **Discharge.** Proved: `generateTotal_of_contracts` derives `GenerateTotal` from
 `X25519SecretContract`, using `clampIntegerContract`, which is proved from upstream (section 10).
@@ -815,43 +859,52 @@ of its generator (section 3).
 
 ## 9. Opaque declarations reached by the PQXDH statements
 
-The declarations below are all the axioms of the extraction that the frozen closures of the core
-entry points (`pqxdh_initiate` and `pqxdh_accept`) and the original Full statements contain. A
-closure is frozen when a `#guard_msgs` check on its `#print axioms` output, or a `guard_axioms`
-check against a named set of `ProtocolsTest/AxiomSets.lean`, fixes it, so that `lake build` fails
+The table below lists a selection of the axioms of the extraction that the frozen closures of the
+core entry points (`pqxdh_initiate` and `pqxdh_accept`) and the original Full statements contain:
+the leaves that the contracts of this file speak of, and some that need no contract. It is not a
+complete list of those closures. A closure is frozen when a `#guard_msgs` check on its
+`#print axioms` output, or a `guard_axioms` check against a named set of `ProtocolsTest/AxiomSets.lean`, fixes it, so that `lake build` fails
 when it changes. For the core entry points, the checks are those of the spec summaries
 `rust/Libsignal/Specs/Protocol/Pqxdh.lean` and `rust/Libsignal/Specs/Protocol/Kem.lean`. For the
 original Full statements, they are those of `ProtocolsTest/PQXDH/FullAxioms.lean`, with one
 exception. The two bounds with the fault term and their two `_total` corollaries have no check of
 their own. The closure of each of these four is contained in the closure of the headline theorem
 that uses or restates it, and `ProtocolsTest/PQXDH/SecurityAxioms.lean` checks the closures of the
-two headlines `pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted`. No other axiom of the
-extraction is reached in those closures. The closures of the callers' steps and the session set-up reach more
-extraction leaves, such as `prost.message.Message.decode.external` (under `bobStep_ok`) and
-`spqr.initial_state` (section 12). The named sets in `ProtocolsTest/AxiomSets.lean` (including
-`aliceStepAxioms`, `callerStepsAxioms`, `recordBobStepAxioms`, `recordCallerStepsAxioms`,
-`recordCallerRunAxioms`, `recordSetupEqAxioms`, `recordSessionSetupAxioms`, `subtleCallerStepsAxioms`,
-`subtleRecordCallerStepsAxioms` and `subtleRecordSessionSetupAxioms`) list those closures in
+two headlines `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted` and of their two ε-form
+corollaries `pqxdh_secure_dh_eps_extracted` and `pqxdh_secure_kem_eps_extracted`. The outputs of
+those checks are the complete closures of these four statements. Each closure has 49 names: 45
+declarations of the extraction, together with `propext`, `Classical.choice`, `Quot.sound` and
+`sorryAx`. Besides the declarations in the table, the 45 include declarations that the security
+statements share with the callers' steps: leaves of `uuid`, of `prost`, of byte buffers and vectors,
+and of the dictionaries of the prekey records, such as `uuid.parser.Uuid.try_parse` and
+`prost.message.Message.decode.external` (under `bobStep_ok`). The session set-up reaches further
+extraction leaves outside those closures, such as `spqr.initial_state` (section 12). The named
+sets in `ProtocolsTest/AxiomSets.lean` (including `aliceStepAxioms`, `callerStepsAxioms`,
+`recordBobStepAxioms`, `recordCallerStepsAxioms`, `recordCallerRunAxioms`, `recordSetupEqAxioms`,
+`recordSessionSetupAxioms`, `subtleCallerStepsAxioms`, `subtleRecordCallerStepsAxioms` and
+`subtleRecordSessionSetupAxioms`) list the closures of the callers' steps and the session set-up in
 full. Bob's stores return prekey records that his step decodes with `key_pair`, so these closures also
 hold the leaves that the extracted dictionaries of the prekey records reach and that no step or run
 calls: `Shared0T.Insts.CoreConvertAsRef.as_ref` and
 `state.signed_prekey.GenericSignedPreKey.deserialize.external`. No contract speaks of them, and the
 statements assume nothing about what they return. Besides these declarations, those closures contain `propext`,
-`Classical.choice` and `Quot.sound`. Among the Full realization statements, seven closures also
-contain `sorryAx`: those of `uakeInitiator_secure_dh`, `uakeInitiator_secure_pq`, their two `_total`
-corollaries, `fullExp_noLostMass`, and `pqxdh_secure_dh_extracted` and `pqxdh_secure_pq_extracted`,
-which restate the corollaries. `ProtocolsTest/PQXDH/FullAxioms.lean` checks the closure of
-`fullExp_noLostMass`, and `ProtocolsTest/PQXDH/SecurityAxioms.lean` those of the two headlines. This
+`Classical.choice` and `Quot.sound`. Among the Full realization statements, nine closures also
+contain `sorryAx`: those of `uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`, their two `_total`
+corollaries, `fullExp_noLostMass`, `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`
+(which restate the corollaries), and `pqxdh_secure_dh_eps_extracted` and
+`pqxdh_secure_kem_eps_extracted` (which follow from the headlines).
+`ProtocolsTest/PQXDH/FullAxioms.lean` checks the closure of `fullExp_noLostMass`, and
+`ProtocolsTest/PQXDH/SecurityAxioms.lean` those of the two headlines and the two ε-form corollaries. This
 `sorryAx` comes from the admitted statements that `Protocols/LEDGER.md` lists under "Security placeholders",
 not from the extraction.
 
 | Declaration | Covered by |
 | --- | --- |
 | `crypto.hkdf_sha256` | `HkdfSha256RfcContract`, and `HkdfSha256Contract`, which is proved from it (section 1) |
-| `libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from` | `LibcruxPublicKeyTryFrom` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean`; otherwise, through the extracted `encapsulate`, by `KyberEncapsBadLength` and `KyberEncapsBackend` (section 4), which are fields of `CoreContracts`, and in `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` by the fault-or-value form `KyberPartial`. The three statements also take `KyberDeltaCorrectAfterGenerate` (section 6) for key agreement and for the first message; session set-up takes no agreement bound. Both `wrapperAgreement_*` take `KyberDeltaCorrectAfterGenerate` too, and `jointKeyAgreement_extracted` takes `KyberDeltaCorrect` (section 6). `uakeInitiator_secure_pq` and its `_total` corollary take `KyberBridge` (section 5) |
-| `libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from`, `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from` | `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean`; otherwise, through the extracted `decapsulate`, as for the public-key `try_from`, with `KyberDecaps` (section 4) in place of `KyberEncapsBadLength` and `KyberEncapsBackend` |
-| `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref`, `libcrux_ml_kem.mlkem1024.kyber.encapsulate` | `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean`; otherwise, through the extracted `encapsulate`, as for its `try_from` |
-| `libcrux_ml_kem.mlkem1024.kyber.decapsulate` | `LibcruxKyberDecapsTotal` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean`; otherwise, through the extracted `decapsulate`, as for its `try_from` |
+| `libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from` | `LibcruxPublicKeyTryFrom` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean` and in all restated code-side security bounds (section 20); in `Protocols/PQXDH/Correctness/Full.lean` and `WrapperRun.lean`, through the extracted `encapsulate`, by `KyberEncapsBadLength` and `KyberEncapsBackend` (section 4) inside `CoreContracts`. The three correctness statements also take `KyberDeltaCorrectAfterGenerate` (section 6) for key agreement and for the first message; session set-up takes no agreement bound. Both `wrapperAgreement_*` take `KyberDeltaCorrectAfterGenerate` too, and `jointKeyAgreement_extracted` takes `KyberDeltaCorrect` (section 6). The KEM-route code-side security bounds take `LibcruxKyberDeltaCorrect` (section 19) and `LibcruxCiphertextRoundTrip` (section 13) |
+| `libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from`, `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from` | `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean`, `uakeInitiator_secure_dh`, `fullExp_noLostMass`, the two `_total` security corollaries, and the two headlines (`uakeInitiator_secure_kem` takes `LibcruxCiphertextRoundTrip` and `LibcruxKyberDeltaCorrect` instead); in `Correctness/Full.lean` and `WrapperRun.lean`, through `KyberDecaps` (section 4) inside `CoreContracts` |
+| `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref`, `libcrux_ml_kem.mlkem1024.kyber.encapsulate` | `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean` and in all restated code-side security bounds; in `Correctness/Full.lean` and `WrapperRun.lean`, through the extracted `encapsulate` as above |
+| `libcrux_ml_kem.mlkem1024.kyber.decapsulate` | `LibcruxKyberDecapsTotal` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean`, `uakeInitiator_secure_dh`, `fullExp_noLostMass`, the two `_total` security corollaries, and the two headlines (`uakeInitiator_secure_kem` takes `LibcruxKyberDeltaCorrect` instead); in `Correctness/Full.lean` and `WrapperRun.lean`, through `KyberDecaps` as above |
 | `libcrux_ml_kem.types.MlKemPublicKey`, `libcrux_ml_kem.types.MlKemPrivateKey`, `libcrux_ml_kem.types.MlKemCiphertext` | none needed: an axiom that declares a type claims only that the type exists |
 | `curve.PrivateKey.calculate_signature` | `SignTotal`, `SignVerify` (section 7) |
 | `curve.PublicKey.verify_signature_for_multipart_message` | `VerifyTotal`, and `SignVerify` through `verify_signature` (section 7) |
@@ -1174,10 +1227,13 @@ Each says that the call terminates without a panic. None says which key, ciphert
 returned. The three correctness statements of `Protocols/PQXDH/Correctness.lean` take all six as
 hypotheses and derive `KyberEncapsBackend` and `KyberDecaps` (section 4) from them with
 `kyberEncapsBackend_of_libcrux` and `kyberDecaps_of_libcrux`
-(`Protocols/PQXDH/Correctness/KyberWrappers.lean`). The statements listed in section 4 as taking
-`CoreContracts` do not take the six: they take `KyberEncapsBackend` and `KyberDecaps` as fields of
-that bundle. `uakeInitiator_secure_dh` and `uakeInitiator_secure_pq` take neither the six nor
-these two, but the fault-or-value form `KyberPartial`, as a field of `PartialContracts`.
+(`Protocols/PQXDH/Correctness/KyberWrappers.lean`). The restated code-side security bounds also
+take these narrow contracts directly rather than `CoreContracts` or `PartialContracts`:
+`uakeInitiator_secure_dh`, `fullExp_noLostMass`, the two `_total` corollaries, and the two
+headlines take all six, while `uakeInitiator_secure_kem` takes the three encapsulation contracts
+together with `LibcruxCiphertextRoundTrip` and `LibcruxKyberDeltaCorrect` (section 20). The
+statements of `Protocols/PQXDH/Correctness/Full.lean` and `WrapperRun.lean` still take
+`KyberEncapsBackend` and `KyberDecaps` as fields of `CoreContracts`.
 
 **Stands for.** The items of `libcrux-ml-kem` 0.0.10 (`Cargo.lock:2512-2515`) that the extracted
 `encapsulate` and `decapsulate` of `kem::kyber1024::Parameters` call
@@ -1256,10 +1312,14 @@ Alice's encapsulation and the secret from Bob's decapsulation is `KyberDeltaCorr
 (section 6). That contract is stated over libsignal's `kem::Key` encapsulation and decapsulation,
 which call the extracted wrappers, so it already covers the whole chain from libcrux's
 `encapsulate` through `as_ref`, serialization, deserialization and `try_from` to libcrux's
-`decapsulate`. The round trip has one user, `decapsulate_of_exported` in
-`Protocols/PQXDH/Correctness/KyberWrappers.lean`. On the bytes that `as_ref` exports from a
-ciphertext, the extracted `decapsulate` returns the bytes of libcrux's `kyber1024::decapsulate` on
-that same ciphertext. `decapsulate_of_exported` uses only the direction from `as_ref` to `try_from`.
+`decapsulate`. The round trip is used by `decapsulate_of_exported` in
+`Protocols/PQXDH/Correctness/KyberWrappers.lean`, by `kyberDeltaAfterGenerate_of_contracts` in
+`Protocols/PQXDH/Security/Requirements.lean`, and as a premise of the KEM-route code-side security
+bounds (`uakeInitiator_secure_kem`, `uakeInitiator_secure_kem_total`, and
+`pqxdh_secure_kem_extracted` through `ExtractedKEMContracts.ctRoundTrip`). On the bytes that
+`as_ref` exports from a ciphertext, the extracted `decapsulate` returns the bytes of libcrux's
+`kyber1024::decapsulate` on that same ciphertext. `decapsulate_of_exported` uses only the direction
+from `as_ref` to `try_from`.
 A restatement of `KyberDeltaCorrectAfterGenerate` over libcrux's own functions would need this step.
 On libsignal's side, the round trip of `kem::Ciphertext` needs no contract:
 `kem.Ciphertext.deserialize_serialize` (`rust/Libsignal/Proofs/Protocol/Kem/Ciphertext.lean`) proves
@@ -1590,3 +1650,216 @@ bounded and on the curve. `rust/Libsignal/Translated/Core/TypesExternal.lean` an
   `64bit-notables`). This repository binds `64bit-tables`. Our binding assumes that the SIMD
   `variable_base_mul` paths, where a build takes them, give the same results as the serial code that
   upstream proves.
+
+## 18. `CoinsDrawsFresh` and `CoinsDrawsUniform`
+
+**Statements.** Both contracts are in `Protocols/PQXDH/Security/Contracts.lean` and mention only
+`P.coins` and `rand_core::RngCore` methods, with no libsignal function and no adversary.
+
+- `CoinsDrawsUniform P` (the one-draw contract): draw a state `r` from `P.coins`, call
+  `P.cryptoRngInst.RngCoreInst.fill_bytes` into a zeroed 32-byte buffer to obtain `(r₁, s)`, and
+  then call `drawLowBytes32 P.cryptoRngInst.RngCoreInst r₁` (32 consecutive `next_u32` calls that
+  keep the low byte of each draw) to obtain `b₂`. The pair `(Array.from_slice buf s, b₂)` has the
+  uniform distribution over `Key × Key`.
+- `CoinsDrawsFresh P q` (the multi-draw contract): define `drawStep core withEncaps r` to read 32
+  bytes via `fill_bytes` into a zeroed buffer and, when `withEncaps = true`, also read 32 low bytes
+  via `drawLowBytes32` on the successor state, returning the drawn bytes and the last state reached.
+  `drawSchedule core sched r` runs `drawStep` sequentially along a Boolean schedule `sched`,
+  threading the state from one draw to the next. `CoinsDrawsFresh P q` asserts that for every
+  schedule `sched` of length at most `q`, running `drawSchedule` on a state drawn from `P.coins`
+  produces the joint distribution of independent uniform 32-byte arrays (`idealSchedule sched`),
+  with total mass `1` (so no draw in the schedule panics or diverges). `CoinsDrawsFresh.mono` gives
+  monotonicity in `q`, and `coinsDrawsUniform_of_fresh` derives `CoinsDrawsUniform P` from
+  `CoinsDrawsFresh P q` for every `q ≥ 1` (by applying it to the schedule `[true]`).
+
+**Why multi-draw retries need `CoinsDrawsFresh`.** `CoinsDrawsUniform` constrains only the 64 output
+bytes of one draw from a fresh state (32 `fill_bytes` bytes and 32 low bytes, which may consume more
+bytes of the state, 160 for a byte buffer) and says nothing about the state after that draw. In the code-side
+experiment `uakeCode`, Alice's generator state is threaded across retries: if an adversary sends a
+bundle that passes the identity pin and signature checks, Alice calls `KeyPair::generate` (consuming
+bytes from her generator state) and may then fail an agreement check (for example, on an all-zero
+unsigned one-time prekey) and remain open to a later bundle. A generator that satisfies
+`CoinsDrawsUniform` only for one draw can make Alice's later draws predictable.
+`ProtocolsTest/PQXDH/CodeSecurityFixtures.lean` witnesses this separation in the standalone
+`GenFresh` game, not in the UAKE experiment. The fixture generator `bufParams 160` is a uniform
+160-byte buffer that outputs zeros once exhausted. A draw with encapsulation outputs 64 bytes (the
+32 bytes of `fill_bytes` and the 32 low bytes of `drawLowBytes32`) but consumes all 160 buffer
+bytes, because each of the 32 `next_u32` calls reads 4 bytes. So `bufParams 160` satisfies
+`CoinsDrawsUniform` (`coinsDrawsUniform_buf`), fails `CoinsDrawsFresh` for two draws
+(`not_coinsDrawsFresh_buf_160`; `mixedSchedule_buf_192` gives the same failure at 192 bytes even
+though the mixed schedule `[false, true]` is ideal there), and `twoDrawAttack_advantage` proves
+`255 / 256 ≤ genFreshAdvantage` for the adversary `twoDrawAttack`, assuming the key-generation and
+encapsulation contracts and a 1568-byte Kyber public key. `genFreshAdvantage` is the absolute
+difference of the probabilities that the adversary outputs `true` in the threaded and the fresh
+world, so it lies in `[0, 1]`. `twoDrawAttack` makes two direct draw queries to the `GenFresh`
+oracle and tests byte 1 of the second private key: the threaded world always outputs `true`, and
+the fresh world outputs `true` with probability `1 / 256`. The fixture is not a UAKE adversary, and
+it proves no bound on the UAKE advantage `|Pr[win] − 1/2|`. A UAKE adversary reaches the same
+generator only through bundles that make Alice retry, and no fixture constructs such a trace.
+
+Under `CoinsDrawsFresh P q` and the key-generation and encapsulation contracts,
+`Protocols/PQXDH/Security/GenFreshZero.lean` proves without `sorry` that every `GenFresh` adversary
+making at most `q` draw queries has advantage `0` (`genFreshAdvantage_eq_zero_of_fresh`; for at
+most one draw query, `genFresh_one_draw_eq_zero` proves advantage `0` with no premise). Applied to
+`genRed` through `genRed_within`, `genFreshAdvantage_genRed_eq_zero` shows that Alice's threaded
+generator adds `0` under `CoinsDrawsFresh P (max 1 β.ch.challenges)`, removing `genFreshAdvantage`
+from all restated code-side security bounds. The headlines `pqxdh_secure_dh_extracted` and
+`pqxdh_secure_kem_extracted` (and their two ε-form corollaries) take
+`CoinsDrawsFresh P (max 1 β.ch.challenges)` as the field
+`drawsFresh` of `ExtractedContracts` (`Protocols/PQXDH/Security/Premises.lean`).
+
+**Stands for.** The caller's operating-system entropy source (`UnwrapErr<OsRng>`, `rand_core`
+0.9.5) across Alice's consecutive initiation attempts, each reading 32 bytes through `fill_bytes`
+for the ephemeral curve25519 key (`KeyPair::generate`) and, when encapsulation is reached, 32 low
+bytes through `next_u32` for Kyber-1024 encapsulation (`kem::kyber1024::Parameters::encapsulate`).
+
+**Checked here.** Both `readClampDerive` (`Protocols/PQXDH/KeyGen.lean`) and `encapsulate_loop`
+(`Protocols/PQXDH/Correctness/KyberWrappers.lean`) read through `P.cryptoRngInst.RngCoreInst`. In
+`ProtocolsTest/PQXDH/CodeSecurityFixtures.lean`, `coinsDrawsFresh_buf` proves without `sorry` that
+a uniform byte buffer of length at least `160 * q` satisfies `CoinsDrawsFresh` for `q` draws.
+
+**Gaps.** Exact joint uniformity across up to `max 1 β.ch.challenges` draws is an idealization of
+the OS generator. Production passes `UnwrapErr<OsRng>`, whose output distribution and availability
+depend on the host operating system outside Lean. In addition, the query bound `genRed_within` used
+by `genFreshAdvantage_genRed_eq_zero` still has a deferred proof (`Protocols/LEDGER.md`).
+
+**If false.** The two contracts are separate premises, and the consequences differ.
+
+- If the one-draw contract `CoinsDrawsUniform P` fails, the ephemeral curve25519 agreement
+  unpredictability bound (`1 / 2 ^ 250`, `code_aliceAgreeUnpredictable`) and the transfer of
+  `LibcruxKyberDeltaCorrect` to `KyberDeltaCorrectAfterGenerate`
+  (`kyberDeltaAfterGenerate_of_contracts`) do not apply to the caller's generator. Since
+  `CoinsDrawsFresh P q` implies `CoinsDrawsUniform P` for `q ≥ 1`, the multi-draw contract then
+  fails too.
+- If only the multi-draw contract `CoinsDrawsFresh P q` fails at some `q ≥ 2`, the two one-draw
+  transfers above still apply whenever `CoinsDrawsUniform P` holds, as for `bufParams 160`. What is
+  lost, for every budget `β` with `max 1 β.ch.challenges ≥ q`, is the zero-advantage reduction
+  `genFreshAdvantage_genRed_eq_zero` for Alice's threaded generator, and with it the restated
+  code-side security bounds at that budget, which all take
+  `CoinsDrawsFresh P (max 1 β.ch.challenges)` (the two headlines and two ε-form corollaries through
+  `ExtractedContracts`).
+  Budgets with `max 1 β.ch.challenges < q` need only `CoinsDrawsFresh` at that smaller bound,
+  which may still hold.
+
+**Discharge.** Both contracts state exact equality of distributions. `CoinsDrawsFresh P q` says
+that the threaded draws of every schedule of length at most `q` have exactly the distribution of
+independent uniform draws, and the proof that `genFreshAdvantage` is `0` uses this equality for
+every history and every query-bounded adversary, with no running-time bound. `CoinsDrawsUniform P`
+says only that the 64 output bytes of one draw from a fresh state are exactly uniform; it supports
+the one-draw transfers and does not by itself give `genFreshAdvantage = 0` (`bufParams 160`
+satisfies it while `twoDrawAttack_advantage` gives `255 / 256 ≤ genFreshAdvantage`). A
+computational PRG assumption or a positive statistical-distance bound on a deterministic PRNG with a
+body permits unequal distributions, so it does not discharge `CoinsDrawsFresh` or
+`CoinsDrawsUniform`. Replacing exact uniformity by such an assumption would need a separately proved
+bound with a non-zero `genFreshAdvantage` term (and, for the one-draw transfers, non-zero error
+terms) in place of the current zero. For `OsRng`, exact uniformity is an idealization of the OS
+entropy source, and any assumption on that source stays outside Lean.
+
+## 19. `LibcruxKyberDeltaCorrect`
+
+**Statement.** `LibcruxKyberDeltaCorrect P δ` in `Protocols/PQXDH/Security/Contracts.lean`. Draw a
+key pair from `P.pqKeygen` and uniform 32-byte encapsulation randomness, convert the public and
+secret key bytes with `libcrux_ml_kem`'s `try_from` functions, and run
+`libcrux_ml_kem::mlkem1024::kyber::encapsulate` followed by `decapsulate`. The contract asserts
+that this returns `true` (matching 32-byte shared secrets, with conversion failures returning
+`false` and faults counting as missing mass) with probability at least `1 - δ`. It mentions only
+`P.pqKeygen` and `libcrux_ml_kem` functions, with no libsignal function and no adversary. The
+KEM-route headline `pqxdh_secure_kem_extracted` takes it as the field `deltaCorrect` of
+`ExtractedKEMContracts` (`Protocols/PQXDH/Security/Premises.lean`).
+
+**Stands for.** Decryption correctness of `libcrux-ml-kem` 0.0.10's pre-standard Kyber-1024
+(`libcrux_ml_kem::kyber1024::{encapsulate, decapsulate}`) together with its `MlKemPublicKey` and
+`MlKemPrivateKey` `TryFrom<&[u8]>` conversions on keys from `P.pqKeygen`.
+
+**Checked here.** `libcruxKyberOK` separates the outside `libcrux-ml-kem` correctness claim from
+libsignal's extracted `kem::kyber1024` wrappers (`Protocols/PQXDH/Correctness/KyberWrappers.lean`),
+which bridge to `KyberDeltaCorrectAfterGenerate` via `CoinsDrawsUniform` (supplied by
+`coinsDrawsUniform_of_fresh`) and `LibcruxCiphertextRoundTrip`.
+
+**Gaps.** Lean does not derive a concrete `δ < 1` from `libcrux-ml-kem`'s Rust code. `δ` remains a
+symbolic parameter, and `P.pqKeygen` remains a stand-in for the unextracted Kyber key generator.
+
+**If false.** The decryption-failure summand `(δ : ℝ)` inside the `(mult kind β : ℝ)` factor of
+the KEM-route security bound does not apply to `libcrux-ml-kem`'s Kyber-1024 implementation at that
+`δ`.
+
+**Discharge.** A model or extraction of `libcrux-ml-kem` 0.0.10's Kyber-1024 paired with a proof
+of its decryption-failure probability on keys generated by `P.pqKeygen`.
+
+## 20. Premises of the Restated Code-Side Security Bounds
+
+The restated code-side security bounds in `Protocols/PQXDH/Security/Full.lean`
+(`uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`, `fullExp_noLostMass`, and the two `_total`
+corollaries) and the two headline theorems and two ε-form corollaries in
+`Protocols/PQXDH/Security.lean` (`pqxdh_secure_dh_extracted`, `pqxdh_secure_kem_extracted`,
+`pqxdh_secure_dh_eps_extracted`, and `pqxdh_secure_kem_eps_extracted`) take narrow outside-crate
+contracts directly rather than `CoreContracts`, `PartialContracts`, or `KyberBridge`.
+
+**Fault forms.** `uakeInitiator_secure_dh` and `uakeInitiator_secure_kem` both take:
+
+- total HKDF (`HkdfSha256Contract`, section 1) rather than its fault-or-value form;
+- `RngTotal` (section 3) for both generator views (`P.cryptoRngInst.RngCoreInst` and
+  `P.rngInst.rand_core_1RngCoreInst`) on a domain containing `support P.coins`;
+- `X25519SecretContract` (section 11) and `X25519AgreementContract` (section 16);
+- `SignTotal`;
+- `CoinsDrawsFresh P (max 1 β.ch.challenges)` (section 18), which implies `CoinsDrawsUniform P` via
+  `coinsDrawsUniform_of_fresh` and removes the generator advantage term via
+  `genFreshAdvantage_genRed_eq_zero`;
+- `hPQ`, fixing the shape of key pairs from `P.pqKeygen`.
+
+`uakeInitiator_secure_dh` also takes all six `libcrux` contracts of section 13
+(`LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`,
+`LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, and `LibcruxKyberDecapsTotal`), because the
+decapsulation step needs `LibcruxKyberDecapsTotal`. `uakeInitiator_secure_kem` omits the three
+decapsulation contracts (`LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, and
+`LibcruxKyberDecapsTotal`). Instead, it takes `LibcruxCiphertextRoundTrip` and
+`LibcruxKyberDeltaCorrect` (section 19), together with `hpk` (a bound `εpk` on the probability of
+each public key from `P.pqKeygen`) and the budget bound `hβF`.
+
+**No-lost-mass, total corollaries, and bundled headlines.** `fullExp_noLostMass` and the `_total`
+corollaries (`uakeInitiator_secure_dh_total`, `uakeInitiator_secure_kem_total`) also take
+`SignatureContracts` (supplying `SignTotal` and `VerifyTotal`), `UuidTryParseTotal`,
+`AddressFitsInMemory` for both addresses, and `A.SendsFittingCodeMessages`. The KEM-route total
+forms also add the three decapsulation contracts omitted by `uakeInitiator_secure_kem`.
+`fullExp_noLostMass` takes each contract as a separate hypothesis and takes neither
+`CoinsDrawsFresh` nor a budget; its proof is deferred.
+
+The headline theorems `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted` restate the
+`_total` corollaries with their premises bundled in two records of
+`Protocols/PQXDH/Security/Premises.lean`. Only those two headlines and their two ε-form corollaries
+below use the records. The adversary conditions (`A.SendsFittingCodeMessages`, `A.Within β` and,
+for the KEM route, `hβF`) stay explicit hypotheses of all four statements:
+
+- `ExtractedContracts P prm (max 1 β.ch.challenges)` holds the shared outside-crate contracts (with
+  the HMAC interface `H` and generator domain `Dom` existential, since neither appears in the
+  conclusions), `CoinsDrawsFresh P (max 1 β.ch.challenges)`, `pqKeyShape`, and `addrFits`.
+- `ExtractedKEMContracts P εpk δ` holds `LibcruxCiphertextRoundTrip`, `pkMaxProb` (`εpk`), and
+  `LibcruxKyberDeltaCorrect P δ`.
+
+In the conclusions of the four bounds in `Full.lean` and the two headlines in `Security.lean`, the
+Diffie-Hellman statistical term is written `(β.ch.steps : ℝ) / 2 ^ 250` (with the `GenODH` terms
+before the `INT_CTXT_D` terms), and the KEM-route bound groups `(δ : ℝ)`, the `GenINDCCA` and
+`GenPRF` terms, and `(β.ch.steps + β.po.steps : ℝ) / 2 ^ 768` under one factor `(mult kind β : ℝ)`,
+followed by the two `INT_CTXT_D` terms.
+
+**ε-form corollaries and all-adversary `∀ B` premises.** `pqxdh_secure_dh_eps_extracted` and
+`pqxdh_secure_kem_eps_extracted` (`Protocols/PQXDH/Security.lean`) take the same
+`ExtractedContracts` (and, for the KEM route, `ExtractedKEMContracts`) records and explicit
+adversary hypotheses as the two headlines, and add all-adversary `∀ B` premises bounding every
+adversary of each computational game by a constant `ε` (`SignatureAlg.JointAdversary`,
+`GenODHAdversary`, `GenCCAAdversary`, `GenPRFAdversary`, and `AEAD.INT_CTXT_D_Adversary`). These
+`∀ B` premises are not part of the contract records and are not outside-crate code contracts. Each
+added game bound ranges over every adversary of its game, with no running-time limit. Until the
+bounds carry a resource model, small values of `ε` in these game bounds are generally unjustified
+for computational primitives. A degenerate scheme can still meet a game bound with `ε = 0`: a toy
+AEAD whose decryption always rejects does so for the `INT_CTXT_D` bound. The other premises
+(fitting messages, the budget, the contract records and the KEM size bound) are not quantified
+over adversaries in this way. The reduction forms above are the statements whose right-hand sides
+can be small for concrete primitives. The two headlines above do not take any all-adversary `∀ B`
+premise.
+
+**`PartialContracts` and `KyberBridge`.** The restated bounds do not use `PartialContracts` or
+`KyberBridge`. The frozen model theorems require total HKDF and total key-generation operations, so
+the restated statements cannot weaken those premises to fault-or-value forms, and the KEM-route
+bounds run `GenINDCCA` directly at `codeOps P.withCodeKeygen` rather than through an abstract KEM
+bridge.

@@ -474,7 +474,7 @@ theorem ccaRed₆_run (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK
     (Jg : QueryImpl ((t.CT →ₒ GDecOut t) + (Unit →ₒ Option (EC t × t.CT × t.Bytes)))
       (StateT (GCCAState t) ProbComp)) (pk : t.PK) :
     Prod.fst <$> (simulateQ (AEAD.withUnif Jg)
-      ((ccaRed₆ o ae prm msg hasOPK kind A β).run pk)).run ⟨none, false⟩ =
+      ((ccaRed₆ A β).run pk)).run ⟨none, false⟩ =
       (if mult kind β = 0 then pure false else do
         let i ← ((fun i => i.val) <$> $[0..mult kind β - 1] : ProbComp ℕ)
         let q ← o.pqKeys
@@ -751,7 +751,7 @@ theorem ccaRed₅_run (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK
     (Jg : QueryImpl ((t.CT →ₒ GDecOut t) + (Unit →ₒ Option (EC t × t.CT × t.Bytes)))
       (StateT (GCCAState t) ProbComp)) (pk : t.PK) :
     Prod.fst <$> (simulateQ (AEAD.withUnif Jg)
-      ((ccaRed₅ o ae prm msg hasOPK kind A β).run pk)).run ⟨none, false⟩ =
+      ((ccaRed₅ A β).run pk)).run ⟨none, false⟩ =
       (if mult kind β = 0 then pure false else do
         let i ← ((fun i => i.val) <$> $[0..mult kind β - 1] : ProbComp ℕ)
         let q ← o.pqKeys
@@ -874,12 +874,12 @@ theorem ccaProj₅ (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Byt
 /-- **`GenINDCCA` for `ccaRed₆`, averaged over the guessed opening.** -/
 theorem ccaExp₆_avg (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (real : Bool) (hN : mult kind β ≠ 0) :
-    Pr{let b ← GenINDCCAExp o enc (ccaRed₆ o ae prm msg hasOPK kind A β) real}[b = true] =
+    Pr{let b ← GenINDCCAExp o enc (ccaRed₆ A β) real}[b = true] =
       ((mult kind β : ℝ≥0∞))⁻¹ * ∑ i ∈ Finset.range (mult kind β),
         Pr{let p ← o.pqKeys; let q ← o.pqKeys
            let b ← ccaRun₆ o ae prm msg hasOPK kind A (gccaImpl o enc p.1 p.2 real) p.1 q.2 i}[
           b = true] := by
-  have h1 : GenINDCCAExp o enc (ccaRed₆ o ae prm msg hasOPK kind A β) real = (do
+  have h1 : GenINDCCAExp o enc (ccaRed₆ A β) real = (do
       let p ← o.pqKeys
       let i ← ((fun i => i.val) <$> $[0..mult kind β - 1] : ProbComp ℕ)
       let q ← o.pqKeys
@@ -941,7 +941,7 @@ theorem ccaExp₆_eq (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.B
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) (real : Bool) :
     (mult kind β : ℝ≥0∞) *
-        Pr{let b ← GenINDCCAExp o enc (ccaRed₆ o ae prm msg hasOPK kind A β) real}[b = true] =
+        Pr{let b ← GenINDCCAExp o enc (ccaRed₆ A β) real}[b = true] =
       Pr{let s ← uakeSetup o msg kind
          let c ← ($ᵗ Bool)
          let r ← runH (prm := prm) (HM o ae prm hasOPK kind false (edC enc real) s.1 s.2) s.1 s.2
@@ -1025,12 +1025,12 @@ theorem ccaSlot₅ (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Byt
 /-- **`GenINDCCA` for `ccaRed₅`, averaged over the guessed opening.** -/
 theorem ccaExp₅_avg (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (real : Bool) (hN : mult kind β ≠ 0) :
-    Pr{let b ← GenINDCCAExp o enc (ccaRed₅ o ae prm msg hasOPK kind A β) real}[b = true] =
+    Pr{let b ← GenINDCCAExp o enc (ccaRed₅ A β) real}[b = true] =
       ((mult kind β : ℝ≥0∞))⁻¹ * ∑ i ∈ Finset.range (mult kind β),
         Pr{let p ← o.pqKeys; let q ← o.pqKeys
            let b ← ccaRun₅ o ae prm msg hasOPK kind A (gccaImpl o enc p.1 p.2 real) p.1 q.2 i}[
           b = true] := by
-  have h1 : GenINDCCAExp o enc (ccaRed₅ o ae prm msg hasOPK kind A β) real = (do
+  have h1 : GenINDCCAExp o enc (ccaRed₅ A β) real = (do
       let p ← o.pqKeys
       let i ← ((fun i => i.val) <$> $[0..mult kind β - 1] : ProbComp ℕ)
       let q ← o.pqKeys
@@ -1062,7 +1062,7 @@ theorem ccaExp₅_eq (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.B
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) (real : Bool) :
     (mult kind β : ℝ≥0∞) *
-        Pr{let b ← GenINDCCAExp o enc (ccaRed₅ o ae prm msg hasOPK kind A β) real}[b = true] =
+        Pr{let b ← GenINDCCAExp o enc (ccaRed₅ A β) real}[b = true] =
       Pr{let s ← uakeSetup o msg kind
          let c ← ($ᵗ Bool)
          let r ← runH (prm := prm) (HM o ae prm hasOPK kind false (edC enc real) s.1 s.2) s.1 s.2
@@ -1129,7 +1129,7 @@ def prfRun₆ (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
 theorem prfRed₆_run (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget)
     (Jg : QueryImpl (GIn t →ₒ Option (Keys t)) (StateT (List (GIn t × Keys t)) ProbComp)) :
-    Prod.fst <$> (simulateQ (AEAD.withUnif Jg) (prfRed₆ o ae prm msg hasOPK kind A β).run).run [] =
+    Prod.fst <$> (simulateQ (AEAD.withUnif Jg) (prfRed₆ A β).run).run [] =
       (if mult kind β = 0 then pure false else do
         let i ← ((fun i => i.val) <$> $[0..mult kind β - 1] : ProbComp ℕ)
         let p ← o.pqKeys
@@ -1343,12 +1343,12 @@ theorem prfSlot₆ (valid : EC t → Prop) (shape : PQ t → Prop) (cipher : t.C
 /-- **`GenPRF` for `prfRed₆`, averaged over the guessed opening.** -/
 theorem prfExp₆_avg (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (real : Bool) (hN : mult kind β ≠ 0) :
-    Pr{let b ← GenPRFExp o good enc (prfRed₆ o ae prm msg hasOPK kind A β) real}[b = true] =
+    Pr{let b ← GenPRFExp o good enc (prfRed₆ A β) real}[b = true] =
       ((mult kind β : ℝ≥0∞))⁻¹ * ∑ i ∈ Finset.range (mult kind β),
         Pr{let k ← ($ᵗ κ); let p ← o.pqKeys
            let b ← prfRun₆ o ae prm msg hasOPK kind A (gprfImpl o good enc k real) p.1 p.2 i}[
           b = true] := by
-  have h1 : GenPRFExp o good enc (prfRed₆ o ae prm msg hasOPK kind A β) real = (do
+  have h1 : GenPRFExp o good enc (prfRed₆ A β) real = (do
       let k ← ($ᵗ κ)
       let i ← ((fun i => i.val) <$> $[0..mult kind β - 1] : ProbComp ℕ)
       let p ← o.pqKeys
@@ -1379,7 +1379,7 @@ theorem prfExp₆_k (valid : EC t → Prop) (shape : PQ t → Prop) (cipher : t.
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) (real : Bool) :
     (mult kind β : ℝ≥0∞) *
-        Pr{let b ← GenPRFExp o good enc (prfRed₆ o ae prm msg hasOPK kind A β) real}[b = true] =
+        Pr{let b ← GenPRFExp o good enc (prfRed₆ A β) real}[b = true] =
       Pr{let k ← ($ᵗ κ)
          let s ← uakeSetup o msg kind
          let c ← ($ᵗ Bool)
@@ -1526,7 +1526,7 @@ theorem prfExp₆_real (valid : EC t → Prop) (shape : PQ t → Prop) (cipher :
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) :
     (mult kind β : ℝ≥0∞) *
-        Pr{let b ← GenPRFExp o good enc (prfRed₆ o ae prm msg hasOPK kind A β) true}[b = true] =
+        Pr{let b ← GenPRFExp o good enc (prfRed₆ A β) true}[b = true] =
       Pr{let s ← uakeSetup o msg kind
          let c ← ($ᵗ Bool)
          let r ← runH (prm := prm) (HM o ae prm hasOPK kind false (edS (ssDist enc)) s.1
@@ -1547,7 +1547,7 @@ theorem prfExp₆_ideal (valid : EC t → Prop) (shape : PQ t → Prop) (cipher 
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) :
     (mult kind β : ℝ≥0∞) *
-        Pr{let b ← GenPRFExp o good enc (prfRed₆ o ae prm msg hasOPK kind A β) false}[b = true] =
+        Pr{let b ← GenPRFExp o good enc (prfRed₆ A β) false}[b = true] =
       Pr{let s ← uakeSetup o msg kind
          let c ← ($ᵗ Bool)
          let r ← runH (prm := prm) (HM o ae prm hasOPK kind true (edOf enc .keysIdeal) s.1 s.2) s.1
@@ -1583,7 +1583,7 @@ def prfRun₅ (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
 theorem prfRed₅_run (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget)
     (Jg : QueryImpl (GIn t →ₒ Option (Keys t)) (StateT (List (GIn t × Keys t)) ProbComp)) :
-    Prod.fst <$> (simulateQ (AEAD.withUnif Jg) (prfRed₅ o ae prm msg hasOPK kind A β).run).run [] =
+    Prod.fst <$> (simulateQ (AEAD.withUnif Jg) (prfRed₅ A β).run).run [] =
       (if mult kind β = 0 then pure false else do
         let i ← ((fun i => i.val) <$> $[0..mult kind β - 1] : ProbComp ℕ)
         let p ← o.pqKeys
@@ -1759,12 +1759,12 @@ theorem prfSlot₅ (valid : EC t → Prop) (shape : PQ t → Prop) (cipher : t.C
 /-- **`GenPRF` for `prfRed₅`, averaged over the guessed opening.** -/
 theorem prfExp₅_avg (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (real : Bool) (hN : mult kind β ≠ 0) :
-    Pr{let b ← GenPRFExp o good enc (prfRed₅ o ae prm msg hasOPK kind A β) real}[b = true] =
+    Pr{let b ← GenPRFExp o good enc (prfRed₅ A β) real}[b = true] =
       ((mult kind β : ℝ≥0∞))⁻¹ * ∑ i ∈ Finset.range (mult kind β),
         Pr{let k ← ($ᵗ κ); let p ← o.pqKeys
            let b ← prfRun₅ o ae prm msg hasOPK kind A (gprfImpl o good enc k real) p.1 p.2 i}[
           b = true] := by
-  have h1 : GenPRFExp o good enc (prfRed₅ o ae prm msg hasOPK kind A β) real = (do
+  have h1 : GenPRFExp o good enc (prfRed₅ A β) real = (do
       let k ← ($ᵗ κ)
       let i ← ((fun i => i.val) <$> $[0..mult kind β - 1] : ProbComp ℕ)
       let p ← o.pqKeys
@@ -1795,7 +1795,7 @@ theorem prfExp₅_k (valid : EC t → Prop) (shape : PQ t → Prop) (cipher : t.
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) (real : Bool) :
     (mult kind β : ℝ≥0∞) *
-        Pr{let b ← GenPRFExp o good enc (prfRed₅ o ae prm msg hasOPK kind A β) real}[b = true] =
+        Pr{let b ← GenPRFExp o good enc (prfRed₅ A β) real}[b = true] =
       Pr{let k ← ($ᵗ κ)
          let s ← uakeSetup o msg kind
          let c ← ($ᵗ Bool)
@@ -1844,7 +1844,7 @@ theorem prfExp₅_real (valid : EC t → Prop) (shape : PQ t → Prop) (cipher :
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) :
     (mult kind β : ℝ≥0∞) *
-        Pr{let b ← GenPRFExp o good enc (prfRed₅ o ae prm msg hasOPK kind A β) true}[b = true] =
+        Pr{let b ← GenPRFExp o good enc (prfRed₅ A β) true}[b = true] =
       Pr{let s ← uakeSetup o msg kind
          let c ← ($ᵗ Bool)
          let r ← runH (prm := prm) (HM o ae prm hasOPK kind false (edS (ssDist enc)) s.1
@@ -1865,7 +1865,7 @@ theorem prfExp₅_ideal (valid : EC t → Prop) (shape : PQ t → Prop) (cipher 
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) (β : AKE.UAKE.Budget)
     (hβ : A.Within β) :
     (mult kind β : ℝ≥0∞) *
-        Pr{let b ← GenPRFExp o good enc (prfRed₅ o ae prm msg hasOPK kind A β) false}[b = true] =
+        Pr{let b ← GenPRFExp o good enc (prfRed₅ A β) false}[b = true] =
       Pr{let s ← uakeSetup o msg kind
          let c ← ($ᵗ Bool)
          let r ← runH (prm := prm) (HM o ae prm hasOPK kind true (edOf enc .keysIdeal) s.1 s.2) s.1

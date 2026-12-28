@@ -2901,7 +2901,7 @@ theorem nq_le_flag (hEC : EcKeysValid o valid) (hAG : AgreeGood o valid good)
 
 /-- `aeRed₆` under the INT-CTXT game for the key `k`. -/
 theorem aeRed₆_run (k : t.Key) (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
-    (simulateQ (ctxJ ae k) (aeRed₆ o ae prm msg hasOPK kind .dh A).run).run ([], false) = (do
+    (simulateQ (ctxJ ae k) (aeRed₆ .dh A).run).run ([], false) = (do
       let dk ← ($ᵗ t.Key : ProbComp t.Key)
       let ikA ← o.ecKeys
       let ikB ← o.ecKeys
@@ -2969,7 +2969,7 @@ theorem nq_le_ctxt (shape : PQ t → Prop) (cipher : t.CT → Prop)
       let w ← runG o ae prm msg hasOPK kind (godhImpl o good b false) (ukOf msg ikA ikB)
         ⟨ikB, b, σ, lr⟩ dummy.2 A
       pure (NqE o ae prm msg hasOPK kind w.sPo.1.1)) ≤
-      Pr{let x ← AEAD.INT_CTXT_D_Game ae (aeRed₆ o ae prm msg hasOPK kind .dh A)}[x = true] := by
+      Pr{let x ← AEAD.INT_CTXT_D_Game ae (aeRed₆ .dh A)}[x = true] := by
   unfold AEAD.INT_CTXT_D_Game
   simp only [map_bind, map_pure]
   simp only [aeRed₆_run, bind_assoc, pure_bind]
