@@ -28,12 +28,15 @@ git = "https://github.com/dalek-cryptography/curve25519-dalek.git"
 subDir = "curve25519-dalek/lean"
 rev = "0040d7b05578ea801be17184cf0017e4bc365f54"
 
-# Aeneas v4.36.0-compatible release (nightly-2026.11.21-2e3d448); matches rust/aeneas-config.yml.
+# Aeneas with the choice effect and a model of randomness (upstream Aeneas PR 1650, on top of
+# the unmerged PR 1622), from the Beneficial AI Foundation fork: the head of its branch
+# `marco/choice-effect` plus one commit that adds the option `-no-choice-models`. The same commit
+# as the aeneas and charon binaries that rust/aeneas-config.yml pins.
 [[require]]
 name = "aeneas"
-git = "https://github.com/AeneasVerif/aeneas.git"
+git = "https://github.com/Beneficial-AI-Foundation/aeneas.git"
 subDir = "backends/lean"
-rev = "nightly-2026.11.21-2e3d448"
+rev = "8f6243d3ebd35d22a4d06eadd46f1eea34b089c5"
 
 # VCVio tag v4.36.0.
 [[require]]

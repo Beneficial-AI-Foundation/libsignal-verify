@@ -12,7 +12,7 @@ charon:
 
 aeneas_args:
   subdir: "Libsignal/Translated/RatchetState"
-  options: ["split-files"]
+  options: ["split-files", "no-choice-models"]
   namespace: "Libsignal.RatchetState"
 
 tweaks:

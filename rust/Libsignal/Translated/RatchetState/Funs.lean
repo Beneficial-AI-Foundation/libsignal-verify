@@ -24,7 +24,7 @@ noncomputable section
 namespace Libsignal.RatchetState
 
 /-- Trait implementation: [alloc::vec::{impl core::default::Default for alloc::vec::Vec<T>}]
-    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4413:0-4413:32
+    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4612:0-4612:32
     Name pattern: [core::default::Default<alloc::vec::Vec<@T>>] -/
 @[reducible, rust_trait_impl "core::default::Default<alloc::vec::Vec<@T>>"]
 def alloc.vec.Vec.Insts.CoreDefaultDefault (T : Type _) : core.default.Default
@@ -74,7 +74,7 @@ def ratchet.keys.ChainKey.new
   := do
   ok { key, index }
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{closure}}::call_once]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{closure}<'_0>}::call_once]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 210:21-210:63 -/
 def
   double_ratchet.ChainKey.from_pb.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorInvalidSessionError.call_once
@@ -84,7 +84,7 @@ def
   := do
   ok double_ratchet.INVALID_CHAIN_KEY
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{closure}}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{closure}<'_0>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 210:21-210:63 -/
 @[reducible]
 def
@@ -119,7 +119,7 @@ def double_ratchet.ChainKey.from_pb
       ratchet.keys.ChainKey (core.convert.FromSame
       state.session.InvalidSessionError) residual
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{impl core::ops::function::FnOnce<(libsignal_core::curve::CurveError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{closure#1}}::call_once]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{impl core::ops::function::FnOnce<(libsignal_core::curve::CurveError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{closure#1}<'_0>}::call_once]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 176:21-176:80 -/
 def
   double_ratchet.SenderChain.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleCurveErrorInvalidSessionError.call_once
@@ -129,7 +129,7 @@ def
   := do
   ok double_ratchet.INVALID_SENDER_RATCHET_PRIVATE_KEY
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{impl core::ops::function::FnOnce<(libsignal_core::curve::CurveError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{closure#1}}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{impl core::ops::function::FnOnce<(libsignal_core::curve::CurveError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{closure#1}<'_0>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 176:21-176:80 -/
 @[reducible]
 def
@@ -140,7 +140,7 @@ def
     double_ratchet.SenderChain.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleCurveErrorInvalidSessionError.call_once
 }
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{impl core::ops::function::FnOnce<(libsignal_core::curve::CurveError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{closure}}::call_once]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{impl core::ops::function::FnOnce<(libsignal_core::curve::CurveError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{closure}<'_0>}::call_once]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 174:21-174:79 -/
 def
   double_ratchet.SenderChain.from_pb.closure.Insts.CoreOpsFunctionFnOnceTupleCurveErrorInvalidSessionError.call_once
@@ -150,7 +150,7 @@ def
   := do
   ok double_ratchet.INVALID_SENDER_RATCHET_PUBLIC_KEY
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{impl core::ops::function::FnOnce<(libsignal_core::curve::CurveError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{closure}}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{impl core::ops::function::FnOnce<(libsignal_core::curve::CurveError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{closure}<'_0>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 174:21-174:79 -/
 @[reducible]
 def
@@ -217,10 +217,10 @@ def double_ratchet.SenderChain.from_pb
       double_ratchet.SenderChain (core.convert.FromSame
       state.session.InvalidSessionError) residual
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::proto::storage::session_structure::Chain,), core::result::Result<libsignal_protocol::double_ratchet::SenderChain, libsignal_protocol::state::session::InvalidSessionError>> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure#1}<'_0>}::call_once]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::proto::storage::session_structure::Chain,), core::result::Result<libsignal_protocol::double_ratchet::SenderChain, libsignal_protocol::state::session::InvalidSessionError>> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure#1}<'_0, '_1>}::call_once]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 133:17-133:52 -/
 def
-  double_ratchet.RatchetState.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0ChainResultSenderChainInvalidSessionError.call_once
+  double_ratchet.RatchetState.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared1ChainResultSenderChainInvalidSessionError.call_once
   (c : double_ratchet.RatchetState.from_pb.closure_1)
   (tupled_args : proto.storage.session_structure.Chain) :
   Result (core.result.Result double_ratchet.SenderChain
@@ -228,19 +228,19 @@ def
   := do
   double_ratchet.SenderChain.from_pb tupled_args
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::proto::storage::session_structure::Chain,), core::result::Result<libsignal_protocol::double_ratchet::SenderChain, libsignal_protocol::state::session::InvalidSessionError>> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure#1}<'_0>}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::proto::storage::session_structure::Chain,), core::result::Result<libsignal_protocol::double_ratchet::SenderChain, libsignal_protocol::state::session::InvalidSessionError>> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure#1}<'_0, '_1>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 133:17-133:52 -/
 @[reducible]
 def
-  double_ratchet.RatchetState.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0ChainResultSenderChainInvalidSessionError
+  double_ratchet.RatchetState.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared1ChainResultSenderChainInvalidSessionError
   : core.ops.function.FnOnce double_ratchet.RatchetState.from_pb.closure_1
   proto.storage.session_structure.Chain (core.result.Result
   double_ratchet.SenderChain state.session.InvalidSessionError) := {
   call_once :=
-    double_ratchet.RatchetState.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0ChainResultSenderChainInvalidSessionError.call_once
+    double_ratchet.RatchetState.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared1ChainResultSenderChainInvalidSessionError.call_once
 }
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure}}::call_once]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure}<'_0>}::call_once]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 126:21-126:62 -/
 def
   double_ratchet.RatchetState.from_pb.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorInvalidSessionError.call_once
@@ -250,7 +250,7 @@ def
   := do
   ok double_ratchet.INVALID_ROOT_KEY
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure}}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure}<'_0>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 126:21-126:62 -/
 @[reducible]
 def
@@ -282,7 +282,7 @@ def double_ratchet.RatchetState.from_pb
     let o ← core.option.Option.as_ref session.sender_chain
     let o1 ←
       core.option.Option.map
-        double_ratchet.RatchetState.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0ChainResultSenderChainInvalidSessionError
+        double_ratchet.RatchetState.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared1ChainResultSenderChainInvalidSessionError
         o ()
     let r2 ← core.option.OptionResult.transpose o1
     let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
@@ -370,25 +370,25 @@ def double_ratchet.SenderChain.to_pb
         (alloc.vec.Vec.new proto.storage.session_structure.chain.MessageKey)
     }
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::double_ratchet::SenderChain,), libsignal_protocol::proto::storage::session_structure::Chain> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb::{closure}<'_0>}::call_once]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::double_ratchet::SenderChain,), libsignal_protocol::proto::storage::session_structure::Chain> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb::{closure}<'_0, '_1>}::call_once]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 165:56-165:89 -/
 def
-  double_ratchet.RatchetState.apply_to_pb.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SenderChainChain.call_once
+  double_ratchet.RatchetState.apply_to_pb.closure.Insts.CoreOpsFunctionFnOnceTupleShared1SenderChainChain.call_once
   (c : double_ratchet.RatchetState.apply_to_pb.closure)
   (tupled_args : double_ratchet.SenderChain) :
   Result proto.storage.session_structure.Chain
   := do
   double_ratchet.SenderChain.to_pb tupled_args
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::double_ratchet::SenderChain,), libsignal_protocol::proto::storage::session_structure::Chain> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb::{closure}<'_0>}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::double_ratchet::SenderChain,), libsignal_protocol::proto::storage::session_structure::Chain> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb::{closure}<'_0, '_1>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 165:56-165:89 -/
 @[reducible]
 def
-  double_ratchet.RatchetState.apply_to_pb.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SenderChainChain
+  double_ratchet.RatchetState.apply_to_pb.closure.Insts.CoreOpsFunctionFnOnceTupleShared1SenderChainChain
   : core.ops.function.FnOnce double_ratchet.RatchetState.apply_to_pb.closure
   double_ratchet.SenderChain proto.storage.session_structure.Chain := {
   call_once :=
-    double_ratchet.RatchetState.apply_to_pb.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SenderChainChain.call_once
+    double_ratchet.RatchetState.apply_to_pb.closure.Insts.CoreOpsFunctionFnOnceTupleShared1SenderChainChain.call_once
 }
 
 /-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb]:
@@ -404,7 +404,7 @@ def double_ratchet.RatchetState.apply_to_pb
   let o ← core.option.Option.as_ref self.sender_chain
   let sender_chain_pb ←
     core.option.Option.map
-      double_ratchet.RatchetState.apply_to_pb.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SenderChainChain
+      double_ratchet.RatchetState.apply_to_pb.closure.Insts.CoreOpsFunctionFnOnceTupleShared1SenderChainChain
       o ()
   ok
     {

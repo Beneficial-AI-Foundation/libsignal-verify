@@ -7,11 +7,11 @@ the admission counts of the State table. The command is at the end.
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-26 |
+| Date | 2026-12-28 |
 | Lean | v4.36.0 |
 | Mathlib | fc4f59e5 (v4.36.0) |
 | VCVio | 8781becf |
-| Aeneas | nightly-2026.11.21-2e3d448 |
+| Aeneas | 8f6243d3ebd35d22a4d06eadd46f1eea34b089c5 |
 | EllipticCurve | 17946d26 |
 | curve25519-dalek | 0040d7b0 |
 | `sorry` or `sorryAx` under `Protocols/` | 40 |

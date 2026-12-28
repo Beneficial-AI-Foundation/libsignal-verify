@@ -79,6 +79,8 @@ charon:
 aeneas_args:
   options:
     - split-files
+    # The rand_core traits stay ordinary traits with Result-returning methods (no choice effect).
+    - no-choice-models
   dest: "rust"
   subdir: "Libsignal/Translated/Core"
 

@@ -24,7 +24,7 @@ noncomputable section
 namespace libsignal_core
 
 /-- Trait implementation: [core::num::niche_types::{impl core::clone::Clone for core::num::niche_types::NonZeroU64Inner}]
-    Source: '/rustc/library/core/src/num/niche_types.rs', lines 17:17-17:22; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 115:0-139:1
+    Source: '/rustc/library/core/src/num/niche_types.rs', lines 18:17-18:22; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 117:0-142:1
     Name pattern: [core::clone::Clone<core::num::niche_types::NonZeroU64Inner>] -/
 @[reducible, rust_trait_impl
   "core::clone::Clone<core::num::niche_types::NonZeroU64Inner>"]
@@ -33,18 +33,8 @@ def core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone :
   clone := core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone
 }
 
-/-- Trait implementation: [core::num::niche_types::{impl core::marker::Copy for core::num::niche_types::NonZeroU64Inner}]
-    Source: '/rustc/library/core/src/num/niche_types.rs', lines 17:24-17:28; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 115:0-139:1
-    Name pattern: [core::marker::Copy<core::num::niche_types::NonZeroU64Inner>] -/
-@[reducible, rust_trait_impl
-  "core::marker::Copy<core::num::niche_types::NonZeroU64Inner>"]
-def core.num.niche_types.NonZeroU64Inner.Insts.CoreMarkerCopy :
-  core.marker.Copy core.num.niche_types.NonZeroU64Inner := {
-  cloneInst := core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone
-}
-
 /-- Trait implementation: [core::num::niche_types::{impl core::clone::Clone for core::num::niche_types::NonZeroU8Inner}]
-    Source: '/rustc/library/core/src/num/niche_types.rs', lines 17:17-17:22; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 115:0-139:1
+    Source: '/rustc/library/core/src/num/niche_types.rs', lines 18:17-18:22; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 117:0-142:1
     Name pattern: [core::clone::Clone<core::num::niche_types::NonZeroU8Inner>] -/
 @[reducible, rust_trait_impl
   "core::clone::Clone<core::num::niche_types::NonZeroU8Inner>"]
@@ -53,8 +43,18 @@ def core.num.niche_types.NonZeroU8Inner.Insts.CoreCloneClone : core.clone.Clone
   clone := core.num.niche_types.NonZeroU8Inner.Insts.CoreCloneClone.clone
 }
 
+/-- Trait implementation: [core::num::niche_types::{impl core::marker::Copy for core::num::niche_types::NonZeroU64Inner}]
+    Source: '/rustc/library/core/src/num/niche_types.rs', lines 18:24-18:28; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 117:0-142:1
+    Name pattern: [core::marker::Copy<core::num::niche_types::NonZeroU64Inner>] -/
+@[reducible, rust_trait_impl
+  "core::marker::Copy<core::num::niche_types::NonZeroU64Inner>"]
+def core.num.niche_types.NonZeroU64Inner.Insts.CoreMarkerCopy :
+  core.marker.Copy core.num.niche_types.NonZeroU64Inner := {
+  cloneInst := core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone
+}
+
 /-- Trait implementation: [core::num::niche_types::{impl core::marker::Copy for core::num::niche_types::NonZeroU8Inner}]
-    Source: '/rustc/library/core/src/num/niche_types.rs', lines 17:24-17:28; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 115:0-139:1
+    Source: '/rustc/library/core/src/num/niche_types.rs', lines 18:24-18:28; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 117:0-142:1
     Name pattern: [core::marker::Copy<core::num::niche_types::NonZeroU8Inner>] -/
 @[reducible, rust_trait_impl
   "core::marker::Copy<core::num::niche_types::NonZeroU8Inner>"]
@@ -852,7 +852,7 @@ def curve.PublicKey.key_data
   let ⟨ k ⟩ := self.key
   Array.Insts.CoreConvertAsRefSlice.as_ref k
 
-/-- [libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{impl core::ops::function::FnOnce<(curve25519_dalek::edwards::EdwardsPoint,), bool> for libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{closure}}::call_once]:
+/-- [libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{impl core::ops::function::FnOnce<(curve25519_dalek::edwards::EdwardsPoint,), bool> for libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{closure}<'_0>}::call_once]:
     Source: 'rust/core/src/curve.rs', lines 171:33-171:58 -/
 def
   curve.PublicKey.is_torsion_free.closure.Insts.CoreOpsFunctionFnOnceTupleEdwardsPointBool.call_once
@@ -862,7 +862,7 @@ def
   := do
   curve25519_dalek.edwards.EdwardsPoint.is_torsion_free tupled_args
 
-/-- Trait implementation: [libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{impl core::ops::function::FnOnce<(curve25519_dalek::edwards::EdwardsPoint,), bool> for libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{closure}}]
+/-- Trait implementation: [libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{impl core::ops::function::FnOnce<(curve25519_dalek::edwards::EdwardsPoint,), bool> for libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{closure}<'_0>}]
     Source: 'rust/core/src/curve.rs', lines 171:33-171:58 -/
 @[reducible]
 def
@@ -966,7 +966,7 @@ def curve.PrivateKey.Insts.CoreConvertFromPrivateKeyData.from
   (value : curve.PrivateKeyData) : Result curve.PrivateKey := do
   ok { key := value }
 
-/-- [libsignal_core::curve::{libsignal_core::curve::PrivateKey}::deserialize::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_core::curve::CurveError> for libsignal_core::curve::{libsignal_core::curve::PrivateKey}::deserialize::{closure}<'_0>}::call_once]:
+/-- [libsignal_core::curve::{libsignal_core::curve::PrivateKey}::deserialize::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_core::curve::CurveError> for libsignal_core::curve::{libsignal_core::curve::PrivateKey}::deserialize::{closure}<'_0, '_1>}::call_once]:
     Source: 'rust/core/src/curve.rs', lines 245:21-245:76 -/
 def
   curve.PrivateKey.deserialize.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorCurveError.call_once
@@ -977,7 +977,7 @@ def
   let i := Slice.len c
   ok (curve.CurveError.BadKeyLength curve.KeyType.Djb i)
 
-/-- Trait implementation: [libsignal_core::curve::{libsignal_core::curve::PrivateKey}::deserialize::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_core::curve::CurveError> for libsignal_core::curve::{libsignal_core::curve::PrivateKey}::deserialize::{closure}<'_0>}]
+/-- Trait implementation: [libsignal_core::curve::{libsignal_core::curve::PrivateKey}::deserialize::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_core::curve::CurveError> for libsignal_core::curve::{libsignal_core::curve::PrivateKey}::deserialize::{closure}<'_0, '_1>}]
     Source: 'rust/core/src/curve.rs', lines 245:21-245:76 -/
 @[reducible]
 def

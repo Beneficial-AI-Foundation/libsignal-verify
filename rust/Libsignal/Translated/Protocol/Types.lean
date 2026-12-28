@@ -20,7 +20,7 @@ set_option maxRecDepth 2048
 namespace libsignal_protocol
 
 /-- [core::marker::PhantomData]
-    Source: '/rustc/library/core/src/marker.rs', lines 811:0-811:39
+    Source: '/rustc/library/core/src/marker.rs', lines 812:0-812:39
     Name pattern: [core::marker::PhantomData]
     Visibility: public -/
 @[reducible, rust_type "core::marker::PhantomData"]
@@ -536,6 +536,11 @@ inductive ratchet.keys.MessageKeyGenerator where
   ((alloc.vec.Vec Std.U8) × Std.U32) →
   ratchet.keys.MessageKeyGenerator
 
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure#1}]
+    Source: 'rust/protocol/src/double_ratchet.rs', lines 133:17-133:52 -/
+@[reducible]
+def double_ratchet.RatchetState.from_pb.closure_1 := Unit
+
 /-- [libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{closure}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 210:21-210:63 -/
 @[reducible]
@@ -550,11 +555,6 @@ def double_ratchet.SenderChain.from_pb.closure_1 := Unit
     Source: 'rust/protocol/src/double_ratchet.rs', lines 174:21-174:79 -/
 @[reducible]
 def double_ratchet.SenderChain.from_pb.closure := Unit
-
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure#1}]
-    Source: 'rust/protocol/src/double_ratchet.rs', lines 133:17-133:52 -/
-@[reducible]
-def double_ratchet.RatchetState.from_pb.closure_1 := Unit
 
 /-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 126:21-126:62 -/

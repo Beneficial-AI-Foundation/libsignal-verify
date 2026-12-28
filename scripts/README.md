@@ -1,12 +1,12 @@
 # Scripts
 
-These scripts install pinned Aeneas and Charon releases and translate libsignal's Rust code into Lean under `rust/Libsignal/Translated/`. The default run extracts `libsignal-core`, the supported `signal-crypto` operations, the `libsignal-protocol` crate, and the Double Ratchet state conversion built with default Cargo features.
+These scripts build or install the pinned Aeneas and Charon and translate libsignal's Rust code into Lean under `rust/Libsignal/Translated/`. The default run extracts `libsignal-core`, the supported `signal-crypto` operations, the `libsignal-protocol` crate, and the Double Ratchet state conversion built with default Cargo features.
 
 ## Workflow
 
 ```sh
 npm ci
-npm run aeneas-install    # pinned release bundle for this platform
+npm run aeneas-install    # source build of the pinned Aeneas commit and its Charon
 npm run aeneas-extract    # all four profiles, in order
 lake build Libsignal
 ```
@@ -17,8 +17,8 @@ lake build Libsignal
 | `npm run aeneas-extract:<profile>` | Runs one profile |
 | `npm run aeneas-extract:crypto-full` | Runs the crypto selection diagnostically; output stays under `.logs/` |
 | `npm run aeneas-extract:crypto-cbc` | Runs the narrower CBC diagnostic without replacing canonical crypto output |
-| `npm run aeneas-install -- --release` | Installs the configured release bundle; `--archive <path>` supplies a local copy, still checked against the pinned SHA-256 |
-| `npm run aeneas-install -- --source` | Builds the pinned Aeneas commit and its Charon pin from source; never used as a fallback |
+| `npm run aeneas-install` (`-- --source`) | Builds the pinned Aeneas commit and its Charon pin from source (the mode that `rust/aeneas-config.yml` selects); needs git, opam, make and rustup |
+| `npm run aeneas-install -- --release` | Installs a release bundle; only for a configuration in release mode, with release pins. `--archive <path>` supplies a local copy, still checked against the pinned SHA-256 |
 | `npm run patches-check` | Checks that `rust/` is the pinned upstream libsignal commit and that the translation patches apply (see [`translation-patches/README.md`](../translation-patches/README.md)) |
 | `npm run typecheck` | Type-checks the scripts |
 | `npm test` | Runs the tests of the scripts, among them those of the LLBC reader `scripts/lib/llbc.ts` on the Charon output in `scripts/tests/llbc/` |
@@ -49,15 +49,15 @@ The `crypto` and `protocol` profiles build with the crate's `extraction` feature
 
 ### Pins
 
-The Aeneas requirement in `lakefile.toml` selects the GitHub release tag. The installer reads that selection; `lake-manifest.json` records its exact resolved commit. `rust/aeneas-config.yml` retains the expected executable/backend commit, companion Charon commit, Lean version, driver Rust nightly, per-platform SHA-256 and upstream libsignal pin. Executable asset names are derived from the supported platform mapping.
+`lakefile.toml` requires the Aeneas Lean backend at an exact commit, and `rust/aeneas-config.yml` names the same commit and repository (`aeneas.commit`, `aeneas.repo`) with `mode: source`: the pinned Aeneas is the branch `marco/choice-effect` of the Beneficial AI Foundation fork, which adds a choice effect and a model of randomness (upstream Aeneas PR 1650, on top of PR 1622) and has no release bundles, plus one commit that adds the option `-no-choice-models`. The companion Charon is the `charon-pin` of that commit, and the Rust nightly is Charon's `rust-toolchain`. The extraction does not use choice mode (`-choice-funs`), and every profile passes `-no-choice-models`, so the `rand_core` traits are translated as ordinary traits whose methods return a `Result`, as before the pin. In release mode the configuration instead holds the release tag's commit, Charon commit, Lean version, Rust nightly and per-platform SHA-256.
 
-To change releases, update the Lake selection and its validation pins together. Installation reports incompatible pins and extraction rejects them before writing output; neither rewrites them. Explicit local source builds remain available, with the same commit checks and no automatic fallback.
+To change the pin, update the Lake requirement, `lake-manifest.json` and `aeneas.commit` together. Installation reports incompatible pins and extraction rejects them before writing output; neither rewrites them.
 
-CI installs releases only, re-runs extraction and fails if generated files differ from the committed ones. It does not install opam or an unused stable Rust toolchain; the installer selects the exact driver Rust channel.
+CI re-runs the extraction and fails if generated files differ from the committed ones.
 
 ### Installation
 
-Release bundles exist for macOS ARM64 and Linux x86-64/ARM64. Release mode uses the existing Node/TypeScript dependencies, `curl` and `rustup`; explicit local source builds need git, opam and make. The installer checks the archive digest and every archive member (no extended metadata payloads, path traversal, links or special files), installs the exact Rust nightly and components, and runs version checks before activating the installation. Never use a floating `latest` URL or a `lean-build-*` proof-cache asset.
+A source build checks out the pinned Aeneas commit and its `charon-pin` (with Charon's submodules), builds Charon with the pinned nightly, creates a dedicated opam switch with OCaml 5.2.0 and the libraries that Aeneas and charon-ml link, and builds both. Release mode uses the existing Node/TypeScript dependencies, `curl` and `rustup`; explicit local source builds need git, opam and make. The installer checks the archive digest and every archive member (no extended metadata payloads, path traversal, links or special files), installs the exact Rust nightly and components, and runs version checks before activating the installation. Never use a floating `latest` URL or a `lean-build-*` proof-cache asset.
 
 Installations live in:
 
