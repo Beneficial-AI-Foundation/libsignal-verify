@@ -21,7 +21,7 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git curl pkg-config libgmp-dev protobuf-compiler
+          sudo apt-get install -y build-essential git curl pkg-config libgmp-dev protobuf-compiler opam m4 unzip bubblewrap
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -34,16 +34,19 @@ jobs:
       - name: Check installer TypeScript
         run: npm run typecheck
 
-      - name: Select pinned release
+      - name: Test the scripts
+        run: npm test
+
+      - name: Select pinned source build
         id: installation
         run: |
           node --import tsx --input-type=module <<'JS' >> "$GITHUB_OUTPUT"
           import { loadConfig } from './scripts/lib/config.ts';
           const { config } = loadConfig();
-          if (config.aeneas.mode !== 'release') throw new Error('Extraction CI requires release mode');
-          console.log(`identity=${config.aeneas.release.tag}`);
+          if (config.aeneas.mode !== 'source') throw new Error('Extraction CI expects source mode');
+          console.log(`identity=${config.aeneas.commit}`);
           JS
-          # The hosted Ubuntu runner supplies rustup; the installer selects its exact driver channel.
+          # The hosted Ubuntu runner supplies rustup; the installer selects Charon's exact nightly.
           rustup --version
 
       - name: Cache Rust build artifacts
@@ -58,15 +61,22 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-
 
-      - name: Cache pinned paired installation
+      - name: Cache opam and the source build
         uses: actions/cache@v5
         with:
           path: |
-            .aeneas/releases
-          key: ${{ runner.os }}-${{ runner.arch }}-aeneas-v1-release-${{ steps.installation.outputs.identity }}-${{ hashFiles('rust/aeneas-config.yml', 'lakefile.toml') }}
+            ~/.opam
+            .aeneas/sources
+          key: ${{ runner.os }}-${{ runner.arch }}-aeneas-v1-source-${{ steps.installation.outputs.identity }}
 
-      - name: Install Aeneas release
-        run: npm run aeneas-install -- --release
+      - name: Initialize opam
+        run: |
+          if [ ! -d ~/.opam ]; then
+            opam init -y --bare --disable-sandboxing --no-setup
+          fi
+
+      - name: Build Aeneas and Charon from source
+        run: npm run aeneas-install -- --source
 
       - name: Extract to Lean
         run: npm run aeneas-extract
