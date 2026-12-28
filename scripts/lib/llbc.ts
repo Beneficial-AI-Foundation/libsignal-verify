@@ -69,8 +69,13 @@ function checkDeclaration(value: unknown, where: string): LlbcFunction {
       throw new Error(`${where}: unexpected Ident path element ${JSON.stringify(ident)}`);
     }
   }
-  if (!("body" in value) || !(typeof value.body === "string" || isObject(value.body))) {
-    throw new Error(`${where}: body must be a string or an object, found ${describe(value.body)}`);
+  // A body is a unit variant (a string, such as "Opaque") or an object with exactly one variant
+  // whose payload is not null (such as {"Structured": …}).
+  const body = value.body;
+  const oneVariant = isObject(body) && Object.keys(body).length === 1 &&
+    Object.values(body)[0] !== null && Object.values(body)[0] !== undefined;
+  if (!("body" in value) || !(typeof body === "string" || oneVariant)) {
+    throw new Error(`${where}: body must be a unit variant or an object with one variant, found ${describe(body)}`);
   }
   return value as unknown as LlbcFunction;
 }
@@ -84,7 +89,7 @@ function nameNodes(llbc: unknown): Map<number, NameNode> {
   while (pending.length) {
     const value = pending.pop();
     if (Array.isArray(value)) {
-      pending.push(...value);
+      for (const item of value) pending.push(item);
     } else if (isObject(value)) {
       const wrapped = value.Value;
       if (Object.keys(value).length === 1 && Array.isArray(wrapped) && wrapped.length === 2 &&
@@ -97,7 +102,7 @@ function nameNodes(llbc: unknown): Map<number, NameNode> {
         }
         nodes.set(wrapped[0], node);
       }
-      pending.push(...Object.values(value));
+      for (const item of Object.values(value)) pending.push(item);
     }
   }
   return nodes;
@@ -203,6 +208,8 @@ export function rootBodies(llbc: unknown): RootBody[] {
     .map(({ item_meta, body }) => ({
       name: item_meta.name.flatMap((part) => part.Ident ? [part.Ident[0]] : []).join("::"),
       opacity: item_meta.opacity,
-      body: typeof body === "object" && body !== null ? Object.keys(body) : [body],
+      // A unit variant is not a body with code: it is reported with a prefix, so that a string
+      // "Structured" does not count as a structured body.
+      body: typeof body === "object" && body !== null ? Object.keys(body) : [`unit:${body}`],
     }));
 }

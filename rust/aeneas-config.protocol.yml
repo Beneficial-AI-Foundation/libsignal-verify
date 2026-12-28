@@ -338,11 +338,10 @@ charon:
     - "signal_crypto::hash::_::new"
     - "signal_crypto::hash::_::update"
     - "signal_crypto::hash::_::finalize"
-    # libsignal_core::address — opaque (NOT exclude): these are *called* by
-    # protocol fns (is_same_account, serialize_addresses), so excluding them
-    # dangles. The format! is only in the body of service_id_string, which
-    # to_protocol_address calls; the signatures (-> String and
-    # -> ProtocolAddress) are clean, so opaque works.
+    # libsignal_core::address — a second entry for the two items above. No non-test
+    # function of the protocol crate calls them: is_same_account and
+    # serialize_addresses call ServiceId::parse_from_service_id_string. The format!
+    # is only in the body of service_id_string, which to_protocol_address calls.
     - "libsignal_core::address::_::service_id_string"            # format! macro
     - "libsignal_core::address::_::to_protocol_address"          # calls service_id_string
 

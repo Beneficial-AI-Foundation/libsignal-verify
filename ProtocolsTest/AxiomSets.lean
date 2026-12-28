@@ -131,8 +131,6 @@ def aliceStepAxioms : AxiomSet :=
    `Classical.choice,
    `Quot.sound,
    `curve.curve25519.sha512_parts,
-   `curve25519_dalek.scalar.Scalar.from_bytes_mod_order,
-   `curve25519_dalek.edwards.EdwardsPoint.Insts.CoreOpsArithNegEdwardsPoint.neg,
    `uuid.error.Error,
    `x25519_dalek.x25519.PublicKey,
    `x25519_dalek.x25519.StaticSecret,
@@ -181,9 +179,6 @@ def callerRunAxioms : AxiomSet :=
    `Classical.choice,
    `Quot.sound,
    `curve.curve25519.sha512_parts,
-   `curve25519_dalek.scalar.Scalar.from_bytes_mod_order,
-   `curve25519_dalek.edwards.EdwardsPoint.Insts.CoreOpsArithNegEdwardsPoint.neg,
-   `SharedBScalar.Insts.CoreOpsArithMulSharedAEdwardsBasepointTableEdwardsPoint.mul,
    `prost.encoding.DecodeContext,
    `prost.error.DecodeError,
    `prost.error.EncodeError,
@@ -213,17 +208,12 @@ def callerRunAxioms : AxiomSet :=
 
 /-- The closure of the sender's run of the first message on any entry points
 (`callerFirstMessageSent_acceptDiv` and `callerFirstMessageSent_neverAgrees`). It is that of
-`aliceStepAxioms`, with `SharedBScalar.Insts.CoreOpsArithMulSharedAEdwardsBasepointTableEdwardsPoint.mul`,
-the multiplication by curve25519-dalek's basepoint table that the extracted signer calls for Bob's
-two signatures. -/
+`aliceStepAxioms`, with the leaves of the extracted signer that Bob's two signatures call. -/
 def callerSendRunAxioms : AxiomSet :=
   [`propext,
    `Classical.choice,
    `Quot.sound,
    `curve.curve25519.sha512_parts,
-   `curve25519_dalek.scalar.Scalar.from_bytes_mod_order,
-   `curve25519_dalek.edwards.EdwardsPoint.Insts.CoreOpsArithNegEdwardsPoint.neg,
-   `SharedBScalar.Insts.CoreOpsArithMulSharedAEdwardsBasepointTableEdwardsPoint.mul,
    `uuid.error.Error,
    `x25519_dalek.x25519.PublicKey,
    `x25519_dalek.x25519.StaticSecret,
@@ -247,9 +237,6 @@ def callerStepsAxioms : AxiomSet :=
    `Quot.sound,
    `crypto.hkdf_sha256,
    `curve.curve25519.sha512_parts,
-   `curve25519_dalek.scalar.Scalar.from_bytes_mod_order,
-   `curve25519_dalek.edwards.EdwardsPoint.Insts.CoreOpsArithNegEdwardsPoint.neg,
-   `SharedBScalar.Insts.CoreOpsArithMulSharedAEdwardsBasepointTableEdwardsPoint.mul,
    `prost.encoding.DecodeContext,
    `prost.error.DecodeError,
    `prost.error.EncodeError,
@@ -291,9 +278,8 @@ def callerStepsAxioms : AxiomSet :=
    `x25519_dalek.x25519.SharedSecret.as_bytes]
 
 /-- The closure of Alice's run in one honest run of the callers (`callerAliceSteps_ok`). It is that of
-`aliceStepAxioms`, with `SharedBScalar.Insts.CoreOpsArithMulSharedAEdwardsBasepointTableEdwardsPoint.mul`,
-the multiplication by curve25519-dalek's basepoint table that the extracted signer calls in the
-hypotheses on Bob's two signatures, and the leaves that `EntryPoints.extracted` reaches through `pqxdh_initiate` and
+`aliceStepAxioms`, with the leaves of the extracted signer that the hypotheses on Bob's two
+signatures name, and the leaves that `EntryPoints.extracted` reaches through `pqxdh_initiate` and
 `pqxdh_accept`: the HKDF call, the x25519-dalek calls of the key agreement, and the Kyber1024
 encapsulation and decapsulation. Alice's run does not call `pqxdh_accept`. The proof adds
 none to the leaves of its statement. -/
@@ -303,9 +289,6 @@ def callerAliceStepsAxioms : AxiomSet :=
    `Quot.sound,
    `crypto.hkdf_sha256,
    `curve.curve25519.sha512_parts,
-   `curve25519_dalek.scalar.Scalar.from_bytes_mod_order,
-   `curve25519_dalek.edwards.EdwardsPoint.Insts.CoreOpsArithNegEdwardsPoint.neg,
-   `SharedBScalar.Insts.CoreOpsArithMulSharedAEdwardsBasepointTableEdwardsPoint.mul,
    `uuid.error.Error,
    `x25519_dalek.x25519.PublicKey,
    `x25519_dalek.x25519.StaticSecret,
@@ -342,8 +325,6 @@ def setupEqAxioms : AxiomSet :=
    `alloc.fmt.format,
    `core.hint.must_use,
    `curve.curve25519.sha512_parts,
-   `curve25519_dalek.scalar.Scalar.from_bytes_mod_order,
-   `curve25519_dalek.edwards.EdwardsPoint.Insts.CoreOpsArithNegEdwardsPoint.neg,
    `prost.encoding.DecodeContext,
    `prost.error.DecodeError,
    `prost.error.EncodeError,
@@ -398,9 +379,6 @@ def sessionSetupAxioms : AxiomSet :=
    `alloc.fmt.format,
    `core.hint.must_use,
    `curve.curve25519.sha512_parts,
-   `curve25519_dalek.scalar.Scalar.from_bytes_mod_order,
-   `curve25519_dalek.edwards.EdwardsPoint.Insts.CoreOpsArithNegEdwardsPoint.neg,
-   `SharedBScalar.Insts.CoreOpsArithMulSharedAEdwardsBasepointTableEdwardsPoint.mul,
    `prost.encoding.DecodeContext,
    `prost.error.DecodeError,
    `prost.error.EncodeError,
@@ -510,9 +488,6 @@ def recordCallerStepsAxioms : AxiomSet :=
    `Quot.sound,
    `crypto.hkdf_sha256,
    `curve.curve25519.sha512_parts,
-   `curve25519_dalek.scalar.Scalar.from_bytes_mod_order,
-   `curve25519_dalek.edwards.EdwardsPoint.Insts.CoreOpsArithNegEdwardsPoint.neg,
-   `SharedBScalar.Insts.CoreOpsArithMulSharedAEdwardsBasepointTableEdwardsPoint.mul,
    `prost.encoding.DecodeContext,
    `prost.error.DecodeError,
    `prost.error.EncodeError,
@@ -566,9 +541,6 @@ def recordCallerRunAxioms : AxiomSet :=
    `Classical.choice,
    `Quot.sound,
    `curve.curve25519.sha512_parts,
-   `curve25519_dalek.scalar.Scalar.from_bytes_mod_order,
-   `curve25519_dalek.edwards.EdwardsPoint.Insts.CoreOpsArithNegEdwardsPoint.neg,
-   `SharedBScalar.Insts.CoreOpsArithMulSharedAEdwardsBasepointTableEdwardsPoint.mul,
    `prost.encoding.DecodeContext,
    `prost.error.DecodeError,
    `prost.error.EncodeError,

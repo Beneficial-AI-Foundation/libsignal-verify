@@ -305,7 +305,9 @@ noncomputable abbrev curve25519_dalek.scalar.Scalar.Insts.CoreOpsArithMulScalarS
   :
   curve25519_dalek.scalar.Scalar → curve25519_dalek.scalar.Scalar → Result
     curve25519_dalek.scalar.Scalar :=
-  Curve25519Dalek.scalar.Scalar.Insts.CoreOpsArithMulScalarScalar.mul
+  -- `Scalar * Scalar` is `&self * &rhs`; upstream's dispatching wrapper chooses the configuration
+  -- with the axiom `get_target`, so the binding names the `«64bit-tables»` implementation.
+  Curve25519Dalek.scalar.MulShared0ScalarSharedAScalarScalar.mul.«64bit-tables»
 
 /-- [curve25519_dalek::scalar::{impl core::ops::arith::Add<curve25519_dalek::scalar::Scalar, curve25519_dalek::scalar::Scalar> for curve25519_dalek::scalar::Scalar}::add]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/macros.rs', lines 33:12-33:43; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/scalar.rs', lines 344:0-344:65
@@ -318,44 +320,54 @@ noncomputable abbrev curve25519_dalek.scalar.Scalar.Insts.CoreOpsArithAddScalarS
   :
   curve25519_dalek.scalar.Scalar → curve25519_dalek.scalar.Scalar → Result
     curve25519_dalek.scalar.Scalar :=
-  Curve25519Dalek.scalar.Scalar.Insts.CoreOpsArithAddScalarScalar.add
+  -- `Scalar + Scalar` is `&self + &rhs`; as for `mul`, the `«64bit-tables»` implementation.
+  Curve25519Dalek.scalar.AddShared0ScalarSharedAScalarScalar.add.«64bit-tables»
 
 /-- [curve25519_dalek::scalar::{curve25519_dalek::scalar::Scalar}::from_bytes_mod_order]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/scalar.rs', lines 235:4-235:58
     Name pattern: [curve25519_dalek::scalar::{curve25519_dalek::scalar::Scalar}::from_bytes_mod_order]
     Visibility: public -/
--- No upstream `curve25519-dalek` definition at the pinned commit: external.
+-- Upstream `curve25519-dalek`'s translated body of `from_bytes_mod_order`, with the
+-- `«64bit-tables»` `reduce` in place of upstream's dispatch on the axiom `get_target`.
 @[rust_fun
   "curve25519_dalek::scalar::{curve25519_dalek::scalar::Scalar}::from_bytes_mod_order"]
-axiom curve25519_dalek.scalar.Scalar.from_bytes_mod_order
-  : Array Std.U8 32#usize → Result curve25519_dalek.scalar.Scalar
+noncomputable abbrev curve25519_dalek.scalar.Scalar.from_bytes_mod_order
+  : Array Std.U8 32#usize → Result curve25519_dalek.scalar.Scalar :=
+  fun bytes => do
+  let s ← Curve25519Dalek.scalar.Scalar.reduce.«64bit-tables» { bytes }
+  let i ← Curve25519Dalek.scalar.Scalar.Insts.CoreOpsIndexIndexUsizeU8.index s 31#usize
+  let right_val ← i >>> 7#i32
+  massert (0#u8 = right_val)
+  ok s
 
 /-- [curve25519_dalek::edwards::{impl core::ops::arith::Mul<&'a curve25519_dalek::edwards::EdwardsBasepointTable, curve25519_dalek::edwards::EdwardsPoint> for &'b curve25519_dalek::scalar::Scalar}::mul]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/edwards.rs', lines 1228:12-1228:62; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/edwards.rs', lines 1248:8-1254:9
     Name pattern: [curve25519_dalek::edwards::{core::ops::arith::Mul<&'b curve25519_dalek::scalar::Scalar, &'a curve25519_dalek::edwards::EdwardsBasepointTable, curve25519_dalek::edwards::EdwardsPoint>}::mul]
     Visibility: public -/
--- No upstream `curve25519-dalek` definition at the pinned commit: external.
+-- Bound to upstream `curve25519-dalek` (`«64bit-tables»` serial configuration).
 @[rust_fun
   "curve25519_dalek::edwards::{core::ops::arith::Mul<&'b curve25519_dalek::scalar::Scalar, &'a curve25519_dalek::edwards::EdwardsBasepointTable, curve25519_dalek::edwards::EdwardsPoint>}::mul"]
-axiom
+noncomputable abbrev
   SharedBScalar.Insts.CoreOpsArithMulSharedAEdwardsBasepointTableEdwardsPoint.mul
   :
   curve25519_dalek.scalar.Scalar →
     curve25519_dalek.edwards.EdwardsBasepointTable → Result
-    curve25519_dalek.edwards.EdwardsPoint
+    curve25519_dalek.edwards.EdwardsPoint :=
+  Curve25519Dalek.SharedBScalar.Insts.«CoreOpsArithMulSharedAEdwardsBasepointTable64bit-tablesEdwardsPoint64bit-tables».mul
 
 /-- [curve25519_dalek::edwards::{impl core::ops::arith::Neg<curve25519_dalek::edwards::EdwardsPoint> for curve25519_dalek::edwards::EdwardsPoint}::neg]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/edwards.rs', lines 869:4-869:32
     Name pattern: [curve25519_dalek::edwards::{core::ops::arith::Neg<curve25519_dalek::edwards::EdwardsPoint, curve25519_dalek::edwards::EdwardsPoint>}::neg]
     Visibility: public -/
--- No upstream `curve25519-dalek` definition at the pinned commit: external.
+-- Bound to upstream `curve25519-dalek` (`«64bit-tables»` serial configuration).
 @[rust_fun
   "curve25519_dalek::edwards::{core::ops::arith::Neg<curve25519_dalek::edwards::EdwardsPoint, curve25519_dalek::edwards::EdwardsPoint>}::neg"]
-axiom
+noncomputable abbrev
   curve25519_dalek.edwards.EdwardsPoint.Insts.CoreOpsArithNegEdwardsPoint.neg
   :
   curve25519_dalek.edwards.EdwardsPoint → Result
-    curve25519_dalek.edwards.EdwardsPoint
+    curve25519_dalek.edwards.EdwardsPoint :=
+  Curve25519Dalek.edwards.EdwardsPoint.«64bit-tables».Insts.«CoreOpsArithNegEdwardsPoint64bit-tables».neg
 
 /-- [libsignal_core::curve::curve25519::sha512_parts]:
     Source: 'rust/core/src/curve/curve25519.rs', lines 166:0-172:1 -/

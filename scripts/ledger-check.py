@@ -16,9 +16,9 @@ The count of `sorry` and `sorryAx` under `rust/Libsignal/` does not come from th
 script reads every Lean file under `rust/Libsignal/` itself, with the same comment scanner. A hand
 model is a `def` with a `rust_fun` attribute in a hand-maintained file,
 `rust/Libsignal/Translated/*/FunsExternal.lean` or `rust/Libsignal/Translated/Shared/*.lean`; its full
-Lean name, with the namespaces open at the definition, must appear in backticks in the section "Hand
-models of Rust's standard library and `subtle`" or "Other hand models of library functions" of the
-ledger.
+Lean name, with the namespaces open at the definition, must appear in backticks in the Item column of
+a row of the section "Hand models of Rust's standard library and `subtle`" or "Other hand models of
+library functions" of the ledger.
 
 The script does not check axiom closures. The `#guard_msgs` checks on `#print axioms` in the spec
 summaries of `rust/Libsignal/Specs/` and in the axiom checks and fixtures of `ProtocolsTest/` do,
@@ -137,9 +137,10 @@ SELF_TEST_SORRY = {7, 9, 11, 13, 15, 16}
 SELF_TEST_TRUST = {19, 20}
 
 
-# Hand models in a fixed source: two definitions with a `rust_fun` attribute (one inside a
-# namespace, one with the attribute split over two lines and a second attribute), an axiom with the
-# attribute, a definition without it, and a commented-out definition.
+# Hand models in a fixed source: three definitions with a `rust_fun` attribute (one inside a
+# namespace, one with the attribute split over two lines and a second attribute, one with
+# `rust_fun` after another attribute of the same list), an axiom with the attribute, a definition
+# without it, and a commented-out definition.
 SELF_TEST_MODELS_SRC = r"""namespace uuid.Uuid
 @[rust_fun "uuid::{uuid::Uuid}::as_bytes"]
 def as_bytes (self : uuid.Uuid) : Result (Array Std.U8 16#usize) := ok self.bytes
@@ -151,8 +152,11 @@ end uuid.Uuid
 axiom core.str.Str.trim : Nat
 def helper : Nat := 0
 -- @[rust_fun "x"] def commented : Nat := 0
+@[trait_default, rust_fun "rand_core#1::TryRngCore::unwrap_err"]
+def rand_core_1.TryRngCore.unwrap_err.default : Nat := 0
 """
-SELF_TEST_MODELS = {'uuid.Uuid.as_bytes', 'core.slice.Slice.first_chunk'}
+SELF_TEST_MODELS = {'uuid.Uuid.as_bytes', 'core.slice.Slice.first_chunk',
+                    'rand_core_1.TryRngCore.unwrap_err.default'}
 
 
 def hand_models(src: str) -> set[str]:
@@ -161,7 +165,8 @@ def hand_models(src: str) -> set[str]:
     names: set[str] = set()
     spaces: list[str] = []
     for m in re.finditer(r'^namespace\s+(\S+)|^end\s+(\S+)|'
-                         r'@\[rust_fun\s+"[^"]*"[^\]]*\]\s*(?:@\[[^\]]*\]\s*)*'
+                         r'@\[(?:[^\]"]|"[^"]*")*?\brust_fun\s+"[^"]*"(?:[^\]"]|"[^"]*")*\]\s*'
+                         r'(?:@\[[^\]]*\]\s*)*'
                          r'(?:noncomputable\s+)?(def|axiom|opaque|abbrev|theorem)\s+(\S+)', text, re.M):
         if m.group(1):
             spaces.append(m.group(1))
@@ -242,7 +247,9 @@ for key, value in observed.items():
 print('== Hand models ==')
 sections = re.findall(r"^## (?:Hand models of Rust's standard library and `subtle`|"
                       r"Other hand models of library functions)\n(.*?)(?=^## )", ledger, re.M | re.S)
-named = set(re.findall(r'`([^`]+)`', ''.join(sections)))
+# A hand model counts as listed when its name is in the Item column (the first cell) of a row.
+named = {n for row in re.findall(r'^\| ([^|\n]*) \|', ''.join(sections), re.M)
+         for n in re.findall(r'`([^`]+)`', row)}
 model_files = sorted((root / 'rust/Libsignal/Translated').glob('*/FunsExternal.lean')) + \
     sorted((root / 'rust/Libsignal/Translated/Shared').glob('*.lean'))
 for f in model_files:

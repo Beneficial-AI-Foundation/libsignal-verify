@@ -343,13 +343,10 @@ info: 'Protocols.PQXDH.alwaysPanic_fails' depends on axioms:
  curve.curve25519.sha512_parts,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.StaticSecret,
- SharedBScalar.Insts.CoreOpsArithMulSharedAEdwardsBasepointTableEdwardsPoint.mul,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.scalar.Scalar.from_bytes_mod_order,
  x25519_dalek.x25519.PublicKey.as_bytes,
  x25519_dalek.x25519.StaticSecret.to_bytes,
- curve25519_dalek.edwards.EdwardsPoint.Insts.CoreOpsArithNegEdwardsPoint.neg,
  x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
@@ -364,13 +361,10 @@ info: 'Protocols.PQXDH.alwaysError_fails' depends on axioms:
  curve.curve25519.sha512_parts,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.StaticSecret,
- SharedBScalar.Insts.CoreOpsArithMulSharedAEdwardsBasepointTableEdwardsPoint.mul,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.scalar.Scalar.from_bytes_mod_order,
  x25519_dalek.x25519.PublicKey.as_bytes,
  x25519_dalek.x25519.StaticSecret.to_bytes,
- curve25519_dalek.edwards.EdwardsPoint.Insts.CoreOpsArithNegEdwardsPoint.neg,
  x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/
@@ -385,13 +379,10 @@ info: 'Protocols.PQXDH.alwaysDiverge_fails' depends on axioms:
  curve.curve25519.sha512_parts,
  x25519_dalek.x25519.PublicKey,
  x25519_dalek.x25519.StaticSecret,
- SharedBScalar.Insts.CoreOpsArithMulSharedAEdwardsBasepointTableEdwardsPoint.mul,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero,
- curve25519_dalek.scalar.Scalar.from_bytes_mod_order,
  x25519_dalek.x25519.PublicKey.as_bytes,
  x25519_dalek.x25519.StaticSecret.to_bytes,
- curve25519_dalek.edwards.EdwardsPoint.Insts.CoreOpsArithNegEdwardsPoint.neg,
  x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
  x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
 -/

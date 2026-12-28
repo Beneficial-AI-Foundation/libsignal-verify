@@ -4,7 +4,6 @@ Change: `key_type.parameters().generate(csprng)` becomes a `match` on the `KeyTy
 Why: `KeyType::parameters` returns a `&'static dyn DynParameters`, and `dyn` trait dispatch does not translate (blocker catalog DYN-TRAIT); with the vtable call, `KeyPair::generate` stayed opaque. With the direct call it is translated, and only the Kyber-1024 key generation of `libcrux-ml-kem` (through the opaque `kyber1024::Parameters::generate`) stays external.
 Behaviour: same results in the default feature set, where `Kyber1024` is the only `KeyType`: the blanket impl of `DynParameters` forwarded `generate` to the same `Parameters::generate` with the same RNG.
 Relies on: the default feature set, as `protocol-kem-DynParameters`.
-Applies after: protocol-kem-DynParameters
 
 diff --git a/rust/protocol/src/kem.rs b/rust/protocol/src/kem.rs
 --- a/rust/protocol/src/kem.rs

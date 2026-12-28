@@ -6,6 +6,7 @@ These scripts build or install the pinned Aeneas and Charon and translate libsig
 
 ```sh
 npm ci
+opam init -y --bare --disable-sandboxing --no-setup   # once, if opam has no root yet
 npm run aeneas-install    # source build of the pinned Aeneas commit and its Charon
 npm run aeneas-extract    # all four profiles, in order
 lake build Libsignal

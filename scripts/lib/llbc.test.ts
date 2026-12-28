@@ -71,6 +71,26 @@ test("both formats give the same root bodies for the same crate slice", () => {
   assert.ok(root.body.includes("Structured"));
 });
 
+test("a unit body named Structured is not a structured body", () => {
+  const declaration = entriesOf(vector).find((entry) => entry !== null) as Record<string, unknown>;
+  const meta = { ...(declaration.item_meta as Record<string, unknown>), is_local: true, started_from: true };
+  const [root] = rootBodies(withEntries(vector, [{ ...declaration, item_meta: meta, body: "Structured" }]));
+  assert.deepEqual(root.body, ["unit:Structured"]);
+});
+
+test("reads a long fun_decls array with hash-consed names", () => {
+  // An entry whose name refers to a node defined elsewhere makes the reader walk the whole file.
+  const entries = entriesOf(itemMap) as Record<string, unknown>[];
+  const ok = entries.find((entry) =>
+    "Ok" in entry && JSON.stringify((entry.Ok as { item_meta: { name: unknown } }).item_meta.name).includes("Deduplicated"));
+  const err = entries.find((entry) => "Err" in entry);
+  assert.ok(ok && err, "the sample has both kinds of entry");
+  const long = [ok, ...new Array(149_999).fill(err)];
+  const result = readFunctions(withEntries(itemMap, long));
+  assert.equal(result.untranslated, 149_999);
+  assert.equal(result.declarations.length, 1);
+});
+
 test("rejects unknown shapes", () => {
   const declaration = entriesOf(vector).find((entry) => entry !== null);
   const cases: [string, unknown, RegExp][] = [
@@ -87,7 +107,11 @@ test("rejects unknown shapes", () => {
       item_meta: { ...((declaration as Record<string, unknown>).item_meta as object), is_local: undefined } }],
       /is_local and item_meta.started_from must be booleans/],
     ["a body that is neither a string nor an object", [{ ...(declaration as object), body: 1 }],
-      /body must be a string or an object/],
+      /body must be a unit variant or an object with one variant/],
+    ["a body with two variants", [{ ...(declaration as object), body: { Structured: null, Opaque: null } }],
+      /body must be a unit variant or an object with one variant/],
+    ["a body variant without payload", [{ ...(declaration as object), body: { Structured: null } }],
+      /body must be a unit variant or an object with one variant/],
   ];
   for (const [label, entries, message] of cases) {
     assert.throws(() => readFunctions(withEntries(vector, entries)), message, label);

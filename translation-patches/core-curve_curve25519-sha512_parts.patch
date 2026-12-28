@@ -3,7 +3,6 @@ Translation patch: libsignal_core::curve::curve25519::sha512_parts (new); caller
 Change: adds `sha512_parts(prefix, message, suffix)`, the SHA-512 digest of the parts in this order. The three `Sha512` states of the signer and the verifier, each fed with `update` and reduced with `Scalar::from_hash`, become `Scalar::from_bytes_mod_order_wide(&sha512_parts(..))` with the same parts in the same order. In curve25519-dalek 5.0.0, `Scalar::from_hash(h)` is `Scalar::from_bytes_mod_order_wide` of the 64-byte digest of `h` (`src/scalar.rs:663-670`).
 Why: the `sha2` state and `Scalar::from_hash` reach the generic associated type `ArraySize` of `hybrid-array` 0.4.13, which Charon cannot lift under `--preset=aeneas` ("GATs cannot work with the `--lift-associated-types` option"; Charon c15e066e00d7e4968a743d5095aa8e14e5a7c530; aeneas#1112). The helper keeps SHA-512 behind byte slices, as `protocol-crypto-hkdf_sha256` does for HKDF, so the signer and the verifier keep their bodies and only SHA-512 is external.
 Behaviour: unchanged in the production build, which this patch does not touch. In the copy that Aeneas reads, the two functions compute the same values: a test of both versions on 300 random keys and messages gave the same signatures, and the same verdicts on valid, altered and wrong-key inputs.
-Applies after: core-curve_curve25519-PrivateKey-signature-trace_block
 
 diff --git a/rust/core/src/curve/curve25519.rs b/rust/core/src/curve/curve25519.rs
 --- a/rust/core/src/curve/curve25519.rs

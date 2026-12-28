@@ -37,7 +37,9 @@ export function appliesAfter(patch: string): string[] {
   const header = text.slice(0, text.indexOf("\ndiff --git "));
   const line = header.split("\n").find((l) => l.startsWith("Applies after:"));
   if (!line) return [];
-  return [...line.matchAll(/([\w.-]+)\.patch/g)].map((m) => m[1]);
+  const names = [...line.matchAll(/([\w.-]+)\.patch/g)].map((m) => m[1]);
+  if (names.length === 0) throw new Error(`${patch}: "Applies after:" names no <name>.patch`);
+  return names;
 }
 
 export function sha256File(file: string): string {
