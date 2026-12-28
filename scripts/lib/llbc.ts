@@ -4,11 +4,10 @@
  * Charon has written `translated.fun_decls` in two formats:
  *
  * - "vector": an array whose entries are a function declaration or `null` (an item that was not
- *   translated). Charon wrote this format up to and including the version pinned in
- *   rust/aeneas-config.yml.
+ *   translated). Charon writes this format up to at least 0.1.332 (commit `c15e066`).
  * - "item-map": an array whose entries are `{"Ok": <declaration>}` or
  *   `{"Err": {"name": ..., "reason": ...}}` for an item that was not translated, with no `null`s.
- *   Later Charon versions write this format.
+ *   Charon writes this format from 0.1.343 (commit `bea3fcc`) on, at the latest.
  *
  * The name of a declaration (`item_meta.name`) also has two forms: an array of path elements, or,
  * in the later versions, a hash-consed list of nodes `{"parent": <name or null>, "elem": <path

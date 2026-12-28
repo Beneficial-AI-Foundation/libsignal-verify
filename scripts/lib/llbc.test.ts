@@ -3,9 +3,9 @@
  * must reject. Run with `npm test`.
  *
  * The two samples in scripts/tests/llbc/ are Charon's complete output, gzipped, for the same slice
- * of libsignal-core (rooted at `curve::PublicKey::deserialize`): `vector.llbc.json.gz` from the
- * Charon that rust/aeneas-config.yml pins, `item-map.llbc.json.gz` from a later Charon that writes
- * the new formats. scripts/tests/llbc/README.md gives the commands.
+ * of libsignal-core (rooted at `curve::PublicKey::deserialize`): `vector.llbc.json.gz` from Charon
+ * 0.1.332 (`c15e066`), `item-map.llbc.json.gz` from Charon 0.1.343 (`bea3fcc`), which writes the
+ * new formats. scripts/tests/llbc/README.md gives the commands.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -300,7 +300,7 @@ This section lists functions of libsignal's own code that the extraction keeps w
 
 ## Excluded and opaque items
 
-Every `exclude` and `opaque` entry of the configurations in `rust/` (`charon.exclude` and `charon.opaque`), with the reason or the upstream issue. An `exclude` entry removes the item from the translation: nothing translated may refer to it. An `opaque` entry keeps the item's signature as a declaration without a body (an axiom in `FunsExternal.lean`, or a hand model where "Lean model choices" lists one). The configurations `aeneas-config.yml`, `aeneas-config.cbc.yml` and `aeneas-config.ratchet-state.yml` add no entry; the `ratchet-state` profile uses the entries of the protocol profile. Translator revisions are named where the failure was recorded with them. The table lists the entries in the order of the files; the comments in the files give the same reasons.
+Every `exclude` and `opaque` entry of the configurations in `rust/` (`charon.exclude` and `charon.opaque`), with the reason or the upstream issue. An `exclude` entry removes the item from the translation: nothing translated may refer to it. An `opaque` entry keeps the item's signature as a declaration without a body (an axiom in `FunsExternal.lean`, or a hand model where "Lean model choices" lists one). The configurations `aeneas-config.yml`, `aeneas-config.cbc.yml` and `aeneas-config.ratchet-state.yml` add no entry; the `ratchet-state` profile uses the entries of the protocol profile. Translator revisions are named where the failure was recorded with them. The table lists the entries in the order of the files. Most reasons restate the comments in the files; the others describe what the entry does in this configuration.
 
 ### `aeneas-config.core.yml` (20 entries)
 
@@ -431,12 +431,12 @@ Every `exclude` and `opaque` entry of the configurations in `rust/` (`charon.exc
 | `opaque` | `libsignal_protocol::kem::_::generate` | `KeyPair::generate` calls `parameters().generate()` through the `DynParameters` vtable, which is excluded |
 | `opaque` | `libsignal_protocol::kem::kyber1024::_::generate` | Calls `libcrux_ml_kem::kyber1024::generate_key_pair`, an outside primitive |
 | `opaque` | `libsignal_protocol::crypto::aes_256_ctr_encrypt` | Wrapper over the `aes`, `ctr` and `hmac` crates; the primitives are the boundary |
-| `opaque` | `libsignal_protocol::crypto::hmac_sha256` | Wrapper over the `hmac` and `sha2` crates; the same associated-type limitation ([aeneas#1112](https://github.com/AeneasVerif/aeneas/issues/1112)) |
+| `opaque` | `libsignal_protocol::crypto::hmac_sha256` | Wrapper over the `hmac` and `sha2` crates; the primitive is the boundary |
 | `opaque` | `libsignal_protocol::crypto::hmac_sha256_parts` | Feeds parts to one `Hmac<Sha256>` state; the same associated-type limitation as `hkdf_sha256` ([aeneas#1112](https://github.com/AeneasVerif/aeneas/issues/1112)) |
 | `opaque` | `libsignal_protocol::crypto::hkdf_sha256` | One call into the `hkdf` crate, whose generic-array associated types Charon cannot lift under `--preset=aeneas` ([aeneas#1112](https://github.com/AeneasVerif/aeneas/issues/1112)); see "Own code without a body" |
 | `opaque` | `libsignal_protocol::crypto::aes256_ctr_hmacsha256_decrypt` | Wrapper over the `aes`, `ctr` and `hmac` crates; the primitives are the boundary |
-| `opaque` | `libsignal_protocol::ratchet::keys::_::derive_keys` | HKDF derivation of chain and message keys, through the `hkdf` crate ([aeneas#1112](https://github.com/AeneasVerif/aeneas/issues/1112)) |
-| `opaque` | `libsignal_protocol::ratchet::keys::_::calculate_base_material` | HKDF derivation of chain and message keys, through the `hkdf` crate ([aeneas#1112](https://github.com/AeneasVerif/aeneas/issues/1112)) |
+| `opaque` | `libsignal_protocol::ratchet::keys::_::derive_keys` | HKDF derivation of chain and message keys; HKDF is an outside primitive |
+| `opaque` | `libsignal_protocol::ratchet::keys::_::calculate_base_material` | HKDF derivation of chain and message keys; HKDF is an outside primitive |
 | `opaque` | `libsignal_protocol::ratchet::keys::_::from_pb` | Returns `Result<_, &'static str>`; Aeneas reports "no bottoms" on the `&str` error payload |
 | `opaque` | `libsignal_protocol::state::session::_::sender_ratchet_key` | Builds or reads an error with a `&'static str` payload, or uses `format!`/`log!`; Aeneas fails on such bodies ("no bottoms" or an internal error) |
 | `opaque` | `libsignal_protocol::state::session::_::current_pq_state` | Builds or reads an error with a `&'static str` payload, or uses `format!`/`log!`; Aeneas fails on such bodies ("no bottoms" or an internal error) |
