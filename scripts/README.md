@@ -21,6 +21,7 @@ lake build Libsignal
 | `npm run aeneas-install -- --source` | Builds the pinned Aeneas commit and its Charon pin from source; never used as a fallback |
 | `npm run patches-check` | Checks that `rust/` is the pinned upstream libsignal commit and that the translation patches apply (see [`translation-patches/README.md`](../translation-patches/README.md)) |
 | `npm run typecheck` | Type-checks the scripts |
+| `npm test` | Runs the tests of the scripts, among them those of the LLBC reader `scripts/lib/llbc.ts` on the Charon output in `scripts/tests/llbc/` |
 
 ## Checks
 
@@ -28,7 +29,7 @@ The Lean Build workflow also runs two checks:
 
 | Script | Fails when |
 | --- | --- |
-| `ledger-check.py` | an admission count or pin recorded in `Protocols/LEDGER.md` differs from the Lean sources, `lean-toolchain` or `lake-manifest.json`; the header shows how to run it. Axiom closures are not checked here: the `#guard_msgs` blocks of the spec summaries in `rust/Libsignal/Specs/` and of the files in `ProtocolsTest/`, and the `guard_axioms` checks against the named sets of `ProtocolsTest/AxiomSets.lean`, freeze them |
+| `ledger-check.py` | an admission count or pin recorded in `Protocols/LEDGER.md` differs from the Lean sources (the `sorry` count under `rust/Libsignal/` included), `lean-toolchain` or `lake-manifest.json`, or a hand model of a library function in `rust/Libsignal/Translated/` has no row in the ledger; the header shows how to run it. Axiom closures are not checked here: the `#guard_msgs` blocks of the spec summaries in `rust/Libsignal/Specs/` and of the files in `ProtocolsTest/`, and the `guard_axioms` checks against the named sets of `ProtocolsTest/AxiomSets.lean`, freeze them |
 | `spec-layout-check.sh` | a directory under `rust/Libsignal/Proofs/` or `Specs/` is named `Aeneas` or `Charon`; a file outside `Proofs/Std/` and `Specs/Std/` opens, declares or recalls a `core`, `alloc`, `std` or `Aeneas.Std` name; a public theorem or definition of a proof file is missing from the summary at an ancestor path; or a summary has a `recall` without an axiom check, or an axiom check without `#guard_msgs`. `--self-test` plants one violation of each rule |
 
 ## Profiles
@@ -70,7 +71,7 @@ A lock prevents concurrent installs. Each install is staged and then renamed int
 
 Each run first copies the Cargo workspace (the root `Cargo.toml`, `Cargo.lock` and `rust-toolchain`, and `rust/` without `rust/Libsignal/`) to `.aeneas/work/` and applies the translation patches there in file-name order. Charon runs in that copy as `charon cargo --preset=aeneas --sysroot=default`. Aeneas, Charon and `charon-driver` come from one installation with no `PATH` fallback. Aeneas emits non-module Lean files (`-use-lean-modules false`) to match the maintained external models.
 
-The extractor enables `-emit-json` centrally for every profile. Each run writes its command, LLBC, translation metadata, output hashes and logs to `.logs/<profile>/<timestamp>/`.
+The extractor reads the function declarations of the LLBC file with `scripts/lib/llbc.ts`, which accepts both formats that Charon has written (the older one with `null` entries and names as arrays, the newer one with `Ok`/`Err` entries and hash-consed names) and stops on any other shape. The extractor enables `-emit-json` centrally for every profile. Each run writes its command, LLBC, translation metadata, output hashes and logs to `.logs/<profile>/<timestamp>/`.
 
 Generated files are copied into `rust/Libsignal/Translated/` only after Charon reports no errors, the required roots have transparent bodies, Aeneas succeeds and every `required` tweak matches. The hand-maintained `TypesExternal.lean` and `FunsExternal.lean` are never overwritten; Aeneas writes `*_Template.lean` beside them.
 
