@@ -35,6 +35,9 @@ const TARGETS: Record<TargetKey, {
       "libsignal_core::curve::deserialize": 2,
       "libsignal_core::curve::try_from": 1,
       "libsignal_core::address::parse_from_service_id_string": 2,
+      "libsignal_core::curve::calculate_signature": 2,
+      "libsignal_core::curve::calculate_signature_for_multipart_message": 1,
+      "libsignal_core::curve::verify_signature_for_multipart_message": 1,
     },
   },
   crypto: {

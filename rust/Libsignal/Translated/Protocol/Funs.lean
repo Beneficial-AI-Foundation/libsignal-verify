@@ -3503,7 +3503,7 @@ def kem.Key.serialize
   alloc.vec.FromBoxSliceVec.from result2
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::Ciphertext}::serialize]:
-    Source: 'rust/protocol/src/kem.rs', lines 549:4-554:5
+    Source: 'rust/protocol/src/kem.rs', lines 552:4-557:5
     Visibility: public -/
 def kem.Ciphertext.serialize
   (self : kem.Ciphertext) : Result (Slice Std.U8) := do
@@ -3575,7 +3575,7 @@ def kem.KeyPublic.encapsulate
     ok (r2, csprng1)
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::Ciphertext}::deserialize]:
-    Source: 'rust/protocol/src/kem.rs', lines 526:4-546:5
+    Source: 'rust/protocol/src/kem.rs', lines 529:4-549:5
     Visibility: public -/
 def kem.Ciphertext.deserialize
   (value : Slice Std.U8) :
@@ -3696,8 +3696,25 @@ def
   := do
   kem.Key.deserialize kem.Secret.Insts.Libsignal_protocolKemKeyKind value
 
+/-- [libsignal_protocol::kem::{libsignal_protocol::kem::KeyPair}::generate]:
+    Source: 'rust/protocol/src/kem.rs', lines 476:4-491:5
+    Visibility: public -/
+def kem.KeyPair.generate
+  {R : Type _} (rand_1rngRngInst : rand_1.rng.Rng R) (rand_core_1CryptoRngInst
+  : rand_core_1.CryptoRng R) (key_type : kem.KeyType) (csprng : R) :
+  Result (kem.KeyPair × R)
+  := do
+  let ((pk, sk), csprng1) ←
+    kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.generate
+      rand_core_1CryptoRngInst csprng
+  ok
+    ({
+       public_key := { key_type, key_data := pk },
+       secret_key := { key_type, key_data := sk }
+     }, csprng1)
+
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::KeyPair}::from_public_and_private]:
-    Source: 'rust/protocol/src/kem.rs', lines 500:4-514:5
+    Source: 'rust/protocol/src/kem.rs', lines 503:4-517:5
     Visibility: public -/
 def kem.KeyPair.from_public_and_private
   (public_key : Slice Std.U8) (secret_key : Slice Std.U8) :

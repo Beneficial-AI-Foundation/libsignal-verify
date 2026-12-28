@@ -46,6 +46,21 @@ axiom core.num.nonzero.NonZero (T : Type) (Clause0_NonZeroInner : Type) : Type
 abbrev curve25519_dalek.edwards.EdwardsPoint : Type :=
   Curve25519Dalek.edwards.EdwardsPoint.«64bit-tables»
 
+/-- [curve25519_dalek::edwards::EdwardsBasepointTable]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/edwards.rs', lines 1125:8-1125:68
+    Name pattern: [curve25519_dalek::edwards::EdwardsBasepointTable] -/
+-- Bound to upstream `curve25519-dalek` (`«64bit-tables»` serial configuration).
+@[rust_type "curve25519_dalek::edwards::EdwardsBasepointTable"]
+abbrev curve25519_dalek.edwards.EdwardsBasepointTable : Type :=
+  Curve25519Dalek.edwards.EdwardsBasepointTable.«64bit-tables»
+
+/-- [curve25519_dalek::scalar::Scalar]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/scalar.rs', lines 193:0-193:17
+    Name pattern: [curve25519_dalek::scalar::Scalar] -/
+-- Bound to upstream `curve25519-dalek`.
+@[rust_type "curve25519_dalek::scalar::Scalar"]
+abbrev curve25519_dalek.scalar.Scalar : Type := Curve25519Dalek.scalar.Scalar
+
 -- (dropped axiom subtle.Choice; provided by an imported sibling lib)
 
 /-- [uuid::error::Error]

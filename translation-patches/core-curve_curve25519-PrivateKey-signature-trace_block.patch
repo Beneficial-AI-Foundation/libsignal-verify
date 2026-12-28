@@ -1,0 +1,27 @@
+Translation patch: libsignal_core::curve::curve25519::PrivateKey::{calculate_signature, verify_signature}
+
+Change: in each function, the `let _trace = libsignal_debug::trace_block!(..)` line is replaced by a comment, so no line of the file moves.
+Why: as for `core-curve_curve25519-PrivateKey-calculate_agreement-trace_block`: `trace_block!` expands to an inline `const { Section::from_cstr(..) }` block, on which Aeneas stops with `Failure("Expected a primitive constant")`. libsignal-core has no `extraction` feature, so the line is removed rather than compiled out.
+Behaviour: unchanged in the production build, which this patch does not touch. In the copy that Aeneas reads, the two functions no longer mark a tracing section; they compute the same results.
+
+diff --git a/rust/core/src/curve/curve25519.rs b/rust/core/src/curve/curve25519.rs
+--- a/rust/core/src/curve/curve25519.rs
++++ b/rust/core/src/curve/curve25519.rs
+@@ -71,7 +71,7 @@
+     where
+         R: CryptoRng + Rng + ?Sized,
+     {
+-        let _trace = libsignal_debug::trace_block!("PrivateKey::calculate_signature");
++        // Modified for Aeneas: trace_block! line removed (tracing only).
+         let mut random_bytes = [0u8; 64];
+         csprng.fill_bytes(&mut random_bytes);
+ 
+@@ -121,7 +121,7 @@
+         message: &[&[u8]],
+         signature: &[u8; SIGNATURE_LENGTH],
+     ) -> bool {
+-        let _trace = libsignal_debug::trace_block!("PrivateKey::verify_signature");
++        // Modified for Aeneas: trace_block! line removed (tracing only).
+         let mont_point = MontgomeryPoint(*their_public_key);
+         let ed_pub_key_point =
+             match mont_point.to_edwards((signature[SIGNATURE_LENGTH - 1] & 0b1000_0000_u8) >> 7) {

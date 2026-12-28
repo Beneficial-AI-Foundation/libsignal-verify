@@ -17,8 +17,9 @@ return `true`, it returns `Ok ()`. If one of them returns `false`, it returns th
 `verify_bundle_signatures_ok` states the case in which both serializations return and both
 verifications return `true`. The hypotheses `h₁` and `h₂` name the bytes that the two
 serializations return. `PublicKey::verify_signature` ends in
-`verify_signature_for_multipart_message`, which has no body in Lean, so the hypotheses `hv₁` and
-`hv₂` name the answer of each verification and nothing else about it.
+`verify_signature_for_multipart_message`, whose extracted body calls SHA-512 and curve25519-dalek
+items that have no body in Lean, so the hypotheses `hv₁` and `hv₂` name the answer of each
+verification and nothing else about it.
 
 The callers of this step, `process_prekey_bundle` and its helpers, are `async` and call the stores
 of the application, so the extraction leaves them out. The order of the steps, and of the store

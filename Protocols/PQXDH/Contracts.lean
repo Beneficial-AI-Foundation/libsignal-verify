@@ -19,11 +19,17 @@ import Protocols.PQXDH.EdwardsMap
 /-!
 # Contracts for the opaque leaves of the PQXDH entry points
 
-The extraction leaves opaque the primitives that `pqxdh_initiate` and `pqxdh_accept` call:
-curve25519 signatures, the calls into x25519-dalek, the Kyber1024 backend and the random-number
-generator. The hand-maintained external files declare them without a body, so Lean knows only
-their types. The calls into curve25519-dalek are not opaque: they are bound to upstream's
-translated definitions (below). The allocation of a string, `<str as ToOwned>::to_owned`, has a
+The extraction leaves opaque the primitives that `pqxdh_initiate` and `pqxdh_accept` call: the
+calls into x25519-dalek, SHA-512, the Kyber1024 backend and the random-number generator. The
+hand-maintained external files declare them without a body, so Lean knows only their types. Most
+calls into curve25519-dalek are not opaque: they are bound to upstream's translated definitions
+(below). libsignal's XEdDSA signer and verifier (`PrivateKey::calculate_signature` and
+`PublicKey::verify_signature_for_multipart_message`, with `curve25519::PrivateKey::{calculate_signature,
+verify_signature}`) are extracted with their bodies. A translation patch routes their three SHA-512
+computations through the helper `curve25519::sha512_parts`, which stays external, and their bodies
+call three curve25519-dalek items that upstream does not translate (`Scalar::from_bytes_mod_order`,
+`&Scalar * &EdwardsBasepointTable` and `-EdwardsPoint`), which stay external too. `SignTotal`,
+`VerifyTotal` and `SignVerify` speak of these definitions. The allocation of a string, `<str as ToOwned>::to_owned`, has a
 Lean definition in `rust/Libsignal/Translated/Protocol/FunsExternal.lean` and needs no contract.
 On every string literal, it returns that string
 (`Str.Insts.AllocBorrowToOwnedString.to_owned_toStr`).

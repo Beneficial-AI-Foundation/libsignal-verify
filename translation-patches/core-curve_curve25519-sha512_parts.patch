@@ -1,0 +1,94 @@
+Translation patch: libsignal_core::curve::curve25519::sha512_parts (new); callers PrivateKey::calculate_signature and PrivateKey::verify_signature
+
+Change: adds `sha512_parts(prefix, message, suffix)`, the SHA-512 digest of the parts in this order. The three `Sha512` states of the signer and the verifier, each fed with `update` and reduced with `Scalar::from_hash`, become `Scalar::from_bytes_mod_order_wide(&sha512_parts(..))` with the same parts in the same order. In curve25519-dalek 5.0.0, `Scalar::from_hash(h)` is `Scalar::from_bytes_mod_order_wide` of the 64-byte digest of `h` (`src/scalar.rs:663-670`).
+Why: the `sha2` state and `Scalar::from_hash` reach the generic associated type `ArraySize` of `hybrid-array` 0.4.13, which Charon cannot lift under `--preset=aeneas` ("GATs cannot work with the `--lift-associated-types` option"; Charon c15e066e00d7e4968a743d5095aa8e14e5a7c530; aeneas#1112). The helper keeps SHA-512 behind byte slices, as `protocol-crypto-hkdf_sha256` does for HKDF, so the signer and the verifier keep their bodies and only SHA-512 is external.
+Behaviour: unchanged in the production build, which this patch does not touch. In the copy that Aeneas reads, the two functions compute the same values: a test of both versions on 300 random keys and messages gave the same signatures, and the same verdicts on valid, altered and wrong-key inputs.
+Applies after: core-curve_curve25519-PrivateKey-signature-trace_block
+
+diff --git a/rust/core/src/curve/curve25519.rs b/rust/core/src/curve/curve25519.rs
+--- a/rust/core/src/curve/curve25519.rs
++++ b/rust/core/src/curve/curve25519.rs
+@@ -81,31 +81,25 @@
+         let ed_public_key = ed_public_key_point.compress();
+         let sign_bit = ed_public_key.as_bytes()[31] & 0b1000_0000_u8;
+ 
+-        let mut hash1 = Sha512::new();
+         let hash_prefix = [
+             0xFEu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8,
+             0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8,
+             0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8, 0xFFu8,
+         ];
+-        // Explicitly pass a slice to avoid generating multiple versions of update().
+-        hash1.update(&hash_prefix[..]);
+-        hash1.update(&key_data[..]);
+-        for message_piece in message {
+-            hash1.update(message_piece);
+-        }
+-        hash1.update(&random_bytes[..]);
+-
+-        let r = Scalar::from_hash(hash1);
++        // Modified for Aeneas: `Scalar::from_hash` of a SHA-512 state is
++        // `Scalar::from_bytes_mod_order_wide` of its 64-byte digest.
++        let r = Scalar::from_bytes_mod_order_wide(&sha512_parts(
++            &[&hash_prefix[..], &key_data[..]],
++            message,
++            &[&random_bytes[..]],
++        ));
+         let cap_r = (&r * ED25519_BASEPOINT_TABLE).compress();
+ 
+-        let mut hash = Sha512::new();
+-        hash.update(cap_r.as_bytes());
+-        hash.update(ed_public_key.as_bytes());
+-        for message_piece in message {
+-            hash.update(message_piece);
+-        }
+-
+-        let h = Scalar::from_hash(hash);
++        let h = Scalar::from_bytes_mod_order_wide(&sha512_parts(
++            &[cap_r.as_bytes(), ed_public_key.as_bytes()],
++            message,
++            &[],
++        ));
+         let s = (h * a) + r;
+ 
+         let mut result = [0u8; SIGNATURE_LENGTH];
+@@ -139,14 +133,13 @@
+         }
+         let minus_cap_a = -ed_pub_key_point;
+ 
+-        let mut hash = Sha512::new();
+-        // Explicitly pass a slice to avoid generating multiple versions of update().
+-        hash.update(&cap_r[..]);
+-        hash.update(cap_a.as_bytes());
+-        for message_piece in message {
+-            hash.update(message_piece);
+-        }
+-        let h = Scalar::from_hash(hash);
++        // Modified for Aeneas: `Scalar::from_hash` of a SHA-512 state is
++        // `Scalar::from_bytes_mod_order_wide` of its 64-byte digest.
++        let h = Scalar::from_bytes_mod_order_wide(&sha512_parts(
++            &[&cap_r[..], cap_a.as_bytes()],
++            message,
++            &[],
++        ));
+ 
+         let cap_r_check_point = EdwardsPoint::vartime_double_scalar_mul_basepoint(
+             &h,
+@@ -167,6 +160,17 @@
+     }
+ }
+ 
++// Modified for Aeneas: the SHA-512 digest of `prefix`, `message` and `suffix`, in this order,
++// as one byte-slice call. Charon cannot lift the generic-array associated types of the `sha2`
++// state, so the signer and the verifier call this function instead.
++fn sha512_parts(prefix: &[&[u8]], message: &[&[u8]], suffix: &[&[u8]]) -> [u8; 64] {
++    let mut hash = Sha512::new();
++    for part in prefix.iter().chain(message.iter()).chain(suffix.iter()) {
++        hash.update(part);
++    }
++    hash.finalize().into()
++}
++
+ impl From<[u8; PRIVATE_KEY_LENGTH]> for PrivateKey {
+     fn from(private_key: [u8; 32]) -> Self {
+         let secret = StaticSecret::from(scalar::clamp_integer(private_key));

@@ -385,23 +385,29 @@ something outside the extracted code. Most of the contracts, and all the fault-o
 
 ## Own code without a Lean body
 
-The honest run calls three functions of libsignal's own Rust that have no Lean body: the helper
-`crypto::hkdf_sha256` that a translation patch adds (one call to the `hkdf` crate),
-`PrivateKey::calculate_signature` and `PublicKey::verify_signature_for_multipart_message` of
-libsignal-core. `PrivateKey::calculate_agreement` and `PublicKey::is_torsion_free` are extracted
-with their bodies, which call items of x25519-dalek (under the two contracts on x25519-dalek) and
-upstream `dalek-cryptography/curve25519-dalek`. `encapsulate` and
+The honest run calls two functions of libsignal's own Rust that have no Lean body, both helpers that
+translation patches add around one call to an outside crate: `crypto::hkdf_sha256` (the `hkdf`
+crate) and `curve25519::sha512_parts` of libsignal-core (SHA-512 of byte slices, the `sha2` crate).
+The XEdDSA signer and verifier, `PrivateKey::calculate_signature` and
+`PublicKey::verify_signature_for_multipart_message` with `curve25519::PrivateKey::{calculate_signature,
+verify_signature}`, are extracted with their bodies: the patch `core-curve_curve25519-sha512_parts`
+replaces each of their three SHA-512 states by a call to `sha512_parts`, and their bodies also call
+three curve25519-dalek items that upstream does not translate (`Scalar::from_bytes_mod_order`,
+`&Scalar * &EdwardsBasepointTable` and `-EdwardsPoint`), which are axioms in the closures; the other
+curve25519-dalek items they call are bound to upstream's definitions. `PrivateKey::calculate_agreement`,
+`PublicKey::is_torsion_free` and `kem::KeyPair::generate` are extracted with their bodies too; the
+first two call items of x25519-dalek (under the two contracts on x25519-dalek) and upstream
+`dalek-cryptography/curve25519-dalek`, and `KeyPair::generate` calls the Kyber-1024 key generation of
+`kyber1024::Parameters`, which stays opaque (one call into `libcrux-ml-kem`). `encapsulate` and
 `decapsulate` of `kem::kyber1024::Parameters` have extracted bodies. These call the `libcrux-ml-kem`
 primitive, whose three types and six functions are axioms in the closures. The contracts above state
-everything that the statements assume about these three functions and the two Kyber wrappers, and no
-proof covers the bodies of the three or of the `libcrux-ml-kem` functions. A proof of a
-contract on one of them that rests on no other contract needs a Lean body for that function first.
-In particular, the XEdDSA signer and verifier in `rust/core/src/curve/curve25519.rs` (called from
-`rust/core/src/curve.rs`) are libsignal's own algorithm, not thin wrappers around a library call.
-`SignVerify` assumes that if `PrivateKey::public_key` derives `pk` from `sk` and
-`PrivateKey::calculate_signature` returns a signature on a message under `sk`, then
-`PublicKey::verify_signature` (which calls `verify_signature_for_multipart_message`) returns `true`
-for `pk`, that message and that signature.
+everything that the statements assume about the signer, the verifier, `hkdf_sha256` and the two Kyber
+wrappers, and no proof covers SHA-512, HKDF or the `libcrux-ml-kem` functions. A proof of
+`SignTotal`, `VerifyTotal` or `SignVerify` from the extracted bodies needs a contract on SHA-512 and
+on the three curve25519-dalek items above. `SignVerify` assumes that if `PrivateKey::public_key`
+derives `pk` from `sk` and `PrivateKey::calculate_signature` returns a signature on a message under
+`sk`, then `PublicKey::verify_signature` (which calls `verify_signature_for_multipart_message`)
+returns `true` for `pk`, that message and that signature.
 
 Five further functions of libsignal's own code appear in the printed closures of the statements on
 the extracted code with no contract: the `prost::Message` methods of
@@ -480,18 +486,23 @@ files `rust/Libsignal/Translated/*/FunsExternal.lean` and `rust/Libsignal/Transl
 
 ## Upstream `dalek-cryptography/curve25519-dalek` trust and recorded scope gaps
 
-`libsignal-core`'s four `curve25519_dalek` declarations (`scalar.clamp_integer`,
-`edwards.EdwardsPoint`, `montgomery.MontgomeryPoint.to_edwards`, and
-`edwards.EdwardsPoint.is_torsion_free`), together with `subtle`'s `Choice`, `ConstantTimeEq` for
+`libsignal-core`'s `curve25519_dalek` declarations (`scalar.clamp_integer`,
+`edwards.EdwardsPoint`, `montgomery.MontgomeryPoint.to_edwards` and
+`edwards.EdwardsPoint.is_torsion_free`, and, for the XEdDSA signer and verifier, the types
+`edwards.EdwardsBasepointTable` and `scalar.Scalar`, the functions `edwards.EdwardsPoint.compress`,
+`edwards.EdwardsPoint.vartime_double_scalar_mul_basepoint`, `edwards.CompressedEdwardsY.as_bytes`,
+`scalar.Scalar.from_bytes_mod_order_wide`, `scalar.Scalar.as_bytes`, `Scalar + Scalar` and
+`Scalar * Scalar`, and the constant `backend.serial.u64.constants.ED25519_BASEPOINT_TABLE`), together with `subtle`'s `Choice`, `ConstantTimeEq` for
 `u8` and `[T]`, `From<Choice> for bool`, and `core::option::Option`'s `Try::branch` and
 `FromResidual::from_residual`, are bound to upstream `dalek-cryptography/curve25519-dalek` at
 commit `0040d7b0` on its serial `64bit-tables` configuration. This introduces one upstream axiom
-and carries two recorded scope gaps:
+and carries three recorded scope gaps:
 
 | Item | Kind | Describes | Status |
 | --- | --- | --- | --- |
 | `RustAx.subtle` (`ForHumans.Specs.External.Subtle.Contract` in `dalek-cryptography/curve25519-dalek`) | upstream axiom | upstream's axiomatized specifications for `subtle` (`From<Choice> for bool`, `ConstantTimeEq` for `u8` and `[T]`, `Choice` bitwise ops, `ConditionallySelectable`, etc.), replacing our former hand-written models of `Choice`, `From<Choice> for bool`, and `ConstantTimeEq` for `u8` and `[T]`. Enters the closures of theorems whose proofs use upstream's `subtle` specs (`subtleCallerStepsAxioms`, `subtleRecordCallerStepsAxioms`, `subtleRecordSessionSetupAxioms`, `isSameAccount_returns`, `PublicKey.eq_ok`, `ct_eq_u8_slice`, `agreementDerived_of_contracts`, `agreementTotal_of_contracts`, `torsionFreeTotal`, `derivedCanonical_of_contracts`, and the X25519 vector proofs). `clampIntegerContract` does not depend on `RustAx.subtle` | upstream trust boundary; closes when upstream extracts and proves `subtle` |
 | `src/backend/serial/u64/field.rs` refactor difference against crates.io `curve25519-dalek` 5.0.0 | source-match gap | `Cargo.lock` pins crates.io `curve25519-dalek` 5.0.0 (git commit `07bef73f`, from the crate's `.cargo_vcs_info.json`), whereas upstream Lean proofs at `0040d7b0` extract `src/backend/serial/u64/field.rs` after a non-functional refactor (`square_limbs`, `SIXTEEN_P`/`p_times`). In the other reachable source files (`src/scalar.rs`, `src/montgomery.rs`, `src/edwards.rs`, `src/constants.rs`, `src/backend/serial/u64/{constants,scalar}.rs`, `src/backend/serial/curve_models.rs`), the reachable serial Rust bodies are the same text in both trees, compared before upstream's translation patches (`variable_base-mul.patch`, for example, renames one parameter). The SIMD backend is outside this comparison. The previous fork commit `19c37220` had the same `u64/field.rs` difference | closes when libsignal moves to `curve25519-dalek` 5.1.0; this does not close the SIMD assumption below |
+| Source match of the items bound for the signer and the verifier | source-match gap | the comparison in the row above covers the bodies that `clamp_integer`, `to_edwards` and `is_torsion_free` reach. The items bound for the XEdDSA signer and verifier reach more code: `EdwardsPoint::compress`, `vartime_double_scalar_mul_basepoint` (`src/backend/serial/scalar_mul/vartime_double_base.rs`), the `Scalar` arithmetic and `from_bytes_mod_order_wide` (`src/scalar.rs`, `src/backend/serial/u64/scalar.rs`) and `ED25519_BASEPOINT_TABLE` (`src/backend/serial/u64/constants.rs`). Their bodies were not compared with crates.io 5.0.0 function by function; the files differ in text (for example, upstream's `vartime_double_base.rs` folds the NAF additions into a macro `add_naf_digit`) | open: compare these bodies, or close when libsignal moves to `curve25519-dalek` 5.1.0 |
 | `x86_64` SIMD dispatch in `EdwardsPoint::is_torsion_free` | backend assumption | `is_torsion_free` computes `(self * BASEPOINT_ORDER).is_identity()` through `variable_base_mul`. A build on `x86_64` with the SIMD backend enabled selects, at run time, the AVX2 path or the AVX-512 IFMA/VL path when the CPU supports it, and the serial path otherwise (`src/backend.rs:55-75,253-263` in 5.0.0). Upstream's Lean extraction and proofs cover the serial backend only, in four configurations (`curve25519_dalek_bits` 32 and 64, each with and without the `precomputed-tables` feature: `«32bit-tables»`, `«32bit-notables»`, `«64bit-tables»` and `«64bit-notables»`); this repository binds `«64bit-tables»`. Our binding assumes that the SIMD `variable_base_mul` paths, where a build takes them, give the same results as the proved serial implementation | assumed; closes if upstream proves the SIMD backend or production builds with the serial backend |
 
 ## Modelling choices of the abstract model

@@ -719,16 +719,21 @@ structure kem.KeyMaterial (T : Type _) where
   data : Slice Std.U8
   kind : core.marker.PhantomData T
 
-/-- Trait declaration: [libsignal_protocol::kem::KeyKind]
-    Source: 'rust/protocol/src/kem.rs', lines 254:0-256:1
+/-- [libsignal_protocol::kem::Secret]
+    Source: 'rust/protocol/src/kem.rs', lines 269:0-269:18
     Visibility: public -/
-structure kem.KeyKind (Self : Type _) where
-  key_length : kem.KeyType → Result Std.Usize
+inductive kem.Secret where
 
 /-- [libsignal_protocol::kem::Public]
     Source: 'rust/protocol/src/kem.rs', lines 258:0-258:18
     Visibility: public -/
 inductive kem.Public where
+
+/-- Trait declaration: [libsignal_protocol::kem::KeyKind]
+    Source: 'rust/protocol/src/kem.rs', lines 254:0-256:1
+    Visibility: public -/
+structure kem.KeyKind (Self : Type _) where
+  key_length : kem.KeyType → Result Std.Usize
 
 /-- [libsignal_protocol::kem::BadKEMKeyLength]
     Source: 'rust/protocol/src/kem.rs', lines 193:0-193:23 -/
@@ -739,11 +744,6 @@ def kem.BadKEMKeyLength := Unit
     Source: 'rust/protocol/src/kem/kyber1024.rs', lines 38:61-38:80 -/
 @[reducible]
 def kem.kyber1024.ParametersParameters.encapsulate.closure (R : Type _) := Unit
-
-/-- [libsignal_protocol::kem::Secret]
-    Source: 'rust/protocol/src/kem.rs', lines 269:0-269:18
-    Visibility: public -/
-inductive kem.Secret where
 
 /-- [libsignal_protocol::kem::DecapsulateError]
     Source: 'rust/protocol/src/kem.rs', lines 196:0-199:1 -/
@@ -770,7 +770,7 @@ structure kem.Key (T : Type _) where
   key_data : kem.KeyMaterial T
 
 /-- [libsignal_protocol::kem::Ciphertext]
-    Source: 'rust/protocol/src/kem.rs', lines 518:0-521:1 -/
+    Source: 'rust/protocol/src/kem.rs', lines 521:0-524:1 -/
 structure kem.Ciphertext where
   key_type : kem.KeyType
   data : Slice Std.U8
