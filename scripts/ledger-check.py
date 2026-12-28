@@ -246,7 +246,7 @@ for key, value in observed.items():
 
 print('== Hand models ==')
 sections = re.findall(r"^## (?:Hand models of Rust's standard library and `subtle`|"
-                      r"Other hand models of library functions)\n(.*?)(?=^## )", ledger, re.M | re.S)
+                      r'Other hand models of library functions)\n(.*?)(?=^## )', ledger, re.M | re.S)
 # A hand model counts as listed when its name is in the Item column (the first cell) of a row.
 named = {n for row in re.findall(r'^\| ([^|\n]*) \|', ''.join(sections), re.M)
          for n in re.findall(r'`([^`]+)`', row)}
