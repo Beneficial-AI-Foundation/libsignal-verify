@@ -154,8 +154,10 @@ Three external input-domain premises remain explicit rather than derived from ex
   prekey signing. The signature reduction accounts for this reuse under the joint
   signature-with-agreement-oracle game (`SignatureAlg.JointAdversary` /
   `SignatureAlg.jointUnforgeableExp`). The remaining reductions (`GenODH`, `GenINDCCA`, `GenPRF`)
-  do not expose a signing oracle under the identity key, and XEdDSA internals stay behind
-  `SignatureContracts`.
+  do not expose a signing oracle under the identity key. XEdDSA totality and completeness are
+  stated as own-code theorems in `Protocols/PQXDH/XEdDSA.lean` from `X25519SecretContract` and
+  `Sha512PartsTotal` (discharging `SignatureContracts`, with proofs currently deferred); upstream
+  `curve25519-dalek` source-match gaps remain tracked in `Protocols/LEDGER.md`.
 * **Handshake boundary.** The statements stop at the 96-byte handshake output (`root`, `chain`,
   `pqr`), which production derives with the hardcoded Kyber-1024 HKDF info label
   `WhisperText_X25519_SHA-256_CRYSTALS-KYBER-1024`. The immediate Double Ratchet step (Alice's
@@ -270,8 +272,8 @@ contains `sorryAx`. See the module docstring for the scope limits and `Pr[⊥]` 
 
 *Premises.* Restates `uakeInitiator_secure_dh_total` (`Protocols/PQXDH/Security/Full.lean`) with
 its premises bundled in `ExtractedContracts P prm (max 1 β.ch.challenges)`
-(`Protocols/PQXDH/Security/Premises.lean`): the curve, `libcrux`, signature, HKDF, and `uuid`
-contracts, a common generator domain containing `support P.coins`,
+(`Protocols/PQXDH/Security/Premises.lean`): the curve, `libcrux`, SHA-512 (`Sha512PartsTotal`),
+HKDF, and `uuid` contracts, a common generator domain containing `support P.coins`,
 `CoinsDrawsFresh P (max 1 β.ch.challenges)`, the Kyber1024 shape of key pairs from `P.pqKeygen`,
 and `AddressFitsInMemory` for both addresses. `hA : A.SendsFittingCodeMessages` requires that
 every bundle `A` sends has Kyber public-key data of byte length strictly less than `Usize.max`,
@@ -291,7 +293,7 @@ theorem pqxdh_secure_dh_extracted
   obtain ⟨Dom, hRng, hSigRng, hCoins⟩ := hC.rng
   exact uakeInitiator_secure_dh_total P prm msg hasOPK kind cc
     hC.x25519Secret hC.x25519Agreement hC.pkFrom hC.skFrom hC.ctFrom hC.ctRef
-    hC.encapsTotal hC.decapsTotal hC.sig H hH hC.uuid
+    hC.encapsTotal hC.decapsTotal hC.sha512 H hH hC.uuid
     Dom hRng hSigRng hCoins hC.pqKeyShape hC.addrFits
     A hA β hβ hC.drawsFresh
 
@@ -378,7 +380,7 @@ theorem pqxdh_secure_kem_extracted
   obtain ⟨Dom, hRng, hSigRng, hCoins⟩ := hC.rng
   exact uakeInitiator_secure_kem_total P prm msg hasOPK kind cc
     hC.x25519Secret hC.x25519Agreement hC.pkFrom hC.skFrom hC.ctFrom hC.ctRef
-    hKem.ctRoundTrip hC.encapsTotal hC.decapsTotal hC.sig H hH hC.uuid
+    hKem.ctRoundTrip hC.encapsTotal hC.decapsTotal hC.sha512 H hH hC.uuid
     Dom hRng hSigRng hCoins hC.pqKeyShape hC.addrFits
     εpk hKem.pkMaxProb δ hKem.deltaCorrect
     A hA β hβ hβF hC.drawsFresh

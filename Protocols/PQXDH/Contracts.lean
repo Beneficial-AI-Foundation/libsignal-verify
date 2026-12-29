@@ -664,4 +664,21 @@ def UuidTryParseTotal : Prop :=
 
 end Uuid
 
+section Sha512
+
+/-- Totality of the external multipart SHA-512 helper (`rust/core/src/curve/curve25519.rs`,
+translation patch `core-curve_curve25519-sha512_parts`; `sha2` crate). On every triple of
+byte-slice arrays `(p1, p2, p3)`, the helper terminates without panicking and returns a 64-byte
+digest.
+
+XEdDSA signing (`calculate_signature`) calls `sha512_parts` twice and verification
+(`verify_signature`) calls it once with the exact same challenge inputs when the public key
+recovers the signing Edwards point. Because `sha512_parts` is a Lean function, determinism is
+automatic and totality alone suffices for `SignTotal`, `VerifyTotal`, and `SignVerify`. -/
+def Sha512PartsTotal : Prop :=
+  ∀ (p1 p2 p3 : Slice (Slice U8)),
+    ∃ out : Array U8 64#usize, _root_.curve.curve25519.sha512_parts p1 p2 p3 = .ok out
+
+end Sha512
+
 end Protocols.PQXDH

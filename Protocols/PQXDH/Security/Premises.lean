@@ -12,7 +12,7 @@ import Protocols.PQXDH.Security.Requirements
 The two headline theorems of `Protocols/PQXDH/Security.lean` take their premises in two records:
 
 * `ExtractedContracts P prm q` holds the premises that both headlines share: the contracts on
-  crates outside libsignal (x25519-dalek, libcrux-ml-kem, the signature boundary, HKDF, and uuid),
+  crates outside libsignal (x25519-dalek, libcrux-ml-kem, SHA-512, HKDF, and uuid),
   a domain `Dom` on which both views of the generator are total and which contains every state
   from `P.coins`, the generator contract `CoinsDrawsFresh P q` for `q` draws, the Kyber1024 shape
   of the key pairs from `P.pqKeygen`, and the size of the two protocol addresses.
@@ -57,8 +57,8 @@ structure ExtractedContracts (P : Params Rand Msg C IdC IdK) (prm : UParams code
   encapsTotal : LibcruxKyberEncapsTotal
   /-- See `LibcruxKyberDecapsTotal`. -/
   decapsTotal : LibcruxKyberDecapsTotal
-  /-- See `SignatureContracts`. -/
-  sig : SignatureContracts
+  /-- See `Sha512PartsTotal`. -/
+  sha512 : Sha512PartsTotal
   /-- Some HMAC-SHA256 function satisfies the HKDF contract `crypto.HkdfSha256Contract`. -/
   hkdf : ∃ H : crypto.HmacSha256, crypto.HkdfSha256Contract H
   /-- See `UuidTryParseTotal`. -/

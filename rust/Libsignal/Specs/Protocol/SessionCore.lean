@@ -400,3 +400,78 @@ info: 'libsignal_protocol.session_core.start_responder_session_eq' depends on ax
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.session_core.start_responder_session_eq
+
+/-! ## `reuse_matching_session` (arbitrary session record) -/
+
+open Aeneas Aeneas.Std Result libsignal_protocol libsignal_protocol.session_core in
+recall libsignal_protocol.session_core.reuse_matching_session_spec
+    (m : protocol.PreKeySignalMessage)
+    (record : state.session.SessionRecord)
+    (decodePrev : Slice Std.U8 →
+      core.result.Result proto.storage.SessionStructure prost.error.DecodeError)
+    (hRem : state.session.SessionRecord.VecRemoveContract)
+    (hPop : state.session.SessionRecord.VecPopContract)
+    (hEnc : state.session.SessionRecord.ProstSessionEncodeToVecContract)
+    (hDec : state.session.SessionRecord.ProstSessionDecodeContract decodePrev) :
+    reuse_matching_session m record ⦃ res record' =>
+      (record.previous_sessions.length ≤ 40 → record'.previous_sessions.length ≤ 40) ∧
+      ∃ s : Slice Std.U8,
+        libsignal_core.curve.PublicKey.serialize m.base_key = .ok s ∧
+        let ver := UScalar.cast .U32 m.message_version
+        ( state.session.SessionRecord.promote_matching_session record ver s =
+            .ok (.Ok false, record) ∧
+          res = .Ok false ∧ record' = record ) ∨
+        ( ∃ ss : state.session.SessionState,
+            state.session.SessionRecord.promote_matching_session record ver s =
+              .ok (.Ok true, record') ∧
+            record'.current_session = some ss ∧
+            state.session.SessionState.remote_identity_key ss =
+              .ok (.Ok (some m.identity_key)) ∧
+            res = .Ok true ) ∨
+        ( ∃ ss : state.session.SessionState,
+            state.session.SessionRecord.promote_matching_session record ver s =
+              .ok (.Ok true, record') ∧
+            record'.current_session = some ss ∧
+            (state.session.SessionState.remote_identity_key ss = .ok (.Ok none) ∨
+              ∃ ik, state.session.SessionState.remote_identity_key ss = .ok (.Ok (some ik)) ∧
+                ik ≠ m.identity_key) ∧
+            res = .Err (.InvalidMessage .PreKey
+              "remote identity key not consistent with previously-established session") ) ∨
+        ( ∃ e : state.session.InvalidSessionError,
+            state.session.SessionRecord.promote_matching_session record ver s =
+              .ok (.Err e, record) ∧
+            res = .Err (.InvalidSessionStructure e) ∧ record' = record ) ∨
+        ( ∃ (ss : state.session.SessionState) (e : state.session.InvalidSessionError),
+            state.session.SessionRecord.promote_matching_session record ver s =
+              .ok (.Ok true, record') ∧
+            record'.current_session = some ss ∧
+            state.session.SessionState.remote_identity_key ss = .ok (.Err e) ∧
+            res = .Err (.InvalidSessionStructure e) ) ⦄
+
+/--
+info: 'libsignal_protocol.session_core.reuse_matching_session_spec' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.session_core.reuse_matching_session_spec
