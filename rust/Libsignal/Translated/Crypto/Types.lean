@@ -56,7 +56,7 @@ structure core.ops.arith.Rem (Self : Type _) (Rhs : Type _) (Self_Output :
   rem : Self → Rhs → Result Self_Output
 
 /-- Trait declaration: [core::ops::bit::Shl]
-    Source: '/rustc/library/core/src/ops/bit.rs', lines 461:0-461:31
+    Source: '/rustc/library/core/src/ops/bit.rs', lines 470:0-470:31
     Name pattern: [core::ops::bit::Shl]
     Visibility: public -/
 @[rust_trait "core::ops::bit::Shl"]

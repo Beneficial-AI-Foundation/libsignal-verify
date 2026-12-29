@@ -236,7 +236,7 @@ info: 'libsignal_protocol.session_core.verify_bundle_signatures_ok' depends on a
  [propext,
  Classical.choice,
  Quot.sound,
- curve.PublicKey.verify_signature_for_multipart_message,
+ curve.curve25519.sha512_parts,
  core.num.niche_types.NonZeroU8Inner,
  core.num.nonzero.NonZero]
 -/

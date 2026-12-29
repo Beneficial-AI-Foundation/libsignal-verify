@@ -30,6 +30,13 @@ structure core.num.nonzero.ZeroablePrimitive (Self : Type _) (Self_NonZeroInner
   markerCopyInst : core.marker.Copy Self
   markerCopyInst1 : core.marker.Copy Self_NonZeroInner
 
+/-- [curve25519_dalek::edwards::CompressedEdwardsY]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/edwards.rs', lines 175:0-175:29
+    Name pattern: [curve25519_dalek::edwards::CompressedEdwardsY]
+    Visibility: public -/
+@[reducible, rust_type "curve25519_dalek::edwards::CompressedEdwardsY"]
+def curve25519_dalek.edwards.CompressedEdwardsY := Array Std.U8 32#usize
+
 /-- [curve25519_dalek::montgomery::MontgomeryPoint]
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/montgomery.rs', lines 91:0-91:26
     Name pattern: [curve25519_dalek::montgomery::MontgomeryPoint]

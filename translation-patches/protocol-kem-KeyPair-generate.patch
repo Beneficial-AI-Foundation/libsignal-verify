@@ -1,0 +1,22 @@
+Translation patch: libsignal_protocol::kem::KeyPair::generate
+
+Change: `key_type.parameters().generate(csprng)` becomes a `match` on the `KeyType` that calls `<kyber1024::Parameters as Parameters>::generate(csprng)` directly, as `protocol-kem-DynParameters` does for the other five uses of `DynParameters`.
+Why: `KeyType::parameters` returns a `&'static dyn DynParameters`, and `dyn` trait dispatch does not translate (blocker catalog DYN-TRAIT); with the vtable call, `KeyPair::generate` stayed opaque. With the direct call it is translated, and only the Kyber-1024 key generation of `libcrux-ml-kem` (through the opaque `kyber1024::Parameters::generate`) stays external.
+Behaviour: same results in the default feature set, where `Kyber1024` is the only `KeyType`: the blanket impl of `DynParameters` forwarded `generate` to the same `Parameters::generate` with the same RNG.
+Relies on: the default feature set, as `protocol-kem-DynParameters`.
+
+diff --git a/rust/protocol/src/kem.rs b/rust/protocol/src/kem.rs
+--- a/rust/protocol/src/kem.rs
++++ b/rust/protocol/src/kem.rs
+@@ -474,7 +474,10 @@
+ impl KeyPair {
+     /// Creates a public-secret key pair for a specified KEM protocol.
+     pub fn generate<R: Rng + CryptoRng>(key_type: KeyType, csprng: &mut R) -> Self {
+-        let (pk, sk) = key_type.parameters().generate(csprng);
++        // Direct dispatch (replaces vtable dispatch through `DynParameters`).
++        let (pk, sk) = match key_type {
++            KeyType::Kyber1024 => <kyber1024::Parameters as Parameters>::generate(csprng),
++        };
+         Self {
+             secret_key: SecretKey {
+                 key_type,

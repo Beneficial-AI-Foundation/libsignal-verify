@@ -12,7 +12,8 @@
     "aeneas-extract:ratchet-state": "tsx scripts/aeneas-extract.ts ratchet-state",
     "aeneas-extract:all": "tsx scripts/aeneas-extract.ts",
     "patches-check": "tsx scripts/patches-check.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test scripts/lib/*.test.ts"
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",

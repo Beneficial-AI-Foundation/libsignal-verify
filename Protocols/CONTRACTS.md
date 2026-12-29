@@ -101,8 +101,8 @@ numbers in that patched copy. This file cites the committed tree unless it says 
 1. **Two parts of the fault-or-value forms do not follow from the total forms.** The first part of
    `SignaturePartial` and the part of `KyberPartial` for encapsulation on a 1568-byte key cannot be
    derived in Lean from the total forms: these parts quantify over every generator, while
-   `SignTotal` and `KyberEncapsBackend` assume `RngTotal`, and the operations are opaque (for Kyber,
-   the libcrux backend; section 13). Both parts
+   `SignTotal` and `KyberEncapsBackend` assume `RngTotal`, and the operations reach opaque leaves
+   (for signing, SHA-512; for Kyber, the libcrux backend; section 13). Both parts
    are true of the Rust code, because array types fix the output sizes. They are therefore separate
    trusted claims, not consequences of the total forms. Every other part of the fault-or-value forms
    follows from a total form. Lean proves this for HKDF (`hkdfSha256Partial_of_contract`). For the
@@ -155,7 +155,7 @@ numbers in that patched copy. This file cites the committed tree unless it says 
 | `LibcruxCiphertextRoundTrip` (`decapsulate_of_exported` and the KEM-route code-side security bounds) | `TryFrom<&[u8]>` and `AsRef<[u8]>` of `MlKemCiphertext::<1568>` as inverse conversions, `libcrux-ml-kem` 0.0.10 | a model or an extraction of the two conversions (section 13) |
 | `UuidTryParseTotal` (the three correctness statements, `fullExp_noLostMass`, the `_total` security corollaries, and the two headlines) | `Uuid::try_parse` of `uuid` 1.23.4 | an extraction of `uuid`'s parser, or a model of it with a proof that it returns |
 | `AgreementDerived`, `AgreementTotal`, `TorsionFreeTotal`, `DerivedCanonical` | X25519 agreement and the torsion and canonicality checks of `rust/core/src/curve.rs`, extracted with their bodies, which call items of x25519-dalek that have no body and items of curve25519-dalek bound to upstream's translated definitions | `AgreementDerived` and `AgreementTotal` proved from `X25519SecretContract` and `X25519AgreementContract` (`agreementDerived_of_contracts`, `agreementTotal_of_contracts`); `TorsionFreeTotal` proved with no premise (`torsionFreeTotal`); `DerivedCanonical` proved from `X25519SecretContract` (`derivedCanonical_of_contracts`); section 7 |
-| `SignTotal`, `SignVerify`, `VerifyTotal` | XEdDSA in `rust/core/src/curve.rs` and `rust/core/src/curve/curve25519.rs` | Lean bodies for libsignal's `calculate_signature` and `verify_signature_for_multipart_message` first, then #76 from the curve25519-dalek specifications |
+| `SignTotal`, `SignVerify`, `VerifyTotal` | XEdDSA in `rust/core/src/curve.rs` and `rust/core/src/curve/curve25519.rs`, extracted with their bodies, which call the external SHA-512 helper `sha512_parts` and curve25519-dalek items bound to upstream's translated definitions | #76: proofs from the curve25519-dalek specifications and a contract on SHA-512 |
 | `GenerateTotal` | `KeyPair::generate` of libsignal-core (`rust/core/src/curve.rs`), extracted with its body, which calls items of x25519-dalek that have no body and `clamp_integer`, bound to upstream's translated definition | proved from `X25519SecretContract` (`generateTotal_of_contracts`), using the proved `clampIntegerContract`; `RngTotal` is a premise inside `GenerateTotal` |
 | `ClampIntegerContract` | `clamp_integer` of `curve25519-dalek` 5.0.0: the bytes of RFC 7748's `decodeScalar25519` (section 10) | proved with no premise from upstream's `clamp_integer_spec` (`clampIntegerContract`) |
 | `X25519SecretContract` (the correctness statements and the restated code-side security bounds) | `StaticSecret`, `StaticSecret::to_bytes`, `PublicKey::from(&StaticSecret)` and `PublicKey::as_bytes` of `x25519-dalek` 3.0.0: the derived public key has the bytes `X25519(x, 9)` (section 11) | an extraction or a verification of `x25519-dalek` |
@@ -696,8 +696,9 @@ contracts on x25519-dalek and upstream `dalek-cryptography/curve25519-dalek`'s t
 `derivedCanonical_of_contracts` proves `DerivedCanonical` from `X25519SecretContract` alone, both
 from upstream's `to_edwards_spec` and `is_torsion_free_spec` (sections 10, 11, 16 and 17). The three signature contracts `SignTotal`,
 `SignVerify` and `VerifyTotal` stay assumptions. #76 plans to discharge them from the
-curve25519-dalek specifications. That needs Lean bodies for `PrivateKey::calculate_signature` and
-`PublicKey::verify_signature_for_multipart_message` first, and this review of them stands until then.
+curve25519-dalek specifications and a contract on SHA-512. `PrivateKey::calculate_signature` and
+`PublicKey::verify_signature_for_multipart_message` now have Lean bodies; this review of them stands
+until those proofs exist.
 
 **Stands for.** `PrivateKey::public_key`, `calculate_agreement` and `calculate_signature` and
 `PublicKey::is_torsion_free`, `is_canonical` and `verify_signature_for_multipart_message` in
@@ -906,8 +907,7 @@ not from the extraction.
 | `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref`, `libcrux_ml_kem.mlkem1024.kyber.encapsulate` | `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean` and in all restated code-side security bounds; in `Correctness/Full.lean` and `WrapperRun.lean`, through the extracted `encapsulate` as above |
 | `libcrux_ml_kem.mlkem1024.kyber.decapsulate` | `LibcruxKyberDecapsTotal` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean`, `uakeInitiator_secure_dh`, `fullExp_noLostMass`, the two `_total` security corollaries, and the two headlines (`uakeInitiator_secure_kem` takes `LibcruxKyberDeltaCorrect` instead); in `Correctness/Full.lean` and `WrapperRun.lean`, through `KyberDecaps` as above |
 | `libcrux_ml_kem.types.MlKemPublicKey`, `libcrux_ml_kem.types.MlKemPrivateKey`, `libcrux_ml_kem.types.MlKemCiphertext` | none needed: an axiom that declares a type claims only that the type exists |
-| `curve.PrivateKey.calculate_signature` | `SignTotal`, `SignVerify` (section 7) |
-| `curve.PublicKey.verify_signature_for_multipart_message` | `VerifyTotal`, and `SignVerify` through `verify_signature` (section 7) |
+| `curve.curve25519.sha512_parts` (SHA-512 of byte slices; the helper that the translation patch `core-curve_curve25519-sha512_parts` adds) | `SignTotal`, `SignVerify` and `VerifyTotal` (section 7), which speak of the extracted signer and verifier whose bodies call it; no contract names it alone |
 | `x25519_dalek.x25519.StaticSecret`, `x25519_dalek.x25519.PublicKey`, `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from`, `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from`, `x25519_dalek.x25519.PublicKey.as_bytes` | `X25519SecretContract` (section 11); the bodies of `public_key` and `generate` call them, and that of `calculate_agreement` calls `StaticSecret::from`, see below |
 | `x25519_dalek.x25519.StaticSecret.to_bytes` | `X25519SecretContract` (section 11); the body of `generate` calls it, see below |
 | `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from` (`x25519-dalek` 3.0.0, `src/x25519.rs:34-39`), `x25519_dalek.x25519.StaticSecret.diffie_hellman` (`:212-214`), `x25519_dalek.x25519.SharedSecret.as_bytes` (`:297-299`) | `X25519AgreementContract` (section 16); the body of `calculate_agreement` calls them, see below |
@@ -915,18 +915,19 @@ not from the extraction.
 | `RustAx.subtle` (`ForHumans.Specs.External.Subtle.Contract` in `dalek-cryptography/curve25519-dalek`) | upstream's axiomatized specifications for `subtle` (`From<Choice> for bool`, `ConstantTimeEq`, etc.), replacing our former hand models of `Choice`, `From<Choice> for bool`, and `ConstantTimeEq` for `u8` and `[T]`; enters proofs that call `PublicKey.eq_ok`, `calculate_agreement`, or `is_torsion_free` (`Protocols/LEDGER.md`) |
 | `core.num.niche_types.NonZeroU8Inner`, `core.num.nonzero.NonZero` | none needed, see below |
 
-Eight of the opaque functions in these closures and in the closures of the callers' steps and
+Seven of the opaque functions in these closures and in the closures of the callers' steps and
 session set-up are libsignal's own code without a Lean body, not functions of outside libraries
-(`extraction-notes.md`, "Own code without a body"). The honest run calls three of them, and the
-contracts in this file constrain each one: the helper `crypto::hkdf_sha256` that a translation
-patch adds (one call to the `hkdf` crate), `PrivateKey::calculate_signature` and
-`PublicKey::verify_signature_for_multipart_message` of libsignal-core.
-`PrivateKey::calculate_agreement` and `PublicKey::is_torsion_free` now have extracted bodies, which
+(`extraction-notes.md`, "Own code without a body"). The honest run calls two of them: the helper
+`crypto::hkdf_sha256` that a translation patch adds (one call to the `hkdf` crate), which its own
+contract constrains, and the helper `curve25519::sha512_parts` of libsignal-core that another
+translation patch adds (one call to the `sha2` crate), which the signer and the verifier call and
+which the signature contracts constrain through them. `PrivateKey::calculate_signature`, `PublicKey::verify_signature_for_multipart_message`,
+`PrivateKey::calculate_agreement` and `PublicKey::is_torsion_free` have extracted bodies, which
 call the items of x25519-dalek and curve25519-dalek in the table above. `encapsulate` and
 `decapsulate` of `kem::kyber1024::Parameters` now have extracted bodies. The three types and six
-functions of `libcrux-ml-kem` that they call appear in the table above. In particular,
-`PrivateKey::calculate_signature` and
-`PublicKey::verify_signature_for_multipart_message` call libsignal's own XEdDSA algorithm in
+functions of `libcrux-ml-kem` that they call appear in the table above. In particular, the
+extracted bodies of `PrivateKey::calculate_signature` and
+`PublicKey::verify_signature_for_multipart_message` are libsignal's own XEdDSA algorithm in
 `rust/core/src/curve/curve25519.rs`, not a thin wrapper around a library call. Five have no
 contract and no hypothesis speaks of them: the `prost::Message` methods of
 `proto::storage::SessionStructure` (`clear`, `encode_raw`, `encoded_len` and `merge_field`),
@@ -937,26 +938,22 @@ dictionaries of the prekey records reach and which no step or run calls.
 **Checked here.**
 
 - The contracts constrain the same constants that the entry points and the Full realization call. The
-  closures of `SignatureContracts` and `PartialContracts` name the two `curve.*` declarations of
-  `rust/Libsignal/Translated/Core/FunsExternal.lean`, the signer and the verifier. The closure of
-  `GenerateTotal` names neither: besides `propext`, `Classical.choice` and `Quot.sound`, it
-  contains only the six outside items that `generate` calls, two types and four functions of
-  `x25519-dalek` (below).
+  closures of `SignatureContracts` and `PartialContracts` name the leaves that the extracted signer
+  and verifier call: `curve.curve25519.sha512_parts` (in `rust/Libsignal/Translated/Core/FunsExternal.lean`)
+  and, for the signer, the `x25519-dalek` items that `curve25519::PrivateKey::from` and its own call
+  of `StaticSecret::to_bytes` reach. The closure of `GenerateTotal` does not name `sha512_parts`:
+  besides `propext`, `Classical.choice` and `Quot.sound`, it contains only the six outside items that
+  `generate` calls, two types and four functions of `x25519-dalek` (below), which the signer's
+  closure shares.
   `rust/Libsignal/Translated/Protocol/FunsExternal.lean` declares no axiom for the curve functions in
-  the table above. `rust/Libsignal/Translated/Core/CurveProvider.lean` makes the Core names
-  `libsignal_core.curve.PrivateKey.calculate_signature`,
-  `libsignal_core.curve.PrivateKey.calculate_signature_for_multipart_message` and
-  `libsignal_core.curve.PublicKey.verify_signature_for_multipart_message` abbreviations of the
-  declarations without a body that the contracts name, such as `curve.PrivateKey.calculate_signature`.
-  For `generate`, `public_key`, `calculate_agreement` and `is_torsion_free` it goes the other way:
-  `libsignal_core.curve.KeyPair.generate`, `libsignal_core.curve.PrivateKey.public_key`,
-  `libsignal_core.curve.PrivateKey.calculate_agreement` and
-  `libsignal_core.curve.PublicKey.is_torsion_free` are Core's generated definitions, and the names
-  `curve.KeyPair.generate`, `curve.PrivateKey.public_key`, `curve.PrivateKey.calculate_agreement`
-  and `curve.PublicKey.is_torsion_free` that the contracts use are abbreviations of them.
-  `KeyPair::calculate_agreement` has no root name. So a caller of the signer or the verifier
-  reaches the declaration that the contracts name, and a caller of the other four reaches the
-  definition that the name abbreviates. Core's translated body of `is_canonical` calls
+  the table above. `rust/Libsignal/Translated/Core/CurveProvider.lean` makes the root names
+  `curve.KeyPair.generate`, `curve.PrivateKey.public_key`, `curve.PrivateKey.calculate_agreement`,
+  `curve.PublicKey.is_torsion_free`, `curve.PrivateKey.calculate_signature`,
+  `curve.PrivateKey.calculate_signature_for_multipart_message` and
+  `curve.PublicKey.verify_signature_for_multipart_message`, the names that the contracts use,
+  abbreviations of Core's generated definitions `libsignal_core.curve.KeyPair.generate` and so on.
+  `KeyPair::calculate_agreement` has no root name. So a caller of any of these functions reaches the
+  definition that the contracts' name abbreviates. Core's translated body of `is_canonical` calls
   `libsignal_core.curve.PublicKey.is_torsion_free`. `initiate` and `kyberKemAfterGenerate` call
   `curve.KeyPair.generate`, the declaration that `GenerateTotal` names.
 - The ten declarations of `x25519-dalek` 3.0.0 in the table remain opaque items called by the

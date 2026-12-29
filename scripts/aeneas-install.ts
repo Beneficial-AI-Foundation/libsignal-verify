@@ -79,6 +79,8 @@ async function installSource(root: string, stage: string, config: AeneasConfig):
     .map((line) => line.trim()).find((line) => /^[a-f0-9]{40}$/.test(line));
   if (!charonCommit) throw new Error("Source has no exact charon-pin");
   await checkout("https://github.com/AeneasVerif/charon.git", path.join(dir, "charon"), charonCommit);
+  // Charon builds a crate from its `crates/minirust` submodule.
+  await run("git", ["submodule", "update", "--init", "--depth", "1"], { cwd: path.join(dir, "charon") });
   const installation = installationAt(dir, "source");
   const rust = rustMetadata(installation.rustToolchain);
   await setupRust(rust);
@@ -94,9 +96,14 @@ async function installSource(root: string, stage: string, config: AeneasConfig):
     const match = line.match(/^(\w+)='([^']*)'; export \1;/);
     if (match) env[match[1]] = match[2];
   }
+  // The libraries that Aeneas and charon-ml link (src/dune, charon-ml/src/dune and
+  // charon-ml/name_matcher_parser/dune), with the lower bounds of charon.opam; dune and menhir;
+  // and ocamlformat (the version of charon's .ocamlformat) and odoc, which `make build-charon-ml`
+  // runs.
   await runStreaming("opam", ["install", `--switch=${switchName}`, "-y", "dune", "ppx_deriving",
-    "visitors", "easy_logging", "zarith", "yojson", "core_unix", "odoc", "ocamlgraph", "menhir",
-    "ocamlformat", "unionFind", "domainslib", "progress"], { cwd: dir, env });
+    "ppx_deriving_yojson", "ppx_deriving_hash>=0.1.5", "visitors>=20260520", "easy_logging",
+    "zarith", "yojson", "logs", "ocamlgraph", "menhir", "unionFind", "domainslib", "progress",
+    "ocamlformat.0.27.0", "odoc"], { cwd: dir, env });
   const charonDir = path.join(dir, "charon");
   await runStreaming("rustup", ["run", rust.channel, "cargo", "build", "--release", "--locked"], {
     cwd: path.join(charonDir, "charon"), env,

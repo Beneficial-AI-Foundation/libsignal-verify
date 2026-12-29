@@ -59,7 +59,7 @@ def Slice.Insts.CoreConvertAsRefSlice (T : Type _) : core.convert.AsRef (Slice
 }
 
 /-- Trait implementation: [core::fmt::{impl core::fmt::Display for str}]
-    Source: '/rustc/library/core/src/fmt/mod.rs', lines 2964:0-2964:20
+    Source: '/rustc/library/core/src/fmt/mod.rs', lines 2965:0-2965:20
     Name pattern: [core::fmt::Display<str>] -/
 @[reducible, rust_trait_impl "core::fmt::Display<str>"]
 def Str.Insts.CoreFmtDisplay : core.fmt.Display Str := {
@@ -77,7 +77,7 @@ def core.num.error.TryFromIntError.Insts.CoreFmtDebug : core.fmt.Debug
 }
 
 /-- Trait implementation: [core::time::{impl core::default::Default for core::time::Duration}]
-    Source: '/rustc/library/core/src/time.rs', lines 79:60-79:67
+    Source: '/rustc/library/core/src/time.rs', lines 81:60-81:67
     Name pattern: [core::default::Default<core::time::Duration>] -/
 @[reducible, rust_trait_impl "core::default::Default<core::time::Duration>"]
 def core.time.Duration.Insts.CoreDefaultDefault : core.default.Default
@@ -95,7 +95,7 @@ def std.time.SystemTimeError.Insts.CoreFmtDebug : core.fmt.Debug
 }
 
 /-- Trait implementation: [alloc::boxed::convert::{impl core::convert::From<&'_0 [T]> for alloc::boxed::Box<[T]>}]
-    Source: '/rustc/library/alloc/src/boxed/convert.rs', lines 61:0-61:38
+    Source: '/rustc/library/alloc/src/boxed/convert.rs', lines 60:0-60:38
     Name pattern: [core::convert::From<Box<[@T]>, &'0 [@T]>] -/
 @[reducible, rust_trait_impl "core::convert::From<Box<[@T]>, &'0 [@T]>"]
 def BoxSlice.Insts.CoreConvertFromShared0Slice {T : Type _} (corecloneCloneInst
@@ -105,7 +105,7 @@ def BoxSlice.Insts.CoreConvertFromShared0Slice {T : Type _} (corecloneCloneInst
 }
 
 /-- Trait implementation: [alloc::boxed::{impl core::clone::Clone for alloc::boxed::Box<[T]>}]
-    Source: '/rustc/library/alloc/src/boxed.rs', lines 2135:0-2135:58
+    Source: '/rustc/library/alloc/src/boxed.rs', lines 2268:0-2268:58
     Name pattern: [core::clone::Clone<Box<[@T]>>] -/
 @[reducible, rust_trait_impl "core::clone::Clone<Box<[@T]>>"]
 def BoxSlice.Insts.CoreCloneClone {T : Type _} {A : Type _} (corecloneCloneInst
@@ -116,7 +116,7 @@ def BoxSlice.Insts.CoreCloneClone {T : Type _} {A : Type _} (corecloneCloneInst
 }
 
 /-- Trait implementation: [alloc::vec::{impl core::default::Default for alloc::vec::Vec<T>}]
-    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4413:0-4413:32
+    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4612:0-4612:32
     Name pattern: [core::default::Default<alloc::vec::Vec<@T>>] -/
 @[reducible, rust_trait_impl "core::default::Default<alloc::vec::Vec<@T>>"]
 def alloc.vec.Vec.Insts.CoreDefaultDefault (T : Type _) : core.default.Default
@@ -125,7 +125,7 @@ def alloc.vec.Vec.Insts.CoreDefaultDefault (T : Type _) : core.default.Default
 }
 
 /-- Trait implementation: [alloc::vec::{impl core::convert::AsRef<[T]> for alloc::vec::Vec<T>}]
-    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4444:0-4444:46
+    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4643:0-4643:46
     Name pattern: [core::convert::AsRef<alloc::vec::Vec<@T>, [@T]>] -/
 @[reducible, rust_trait_impl "core::convert::AsRef<alloc::vec::Vec<@T>, [@T]>"]
 def alloc.vec.Vec.Insts.CoreConvertAsRefSlice (T : Type _) (A : Type _) :
@@ -134,7 +134,7 @@ def alloc.vec.Vec.Insts.CoreConvertAsRefSlice (T : Type _) (A : Type _) :
 }
 
 /-- Trait implementation: [alloc::vec::{impl core::convert::From<alloc::boxed::Box<[T]>> for alloc::vec::Vec<T>}]
-    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4558:0-4558:53
+    Source: '/rustc/library/alloc/src/vec/mod.rs', lines 4756:0-4756:53
     Name pattern: [core::convert::From<alloc::vec::Vec<@T>, Box<[@T]>>] -/
 @[reducible, rust_trait_impl
   "core::convert::From<alloc::vec::Vec<@T>, Box<[@T]>>"]
@@ -571,36 +571,6 @@ def proto.storage.SessionStructure.Insts.CoreCloneClone.clone
       pq_ratchet_state := v5
     }
 
-/-- Trait implementation: [libsignal_protocol::proto::storage::{impl prost::message::Message for libsignal_protocol::proto::storage::SessionStructure}]
-    Source: 'target/out/signal.proto.storage.rs', lines 2:27-2:43 -/
-@[reducible]
-impl_def proto.storage.SessionStructure.Insts.ProstMessageMessage :
-  prost.message.Message proto.storage.SessionStructure := {
-  encode_raw := fun {T0 : Type} (bytesbufbuf_mutBufMutInst :
-    bytes.buf.buf_mut.BufMut T0) =>
-    proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw
-    bytesbufbuf_mutBufMutInst
-  merge_field := fun {T0 : Type} (bytesbufbuf_implBufInst :
-    bytes.buf.buf_impl.Buf T0) =>
-    proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field
-    bytesbufbuf_implBufInst
-  encoded_len :=
-    proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len
-  encode := fun {T1 : Type} (bytesbufbuf_mutBufMutInst :
-    bytes.buf.buf_mut.BufMut T1) => prost.message.Message.encode.default
-    proto.storage.SessionStructure.Insts.ProstMessageMessage
-    bytesbufbuf_mutBufMutInst
-  encode_to_vec := prost.message.Message.encode_to_vec.default
-    proto.storage.SessionStructure.Insts.ProstMessageMessage
-  decode := fun {T1 : Type} (coredefaultDefaultSessionStructureInst :
-    core.default.Default proto.storage.SessionStructure)
-    (bytesbufbuf_implBufInst : bytes.buf.buf_impl.Buf T1) =>
-    prost.message.Message.decode.default
-    proto.storage.SessionStructure.Insts.ProstMessageMessage
-    coredefaultDefaultSessionStructureInst bytesbufbuf_implBufInst
-  clear := proto.storage.SessionStructure.Insts.ProstMessageMessage.clear
-}
-
 /-- [libsignal_protocol::proto::storage::{impl core::default::Default for libsignal_protocol::proto::storage::SessionStructure}::default]:
     Source: 'target/out/signal.proto.storage.rs', lines 2:27-2:43
     Visibility: public -/
@@ -642,6 +612,36 @@ def proto.storage.SessionStructure.Insts.CoreDefaultDefault.default
 def proto.storage.SessionStructure.Insts.CoreDefaultDefault :
   core.default.Default proto.storage.SessionStructure := {
   default := proto.storage.SessionStructure.Insts.CoreDefaultDefault.default
+}
+
+/-- Trait implementation: [libsignal_protocol::proto::storage::{impl prost::message::Message for libsignal_protocol::proto::storage::SessionStructure}]
+    Source: 'target/out/signal.proto.storage.rs', lines 2:27-2:43 -/
+@[reducible]
+impl_def proto.storage.SessionStructure.Insts.ProstMessageMessage :
+  prost.message.Message proto.storage.SessionStructure := {
+  encode_raw := fun {T0 : Type} (bytesbufbuf_mutBufMutInst :
+    bytes.buf.buf_mut.BufMut T0) =>
+    proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw
+    bytesbufbuf_mutBufMutInst
+  merge_field := fun {T0 : Type} (bytesbufbuf_implBufInst :
+    bytes.buf.buf_impl.Buf T0) =>
+    proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field
+    bytesbufbuf_implBufInst
+  encoded_len :=
+    proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len
+  encode := fun {T1 : Type} (bytesbufbuf_mutBufMutInst :
+    bytes.buf.buf_mut.BufMut T1) => prost.message.Message.encode.default
+    proto.storage.SessionStructure.Insts.ProstMessageMessage
+    bytesbufbuf_mutBufMutInst
+  encode_to_vec := prost.message.Message.encode_to_vec.default
+    proto.storage.SessionStructure.Insts.ProstMessageMessage
+  decode := fun {T1 : Type} (coredefaultDefaultSessionStructureInst :
+    core.default.Default proto.storage.SessionStructure)
+    (bytesbufbuf_implBufInst : bytes.buf.buf_impl.Buf T1) =>
+    prost.message.Message.decode.default
+    proto.storage.SessionStructure.Insts.ProstMessageMessage
+    coredefaultDefaultSessionStructureInst bytesbufbuf_implBufInst
+  clear := proto.storage.SessionStructure.Insts.ProstMessageMessage.clear
 }
 
 /-- Trait implementation: [libsignal_protocol::proto::storage::{impl prost::message::Message for libsignal_protocol::proto::storage::RecordStructure}]
@@ -686,6 +686,23 @@ def proto.storage.PreKeyRecordStructure.Insts.CoreCloneClone.clone
   let v1 ← alloc.vec.CloneVec.clone core.clone.CloneU8 self.private_key
   ok { id := i, public_key := v, private_key := v1 }
 
+/-- [libsignal_protocol::proto::storage::{impl core::default::Default for libsignal_protocol::proto::storage::PreKeyRecordStructure}::default]:
+    Source: 'target/out/signal.proto.storage.rs', lines 100:37-100:53
+    Visibility: public -/
+def proto.storage.PreKeyRecordStructure.Insts.CoreDefaultDefault.default
+  : Result proto.storage.PreKeyRecordStructure := do
+  let v ← alloc.vec.Vec.Insts.CoreDefaultDefault.default Std.U8
+  ok { id := 0#u32, public_key := v, private_key := v }
+
+/-- Trait implementation: [libsignal_protocol::proto::storage::{impl core::default::Default for libsignal_protocol::proto::storage::PreKeyRecordStructure}]
+    Source: 'target/out/signal.proto.storage.rs', lines 100:37-100:53 -/
+@[reducible]
+def proto.storage.PreKeyRecordStructure.Insts.CoreDefaultDefault :
+  core.default.Default proto.storage.PreKeyRecordStructure := {
+  default :=
+    proto.storage.PreKeyRecordStructure.Insts.CoreDefaultDefault.default
+}
+
 /-- Trait implementation: [libsignal_protocol::proto::storage::{impl prost::message::Message for libsignal_protocol::proto::storage::PreKeyRecordStructure}]
     Source: 'target/out/signal.proto.storage.rs', lines 100:37-100:53 -/
 @[reducible]
@@ -714,23 +731,6 @@ impl_def proto.storage.PreKeyRecordStructure.Insts.ProstMessageMessage :
     proto.storage.PreKeyRecordStructure.Insts.ProstMessageMessage
     coredefaultDefaultPreKeyRecordStructureInst bytesbufbuf_implBufInst
   clear := proto.storage.PreKeyRecordStructure.Insts.ProstMessageMessage.clear
-}
-
-/-- [libsignal_protocol::proto::storage::{impl core::default::Default for libsignal_protocol::proto::storage::PreKeyRecordStructure}::default]:
-    Source: 'target/out/signal.proto.storage.rs', lines 100:37-100:53
-    Visibility: public -/
-def proto.storage.PreKeyRecordStructure.Insts.CoreDefaultDefault.default
-  : Result proto.storage.PreKeyRecordStructure := do
-  let v ← alloc.vec.Vec.Insts.CoreDefaultDefault.default Std.U8
-  ok { id := 0#u32, public_key := v, private_key := v }
-
-/-- Trait implementation: [libsignal_protocol::proto::storage::{impl core::default::Default for libsignal_protocol::proto::storage::PreKeyRecordStructure}]
-    Source: 'target/out/signal.proto.storage.rs', lines 100:37-100:53 -/
-@[reducible]
-def proto.storage.PreKeyRecordStructure.Insts.CoreDefaultDefault :
-  core.default.Default proto.storage.PreKeyRecordStructure := {
-  default :=
-    proto.storage.PreKeyRecordStructure.Insts.CoreDefaultDefault.default
 }
 
 /-- [libsignal_protocol::proto::storage::{impl core::clone::Clone for libsignal_protocol::proto::storage::SignedPreKeyRecordStructure}::clone]:
@@ -785,6 +785,23 @@ impl_def proto.storage.SignedPreKeyRecordStructure.Insts.ProstMessageMessage :
     proto.storage.SignedPreKeyRecordStructure.Insts.ProstMessageMessage.clear
 }
 
+/-- [libsignal_protocol::proto::storage::{impl core::default::Default for libsignal_protocol::proto::storage::IdentityKeyPairStructure}::default]:
+    Source: 'target/out/signal.proto.storage.rs', lines 122:37-122:53
+    Visibility: public -/
+def proto.storage.IdentityKeyPairStructure.Insts.CoreDefaultDefault.default
+  : Result proto.storage.IdentityKeyPairStructure := do
+  let v ← alloc.vec.Vec.Insts.CoreDefaultDefault.default Std.U8
+  ok { public_key := v, private_key := v }
+
+/-- Trait implementation: [libsignal_protocol::proto::storage::{impl core::default::Default for libsignal_protocol::proto::storage::IdentityKeyPairStructure}]
+    Source: 'target/out/signal.proto.storage.rs', lines 122:37-122:53 -/
+@[reducible]
+def proto.storage.IdentityKeyPairStructure.Insts.CoreDefaultDefault :
+  core.default.Default proto.storage.IdentityKeyPairStructure := {
+  default :=
+    proto.storage.IdentityKeyPairStructure.Insts.CoreDefaultDefault.default
+}
+
 /-- Trait implementation: [libsignal_protocol::proto::storage::{impl prost::message::Message for libsignal_protocol::proto::storage::IdentityKeyPairStructure}]
     Source: 'target/out/signal.proto.storage.rs', lines 122:37-122:53 -/
 @[reducible]
@@ -814,23 +831,6 @@ impl_def proto.storage.IdentityKeyPairStructure.Insts.ProstMessageMessage :
     coredefaultDefaultIdentityKeyPairStructureInst bytesbufbuf_implBufInst
   clear :=
     proto.storage.IdentityKeyPairStructure.Insts.ProstMessageMessage.clear
-}
-
-/-- [libsignal_protocol::proto::storage::{impl core::default::Default for libsignal_protocol::proto::storage::IdentityKeyPairStructure}::default]:
-    Source: 'target/out/signal.proto.storage.rs', lines 122:37-122:53
-    Visibility: public -/
-def proto.storage.IdentityKeyPairStructure.Insts.CoreDefaultDefault.default
-  : Result proto.storage.IdentityKeyPairStructure := do
-  let v ← alloc.vec.Vec.Insts.CoreDefaultDefault.default Std.U8
-  ok { public_key := v, private_key := v }
-
-/-- Trait implementation: [libsignal_protocol::proto::storage::{impl core::default::Default for libsignal_protocol::proto::storage::IdentityKeyPairStructure}]
-    Source: 'target/out/signal.proto.storage.rs', lines 122:37-122:53 -/
-@[reducible]
-def proto.storage.IdentityKeyPairStructure.Insts.CoreDefaultDefault :
-  core.default.Default proto.storage.IdentityKeyPairStructure := {
-  default :=
-    proto.storage.IdentityKeyPairStructure.Insts.CoreDefaultDefault.default
 }
 
 /-- [libsignal_protocol::proto::storage::sender_key_state_structure::{impl core::clone::Clone for libsignal_protocol::proto::storage::sender_key_state_structure::SenderSigningKey}::clone]:
@@ -932,6 +932,25 @@ def proto.storage.SenderKeyStateStructure.Insts.CoreCloneClone.clone
       sender_message_keys := v
     }
 
+/-- [libsignal_protocol::proto::storage::{impl core::default::Default for libsignal_protocol::proto::storage::SenderKeyRecordStructure}::default]:
+    Source: 'target/out/signal.proto.storage.rs', lines 172:27-172:43
+    Visibility: public -/
+def proto.storage.SenderKeyRecordStructure.Insts.CoreDefaultDefault.default
+  : Result proto.storage.SenderKeyRecordStructure := do
+  let v ←
+    alloc.vec.Vec.Insts.CoreDefaultDefault.default
+      proto.storage.SenderKeyStateStructure
+  ok { sender_key_states := v }
+
+/-- Trait implementation: [libsignal_protocol::proto::storage::{impl core::default::Default for libsignal_protocol::proto::storage::SenderKeyRecordStructure}]
+    Source: 'target/out/signal.proto.storage.rs', lines 172:27-172:43 -/
+@[reducible]
+def proto.storage.SenderKeyRecordStructure.Insts.CoreDefaultDefault :
+  core.default.Default proto.storage.SenderKeyRecordStructure := {
+  default :=
+    proto.storage.SenderKeyRecordStructure.Insts.CoreDefaultDefault.default
+}
+
 /-- Trait implementation: [libsignal_protocol::proto::storage::{impl prost::message::Message for libsignal_protocol::proto::storage::SenderKeyRecordStructure}]
     Source: 'target/out/signal.proto.storage.rs', lines 172:27-172:43 -/
 @[reducible]
@@ -961,25 +980,6 @@ impl_def proto.storage.SenderKeyRecordStructure.Insts.ProstMessageMessage :
     coredefaultDefaultSenderKeyRecordStructureInst bytesbufbuf_implBufInst
   clear :=
     proto.storage.SenderKeyRecordStructure.Insts.ProstMessageMessage.clear
-}
-
-/-- [libsignal_protocol::proto::storage::{impl core::default::Default for libsignal_protocol::proto::storage::SenderKeyRecordStructure}::default]:
-    Source: 'target/out/signal.proto.storage.rs', lines 172:27-172:43
-    Visibility: public -/
-def proto.storage.SenderKeyRecordStructure.Insts.CoreDefaultDefault.default
-  : Result proto.storage.SenderKeyRecordStructure := do
-  let v ←
-    alloc.vec.Vec.Insts.CoreDefaultDefault.default
-      proto.storage.SenderKeyStateStructure
-  ok { sender_key_states := v }
-
-/-- Trait implementation: [libsignal_protocol::proto::storage::{impl core::default::Default for libsignal_protocol::proto::storage::SenderKeyRecordStructure}]
-    Source: 'target/out/signal.proto.storage.rs', lines 172:27-172:43 -/
-@[reducible]
-def proto.storage.SenderKeyRecordStructure.Insts.CoreDefaultDefault :
-  core.default.Default proto.storage.SenderKeyRecordStructure := {
-  default :=
-    proto.storage.SenderKeyRecordStructure.Insts.CoreDefaultDefault.default
 }
 
 /-- Trait implementation: [libsignal_protocol::proto::wire::{impl prost::message::Message for libsignal_protocol::proto::wire::SignalMessage}]
@@ -1170,7 +1170,7 @@ def consts.MAX_UNACKNOWLEDGED_SESSION_AGE : Result core.time.Duration := do
   let i2 ← i1 * 30#u64
   core.time.Duration.from_secs i2
 
-/-- [libsignal_protocol::crypto::aes_256_ctr_decrypt::{impl core::ops::function::FnOnce<(libsignal_protocol::crypto::EncryptionError,), libsignal_protocol::crypto::DecryptionError> for libsignal_protocol::crypto::aes_256_ctr_decrypt::{closure}}::call_once]:
+/-- [libsignal_protocol::crypto::aes_256_ctr_decrypt::{impl core::ops::function::FnOnce<(libsignal_protocol::crypto::EncryptionError,), libsignal_protocol::crypto::DecryptionError> for libsignal_protocol::crypto::aes_256_ctr_decrypt::{closure}<'_0, '_1>}::call_once]:
     Source: 'rust/protocol/src/crypto.rs', lines 43:44-45:5 -/
 def
   crypto.aes_256_ctr_decrypt.closure.Insts.CoreOpsFunctionFnOnceTupleEncryptionErrorDecryptionError.call_once
@@ -1180,7 +1180,7 @@ def
   := do
   ok crypto.DecryptionError.BadKeyOrIv
 
-/-- Trait implementation: [libsignal_protocol::crypto::aes_256_ctr_decrypt::{impl core::ops::function::FnOnce<(libsignal_protocol::crypto::EncryptionError,), libsignal_protocol::crypto::DecryptionError> for libsignal_protocol::crypto::aes_256_ctr_decrypt::{closure}}]
+/-- Trait implementation: [libsignal_protocol::crypto::aes_256_ctr_decrypt::{impl core::ops::function::FnOnce<(libsignal_protocol::crypto::EncryptionError,), libsignal_protocol::crypto::DecryptionError> for libsignal_protocol::crypto::aes_256_ctr_decrypt::{closure}<'_0, '_1>}]
     Source: 'rust/protocol/src/crypto.rs', lines 43:44-45:5 -/
 @[reducible]
 def
@@ -1330,7 +1330,7 @@ def ratchet.keys.ChainKey.new
   := do
   ok { key, index }
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{closure}}::call_once]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{closure}<'_0>}::call_once]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 210:21-210:63 -/
 def
   double_ratchet.ChainKey.from_pb.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorInvalidSessionError.call_once
@@ -1340,7 +1340,7 @@ def
   := do
   ok double_ratchet.INVALID_CHAIN_KEY
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{closure}}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::ratchet::keys::ChainKey}::from_pb::{closure}<'_0>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 210:21-210:63 -/
 @[reducible]
 def
@@ -1375,7 +1375,7 @@ def double_ratchet.ChainKey.from_pb
       ratchet.keys.ChainKey (core.convert.FromSame
       state.session.InvalidSessionError) residual
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{impl core::ops::function::FnOnce<(libsignal_core::curve::CurveError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{closure#1}}::call_once]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{impl core::ops::function::FnOnce<(libsignal_core::curve::CurveError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{closure#1}<'_0>}::call_once]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 176:21-176:80 -/
 def
   double_ratchet.SenderChain.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleCurveErrorInvalidSessionError.call_once
@@ -1385,7 +1385,7 @@ def
   := do
   ok double_ratchet.INVALID_SENDER_RATCHET_PRIVATE_KEY
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{impl core::ops::function::FnOnce<(libsignal_core::curve::CurveError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{closure#1}}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{impl core::ops::function::FnOnce<(libsignal_core::curve::CurveError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{closure#1}<'_0>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 176:21-176:80 -/
 @[reducible]
 def
@@ -1396,7 +1396,7 @@ def
     double_ratchet.SenderChain.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleCurveErrorInvalidSessionError.call_once
 }
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{impl core::ops::function::FnOnce<(libsignal_core::curve::CurveError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{closure}}::call_once]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{impl core::ops::function::FnOnce<(libsignal_core::curve::CurveError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{closure}<'_0>}::call_once]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 174:21-174:79 -/
 def
   double_ratchet.SenderChain.from_pb.closure.Insts.CoreOpsFunctionFnOnceTupleCurveErrorInvalidSessionError.call_once
@@ -1406,7 +1406,7 @@ def
   := do
   ok double_ratchet.INVALID_SENDER_RATCHET_PUBLIC_KEY
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{impl core::ops::function::FnOnce<(libsignal_core::curve::CurveError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{closure}}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{impl core::ops::function::FnOnce<(libsignal_core::curve::CurveError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::SenderChain}::from_pb::{closure}<'_0>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 174:21-174:79 -/
 @[reducible]
 def
@@ -1473,10 +1473,10 @@ def double_ratchet.SenderChain.from_pb
       double_ratchet.SenderChain (core.convert.FromSame
       state.session.InvalidSessionError) residual
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::proto::storage::session_structure::Chain,), core::result::Result<libsignal_protocol::double_ratchet::SenderChain, libsignal_protocol::state::session::InvalidSessionError>> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure#1}<'_0>}::call_once]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::proto::storage::session_structure::Chain,), core::result::Result<libsignal_protocol::double_ratchet::SenderChain, libsignal_protocol::state::session::InvalidSessionError>> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure#1}<'_0, '_1>}::call_once]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 133:17-133:52 -/
 def
-  double_ratchet.RatchetState.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0ChainResultSenderChainInvalidSessionError.call_once
+  double_ratchet.RatchetState.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared1ChainResultSenderChainInvalidSessionError.call_once
   (c : double_ratchet.RatchetState.from_pb.closure_1)
   (tupled_args : proto.storage.session_structure.Chain) :
   Result (core.result.Result double_ratchet.SenderChain
@@ -1484,19 +1484,19 @@ def
   := do
   double_ratchet.SenderChain.from_pb tupled_args
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::proto::storage::session_structure::Chain,), core::result::Result<libsignal_protocol::double_ratchet::SenderChain, libsignal_protocol::state::session::InvalidSessionError>> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure#1}<'_0>}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::proto::storage::session_structure::Chain,), core::result::Result<libsignal_protocol::double_ratchet::SenderChain, libsignal_protocol::state::session::InvalidSessionError>> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure#1}<'_0, '_1>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 133:17-133:52 -/
 @[reducible]
 def
-  double_ratchet.RatchetState.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0ChainResultSenderChainInvalidSessionError
+  double_ratchet.RatchetState.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared1ChainResultSenderChainInvalidSessionError
   : core.ops.function.FnOnce double_ratchet.RatchetState.from_pb.closure_1
   proto.storage.session_structure.Chain (core.result.Result
   double_ratchet.SenderChain state.session.InvalidSessionError) := {
   call_once :=
-    double_ratchet.RatchetState.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0ChainResultSenderChainInvalidSessionError.call_once
+    double_ratchet.RatchetState.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared1ChainResultSenderChainInvalidSessionError.call_once
 }
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure}}::call_once]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure}<'_0>}::call_once]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 126:21-126:62 -/
 def
   double_ratchet.RatchetState.from_pb.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorInvalidSessionError.call_once
@@ -1506,7 +1506,7 @@ def
   := do
   ok double_ratchet.INVALID_ROOT_KEY
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure}}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::from_pb::{closure}<'_0>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 126:21-126:62 -/
 @[reducible]
 def
@@ -1538,7 +1538,7 @@ def double_ratchet.RatchetState.from_pb
     let o ← core.option.Option.as_ref session.sender_chain
     let o1 ←
       core.option.Option.map
-        double_ratchet.RatchetState.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared0ChainResultSenderChainInvalidSessionError
+        double_ratchet.RatchetState.from_pb.closure_1.Insts.CoreOpsFunctionFnOnceTupleShared1ChainResultSenderChainInvalidSessionError
         o ()
     let r2 ← core.option.OptionResult.transpose o1
     let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
@@ -1626,25 +1626,25 @@ def double_ratchet.SenderChain.to_pb
         (alloc.vec.Vec.new proto.storage.session_structure.chain.MessageKey)
     }
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::double_ratchet::SenderChain,), libsignal_protocol::proto::storage::session_structure::Chain> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb::{closure}<'_0>}::call_once]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::double_ratchet::SenderChain,), libsignal_protocol::proto::storage::session_structure::Chain> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb::{closure}<'_0, '_1>}::call_once]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 165:56-165:89 -/
 def
-  double_ratchet.RatchetState.apply_to_pb.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SenderChainChain.call_once
+  double_ratchet.RatchetState.apply_to_pb.closure.Insts.CoreOpsFunctionFnOnceTupleShared1SenderChainChain.call_once
   (c : double_ratchet.RatchetState.apply_to_pb.closure)
   (tupled_args : double_ratchet.SenderChain) :
   Result proto.storage.session_structure.Chain
   := do
   double_ratchet.SenderChain.to_pb tupled_args
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::double_ratchet::SenderChain,), libsignal_protocol::proto::storage::session_structure::Chain> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb::{closure}<'_0>}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::double_ratchet::SenderChain,), libsignal_protocol::proto::storage::session_structure::Chain> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb::{closure}<'_0, '_1>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 165:56-165:89 -/
 @[reducible]
 def
-  double_ratchet.RatchetState.apply_to_pb.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SenderChainChain
+  double_ratchet.RatchetState.apply_to_pb.closure.Insts.CoreOpsFunctionFnOnceTupleShared1SenderChainChain
   : core.ops.function.FnOnce double_ratchet.RatchetState.apply_to_pb.closure
   double_ratchet.SenderChain proto.storage.session_structure.Chain := {
   call_once :=
-    double_ratchet.RatchetState.apply_to_pb.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SenderChainChain.call_once
+    double_ratchet.RatchetState.apply_to_pb.closure.Insts.CoreOpsFunctionFnOnceTupleShared1SenderChainChain.call_once
 }
 
 /-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::apply_to_pb]:
@@ -1660,7 +1660,7 @@ def double_ratchet.RatchetState.apply_to_pb
   let o ← core.option.Option.as_ref self.sender_chain
   let sender_chain_pb ←
     core.option.Option.map
-      double_ratchet.RatchetState.apply_to_pb.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SenderChainChain
+      double_ratchet.RatchetState.apply_to_pb.closure.Insts.CoreOpsFunctionFnOnceTupleShared1SenderChainChain
       o ()
   ok
     {
@@ -1887,10 +1887,10 @@ def double_ratchet.RatchetState.dh_ratchet_step
           error.SignalProtocolError) residual
       ok (r1, self1, csprng)
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index::{impl core::ops::function::FnMut<(&'_0 libsignal_protocol::proto::storage::session_structure::Chain,), bool> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index::{closure}<'_0, '_1, '_2>}::call_mut]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index::{impl core::ops::function::FnMut<(&'_2 libsignal_protocol::proto::storage::session_structure::Chain,), bool> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index::{closure}<'_0, '_1, '_2, '_3, '_4>}::call_mut]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 416:45-424:9 -/
 def
-  double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnMutTupleShared0ChainBool.call_mut
+  double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnMutTupleShared2ChainBool.call_mut
   (c : double_ratchet.RatchetState.find_receiver_chain_index.closure)
   (tupled_args : proto.storage.session_structure.Chain) :
   Result (Bool ×
@@ -1907,43 +1907,43 @@ def
     double_ratchet.log_corrupt_receiver_chain
     ok (false, c)
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::proto::storage::session_structure::Chain,), bool> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index::{closure}<'_0, '_1, '_2>}::call_once]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index::{impl core::ops::function::FnOnce<(&'_2 libsignal_protocol::proto::storage::session_structure::Chain,), bool> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index::{closure}<'_0, '_1, '_2, '_3, '_4>}::call_once]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 416:45-424:9 -/
 def
-  double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnOnceTupleShared0ChainBool.call_once
+  double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnOnceTupleShared2ChainBool.call_once
   (c : double_ratchet.RatchetState.find_receiver_chain_index.closure)
   (c1 : proto.storage.session_structure.Chain) :
   Result Bool
   := do
   let (b, _) ←
-    double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnMutTupleShared0ChainBool.call_mut
+    double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnMutTupleShared2ChainBool.call_mut
       c c1
   ok b
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::proto::storage::session_structure::Chain,), bool> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index::{closure}<'_0, '_1, '_2>}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index::{impl core::ops::function::FnOnce<(&'_2 libsignal_protocol::proto::storage::session_structure::Chain,), bool> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index::{closure}<'_0, '_1, '_2, '_3, '_4>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 416:45-424:9 -/
 @[reducible]
 def
-  double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnOnceTupleShared0ChainBool
+  double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnOnceTupleShared2ChainBool
   : core.ops.function.FnOnce
   double_ratchet.RatchetState.find_receiver_chain_index.closure
   proto.storage.session_structure.Chain Bool := {
   call_once :=
-    double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnOnceTupleShared0ChainBool.call_once
+    double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnOnceTupleShared2ChainBool.call_once
 }
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index::{impl core::ops::function::FnMut<(&'_0 libsignal_protocol::proto::storage::session_structure::Chain,), bool> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index::{closure}<'_0, '_1, '_2>}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index::{impl core::ops::function::FnMut<(&'_2 libsignal_protocol::proto::storage::session_structure::Chain,), bool> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index::{closure}<'_0, '_1, '_2, '_3, '_4>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 416:45-424:9 -/
 @[reducible]
 def
-  double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnMutTupleShared0ChainBool
+  double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnMutTupleShared2ChainBool
   : core.ops.function.FnMut
   double_ratchet.RatchetState.find_receiver_chain_index.closure
   proto.storage.session_structure.Chain Bool := {
   FnOnceInst :=
-    double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnOnceTupleShared0ChainBool
+    double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnOnceTupleShared2ChainBool
   call_mut :=
-    double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnMutTupleShared0ChainBool.call_mut
+    double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnMutTupleShared2ChainBool.call_mut
 }
 
 /-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::find_receiver_chain_index]:
@@ -1957,7 +1957,7 @@ def double_ratchet.RatchetState.find_receiver_chain_index
   let i ← core.slice.Slice.iter s
   let (o, _) ←
     core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.position
-      double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnMutTupleShared0ChainBool
+      double_ratchet.RatchetState.find_receiver_chain_index.closure.Insts.CoreOpsFunctionFnMutTupleShared2ChainBool
       i their_ephemeral
   ok o
 
@@ -2176,53 +2176,53 @@ def double_ratchet.RatchetState.store_skipped_key
     let v := index_mut_back { c with message_keys := keys }
     ok { self with receiver_chains := v }
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key::{impl core::ops::function::FnMut<(&'_0 libsignal_protocol::proto::storage::session_structure::chain::MessageKey,), bool> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key::{closure}<'_0, '_1>}::call_mut]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key::{impl core::ops::function::FnMut<(&'_2 libsignal_protocol::proto::storage::session_structure::chain::MessageKey,), bool> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key::{closure}<'_0, '_1, '_2, '_3>}::call_mut]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 380:45-380:69 -/
 def
-  double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnMutTupleShared0MessageKeyBool.call_mut
+  double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnMutTupleShared2MessageKeyBool.call_mut
   (c : double_ratchet.RatchetState.take_skipped_key.closure)
   (tupled_args : proto.storage.session_structure.chain.MessageKey) :
   Result (Bool × double_ratchet.RatchetState.take_skipped_key.closure)
   := do
   ok (tupled_args.index = c, c)
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::proto::storage::session_structure::chain::MessageKey,), bool> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key::{closure}<'_0, '_1>}::call_once]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key::{impl core::ops::function::FnOnce<(&'_2 libsignal_protocol::proto::storage::session_structure::chain::MessageKey,), bool> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key::{closure}<'_0, '_1, '_2, '_3>}::call_once]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 380:45-380:69 -/
 def
-  double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MessageKeyBool.call_once
+  double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnOnceTupleShared2MessageKeyBool.call_once
   (c : double_ratchet.RatchetState.take_skipped_key.closure)
   (mk : proto.storage.session_structure.chain.MessageKey) :
   Result Bool
   := do
   let (b, _) ←
-    double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnMutTupleShared0MessageKeyBool.call_mut
+    double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnMutTupleShared2MessageKeyBool.call_mut
       c mk
   ok b
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::proto::storage::session_structure::chain::MessageKey,), bool> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key::{closure}<'_0, '_1>}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key::{impl core::ops::function::FnOnce<(&'_2 libsignal_protocol::proto::storage::session_structure::chain::MessageKey,), bool> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key::{closure}<'_0, '_1, '_2, '_3>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 380:45-380:69 -/
 @[reducible]
 def
-  double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MessageKeyBool
+  double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnOnceTupleShared2MessageKeyBool
   : core.ops.function.FnOnce
   double_ratchet.RatchetState.take_skipped_key.closure
   proto.storage.session_structure.chain.MessageKey Bool := {
   call_once :=
-    double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MessageKeyBool.call_once
+    double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnOnceTupleShared2MessageKeyBool.call_once
 }
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key::{impl core::ops::function::FnMut<(&'_0 libsignal_protocol::proto::storage::session_structure::chain::MessageKey,), bool> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key::{closure}<'_0, '_1>}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key::{impl core::ops::function::FnMut<(&'_2 libsignal_protocol::proto::storage::session_structure::chain::MessageKey,), bool> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key::{closure}<'_0, '_1, '_2, '_3>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 380:45-380:69 -/
 @[reducible]
 def
-  double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnMutTupleShared0MessageKeyBool
+  double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnMutTupleShared2MessageKeyBool
   : core.ops.function.FnMut
   double_ratchet.RatchetState.take_skipped_key.closure
   proto.storage.session_structure.chain.MessageKey Bool := {
   FnOnceInst :=
-    double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnOnceTupleShared0MessageKeyBool
+    double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnOnceTupleShared2MessageKeyBool
   call_mut :=
-    double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnMutTupleShared0MessageKeyBool.call_mut
+    double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnMutTupleShared2MessageKeyBool.call_mut
 }
 
 /-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::take_skipped_key]:
@@ -2245,7 +2245,7 @@ def double_ratchet.RatchetState.take_skipped_key
     let i ← core.slice.Slice.iter s
     let (o1, _) ←
       core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.position
-        double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnMutTupleShared0MessageKeyBool
+        double_ratchet.RatchetState.take_skipped_key.closure.Insts.CoreOpsFunctionFnMutTupleShared2MessageKeyBool
         i counter
     match o1 with
     | none =>
@@ -2258,7 +2258,7 @@ def double_ratchet.RatchetState.take_skipped_key
       let v := index_mut_back { c with message_keys := keys }
       ok (r, { self with receiver_chains := v })
 
-/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::consume_message_key::{impl core::ops::function::FnOnce<(), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::consume_message_key::{closure}<'_0, '_1, '_2>}::call_once]:
+/-- [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::consume_message_key::{impl core::ops::function::FnOnce<(), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::consume_message_key::{closure}<'_0, '_1, '_2, '_3, '_4, '_5>}::call_once]:
     Source: 'rust/protocol/src/double_ratchet.rs', lines 269:28-272:17 -/
 def
   double_ratchet.RatchetState.consume_message_key.closure.Insts.CoreOpsFunctionFnOnceTupleSignalProtocolError.call_once
@@ -2269,7 +2269,7 @@ def
   double_ratchet.log_duplicate_message s i
   ok (error.SignalProtocolError.DuplicatedMessage i1 i)
 
-/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::consume_message_key::{impl core::ops::function::FnOnce<(), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::consume_message_key::{closure}<'_0, '_1, '_2>}]
+/-- Trait implementation: [libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::consume_message_key::{impl core::ops::function::FnOnce<(), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::double_ratchet::{libsignal_protocol::double_ratchet::RatchetState}::consume_message_key::{closure}<'_0, '_1, '_2, '_3, '_4, '_5>}]
     Source: 'rust/protocol/src/double_ratchet.rs', lines 269:28-272:17 -/
 @[reducible]
 def
@@ -2573,13 +2573,6 @@ def identity_key.ALTERNATE_IDENTITY_SIGNATURE_PREFIX_2 : Slice Std.U8 :=
       101#u8
       ])
 
-/-- Trait implementation: [libsignal_protocol::identity_key::{impl core::marker::StructuralPartialEq for libsignal_protocol::identity_key::IdentityKey}]
-    Source: 'rust/protocol/src/identity_key.rs', lines 23:16-23:25 -/
-@[reducible]
-def identity_key.IdentityKey.Insts.CoreMarkerStructuralPartialEq :
-  core.marker.StructuralPartialEq identity_key.IdentityKey := {
-}
-
 /-- [libsignal_protocol::identity_key::{impl core::cmp::PartialEq<libsignal_protocol::identity_key::IdentityKey> for libsignal_protocol::identity_key::IdentityKey}::eq]:
     Source: 'rust/protocol/src/identity_key.rs', lines 23:16-23:25
     Visibility: public -/
@@ -2598,6 +2591,13 @@ impl_def identity_key.IdentityKey.Insts.CoreCmpPartialEqIdentityKey :
   eq := identity_key.IdentityKey.Insts.CoreCmpPartialEqIdentityKey.eq
   ne := core.cmp.PartialEq.ne.trait_default
     identity_key.IdentityKey.Insts.CoreCmpPartialEqIdentityKey
+}
+
+/-- Trait implementation: [libsignal_protocol::identity_key::{impl core::marker::StructuralPartialEq for libsignal_protocol::identity_key::IdentityKey}]
+    Source: 'rust/protocol/src/identity_key.rs', lines 23:16-23:25 -/
+@[reducible]
+def identity_key.IdentityKey.Insts.CoreMarkerStructuralPartialEq :
+  core.marker.StructuralPartialEq identity_key.IdentityKey := {
 }
 
 /-- [libsignal_protocol::identity_key::{impl core::cmp::Eq for libsignal_protocol::identity_key::IdentityKey}::assert_fields_are_eq]:
@@ -3163,7 +3163,7 @@ def kem.Public.Insts.Libsignal_protocolKemKeyKind : kem.KeyKind kem.Public := {
   key_length := kem.Public.Insts.Libsignal_protocolKemKeyKind.key_length
 }
 
-/-- [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::encapsulate::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::kem::BadKEMKeyLength> for libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::encapsulate::{closure}<R>}::call_once]:
+/-- [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::encapsulate::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::kem::BadKEMKeyLength> for libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::encapsulate::{closure}<'_0, '_1, R>}::call_once]:
     Source: 'rust/protocol/src/kem/kyber1024.rs', lines 38:61-38:80 -/
 def
   kem.kyber1024.ParametersParameters.encapsulate.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorBadKEMKeyLength.call_once
@@ -3174,7 +3174,7 @@ def
   := do
   ok ()
 
-/-- Trait implementation: [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::encapsulate::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::kem::BadKEMKeyLength> for libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::encapsulate::{closure}<R>}]
+/-- Trait implementation: [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::encapsulate::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::kem::BadKEMKeyLength> for libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::encapsulate::{closure}<'_0, '_1, R>}]
     Source: 'rust/protocol/src/kem/kyber1024.rs', lines 38:61-38:80 -/
 @[reducible]
 def
@@ -3286,7 +3286,7 @@ def kem.Secret.Insts.Libsignal_protocolKemKeyKind : kem.KeyKind kem.Secret := {
   key_length := kem.Secret.Insts.Libsignal_protocolKemKeyKind.key_length
 }
 
-/-- [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::kem::DecapsulateError> for libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{closure#1}}::call_once]:
+/-- [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::kem::DecapsulateError> for libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{closure#1}<'_0, '_1>}::call_once]:
     Source: 'rust/protocol/src/kem/kyber1024.rs', lines 59:21-59:56 -/
 def
   kem.kyber1024.ParametersParameters.decapsulate.closure_1.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorDecapsulateError.call_once
@@ -3296,7 +3296,7 @@ def
   := do
   ok kem.DecapsulateError.BadCiphertext
 
-/-- Trait implementation: [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::kem::DecapsulateError> for libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{closure#1}}]
+/-- Trait implementation: [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::kem::DecapsulateError> for libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{closure#1}<'_0, '_1>}]
     Source: 'rust/protocol/src/kem/kyber1024.rs', lines 59:21-59:56 -/
 @[reducible]
 def
@@ -3308,7 +3308,7 @@ def
     kem.kyber1024.ParametersParameters.decapsulate.closure_1.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorDecapsulateError.call_once
 }
 
-/-- [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::kem::DecapsulateError> for libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{closure}}::call_once]:
+/-- [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::kem::DecapsulateError> for libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{closure}<'_0, '_1>}::call_once]:
     Source: 'rust/protocol/src/kem/kyber1024.rs', lines 57:21-57:55 -/
 def
   kem.kyber1024.ParametersParameters.decapsulate.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorDecapsulateError.call_once
@@ -3318,7 +3318,7 @@ def
   := do
   ok kem.DecapsulateError.BadKeyLength
 
-/-- Trait implementation: [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::kem::DecapsulateError> for libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{closure}}]
+/-- Trait implementation: [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_protocol::kem::DecapsulateError> for libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::decapsulate::{closure}<'_0, '_1>}]
     Source: 'rust/protocol/src/kem/kyber1024.rs', lines 57:21-57:55 -/
 @[reducible]
 def
@@ -3503,7 +3503,7 @@ def kem.Key.serialize
   alloc.vec.FromBoxSliceVec.from result2
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::Ciphertext}::serialize]:
-    Source: 'rust/protocol/src/kem.rs', lines 549:4-554:5
+    Source: 'rust/protocol/src/kem.rs', lines 552:4-557:5
     Visibility: public -/
 def kem.Ciphertext.serialize
   (self : kem.Ciphertext) : Result (Slice Std.U8) := do
@@ -3516,7 +3516,7 @@ def kem.Ciphertext.serialize
     alloc.vec.Vec.extend_from_slice core.clone.CloneU8 result1 self.data
   alloc.vec.FromBoxSliceVec.from result2
 
-/-- [libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Public>}::encapsulate::{impl core::ops::function::FnOnce<(libsignal_protocol::kem::BadKEMKeyLength,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Public>[libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Public}]}::encapsulate::{closure}<'_0, R>}::call_once]:
+/-- [libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Public>}::encapsulate::{impl core::ops::function::FnOnce<(libsignal_protocol::kem::BadKEMKeyLength,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Public>[libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Public}]}::encapsulate::{closure}<'_0, '_1, '_2, R>}::call_once]:
     Source: 'rust/protocol/src/kem.rs', lines 379:21-381:13 -/
 def
   kem.KeyPublic.encapsulate.closure.Insts.CoreOpsFunctionFnOnceTupleBadKEMKeyLengthSignalProtocolError.call_once
@@ -3531,7 +3531,7 @@ def
   let i := Slice.len s
   ok (error.SignalProtocolError.BadKEMKeyLength c.key_type i)
 
-/-- Trait implementation: [libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Public>}::encapsulate::{impl core::ops::function::FnOnce<(libsignal_protocol::kem::BadKEMKeyLength,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Public>[libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Public}]}::encapsulate::{closure}<'_0, R>}]
+/-- Trait implementation: [libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Public>}::encapsulate::{impl core::ops::function::FnOnce<(libsignal_protocol::kem::BadKEMKeyLength,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Public>[libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Public}]}::encapsulate::{closure}<'_0, '_1, '_2, R>}]
     Source: 'rust/protocol/src/kem.rs', lines 379:21-381:13 -/
 @[reducible]
 def
@@ -3575,7 +3575,7 @@ def kem.KeyPublic.encapsulate
     ok (r2, csprng1)
 
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::Ciphertext}::deserialize]:
-    Source: 'rust/protocol/src/kem.rs', lines 526:4-546:5
+    Source: 'rust/protocol/src/kem.rs', lines 529:4-549:5
     Visibility: public -/
 def kem.Ciphertext.deserialize
   (value : Slice Std.U8) :
@@ -3614,7 +3614,7 @@ def kem.Ciphertext.deserialize
         kem.Ciphertext (core.convert.FromSame error.SignalProtocolError)
         residual
 
-/-- [libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Secret>}::decapsulate::{impl core::ops::function::FnOnce<(libsignal_protocol::kem::DecapsulateError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Secret>[libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Secret}]}::decapsulate::{closure}<'_0, '_1>}::call_once]:
+/-- [libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Secret>}::decapsulate::{impl core::ops::function::FnOnce<(libsignal_protocol::kem::DecapsulateError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Secret>[libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Secret}]}::decapsulate::{closure}<'_0, '_1, '_2, '_3>}::call_once]:
     Source: 'rust/protocol/src/kem.rs', lines 412:21-419:13 -/
 def
   kem.KeySecret.decapsulate.closure.Insts.CoreOpsFunctionFnOnceTupleDecapsulateErrorSignalProtocolError.call_once
@@ -3634,7 +3634,7 @@ def
     let i := Slice.len s
     ok (error.SignalProtocolError.BadKEMCiphertextLength k.key_type i)
 
-/-- Trait implementation: [libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Secret>}::decapsulate::{impl core::ops::function::FnOnce<(libsignal_protocol::kem::DecapsulateError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Secret>[libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Secret}]}::decapsulate::{closure}<'_0, '_1>}]
+/-- Trait implementation: [libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Secret>}::decapsulate::{impl core::ops::function::FnOnce<(libsignal_protocol::kem::DecapsulateError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::kem::{libsignal_protocol::kem::Key<libsignal_protocol::kem::Secret>[libsignal_protocol::kem::{impl libsignal_protocol::kem::KeyKind for libsignal_protocol::kem::Secret}]}::decapsulate::{closure}<'_0, '_1, '_2, '_3>}]
     Source: 'rust/protocol/src/kem.rs', lines 412:21-419:13 -/
 @[reducible]
 def
@@ -3696,8 +3696,25 @@ def
   := do
   kem.Key.deserialize kem.Secret.Insts.Libsignal_protocolKemKeyKind value
 
+/-- [libsignal_protocol::kem::{libsignal_protocol::kem::KeyPair}::generate]:
+    Source: 'rust/protocol/src/kem.rs', lines 476:4-491:5
+    Visibility: public -/
+def kem.KeyPair.generate
+  {R : Type _} (rand_1rngRngInst : rand_1.rng.Rng R) (rand_core_1CryptoRngInst
+  : rand_core_1.CryptoRng R) (key_type : kem.KeyType) (csprng : R) :
+  Result (kem.KeyPair × R)
+  := do
+  let ((pk, sk), csprng1) ←
+    kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.generate
+      rand_core_1CryptoRngInst csprng
+  ok
+    ({
+       public_key := { key_type, key_data := pk },
+       secret_key := { key_type, key_data := sk }
+     }, csprng1)
+
 /-- [libsignal_protocol::kem::{libsignal_protocol::kem::KeyPair}::from_public_and_private]:
-    Source: 'rust/protocol/src/kem.rs', lines 500:4-514:5
+    Source: 'rust/protocol/src/kem.rs', lines 503:4-517:5
     Visibility: public -/
 def kem.KeyPair.from_public_and_private
   (public_key : Slice Std.U8) (secret_key : Slice Std.U8) :
@@ -4643,10 +4660,10 @@ def protocol.SignalMessage.serialize_addresses
     core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual
       (alloc.vec.Vec Std.U8) residual
 
-/-- [libsignal_protocol::protocol::{libsignal_protocol::protocol::SignalMessage}::new::{impl core::ops::function::FnOnce<((&'_0 libsignal_core::address::ProtocolAddress, &'_1 libsignal_core::address::ProtocolAddress),), core::option::Option<alloc::vec::Vec<u8>>> for libsignal_protocol::protocol::{libsignal_protocol::protocol::SignalMessage}::new::{closure}<'_0, '_1>}::call_once]:
+/-- [libsignal_protocol::protocol::{libsignal_protocol::protocol::SignalMessage}::new::{impl core::ops::function::FnOnce<((&'_7 libsignal_core::address::ProtocolAddress, &'_8 libsignal_core::address::ProtocolAddress),), core::option::Option<alloc::vec::Vec<u8>>> for libsignal_protocol::protocol::{libsignal_protocol::protocol::SignalMessage}::new::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8>}::call_once]:
     Source: 'rust/protocol/src/protocol.rs', lines 111:31-111:97 -/
 def
-  protocol.SignalMessage.new.closure.Insts.CoreOpsFunctionFnOnceTuplePairShared0ProtocolAddressShared1ProtocolAddressOptionVecU8.call_once
+  protocol.SignalMessage.new.closure.Insts.CoreOpsFunctionFnOnceTuplePairShared7ProtocolAddressShared8ProtocolAddressOptionVecU8.call_once
   (c : protocol.SignalMessage.new.closure)
   (tupled_args : (libsignal_core.address.ProtocolAddress ×
   libsignal_core.address.ProtocolAddress)) :
@@ -4655,16 +4672,16 @@ def
   let (sender, recipient) := tupled_args
   protocol.SignalMessage.serialize_addresses sender recipient
 
-/-- Trait implementation: [libsignal_protocol::protocol::{libsignal_protocol::protocol::SignalMessage}::new::{impl core::ops::function::FnOnce<((&'_0 libsignal_core::address::ProtocolAddress, &'_1 libsignal_core::address::ProtocolAddress),), core::option::Option<alloc::vec::Vec<u8>>> for libsignal_protocol::protocol::{libsignal_protocol::protocol::SignalMessage}::new::{closure}<'_0, '_1>}]
+/-- Trait implementation: [libsignal_protocol::protocol::{libsignal_protocol::protocol::SignalMessage}::new::{impl core::ops::function::FnOnce<((&'_7 libsignal_core::address::ProtocolAddress, &'_8 libsignal_core::address::ProtocolAddress),), core::option::Option<alloc::vec::Vec<u8>>> for libsignal_protocol::protocol::{libsignal_protocol::protocol::SignalMessage}::new::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, '_6, '_7, '_8>}]
     Source: 'rust/protocol/src/protocol.rs', lines 111:31-111:97 -/
 @[reducible]
 def
-  protocol.SignalMessage.new.closure.Insts.CoreOpsFunctionFnOnceTuplePairShared0ProtocolAddressShared1ProtocolAddressOptionVecU8
+  protocol.SignalMessage.new.closure.Insts.CoreOpsFunctionFnOnceTuplePairShared7ProtocolAddressShared8ProtocolAddressOptionVecU8
   : core.ops.function.FnOnce protocol.SignalMessage.new.closure
   (libsignal_core.address.ProtocolAddress ×
   libsignal_core.address.ProtocolAddress) (Option (alloc.vec.Vec Std.U8)) := {
   call_once :=
-    protocol.SignalMessage.new.closure.Insts.CoreOpsFunctionFnOnceTuplePairShared0ProtocolAddressShared1ProtocolAddressOptionVecU8.call_once
+    protocol.SignalMessage.new.closure.Insts.CoreOpsFunctionFnOnceTuplePairShared7ProtocolAddressShared8ProtocolAddressOptionVecU8.call_once
 }
 
 /-- [libsignal_protocol::protocol::{libsignal_protocol::protocol::SignalMessage}::new]:
@@ -4683,7 +4700,7 @@ def protocol.SignalMessage.new
   := do
   let addresses1 ←
     core.option.Option.and_then
-      protocol.SignalMessage.new.closure.Insts.CoreOpsFunctionFnOnceTuplePairShared0ProtocolAddressShared1ProtocolAddressOptionVecU8
+      protocol.SignalMessage.new.closure.Insts.CoreOpsFunctionFnOnceTuplePairShared7ProtocolAddressShared8ProtocolAddressOptionVecU8
       addresses ()
   let s ← libsignal_core.curve.PublicKey.serialize sender_ratchet_key
   let v := alloc.slice.Slice.into_vec s
@@ -5145,26 +5162,26 @@ def protocol.PreKeySignalMessage.impl.signed_pre_key_id
   := do
   ok self.signed_pre_key_id
 
-/-- [libsignal_protocol::protocol::{libsignal_protocol::protocol::PreKeySignalMessage}::kyber_pre_key_id::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::protocol::KyberPayload,), libsignal_protocol::state::kyber_prekey::KyberPreKeyId> for libsignal_protocol::protocol::{libsignal_protocol::protocol::PreKeySignalMessage}::kyber_pre_key_id::{closure}<'_0>}::call_once]:
+/-- [libsignal_protocol::protocol::{libsignal_protocol::protocol::PreKeySignalMessage}::kyber_pre_key_id::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::protocol::KyberPayload,), libsignal_protocol::state::kyber_prekey::KyberPreKeyId> for libsignal_protocol::protocol::{libsignal_protocol::protocol::PreKeySignalMessage}::kyber_pre_key_id::{closure}<'_0, '_1>}::call_once]:
     Source: 'rust/protocol/src/protocol.rs', lines 411:40-411:64 -/
 def
-  protocol.PreKeySignalMessage.kyber_pre_key_id.closure.Insts.CoreOpsFunctionFnOnceTupleShared0KyberPayloadKyberPreKeyId.call_once
+  protocol.PreKeySignalMessage.kyber_pre_key_id.closure.Insts.CoreOpsFunctionFnOnceTupleShared1KyberPayloadKyberPreKeyId.call_once
   (c : protocol.PreKeySignalMessage.kyber_pre_key_id.closure)
   (tupled_args : protocol.KyberPayload) :
   Result state.kyber_prekey.KyberPreKeyId
   := do
   ok tupled_args.pre_key_id
 
-/-- Trait implementation: [libsignal_protocol::protocol::{libsignal_protocol::protocol::PreKeySignalMessage}::kyber_pre_key_id::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::protocol::KyberPayload,), libsignal_protocol::state::kyber_prekey::KyberPreKeyId> for libsignal_protocol::protocol::{libsignal_protocol::protocol::PreKeySignalMessage}::kyber_pre_key_id::{closure}<'_0>}]
+/-- Trait implementation: [libsignal_protocol::protocol::{libsignal_protocol::protocol::PreKeySignalMessage}::kyber_pre_key_id::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::protocol::KyberPayload,), libsignal_protocol::state::kyber_prekey::KyberPreKeyId> for libsignal_protocol::protocol::{libsignal_protocol::protocol::PreKeySignalMessage}::kyber_pre_key_id::{closure}<'_0, '_1>}]
     Source: 'rust/protocol/src/protocol.rs', lines 411:40-411:64 -/
 @[reducible]
 def
-  protocol.PreKeySignalMessage.kyber_pre_key_id.closure.Insts.CoreOpsFunctionFnOnceTupleShared0KyberPayloadKyberPreKeyId
+  protocol.PreKeySignalMessage.kyber_pre_key_id.closure.Insts.CoreOpsFunctionFnOnceTupleShared1KyberPayloadKyberPreKeyId
   : core.ops.function.FnOnce
   protocol.PreKeySignalMessage.kyber_pre_key_id.closure protocol.KyberPayload
   state.kyber_prekey.KyberPreKeyId := {
   call_once :=
-    protocol.PreKeySignalMessage.kyber_pre_key_id.closure.Insts.CoreOpsFunctionFnOnceTupleShared0KyberPayloadKyberPreKeyId.call_once
+    protocol.PreKeySignalMessage.kyber_pre_key_id.closure.Insts.CoreOpsFunctionFnOnceTupleShared1KyberPayloadKyberPreKeyId.call_once
 }
 
 /-- [libsignal_protocol::protocol::{libsignal_protocol::protocol::PreKeySignalMessage}::kyber_pre_key_id]:
@@ -5176,7 +5193,7 @@ def protocol.PreKeySignalMessage.kyber_pre_key_id
   := do
   let o ← core.option.Option.as_ref self.kyber_payload
   core.option.Option.map
-    protocol.PreKeySignalMessage.kyber_pre_key_id.closure.Insts.CoreOpsFunctionFnOnceTupleShared0KyberPayloadKyberPreKeyId
+    protocol.PreKeySignalMessage.kyber_pre_key_id.closure.Insts.CoreOpsFunctionFnOnceTupleShared1KyberPayloadKyberPreKeyId
     o ()
 
 /-- [libsignal_protocol::protocol::{libsignal_protocol::protocol::PreKeySignalMessage}::kyber_ciphertext]:
@@ -5650,7 +5667,7 @@ def timestamp.Timestamp.epoch_millis
   (self : timestamp.Timestamp) : Result Std.U64 := do
   ok self.millis
 
-/-- [libsignal_protocol::protocol::{libsignal_protocol::protocol::DecryptionErrorMessage}::for_original::{impl core::ops::function::FnOnce<(libsignal_core::curve::PublicKey,), alloc::vec::Vec<u8>> for libsignal_protocol::protocol::{libsignal_protocol::protocol::DecryptionErrorMessage}::for_original::{closure}}::call_once]:
+/-- [libsignal_protocol::protocol::{libsignal_protocol::protocol::DecryptionErrorMessage}::for_original::{impl core::ops::function::FnOnce<(libsignal_core::curve::PublicKey,), alloc::vec::Vec<u8>> for libsignal_protocol::protocol::{libsignal_protocol::protocol::DecryptionErrorMessage}::for_original::{closure}<'_0>}::call_once]:
     Source: 'rust/protocol/src/protocol.rs', lines 904:41-904:65 -/
 def
   protocol.DecryptionErrorMessage.for_original.closure.Insts.CoreOpsFunctionFnOnceTuplePublicKeyVecU8.call_once
@@ -5662,7 +5679,7 @@ def
   core.convert.IntoFrom.into (alloc.vec.Vec.Insts.CoreConvertFromBoxSlice
     Std.U8 alloc.alloc.Global) s
 
-/-- Trait implementation: [libsignal_protocol::protocol::{libsignal_protocol::protocol::DecryptionErrorMessage}::for_original::{impl core::ops::function::FnOnce<(libsignal_core::curve::PublicKey,), alloc::vec::Vec<u8>> for libsignal_protocol::protocol::{libsignal_protocol::protocol::DecryptionErrorMessage}::for_original::{closure}}]
+/-- Trait implementation: [libsignal_protocol::protocol::{libsignal_protocol::protocol::DecryptionErrorMessage}::for_original::{impl core::ops::function::FnOnce<(libsignal_core::curve::PublicKey,), alloc::vec::Vec<u8>> for libsignal_protocol::protocol::{libsignal_protocol::protocol::DecryptionErrorMessage}::for_original::{closure}<'_0>}]
     Source: 'rust/protocol/src/protocol.rs', lines 904:41-904:65 -/
 @[reducible]
 def
@@ -6070,7 +6087,7 @@ def state.session.SessionState.new
         }
     }
 
-/-- [libsignal_protocol::ratchet::initialize_initiator_session::{impl core::ops::function::FnOnce<(spqr::Error,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::ratchet::initialize_initiator_session::{closure}<R>}::call_once]:
+/-- [libsignal_protocol::ratchet::initialize_initiator_session::{impl core::ops::function::FnOnce<(spqr::Error,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::ratchet::initialize_initiator_session::{closure}<'_0, '_1, R>}::call_once]:
     Source: 'rust/protocol/src/ratchet.rs', lines 92:13-98:5 -/
 def
   ratchet.initialize_initiator_session.closure.Insts.CoreOpsFunctionFnOnceTupleErrorSignalProtocolError.call_once
@@ -6098,7 +6115,7 @@ def
   let s1 ← core.hint.must_use s
   ok (error.SignalProtocolError.InvalidArgument s1)
 
-/-- Trait implementation: [libsignal_protocol::ratchet::initialize_initiator_session::{impl core::ops::function::FnOnce<(spqr::Error,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::ratchet::initialize_initiator_session::{closure}<R>}]
+/-- Trait implementation: [libsignal_protocol::ratchet::initialize_initiator_session::{impl core::ops::function::FnOnce<(spqr::Error,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::ratchet::initialize_initiator_session::{closure}<'_0, '_1, R>}]
     Source: 'rust/protocol/src/ratchet.rs', lines 92:13-98:5 -/
 @[reducible]
 def
@@ -6209,7 +6226,7 @@ def ratchet.initialize_alice_session
         error.SignalProtocolError) residual
     ok (r1, csprng1)
 
-/-- [libsignal_protocol::ratchet::initialize_recipient_session::{impl core::ops::function::FnOnce<(spqr::Error,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::ratchet::initialize_recipient_session::{closure}}::call_once]:
+/-- [libsignal_protocol::ratchet::initialize_recipient_session::{impl core::ops::function::FnOnce<(spqr::Error,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::ratchet::initialize_recipient_session::{closure}<'_0, '_1>}::call_once]:
     Source: 'rust/protocol/src/ratchet.rs', lines 155:13-161:5 -/
 def
   ratchet.initialize_recipient_session.closure.Insts.CoreOpsFunctionFnOnceTupleErrorSignalProtocolError.call_once
@@ -6235,7 +6252,7 @@ def
   let s1 ← core.hint.must_use s
   ok (error.SignalProtocolError.InvalidArgument s1)
 
-/-- Trait implementation: [libsignal_protocol::ratchet::initialize_recipient_session::{impl core::ops::function::FnOnce<(spqr::Error,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::ratchet::initialize_recipient_session::{closure}}]
+/-- Trait implementation: [libsignal_protocol::ratchet::initialize_recipient_session::{impl core::ops::function::FnOnce<(spqr::Error,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::ratchet::initialize_recipient_session::{closure}<'_0, '_1>}]
     Source: 'rust/protocol/src/ratchet.rs', lines 155:13-161:5 -/
 @[reducible]
 def
@@ -6611,53 +6628,53 @@ def sender_keys.SenderKeyState.add_sender_message_key
   let v1 ← sender_keys.SenderKeyState.add_sender_message_key_loop v
   ok { state := { self.state with sender_message_keys := v1 } }
 
-/-- [libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key::{impl core::ops::function::FnMut<(&'_0 libsignal_protocol::proto::storage::sender_key_state_structure::SenderMessageKey,), bool> for libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key::{closure}<'_0, '_1>}::call_mut]:
+/-- [libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key::{impl core::ops::function::FnMut<(&'_1 libsignal_protocol::proto::storage::sender_key_state_structure::SenderMessageKey,), bool> for libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key::{closure}<'_0, '_1, '_2>}::call_mut]:
     Source: 'rust/protocol/src/sender_keys.rs', lines 229:22-229:50 -/
 def
-  sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnMutTupleShared0SenderMessageKeyBool.call_mut
+  sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnMutTupleShared1SenderMessageKeyBool.call_mut
   (c : sender_keys.SenderKeyState.remove_sender_message_key.closure)
   (tupled_args : proto.storage.sender_key_state_structure.SenderMessageKey) :
   Result (Bool × sender_keys.SenderKeyState.remove_sender_message_key.closure)
   := do
   ok (tupled_args.iteration = c, c)
 
-/-- [libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::proto::storage::sender_key_state_structure::SenderMessageKey,), bool> for libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key::{closure}<'_0, '_1>}::call_once]:
+/-- [libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::proto::storage::sender_key_state_structure::SenderMessageKey,), bool> for libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key::{closure}<'_0, '_1, '_2>}::call_once]:
     Source: 'rust/protocol/src/sender_keys.rs', lines 229:22-229:50 -/
 def
-  sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SenderMessageKeyBool.call_once
+  sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnOnceTupleShared1SenderMessageKeyBool.call_once
   (c : sender_keys.SenderKeyState.remove_sender_message_key.closure)
   (smk : proto.storage.sender_key_state_structure.SenderMessageKey) :
   Result Bool
   := do
   let (b, _) ←
-    sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnMutTupleShared0SenderMessageKeyBool.call_mut
+    sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnMutTupleShared1SenderMessageKeyBool.call_mut
       c smk
   ok b
 
-/-- Trait implementation: [libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::proto::storage::sender_key_state_structure::SenderMessageKey,), bool> for libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key::{closure}<'_0, '_1>}]
+/-- Trait implementation: [libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::proto::storage::sender_key_state_structure::SenderMessageKey,), bool> for libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key::{closure}<'_0, '_1, '_2>}]
     Source: 'rust/protocol/src/sender_keys.rs', lines 229:22-229:50 -/
 @[reducible]
 def
-  sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SenderMessageKeyBool
+  sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnOnceTupleShared1SenderMessageKeyBool
   : core.ops.function.FnOnce
   sender_keys.SenderKeyState.remove_sender_message_key.closure
   proto.storage.sender_key_state_structure.SenderMessageKey Bool := {
   call_once :=
-    sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SenderMessageKeyBool.call_once
+    sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnOnceTupleShared1SenderMessageKeyBool.call_once
 }
 
-/-- Trait implementation: [libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key::{impl core::ops::function::FnMut<(&'_0 libsignal_protocol::proto::storage::sender_key_state_structure::SenderMessageKey,), bool> for libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key::{closure}<'_0, '_1>}]
+/-- Trait implementation: [libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key::{impl core::ops::function::FnMut<(&'_1 libsignal_protocol::proto::storage::sender_key_state_structure::SenderMessageKey,), bool> for libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key::{closure}<'_0, '_1, '_2>}]
     Source: 'rust/protocol/src/sender_keys.rs', lines 229:22-229:50 -/
 @[reducible]
 def
-  sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnMutTupleShared0SenderMessageKeyBool
+  sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnMutTupleShared1SenderMessageKeyBool
   : core.ops.function.FnMut
   sender_keys.SenderKeyState.remove_sender_message_key.closure
   proto.storage.sender_key_state_structure.SenderMessageKey Bool := {
   FnOnceInst :=
-    sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SenderMessageKeyBool
+    sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnOnceTupleShared1SenderMessageKeyBool
   call_mut :=
-    sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnMutTupleShared0SenderMessageKeyBool.call_mut
+    sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnMutTupleShared1SenderMessageKeyBool.call_mut
 }
 
 /-- [libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyState}::remove_sender_message_key]:
@@ -6670,7 +6687,7 @@ def sender_keys.SenderKeyState.remove_sender_message_key
   let i ← core.slice.Slice.iter s
   let (o, _) ←
     core.slice.iter.Iter.Insts.CoreIterTraitsIteratorIteratorSharedAT.position
-      sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnMutTupleShared0SenderMessageKeyBool
+      sender_keys.SenderKeyState.remove_sender_message_key.closure.Insts.CoreOpsFunctionFnMutTupleShared1SenderMessageKeyBool
       i iteration
   match o with
   | none => ok (none, self)
@@ -6711,7 +6728,7 @@ def sender_keys.SenderKeyRecord.new_empty
       sender_keys.SenderKeyState consts.MAX_SENDER_KEY_STATES
   ok { states := vd }
 
-/-- [libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyRecord}::deserialize::{impl core::ops::function::FnOnce<(prost::error::DecodeError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyRecord}::deserialize::{closure}}::call_once]:
+/-- [libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyRecord}::deserialize::{impl core::ops::function::FnOnce<(prost::error::DecodeError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyRecord}::deserialize::{closure}<'_0>}::call_once]:
     Source: 'rust/protocol/src/sender_keys.rs', lines 253:21-253:69 -/
 def
   sender_keys.SenderKeyRecord.deserialize.closure.Insts.CoreOpsFunctionFnOnceTupleDecodeErrorSignalProtocolError.call_once
@@ -6721,7 +6738,7 @@ def
   := do
   ok error.SignalProtocolError.InvalidProtobufEncoding
 
-/-- Trait implementation: [libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyRecord}::deserialize::{impl core::ops::function::FnOnce<(prost::error::DecodeError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyRecord}::deserialize::{closure}}]
+/-- Trait implementation: [libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyRecord}::deserialize::{impl core::ops::function::FnOnce<(prost::error::DecodeError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::sender_keys::{libsignal_protocol::sender_keys::SenderKeyRecord}::deserialize::{closure}<'_0>}]
     Source: 'rust/protocol/src/sender_keys.rs', lines 253:21-253:69 -/
 @[reducible]
 def
@@ -7577,7 +7594,7 @@ def state.session.SessionRecord.promote_matching_session
           residual
       ok (r1, self)
 
-/-- [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::remote_identity_key::{impl core::ops::function::FnOnce<(libsignal_protocol::error::SignalProtocolError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::remote_identity_key::{closure}}::call_once]:
+/-- [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::remote_identity_key::{impl core::ops::function::FnOnce<(libsignal_protocol::error::SignalProtocolError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::remote_identity_key::{closure}<'_0>}::call_once]:
     Source: 'rust/protocol/src/state/session.rs', lines 218:29-218:83 -/
 def
   state.session.SessionState.remote_identity_key.closure.Insts.CoreOpsFunctionFnOnceTupleSignalProtocolErrorInvalidSessionError.call_once
@@ -7587,7 +7604,7 @@ def
   := do
   ok (toStr "invalid remote identity key")
 
-/-- Trait implementation: [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::remote_identity_key::{impl core::ops::function::FnOnce<(libsignal_protocol::error::SignalProtocolError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::remote_identity_key::{closure}}]
+/-- Trait implementation: [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::remote_identity_key::{impl core::ops::function::FnOnce<(libsignal_protocol::error::SignalProtocolError,), libsignal_protocol::state::session::InvalidSessionError> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::remote_identity_key::{closure}<'_0>}]
     Source: 'rust/protocol/src/state/session.rs', lines 218:29-218:83 -/
 @[reducible]
 def
@@ -7625,7 +7642,7 @@ def state.session.SessionState.remote_identity_key
         (Option identity_key.IdentityKey) (core.convert.FromSame
         state.session.InvalidSessionError) residual
 
-/-- [libsignal_protocol::session_core::reuse_matching_session::{impl core::ops::function::FnOnce<(libsignal_protocol::identity_key::IdentityKey,), bool> for libsignal_protocol::session_core::reuse_matching_session::{closure}<'_0>}::call_once]:
+/-- [libsignal_protocol::session_core::reuse_matching_session::{impl core::ops::function::FnOnce<(libsignal_protocol::identity_key::IdentityKey,), bool> for libsignal_protocol::session_core::reuse_matching_session::{closure}<'_0, '_1, '_2>}::call_once]:
     Source: 'rust/protocol/src/session_core.rs', lines 149:25-149:67 -/
 def
   session_core.reuse_matching_session.closure.Insts.CoreOpsFunctionFnOnceTupleIdentityKeyBool.call_once
@@ -7636,7 +7653,7 @@ def
   let ik ← protocol.PreKeySignalMessage.impl.identity_key c
   identity_key.IdentityKey.Insts.CoreCmpPartialEqIdentityKey.eq ik tupled_args
 
-/-- Trait implementation: [libsignal_protocol::session_core::reuse_matching_session::{impl core::ops::function::FnOnce<(libsignal_protocol::identity_key::IdentityKey,), bool> for libsignal_protocol::session_core::reuse_matching_session::{closure}<'_0>}]
+/-- Trait implementation: [libsignal_protocol::session_core::reuse_matching_session::{impl core::ops::function::FnOnce<(libsignal_protocol::identity_key::IdentityKey,), bool> for libsignal_protocol::session_core::reuse_matching_session::{closure}<'_0, '_1, '_2>}]
     Source: 'rust/protocol/src/session_core.rs', lines 149:25-149:67 -/
 @[reducible]
 def
@@ -9062,7 +9079,7 @@ def state.prekey.PreKeyRecord.new
   let i ← core.convert.IntoFrom.into U32.Insts.CoreConvertFromPreKeyId id
   ok { pre_key := { id := i, public_key, private_key } }
 
-/-- [libsignal_protocol::state::prekey::{libsignal_protocol::state::prekey::PreKeyRecord}::deserialize::{impl core::ops::function::FnOnce<(prost::error::DecodeError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::state::prekey::{libsignal_protocol::state::prekey::PreKeyRecord}::deserialize::{closure}}::call_once]:
+/-- [libsignal_protocol::state::prekey::{libsignal_protocol::state::prekey::PreKeyRecord}::deserialize::{impl core::ops::function::FnOnce<(prost::error::DecodeError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::state::prekey::{libsignal_protocol::state::prekey::PreKeyRecord}::deserialize::{closure}<'_0>}::call_once]:
     Source: 'rust/protocol/src/state/prekey.rs', lines 47:25-47:73 -/
 def
   state.prekey.PreKeyRecord.deserialize.closure.Insts.CoreOpsFunctionFnOnceTupleDecodeErrorSignalProtocolError.call_once
@@ -9072,7 +9089,7 @@ def
   := do
   ok error.SignalProtocolError.InvalidProtobufEncoding
 
-/-- Trait implementation: [libsignal_protocol::state::prekey::{libsignal_protocol::state::prekey::PreKeyRecord}::deserialize::{impl core::ops::function::FnOnce<(prost::error::DecodeError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::state::prekey::{libsignal_protocol::state::prekey::PreKeyRecord}::deserialize::{closure}}]
+/-- Trait implementation: [libsignal_protocol::state::prekey::{libsignal_protocol::state::prekey::PreKeyRecord}::deserialize::{impl core::ops::function::FnOnce<(prost::error::DecodeError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::state::prekey::{libsignal_protocol::state::prekey::PreKeyRecord}::deserialize::{closure}<'_0>}]
     Source: 'rust/protocol/src/state/prekey.rs', lines 47:25-47:73 -/
 @[reducible]
 def
@@ -9347,15 +9364,6 @@ def state.session.SessionUsabilityRequirements.Insts.CoreMarkerCopy :
   cloneInst := state.session.SessionUsabilityRequirements.Insts.CoreCloneClone
 }
 
-/-- Trait implementation: [libsignal_protocol::state::session::{impl core::marker::StructuralPartialEq for libsignal_protocol::state::session::SessionUsabilityRequirements}]
-    Source: 'rust/protocol/src/state/session.rs', lines 145:22-145:31 -/
-@[reducible]
-def
-  state.session.SessionUsabilityRequirements.Insts.CoreMarkerStructuralPartialEq
-  : core.marker.StructuralPartialEq state.session.SessionUsabilityRequirements
-  := {
-}
-
 /-- [libsignal_protocol::state::session::{impl core::cmp::PartialEq<libsignal_protocol::state::session::SessionUsabilityRequirements> for libsignal_protocol::state::session::SessionUsabilityRequirements}::eq]:
     Source: 'rust/protocol/src/state/session.rs', lines 145:22-145:31
     Visibility: public -/
@@ -9378,6 +9386,15 @@ impl_def
     state.session.SessionUsabilityRequirements.Insts.CoreCmpPartialEqSessionUsabilityRequirements.eq
   ne := core.cmp.PartialEq.ne.trait_default
     state.session.SessionUsabilityRequirements.Insts.CoreCmpPartialEqSessionUsabilityRequirements
+}
+
+/-- Trait implementation: [libsignal_protocol::state::session::{impl core::marker::StructuralPartialEq for libsignal_protocol::state::session::SessionUsabilityRequirements}]
+    Source: 'rust/protocol/src/state/session.rs', lines 145:22-145:31 -/
+@[reducible]
+def
+  state.session.SessionUsabilityRequirements.Insts.CoreMarkerStructuralPartialEq
+  : core.marker.StructuralPartialEq state.session.SessionUsabilityRequirements
+  := {
 }
 
 /-- [libsignal_protocol::state::session::{impl core::cmp::Eq for libsignal_protocol::state::session::SessionUsabilityRequirements}::assert_fields_are_eq]:
@@ -9520,26 +9537,26 @@ def state.session.SessionState.sender_ratchet_key_for_logging
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       String (core.convert.FromSame state.session.InvalidSessionError) residual
 
-/-- [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::all_receiver_chain_logging_info::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::proto::storage::session_structure::chain::ChainKey,), u32> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::all_receiver_chain_logging_info::{closure}<'_0>}::call_once]:
+/-- [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::all_receiver_chain_logging_info::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::proto::storage::session_structure::chain::ChainKey,), u32> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::all_receiver_chain_logging_info::{closure}<'_0, '_1>}::call_once]:
     Source: 'rust/protocol/src/state/session.rs', lines 327:61-327:88 -/
 def
-  state.session.SessionState.all_receiver_chain_logging_info.closure.Insts.CoreOpsFunctionFnOnceTupleShared0ChainKeyU32.call_once
+  state.session.SessionState.all_receiver_chain_logging_info.closure.Insts.CoreOpsFunctionFnOnceTupleShared1ChainKeyU32.call_once
   (c : state.session.SessionState.all_receiver_chain_logging_info.closure)
   (tupled_args : proto.storage.session_structure.chain.ChainKey) :
   Result Std.U32
   := do
   ok tupled_args.index
 
-/-- Trait implementation: [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::all_receiver_chain_logging_info::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::proto::storage::session_structure::chain::ChainKey,), u32> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::all_receiver_chain_logging_info::{closure}<'_0>}]
+/-- Trait implementation: [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::all_receiver_chain_logging_info::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::proto::storage::session_structure::chain::ChainKey,), u32> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::all_receiver_chain_logging_info::{closure}<'_0, '_1>}]
     Source: 'rust/protocol/src/state/session.rs', lines 327:61-327:88 -/
 @[reducible]
 def
-  state.session.SessionState.all_receiver_chain_logging_info.closure.Insts.CoreOpsFunctionFnOnceTupleShared0ChainKeyU32
+  state.session.SessionState.all_receiver_chain_logging_info.closure.Insts.CoreOpsFunctionFnOnceTupleShared1ChainKeyU32
   : core.ops.function.FnOnce
   state.session.SessionState.all_receiver_chain_logging_info.closure
   proto.storage.session_structure.chain.ChainKey Std.U32 := {
   call_once :=
-    state.session.SessionState.all_receiver_chain_logging_info.closure.Insts.CoreOpsFunctionFnOnceTupleShared0ChainKeyU32.call_once
+    state.session.SessionState.all_receiver_chain_logging_info.closure.Insts.CoreOpsFunctionFnOnceTupleShared1ChainKeyU32.call_once
 }
 
 /-- [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionState}::all_receiver_chain_logging_info]: loop body 0:
@@ -9562,7 +9579,7 @@ def state.session.SessionState.all_receiver_chain_logging_info_loop.body
     let o1 ← core.option.Option.as_ref chain.chain_key
     let chain_key_idx ←
       core.option.Option.map
-        state.session.SessionState.all_receiver_chain_logging_info.closure.Insts.CoreOpsFunctionFnOnceTupleShared0ChainKeyU32
+        state.session.SessionState.all_receiver_chain_logging_info.closure.Insts.CoreOpsFunctionFnOnceTupleShared1ChainKeyU32
         o1 ()
     let results1 ←
       alloc.vec.Vec.push results (sender_ratchet_public, chain_key_idx)
@@ -9794,10 +9811,10 @@ def state.session.SessionRecord.set_session_state
   := do
   ok { self with current_session := (some session) }
 
-/-- [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::serialize::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::state::session::SessionState,), libsignal_protocol::proto::storage::SessionStructure> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::serialize::{closure}<'_0>}::call_once]:
+/-- [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::serialize::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::state::session::SessionState,), libsignal_protocol::proto::storage::SessionStructure> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::serialize::{closure}<'_0, '_1>}::call_once]:
     Source: 'rust/protocol/src/state/session.rs', lines 884:63-884:75 -/
 def
-  state.session.SessionRecord.serialize.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SessionStateSessionStructure.call_once
+  state.session.SessionRecord.serialize.closure.Insts.CoreOpsFunctionFnOnceTupleShared1SessionStateSessionStructure.call_once
   (c : state.session.SessionRecord.serialize.closure)
   (tupled_args : state.session.SessionState) :
   Result proto.storage.SessionStructure
@@ -9806,15 +9823,15 @@ def
     proto.storage.SessionStructure.Insts.CoreConvertFromShared0SessionState
     tupled_args
 
-/-- Trait implementation: [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::serialize::{impl core::ops::function::FnOnce<(&'_0 libsignal_protocol::state::session::SessionState,), libsignal_protocol::proto::storage::SessionStructure> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::serialize::{closure}<'_0>}]
+/-- Trait implementation: [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::serialize::{impl core::ops::function::FnOnce<(&'_1 libsignal_protocol::state::session::SessionState,), libsignal_protocol::proto::storage::SessionStructure> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::serialize::{closure}<'_0, '_1>}]
     Source: 'rust/protocol/src/state/session.rs', lines 884:63-884:75 -/
 @[reducible]
 def
-  state.session.SessionRecord.serialize.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SessionStateSessionStructure
+  state.session.SessionRecord.serialize.closure.Insts.CoreOpsFunctionFnOnceTupleShared1SessionStateSessionStructure
   : core.ops.function.FnOnce state.session.SessionRecord.serialize.closure
   state.session.SessionState proto.storage.SessionStructure := {
   call_once :=
-    state.session.SessionRecord.serialize.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SessionStateSessionStructure.call_once
+    state.session.SessionRecord.serialize.closure.Insts.CoreOpsFunctionFnOnceTupleShared1SessionStateSessionStructure.call_once
 }
 
 /-- [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::serialize]:
@@ -9827,7 +9844,7 @@ def state.session.SessionRecord.serialize
   let o ← core.option.Option.as_ref self.current_session
   let o1 ←
     core.option.Option.map
-      state.session.SessionRecord.serialize.closure.Insts.CoreOpsFunctionFnOnceTupleShared0SessionStateSessionStructure
+      state.session.SessionRecord.serialize.closure.Insts.CoreOpsFunctionFnOnceTupleShared1SessionStateSessionStructure
       o ()
   let v ←
     alloc.vec.CloneVec.clone (core.clone.CloneallocvecVec core.clone.CloneU8)
@@ -9838,7 +9855,7 @@ def state.session.SessionRecord.serialize
       { current_session := o1, previous_sessions := v }
   ok (core.result.Result.Ok v1)
 
-/-- [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::session_version::{impl core::ops::function::FnOnce<(), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::session_version::{closure}}::call_once]:
+/-- [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::session_version::{impl core::ops::function::FnOnce<(), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::session_version::{closure}<'_0>}::call_once]:
     Source: 'rust/protocol/src/state/session.rs', lines 919:24-923:13 -/
 def
   state.session.SessionRecord.session_version.closure.Insts.CoreOpsFunctionFnOnceTupleSignalProtocolError.call_once
@@ -9848,7 +9865,7 @@ def
   let snf ← error.SessionNotFound.without_address (toStr "session_version")
   ok (error.SignalProtocolError.SessionNotFound snf)
 
-/-- Trait implementation: [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::session_version::{impl core::ops::function::FnOnce<(), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::session_version::{closure}}]
+/-- Trait implementation: [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::session_version::{impl core::ops::function::FnOnce<(), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::session_version::{closure}<'_0>}]
     Source: 'rust/protocol/src/state/session.rs', lines 919:24-923:13 -/
 @[reducible]
 def
@@ -9889,7 +9906,7 @@ def state.session.SessionRecord.session_version
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       Std.U32 (core.convert.FromSame error.SignalProtocolError) residual
 
-/-- [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::alice_base_key::{impl core::ops::function::FnOnce<(), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::alice_base_key::{closure}}::call_once]:
+/-- [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::alice_base_key::{impl core::ops::function::FnOnce<(), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::alice_base_key::{closure}<'_0>}::call_once]:
     Source: 'rust/protocol/src/state/session.rs', lines 963:24-967:13 -/
 def
   state.session.SessionRecord.alice_base_key.closure.Insts.CoreOpsFunctionFnOnceTupleSignalProtocolError.call_once
@@ -9899,7 +9916,7 @@ def
   let snf ← error.SessionNotFound.without_address (toStr "alice_base_key")
   ok (error.SignalProtocolError.SessionNotFound snf)
 
-/-- Trait implementation: [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::alice_base_key::{impl core::ops::function::FnOnce<(), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::alice_base_key::{closure}}]
+/-- Trait implementation: [libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::alice_base_key::{impl core::ops::function::FnOnce<(), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::state::session::{libsignal_protocol::state::session::SessionRecord}::alice_base_key::{closure}<'_0>}]
     Source: 'rust/protocol/src/state/session.rs', lines 963:24-967:13 -/
 @[reducible]
 def
@@ -10539,7 +10556,7 @@ def triple_ratchet.address_pair
   | none => ok none
   | some addr => ok (some (addr, remote_address))
 
-/-- [libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::from_session_state::{impl core::ops::function::FnOnce<(core::num::error::TryFromIntError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::from_session_state::{closure}}::call_once]:
+/-- [libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::from_session_state::{impl core::ops::function::FnOnce<(core::num::error::TryFromIntError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::from_session_state::{closure}<'_0>}::call_once]:
     Source: 'rust/protocol/src/triple_ratchet.rs', lines 117:86-119:9 -/
 def
   triple_ratchet.OutgoingTripleRatchet.from_session_state.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromIntErrorSignalProtocolError.call_once
@@ -10550,7 +10567,7 @@ def
   ok (error.SignalProtocolError.InvalidSessionStructure
     triple_ratchet.VERSION_DOES_NOT_FIT_IN_U8)
 
-/-- Trait implementation: [libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::from_session_state::{impl core::ops::function::FnOnce<(core::num::error::TryFromIntError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::from_session_state::{closure}}]
+/-- Trait implementation: [libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::from_session_state::{impl core::ops::function::FnOnce<(core::num::error::TryFromIntError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::from_session_state::{closure}<'_0>}]
     Source: 'rust/protocol/src/triple_ratchet.rs', lines 117:86-119:9 -/
 @[reducible]
 def
@@ -10694,7 +10711,7 @@ def triple_ratchet.OutgoingTripleRatchet.apply_to_session_state
     _root_.libsignal_protocol.state.session.SessionState.set_sender_chain_key state self.sender_chain_key
   _root_.libsignal_protocol.state.session.SessionState.set_pq_ratchet_state state1 self.pqr_state
 
-/-- [libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::encrypt::{impl core::ops::function::FnOnce<(signal_crypto::aes_cbc::EncryptionError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::encrypt::{closure#1}<'_0, R>}::call_once]:
+/-- [libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::encrypt::{impl core::ops::function::FnOnce<(signal_crypto::aes_cbc::EncryptionError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::encrypt::{closure#1}<'_0, '_1, '_2, '_3, '_4, '_5, R>}::call_once]:
     Source: 'rust/protocol/src/triple_ratchet.rs', lines 166:17-169:9 -/
 def
   triple_ratchet.OutgoingTripleRatchet.encrypt.closure_1.Insts.CoreOpsFunctionFnOnceTupleEncryptionErrorSignalProtocolError.call_once
@@ -10708,7 +10725,7 @@ def
   ok (error.SignalProtocolError.InvalidSessionStructure
     triple_ratchet.INVALID_SENDER_CHAIN_MESSAGE_KEYS)
 
-/-- Trait implementation: [libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::encrypt::{impl core::ops::function::FnOnce<(signal_crypto::aes_cbc::EncryptionError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::encrypt::{closure#1}<'_0, R>}]
+/-- Trait implementation: [libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::encrypt::{impl core::ops::function::FnOnce<(signal_crypto::aes_cbc::EncryptionError,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::encrypt::{closure#1}<'_0, '_1, '_2, '_3, '_4, '_5, R>}]
     Source: 'rust/protocol/src/triple_ratchet.rs', lines 166:17-169:9 -/
 @[reducible]
 def
@@ -10722,7 +10739,7 @@ def
     rand_1rngRngInst rand_core_1CryptoRngInst
 }
 
-/-- [libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::encrypt::{impl core::ops::function::FnOnce<(spqr::Error,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::encrypt::{closure}<R>}::call_once]:
+/-- [libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::encrypt::{impl core::ops::function::FnOnce<(spqr::Error,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::encrypt::{closure}<'_0, '_1, '_2, '_3, '_4, R>}::call_once]:
     Source: 'rust/protocol/src/triple_ratchet.rs', lines 152:56-157:9 -/
 def
   triple_ratchet.OutgoingTripleRatchet.encrypt.closure.Insts.CoreOpsFunctionFnOnceTupleErrorSignalProtocolError.call_once
@@ -10748,7 +10765,7 @@ def
   ok (error.SignalProtocolError.InvalidState triple_ratchet.ENCRYPT_OPERATION
     s1)
 
-/-- Trait implementation: [libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::encrypt::{impl core::ops::function::FnOnce<(spqr::Error,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::encrypt::{closure}<R>}]
+/-- Trait implementation: [libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::encrypt::{impl core::ops::function::FnOnce<(spqr::Error,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::OutgoingTripleRatchet}::encrypt::{closure}<'_0, '_1, '_2, '_3, '_4, R>}]
     Source: 'rust/protocol/src/triple_ratchet.rs', lines 152:56-157:9 -/
 @[reducible]
 def
@@ -10921,7 +10938,7 @@ def triple_ratchet.TripleRatchet.apply_to_session_state
     _root_.libsignal_protocol.state.session.SessionState.apply_ratchet_state state self.ratchet
   _root_.libsignal_protocol.state.session.SessionState.set_pq_ratchet_state state1 self.pqr_state
 
-/-- [libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::TripleRatchet}::decrypt::{impl core::ops::function::FnOnce<(spqr::Error,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::TripleRatchet}::decrypt::{closure}<'_0, R>}::call_once]:
+/-- [libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::TripleRatchet}::decrypt::{impl core::ops::function::FnOnce<(spqr::Error,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::TripleRatchet}::decrypt::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, R>}::call_once]:
     Source: 'rust/protocol/src/triple_ratchet.rs', lines 298:73-310:9 -/
 def
   triple_ratchet.TripleRatchet.decrypt.closure.Insts.CoreOpsFunctionFnOnceTupleErrorSignalProtocolError.call_once
@@ -10965,7 +10982,7 @@ def
     let s1 ← core.hint.must_use s
     ok (error.SignalProtocolError.InvalidMessage c s1)
 
-/-- Trait implementation: [libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::TripleRatchet}::decrypt::{impl core::ops::function::FnOnce<(spqr::Error,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::TripleRatchet}::decrypt::{closure}<'_0, R>}]
+/-- Trait implementation: [libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::TripleRatchet}::decrypt::{impl core::ops::function::FnOnce<(spqr::Error,), libsignal_protocol::error::SignalProtocolError> for libsignal_protocol::triple_ratchet::{libsignal_protocol::triple_ratchet::TripleRatchet}::decrypt::{closure}<'_0, '_1, '_2, '_3, '_4, '_5, R>}]
     Source: 'rust/protocol/src/triple_ratchet.rs', lines 298:73-310:9 -/
 @[reducible]
 def

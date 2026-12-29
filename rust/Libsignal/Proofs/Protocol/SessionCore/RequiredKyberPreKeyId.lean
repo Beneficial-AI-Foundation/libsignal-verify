@@ -51,7 +51,7 @@ theorem required_kyber_pre_key_id_some (m : protocol.PreKeySignalMessage)
     required_kyber_pre_key_id m = .ok (.Ok p.pre_key_id) := by
   simp [required_kyber_pre_key_id, protocol.PreKeySignalMessage.kyber_pre_key_id, h,
     core.option.Option.as_ref, core.option.Option.map,
-    CoreOpsFunctionFnOnceTupleShared0KyberPayloadKyberPreKeyId.call_once]
+    CoreOpsFunctionFnOnceTupleShared1KyberPayloadKyberPreKeyId.call_once]
 
 /-- **Spec theorem for `session_core.required_kyber_pre_key_id`**, missing branch: a message with
 no Kyber payload is rejected with `InvalidMessage` for a prekey message. `s` is the value of the
@@ -64,6 +64,6 @@ theorem required_kyber_pre_key_id_none (m : protocol.PreKeySignalMessage) (s : S
         protocol.CiphertextMessageType.PreKey s)) := by
   simp [required_kyber_pre_key_id, protocol.PreKeySignalMessage.kyber_pre_key_id, h, hs,
     core.option.Option.as_ref, core.option.Option.map,
-    CoreOpsFunctionFnOnceTupleShared0KyberPayloadKyberPreKeyId.call_once]
+    CoreOpsFunctionFnOnceTupleShared1KyberPayloadKyberPreKeyId.call_once]
 
 end libsignal_protocol.session_core

@@ -7,9 +7,18 @@ Usage, from the repository root:
         Protocols Protocols.lean ProtocolsTest ProtocolsTest.lean > admissions.log
     python3 scripts/ledger-check.py admissions.log
 
-Exits 0 iff the three admission counts and the Lean, Mathlib, VCVio, Aeneas, EllipticCurve and
-curve25519-dalek pins of the State table match the `rg` listing, `lean-toolchain` and
-`lake-manifest.json`.
+Exits 0 iff the admission counts and the Lean, Mathlib, VCVio, Aeneas, EllipticCurve and
+curve25519-dalek pins of the State table match the `rg` listing, the Lean files under
+`rust/Libsignal/`, `lean-toolchain` and `lake-manifest.json`, and the two tables of hand models name
+every hand model.
+
+The count of `sorry` and `sorryAx` under `rust/Libsignal/` does not come from the `rg` listing: the
+script reads every Lean file under `rust/Libsignal/` itself, with the same comment scanner. A hand
+model is a `def` with a `rust_fun` attribute in a hand-maintained file,
+`rust/Libsignal/Translated/*/FunsExternal.lean` or `rust/Libsignal/Translated/Shared/*.lean`; its full
+Lean name, with the namespaces open at the definition, must appear in backticks in the Item column of
+a row of the section "Hand models of Rust's standard library and `subtle`" or "Other hand models of
+library functions" of the ledger.
 
 The script does not check axiom closures. The `#guard_msgs` checks on `#print axioms` in the spec
 summaries of `rust/Libsignal/Specs/` and in the axiom checks and fixtures of `ProtocolsTest/` do,
@@ -128,13 +137,56 @@ SELF_TEST_SORRY = {7, 9, 11, 13, 15, 16}
 SELF_TEST_TRUST = {19, 20}
 
 
+# Hand models in a fixed source: three definitions with a `rust_fun` attribute (one inside a
+# namespace, one with the attribute split over two lines and a second attribute, one with
+# `rust_fun` after another attribute of the same list), an axiom with the attribute, a definition
+# without it, and a commented-out definition.
+SELF_TEST_MODELS_SRC = r"""namespace uuid.Uuid
+@[rust_fun "uuid::{uuid::Uuid}::as_bytes"]
+def as_bytes (self : uuid.Uuid) : Result (Array Std.U8 16#usize) := ok self.bytes
+end uuid.Uuid
+@[rust_fun
+  "core::slice::{[@T]}::first_chunk"]
+@[simp] def core.slice.Slice.first_chunk : Nat := 0
+@[rust_fun "core::str::{str}::trim"]
+axiom core.str.Str.trim : Nat
+def helper : Nat := 0
+-- @[rust_fun "x"] def commented : Nat := 0
+@[trait_default, rust_fun "rand_core#1::TryRngCore::unwrap_err"]
+def rand_core_1.TryRngCore.unwrap_err.default : Nat := 0
+"""
+SELF_TEST_MODELS = {'uuid.Uuid.as_bytes', 'core.slice.Slice.first_chunk',
+                    'rand_core_1.TryRngCore.unwrap_err.default'}
+
+
+def hand_models(src: str) -> set[str]:
+    """The full names of the `def`s with a `rust_fun` attribute in the Lean source `src`."""
+    text = '\n'.join(code_lines(src))
+    names: set[str] = set()
+    spaces: list[str] = []
+    for m in re.finditer(r'^namespace\s+(\S+)|^end\s+(\S+)|'
+                         r'@\[(?:[^\]"]|"[^"]*")*?\brust_fun\s+"[^"]*"(?:[^\]"]|"[^"]*")*\]\s*'
+                         r'(?:@\[[^\]]*\]\s*)*'
+                         r'(?:noncomputable\s+)?(def|axiom|opaque|abbrev|theorem)\s+(\S+)', text, re.M):
+        if m.group(1):
+            spaces.append(m.group(1))
+        elif m.group(2):
+            if spaces and spaces[-1] == m.group(2):
+                spaces.pop()
+        elif m.group(3) == 'def':
+            names.add('.'.join(spaces + [m.group(4)]))
+    return names
+
+
 def self_test() -> bool:
-    """Check `code_lines`, `SORRY` and `TRUST` on `SELF_TEST`, and print any mismatch."""
+    """Check `code_lines`, `SORRY`, `TRUST` and `hand_models` on fixed cases, and print any mismatch."""
     lines = code_lines(SELF_TEST)
     sorry = {i for i, l in enumerate(lines, 1) if SORRY.search(l)}
     trust = {i for i, l in enumerate(lines, 1) if TRUST.search(l)}
-    if sorry != SELF_TEST_SORRY or trust != SELF_TEST_TRUST:
-        print(f'SELF-TEST FAILED: sorry lines {sorted(sorry)}, axiom lines {sorted(trust)}')
+    models = hand_models(SELF_TEST_MODELS_SRC)
+    if sorry != SELF_TEST_SORRY or trust != SELF_TEST_TRUST or models != SELF_TEST_MODELS:
+        print(f'SELF-TEST FAILED: sorry lines {sorted(sorry)}, axiom lines {sorted(trust)}, '
+              f'hand models {sorted(models)}')
         return False
     print('SELF-TEST OK')
     return True
@@ -175,6 +227,9 @@ observed = {
         count(admissions, lambda f, t: f.startswith('Protocols/') and SORRY.search(t) is not None),
     '`sorry` or `sorryAx` under `ProtocolsTest/`':
         count(admissions, lambda f, t: f.startswith('ProtocolsTest/') and SORRY.search(t) is not None),
+    '`sorry` or `sorryAx` under `rust/Libsignal/`':
+        sum(1 for f in sorted((root / 'rust/Libsignal').rglob('*.lean'))
+            for l in code_lines(f.read_text()) if SORRY.search(l)),
     '`axiom`, `native_decide`, `set_option` under `Protocols/` and `ProtocolsTest/`':
         count(admissions, lambda f, t: TRUST.search(t) is not None),
     'Lean': toolchain.split(':')[1],
@@ -188,6 +243,23 @@ for key, value in observed.items():
     same = str(value) == state.get(key)
     ok &= same
     print(f"{'MATCH' if same else 'DIFF '} {key}: ledger={state.get(key)!r} observed={str(value)!r}")
+
+print('== Hand models ==')
+sections = re.findall(r"^## (?:Hand models of Rust's standard library and `subtle`|"
+                      r'Other hand models of library functions)\n(.*?)(?=^## )', ledger, re.M | re.S)
+# A hand model counts as listed when its name is in the Item column (the first cell) of a row.
+named = {n for row in re.findall(r'^\| ([^|\n]*) \|', ''.join(sections), re.M)
+         for n in re.findall(r'`([^`]+)`', row)}
+model_files = sorted((root / 'rust/Libsignal/Translated').glob('*/FunsExternal.lean')) + \
+    sorted((root / 'rust/Libsignal/Translated/Shared').glob('*.lean'))
+for f in model_files:
+    for name in sorted(hand_models(f.read_text())):
+        listed = name in named
+        ok &= listed
+        print(f"{'MATCH' if listed else 'MISSING'} {name} ({f.relative_to(root)})")
+if len(sections) != 2:
+    ok = False
+    print(f'DIFF  expected the two sections of hand models in the ledger, found {len(sections)}')
 
 print('RESULT:', 'IDENTICAL' if ok else 'DIFFERS')
 sys.exit(0 if ok else 1)

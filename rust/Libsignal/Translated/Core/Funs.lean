@@ -24,7 +24,7 @@ noncomputable section
 namespace libsignal_core
 
 /-- Trait implementation: [core::num::niche_types::{impl core::clone::Clone for core::num::niche_types::NonZeroU64Inner}]
-    Source: '/rustc/library/core/src/num/niche_types.rs', lines 17:17-17:22; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 115:0-139:1
+    Source: '/rustc/library/core/src/num/niche_types.rs', lines 18:17-18:22; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 117:0-142:1
     Name pattern: [core::clone::Clone<core::num::niche_types::NonZeroU64Inner>] -/
 @[reducible, rust_trait_impl
   "core::clone::Clone<core::num::niche_types::NonZeroU64Inner>"]
@@ -33,18 +33,8 @@ def core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone :
   clone := core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone.clone
 }
 
-/-- Trait implementation: [core::num::niche_types::{impl core::marker::Copy for core::num::niche_types::NonZeroU64Inner}]
-    Source: '/rustc/library/core/src/num/niche_types.rs', lines 17:24-17:28; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 115:0-139:1
-    Name pattern: [core::marker::Copy<core::num::niche_types::NonZeroU64Inner>] -/
-@[reducible, rust_trait_impl
-  "core::marker::Copy<core::num::niche_types::NonZeroU64Inner>"]
-def core.num.niche_types.NonZeroU64Inner.Insts.CoreMarkerCopy :
-  core.marker.Copy core.num.niche_types.NonZeroU64Inner := {
-  cloneInst := core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone
-}
-
 /-- Trait implementation: [core::num::niche_types::{impl core::clone::Clone for core::num::niche_types::NonZeroU8Inner}]
-    Source: '/rustc/library/core/src/num/niche_types.rs', lines 17:17-17:22; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 115:0-139:1
+    Source: '/rustc/library/core/src/num/niche_types.rs', lines 18:17-18:22; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 117:0-142:1
     Name pattern: [core::clone::Clone<core::num::niche_types::NonZeroU8Inner>] -/
 @[reducible, rust_trait_impl
   "core::clone::Clone<core::num::niche_types::NonZeroU8Inner>"]
@@ -53,8 +43,18 @@ def core.num.niche_types.NonZeroU8Inner.Insts.CoreCloneClone : core.clone.Clone
   clone := core.num.niche_types.NonZeroU8Inner.Insts.CoreCloneClone.clone
 }
 
+/-- Trait implementation: [core::num::niche_types::{impl core::marker::Copy for core::num::niche_types::NonZeroU64Inner}]
+    Source: '/rustc/library/core/src/num/niche_types.rs', lines 18:24-18:28; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 117:0-142:1
+    Name pattern: [core::marker::Copy<core::num::niche_types::NonZeroU64Inner>] -/
+@[reducible, rust_trait_impl
+  "core::marker::Copy<core::num::niche_types::NonZeroU64Inner>"]
+def core.num.niche_types.NonZeroU64Inner.Insts.CoreMarkerCopy :
+  core.marker.Copy core.num.niche_types.NonZeroU64Inner := {
+  cloneInst := core.num.niche_types.NonZeroU64Inner.Insts.CoreCloneClone
+}
+
 /-- Trait implementation: [core::num::niche_types::{impl core::marker::Copy for core::num::niche_types::NonZeroU8Inner}]
-    Source: '/rustc/library/core/src/num/niche_types.rs', lines 17:24-17:28; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 115:0-139:1
+    Source: '/rustc/library/core/src/num/niche_types.rs', lines 18:24-18:28; this code is generated from a macro invocation at: '/rustc/library/core/src/num/niche_types.rs', lines 117:0-142:1
     Name pattern: [core::marker::Copy<core::num::niche_types::NonZeroU8Inner>] -/
 @[reducible, rust_trait_impl
   "core::marker::Copy<core::num::niche_types::NonZeroU8Inner>"]
@@ -629,6 +629,12 @@ def address.ProtocolAddress.impl.device_id
   (self : address.ProtocolAddress) : Result address.DeviceId := do
   ok self.device_id
 
+/-- [libsignal_core::curve::curve25519::SIGNATURE_LENGTH]
+    Source: 'rust/core/src/curve/curve25519.rs', lines 19:0-19:39
+    Visibility: public -/
+@[global_simps, irreducible]
+def curve.curve25519.SIGNATURE_LENGTH : Std.Usize := 64#usize
+
 /-- [libsignal_core::curve::curve25519::{libsignal_core::curve::curve25519::PrivateKey}::new]:
     Source: 'rust/core/src/curve/curve25519.rs', lines 27:4-38:5
     Visibility: public -/
@@ -661,8 +667,162 @@ def curve.curve25519.PrivateKey.calculate_agreement
   let ss ← x25519_dalek.x25519.StaticSecret.diffie_hellman self.secret pk
   x25519_dalek.x25519.SharedSecret.as_bytes ss
 
+/-- [libsignal_core::curve::curve25519::{libsignal_core::curve::curve25519::PrivateKey}::calculate_signature]:
+    Source: 'rust/core/src/curve/curve25519.rs', lines 66:4-111:5
+    Visibility: public -/
+def curve.curve25519.PrivateKey.calculate_signature
+  {R : Type _} (rand_core_1CryptoRngInst : rand_core_1.CryptoRng R)
+  (randrngRngInst : rand.rng.Rng R) (self : curve.curve25519.PrivateKey)
+  (csprng : R) (message : Slice (Slice Std.U8)) :
+  Result ((Array Std.U8 64#usize) × R)
+  := do
+  let random_bytes := Array.repeat 64#usize 0#u8
+  let (s, to_slice_mut_back) ← lift (Array.to_slice_mut random_bytes)
+  let (csprng1, s1) ←
+    rand_core_1CryptoRngInst.RngCoreInst.fill_bytes csprng s
+  let key_data ← x25519_dalek.x25519.StaticSecret.to_bytes self.secret
+  let a ← curve25519_dalek.scalar.Scalar.from_bytes_mod_order key_data
+  let ebt ←
+    curve25519_dalek.backend.serial.u64.constants.ED25519_BASEPOINT_TABLE
+  let ed_public_key_point ←
+    SharedBScalar.Insts.CoreOpsArithMulSharedAEdwardsBasepointTableEdwardsPoint.mul
+      a ebt
+  let ed_public_key ←
+    curve25519_dalek.edwards.EdwardsPoint.compress ed_public_key_point
+  let a1 ← curve25519_dalek.edwards.CompressedEdwardsY.as_bytes ed_public_key
+  let i ← Array.index_usize a1 31#usize
+  let sign_bit ← lift (i &&& 128#u8)
+  let s2 ←
+    core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeFullSlice Std.U8))
+      (Array.make 32#usize [
+        254#u8, 255#u8, 255#u8, 255#u8, 255#u8, 255#u8, 255#u8, 255#u8, 255#u8,
+        255#u8, 255#u8, 255#u8, 255#u8, 255#u8, 255#u8, 255#u8, 255#u8, 255#u8,
+        255#u8, 255#u8, 255#u8, 255#u8, 255#u8, 255#u8, 255#u8, 255#u8, 255#u8,
+        255#u8, 255#u8, 255#u8, 255#u8, 255#u8
+        ]) ()
+  let s3 ←
+    core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeFullSlice Std.U8)) key_data ()
+  let s4 ← lift (Array.to_slice (Array.make 2#usize [ s2, s3 ]))
+  let random_bytes1 := to_slice_mut_back s1
+  let s5 ←
+    core.array.Array.index (core.ops.index.IndexSlice
+      (core.slice.index.SliceIndexRangeFullSlice Std.U8)) random_bytes1 ()
+  let s6 ← lift (Array.to_slice (Array.make 1#usize [ s5 ]))
+  let a2 ← curve.curve25519.sha512_parts s4 message s6
+  let r ← curve25519_dalek.scalar.Scalar.from_bytes_mod_order_wide a2
+  let ep ←
+    SharedBScalar.Insts.CoreOpsArithMulSharedAEdwardsBasepointTableEdwardsPoint.mul
+      r ebt
+  let cap_r ← curve25519_dalek.edwards.EdwardsPoint.compress ep
+  let a3 ← curve25519_dalek.edwards.CompressedEdwardsY.as_bytes cap_r
+  let s7 ← lift (Array.to_slice a3)
+  let s8 ← lift (Array.to_slice a1)
+  let s9 ← lift (Array.to_slice (Array.make 2#usize [ s7, s8 ]))
+  let s10 ← lift (Array.to_slice (Std.Array.empty (Slice Std.U8)))
+  let a4 ← curve.curve25519.sha512_parts s9 message s10
+  let h ← curve25519_dalek.scalar.Scalar.from_bytes_mod_order_wide a4
+  let s11 ←
+    curve25519_dalek.scalar.Scalar.Insts.CoreOpsArithMulScalarScalar.mul h a
+  let s12 ←
+    curve25519_dalek.scalar.Scalar.Insts.CoreOpsArithAddScalarScalar.add s11 r
+  let result := Array.repeat 64#usize 0#u8
+  let (s13, index_mut_back) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) result
+      { «end» := 32#usize }
+  let s14 ← lift (Array.to_slice a3)
+  let s15 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s13 s14
+  let result1 := index_mut_back s15
+  let (s16, index_mut_back1) ←
+    core.array.Array.index_mut (core.ops.index.IndexMutSlice
+      (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) result1
+      { start := 32#usize }
+  let a5 ← curve25519_dalek.scalar.Scalar.as_bytes s12
+  let s17 ← lift (Array.to_slice a5)
+  let s18 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s16 s17
+  let i1 ← curve.curve25519.SIGNATURE_LENGTH - 1#usize
+  let result2 := index_mut_back1 s18
+  let i2 ← Array.index_usize result2 i1
+  let i3 ← lift (i2 &&& 127#u8)
+  let result3 ← Array.update result2 i1 i3
+  let i4 ← Array.index_usize result3 i1
+  let i5 ← lift (i4 ||| sign_bit)
+  let result4 ← Array.update result3 i1 i5
+  ok (result4, csprng1)
+
+/-- [libsignal_core::curve::curve25519::{libsignal_core::curve::curve25519::PrivateKey}::verify_signature]:
+    Source: 'rust/core/src/curve/curve25519.rs', lines 113:4-152:5
+    Visibility: public -/
+def curve.curve25519.PrivateKey.verify_signature
+  (their_public_key : Array Std.U8 32#usize) (message : Slice (Slice Std.U8))
+  (signature : Array Std.U8 64#usize) :
+  Result Bool
+  := do
+  let i ← curve.curve25519.SIGNATURE_LENGTH - 1#usize
+  let i1 ← Array.index_usize signature i
+  let i2 ← lift (i1 &&& 128#u8)
+  let i3 ← i2 >>> 7#i32
+  let o ←
+    curve25519_dalek.montgomery.MontgomeryPoint.to_edwards their_public_key i3
+  match o with
+  | none => ok false
+  | some x =>
+    let cap_a ← curve25519_dalek.edwards.EdwardsPoint.compress x
+    let cap_r := Array.repeat 32#usize 0#u8
+    let (s, to_slice_mut_back) ← lift (Array.to_slice_mut cap_r)
+    let s1 ←
+      core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice Std.U8)) signature
+        { «end» := 32#usize }
+    let s2 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s s1
+    let s3 := Array.repeat 32#usize 0#u8
+    let (s4, to_slice_mut_back1) ← lift (Array.to_slice_mut s3)
+    let s5 ←
+      core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeFromUsizeSlice Std.U8)) signature
+        { start := 32#usize }
+    let s6 ← core.slice.Slice.copy_from_slice core.marker.CopyU8 s4 s5
+    let s7 := to_slice_mut_back1 s6
+    let i4 ← Array.index_usize s7 31#usize
+    let i5 ← lift (i4 &&& 127#u8)
+    let s8 ← Array.update s7 31#usize i5
+    let i6 ← Array.index_usize s8 31#usize
+    let i7 ← lift (i6 &&& 224#u8)
+    if i7 != 0#u8
+    then ok false
+    else
+      let minus_cap_a ←
+        curve25519_dalek.edwards.EdwardsPoint.Insts.CoreOpsArithNegEdwardsPoint.neg
+          x
+      let cap_r1 := to_slice_mut_back s2
+      let s9 ←
+        core.array.Array.index (core.ops.index.IndexSlice
+          (core.slice.index.SliceIndexRangeFullSlice Std.U8)) cap_r1 ()
+      let a ← curve25519_dalek.edwards.CompressedEdwardsY.as_bytes cap_a
+      let s10 ← lift (Array.to_slice a)
+      let s11 ← lift (Array.to_slice (Array.make 2#usize [ s9, s10 ]))
+      let s12 ← lift (Array.to_slice (Std.Array.empty (Slice Std.U8)))
+      let a1 ← curve.curve25519.sha512_parts s11 message s12
+      let h ← curve25519_dalek.scalar.Scalar.from_bytes_mod_order_wide a1
+      let s13 ← curve25519_dalek.scalar.Scalar.from_bytes_mod_order s8
+      let cap_r_check_point ←
+        curve25519_dalek.edwards.EdwardsPoint.vartime_double_scalar_mul_basepoint
+          h minus_cap_a s13
+      let cap_r_check ←
+        curve25519_dalek.edwards.EdwardsPoint.compress cap_r_check_point
+      let a2 ←
+        curve25519_dalek.edwards.CompressedEdwardsY.as_bytes cap_r_check
+      let s14 ← lift (Array.to_slice a2)
+      let s15 ← lift (Array.to_slice cap_r1)
+      let c ←
+        Slice.Insts.SubtleConstantTimeEq.ct_eq U8.Insts.SubtleConstantTimeEq
+          s14 s15
+      Bool.Insts.CoreConvertFromChoice.from c
+
 /-- [libsignal_core::curve::curve25519::{libsignal_core::curve::curve25519::PrivateKey}::derive_public_key_bytes]:
-    Source: 'rust/core/src/curve/curve25519.rs', lines 161:4-163:5
+    Source: 'rust/core/src/curve/curve25519.rs', lines 154:4-156:5
     Visibility: public -/
 def curve.curve25519.PrivateKey.derive_public_key_bytes
   (self : curve.curve25519.PrivateKey) : Result (Array Std.U8 32#usize) := do
@@ -672,14 +832,14 @@ def curve.curve25519.PrivateKey.derive_public_key_bytes
   x25519_dalek.x25519.PublicKey.as_bytes pk
 
 /-- [libsignal_core::curve::curve25519::{libsignal_core::curve::curve25519::PrivateKey}::private_key_bytes]:
-    Source: 'rust/core/src/curve/curve25519.rs', lines 165:4-167:5
+    Source: 'rust/core/src/curve/curve25519.rs', lines 158:4-160:5
     Visibility: public -/
 def curve.curve25519.PrivateKey.private_key_bytes
   (self : curve.curve25519.PrivateKey) : Result (Array Std.U8 32#usize) := do
   x25519_dalek.x25519.StaticSecret.to_bytes self.secret
 
 /-- [libsignal_core::curve::curve25519::{impl core::convert::From<[u8; 32usize]> for libsignal_core::curve::curve25519::PrivateKey}::from]:
-    Source: 'rust/core/src/curve/curve25519.rs', lines 171:4-174:5
+    Source: 'rust/core/src/curve/curve25519.rs', lines 175:4-178:5
     Visibility: public -/
 def curve.curve25519.PrivateKey.Insts.CoreConvertFromArrayU832.from
   (private_key : Array Std.U8 32#usize) :
@@ -834,6 +994,21 @@ def curve.PublicKey.serialize
   let result2 ← alloc.vec.Vec.extend_from_slice core.clone.CloneU8 result1 s1
   alloc.vec.FromBoxSliceVec.from result2
 
+/-- [libsignal_core::curve::{libsignal_core::curve::PublicKey}::verify_signature_for_multipart_message]:
+    Source: 'rust/core/src/curve.rs', lines 138:4-151:5
+    Visibility: public -/
+def curve.PublicKey.verify_signature_for_multipart_message
+  (self : curve.PublicKey) (message : Slice (Slice Std.U8))
+  (signature : Slice Std.U8) :
+  Result Bool
+  := do
+  let ⟨ pub_key ⟩ := self.key
+  let r ← core.array.TryFromSharedArraySlice.try_from 64#usize signature
+  match r with
+  | core.result.Result.Ok signature1 =>
+    curve.curve25519.PrivateKey.verify_signature pub_key message signature1
+  | core.result.Result.Err _ => ok false
+
 /-- [libsignal_core::curve::{libsignal_core::curve::PublicKey}::verify_signature]:
     Source: 'rust/core/src/curve.rs', lines 134:4-136:5
     Visibility: public -/
@@ -852,7 +1027,7 @@ def curve.PublicKey.key_data
   let ⟨ k ⟩ := self.key
   Array.Insts.CoreConvertAsRefSlice.as_ref k
 
-/-- [libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{impl core::ops::function::FnOnce<(curve25519_dalek::edwards::EdwardsPoint,), bool> for libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{closure}}::call_once]:
+/-- [libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{impl core::ops::function::FnOnce<(curve25519_dalek::edwards::EdwardsPoint,), bool> for libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{closure}<'_0>}::call_once]:
     Source: 'rust/core/src/curve.rs', lines 171:33-171:58 -/
 def
   curve.PublicKey.is_torsion_free.closure.Insts.CoreOpsFunctionFnOnceTupleEdwardsPointBool.call_once
@@ -862,7 +1037,7 @@ def
   := do
   curve25519_dalek.edwards.EdwardsPoint.is_torsion_free tupled_args
 
-/-- Trait implementation: [libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{impl core::ops::function::FnOnce<(curve25519_dalek::edwards::EdwardsPoint,), bool> for libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{closure}}]
+/-- Trait implementation: [libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{impl core::ops::function::FnOnce<(curve25519_dalek::edwards::EdwardsPoint,), bool> for libsignal_core::curve::{libsignal_core::curve::PublicKey}::is_torsion_free::{closure}<'_0>}]
     Source: 'rust/core/src/curve.rs', lines 171:33-171:58 -/
 @[reducible]
 def
@@ -966,7 +1141,7 @@ def curve.PrivateKey.Insts.CoreConvertFromPrivateKeyData.from
   (value : curve.PrivateKeyData) : Result curve.PrivateKey := do
   ok { key := value }
 
-/-- [libsignal_core::curve::{libsignal_core::curve::PrivateKey}::deserialize::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_core::curve::CurveError> for libsignal_core::curve::{libsignal_core::curve::PrivateKey}::deserialize::{closure}<'_0>}::call_once]:
+/-- [libsignal_core::curve::{libsignal_core::curve::PrivateKey}::deserialize::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_core::curve::CurveError> for libsignal_core::curve::{libsignal_core::curve::PrivateKey}::deserialize::{closure}<'_0, '_1>}::call_once]:
     Source: 'rust/core/src/curve.rs', lines 245:21-245:76 -/
 def
   curve.PrivateKey.deserialize.closure.Insts.CoreOpsFunctionFnOnceTupleTryFromSliceErrorCurveError.call_once
@@ -977,7 +1152,7 @@ def
   let i := Slice.len c
   ok (curve.CurveError.BadKeyLength curve.KeyType.Djb i)
 
-/-- Trait implementation: [libsignal_core::curve::{libsignal_core::curve::PrivateKey}::deserialize::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_core::curve::CurveError> for libsignal_core::curve::{libsignal_core::curve::PrivateKey}::deserialize::{closure}<'_0>}]
+/-- Trait implementation: [libsignal_core::curve::{libsignal_core::curve::PrivateKey}::deserialize::{impl core::ops::function::FnOnce<(core::array::TryFromSliceError,), libsignal_core::curve::CurveError> for libsignal_core::curve::{libsignal_core::curve::PrivateKey}::deserialize::{closure}<'_0, '_1>}]
     Source: 'rust/core/src/curve.rs', lines 245:21-245:76 -/
 @[reducible]
 def
@@ -1040,6 +1215,37 @@ def curve.PrivateKey.public_key
 def curve.PrivateKey.key_type
   (self : curve.PrivateKey) : Result curve.KeyType := do
   ok curve.KeyType.Djb
+
+/-- [libsignal_core::curve::{libsignal_core::curve::PrivateKey}::calculate_signature_for_multipart_message]:
+    Source: 'rust/core/src/curve.rs', lines 283:4-294:5
+    Visibility: public -/
+def curve.PrivateKey.calculate_signature_for_multipart_message
+  {R : Type _} (rand_core_1CryptoRngInst : rand_core_1.CryptoRng R)
+  (randrngRngInst : rand.rng.Rng R) (self : curve.PrivateKey)
+  (message : Slice (Slice Std.U8)) (csprng : R) :
+  Result ((core.result.Result (Slice Std.U8) curve.CurveError) × R)
+  := do
+  let ⟨ k ⟩ := self.key
+  let private_key ←
+    curve.curve25519.PrivateKey.Insts.CoreConvertFromArrayU832.from k
+  let (a, csprng1) ←
+    curve.curve25519.PrivateKey.calculate_signature rand_core_1CryptoRngInst
+      randrngRngInst private_key csprng message
+  let s ← lift (Std.Array.to_slice a)
+  ok (core.result.Result.Ok s, csprng1)
+
+/-- [libsignal_core::curve::{libsignal_core::curve::PrivateKey}::calculate_signature]:
+    Source: 'rust/core/src/curve.rs', lines 275:4-281:5
+    Visibility: public -/
+def curve.PrivateKey.calculate_signature
+  {R : Type _} (rand_core_1CryptoRngInst : rand_core_1.CryptoRng R)
+  (randrngRngInst : rand.rng.Rng R) (self : curve.PrivateKey)
+  (message : Slice Std.U8) (csprng : R) :
+  Result ((core.result.Result (Slice Std.U8) curve.CurveError) × R)
+  := do
+  let s ← lift (Array.to_slice (Array.make 1#usize [ message ]))
+  curve.PrivateKey.calculate_signature_for_multipart_message
+    rand_core_1CryptoRngInst randrngRngInst self s csprng
 
 /-- [libsignal_core::curve::{libsignal_core::curve::PrivateKey}::calculate_agreement]:
     Source: 'rust/core/src/curve.rs', lines 296:4-309:5
@@ -1122,6 +1328,18 @@ def curve.KeyPair.from_public_and_private
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       curve.KeyPair (core.convert.FromSame curve.CurveError) residual
+
+/-- [libsignal_core::curve::{libsignal_core::curve::KeyPair}::calculate_signature]:
+    Source: 'rust/core/src/curve.rs', lines 362:4-368:5
+    Visibility: public -/
+def curve.KeyPair.calculate_signature
+  {R : Type _} (rand_core_1CryptoRngInst : rand_core_1.CryptoRng R)
+  (randrngRngInst : rand.rng.Rng R) (self : curve.KeyPair)
+  (message : Slice Std.U8) (csprng : R) :
+  Result ((core.result.Result (Slice Std.U8) curve.CurveError) × R)
+  := do
+  curve.PrivateKey.calculate_signature rand_core_1CryptoRngInst randrngRngInst
+    self.private_key message csprng
 
 /-- [libsignal_core::curve::{libsignal_core::curve::KeyPair}::calculate_agreement]:
     Source: 'rust/core/src/curve.rs', lines 370:4-372:5

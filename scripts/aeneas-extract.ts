@@ -17,6 +17,7 @@ import { applyTweaks, warnUnmatchedTweaks } from "./lib/tweaks.js";
 import { checkProjectCompatibility } from "./lib/lean-toolchain.js";
 import { assertRealPath, platformKey } from "./lib/paths.js";
 import { prepareWorkCopy } from "./lib/patches.js";
+import { rootBodies as readRootBodies } from "./lib/llbc.js";
 
 /** The patched work copy Charon runs in, and the patches applied to it. */
 interface WorkCopy { dir: string; patches: { name: string; sha256: string }[] }
@@ -34,6 +35,9 @@ const TARGETS: Record<TargetKey, {
       "libsignal_core::curve::deserialize": 2,
       "libsignal_core::curve::try_from": 1,
       "libsignal_core::address::parse_from_service_id_string": 2,
+      "libsignal_core::curve::calculate_signature": 2,
+      "libsignal_core::curve::calculate_signature_for_multipart_message": 1,
+      "libsignal_core::curve::verify_signature_for_multipart_message": 1,
     },
   },
   crypto: {
@@ -91,14 +95,6 @@ const TARGETS: Record<TargetKey, {
   "crypto-full": { configs: ["crypto"], diagnostic: true },
 };
 const DEFAULT_TARGETS: TargetKey[] = ["core", "crypto", "protocol", "ratchet-state"];
-
-interface LlbcFunction {
-  item_meta: {
-    is_local: boolean; started_from: boolean; opacity: string;
-    name: { Ident?: [string, number] }[];
-  };
-  body: string | Record<string, unknown>;
-}
 
 async function runExtraction(targetKey: TargetKey, work: WorkCopy): Promise<void> {
   const target = TARGETS[targetKey];
@@ -211,18 +207,10 @@ async function runExtraction(targetKey: TargetKey, work: WorkCopy): Promise<void
     throw new Error(`Failed to generate ${llbcFile}`);
   }
   const llbcBytes = fs.readFileSync(llbcPath);
-  const llbc = JSON.parse(llbcBytes.toString("utf8")) as {
-    has_errors: boolean; translated: { fun_decls: (LlbcFunction | null)[] };
-  };
+  const llbc = JSON.parse(llbcBytes.toString("utf8")) as { has_errors?: unknown };
   if (llbc.has_errors !== false) throw new Error("Charon reported errors in the generated LLBC");
-  const rootBodies = llbc.translated.fun_decls
-    .filter((declaration): declaration is LlbcFunction =>
-      declaration !== null && declaration.item_meta.is_local && declaration.item_meta.started_from)
-    .map(({ item_meta, body }) => ({
-      name: item_meta.name.flatMap((part) => part.Ident ? [part.Ident[0]] : []).join("::"),
-      opacity: item_meta.opacity,
-      body: typeof body === "object" && body !== null ? Object.keys(body) : [body],
-    }));
+  // Both fun_decls formats of Charon are read; an unknown shape stops here.
+  const rootBodies = readRootBodies(llbc);
   for (const [name, count] of Object.entries(target.requiredBodies ?? {})) {
     const declarations = rootBodies.filter((declaration) => declaration.name === name);
     if (declarations.length !== count || declarations.some((declaration) =>

@@ -221,6 +221,163 @@ def alloc.string.String.Insts.CoreOpsDerefDerefStr.deref (s : String) : Result S
 
 -- alloc::vec::Vec::into_boxed_slice is shared; imported from Libsignal.Translated.Shared.Alloc.
 
+/-- [curve25519_dalek::scalar::{curve25519_dalek::scalar::Scalar}::from_bytes_mod_order_wide]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/scalar.rs', lines 248:4-248:64
+    Name pattern: [curve25519_dalek::scalar::{curve25519_dalek::scalar::Scalar}::from_bytes_mod_order_wide]
+    Visibility: public -/
+-- Bound to upstream `curve25519-dalek` (`«64bit-tables»` serial configuration).
+@[rust_fun
+  "curve25519_dalek::scalar::{curve25519_dalek::scalar::Scalar}::from_bytes_mod_order_wide"]
+abbrev curve25519_dalek.scalar.Scalar.from_bytes_mod_order_wide
+  : Array Std.U8 64#usize → Result curve25519_dalek.scalar.Scalar :=
+  Curve25519Dalek.scalar.Scalar.from_bytes_mod_order_wide.«64bit-tables»
+
+/-- [curve25519_dalek::edwards::{curve25519_dalek::edwards::EdwardsPoint}::compress]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/edwards.rs', lines 615:4-615:48
+    Name pattern: [curve25519_dalek::edwards::{curve25519_dalek::edwards::EdwardsPoint}::compress]
+    Visibility: public -/
+-- Bound to upstream `curve25519-dalek` (`«64bit-tables»` serial configuration).
+@[rust_fun
+  "curve25519_dalek::edwards::{curve25519_dalek::edwards::EdwardsPoint}::compress"]
+abbrev curve25519_dalek.edwards.EdwardsPoint.compress
+  :
+  curve25519_dalek.edwards.EdwardsPoint → Result
+    curve25519_dalek.edwards.CompressedEdwardsY :=
+  Curve25519Dalek.edwards.«EdwardsPoint64bit-tables».compress
+
+/-- [curve25519_dalek::edwards::{curve25519_dalek::edwards::EdwardsPoint}::vartime_double_scalar_mul_basepoint]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/edwards.rs', lines 1080:4-1084:21
+    Name pattern: [curve25519_dalek::edwards::{curve25519_dalek::edwards::EdwardsPoint}::vartime_double_scalar_mul_basepoint]
+    Visibility: public -/
+-- Bound to upstream `curve25519-dalek` (`«64bit-tables»` serial configuration).
+@[rust_fun
+  "curve25519_dalek::edwards::{curve25519_dalek::edwards::EdwardsPoint}::vartime_double_scalar_mul_basepoint"]
+abbrev curve25519_dalek.edwards.EdwardsPoint.vartime_double_scalar_mul_basepoint
+  :
+  curve25519_dalek.scalar.Scalar → curve25519_dalek.edwards.EdwardsPoint →
+    curve25519_dalek.scalar.Scalar → Result
+    curve25519_dalek.edwards.EdwardsPoint :=
+  Curve25519Dalek.edwards.«EdwardsPoint64bit-tables».vartime_double_scalar_mul_basepoint
+
+/-- [curve25519_dalek::edwards::{curve25519_dalek::edwards::CompressedEdwardsY}::as_bytes]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/edwards.rs', lines 198:4-198:45
+    Name pattern: [curve25519_dalek::edwards::{curve25519_dalek::edwards::CompressedEdwardsY}::as_bytes]
+    Visibility: public -/
+-- Bound to upstream `curve25519-dalek` (`«64bit-tables»` serial configuration).
+@[rust_fun
+  "curve25519_dalek::edwards::{curve25519_dalek::edwards::CompressedEdwardsY}::as_bytes"]
+abbrev curve25519_dalek.edwards.CompressedEdwardsY.as_bytes
+  :
+  curve25519_dalek.edwards.CompressedEdwardsY → Result (Array Std.U8
+    32#usize) :=
+  Curve25519Dalek.edwards.CompressedEdwardsY.as_bytes
+
+/-- [curve25519_dalek::scalar::{curve25519_dalek::scalar::Scalar}::as_bytes]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/scalar.rs', lines 698:4-698:45
+    Name pattern: [curve25519_dalek::scalar::{curve25519_dalek::scalar::Scalar}::as_bytes]
+    Visibility: public -/
+-- Bound to upstream `curve25519-dalek` (`«64bit-tables»` serial configuration).
+@[rust_fun
+  "curve25519_dalek::scalar::{curve25519_dalek::scalar::Scalar}::as_bytes"]
+abbrev curve25519_dalek.scalar.Scalar.as_bytes
+  : curve25519_dalek.scalar.Scalar → Result (Array Std.U8 32#usize) :=
+  Curve25519Dalek.scalar.Scalar.as_bytes
+
+/-- [curve25519_dalek::backend::serial::u64::constants::ED25519_BASEPOINT_TABLE]
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/backend/serial/u64/constants.rs', lines 343:0-343:58
+    Name pattern: [curve25519_dalek::backend::serial::u64::constants::ED25519_BASEPOINT_TABLE]
+    Visibility: public -/
+-- Bound to upstream `curve25519-dalek` (`«64bit-tables»` serial configuration).
+@[rust_const
+  "curve25519_dalek::backend::serial::u64::constants::ED25519_BASEPOINT_TABLE"]
+noncomputable abbrev curve25519_dalek.backend.serial.u64.constants.ED25519_BASEPOINT_TABLE
+  : Result curve25519_dalek.edwards.EdwardsBasepointTable :=
+  Curve25519Dalek.backend.serial.u64.constants.ED25519_BASEPOINT_TABLE
+
+/-- [curve25519_dalek::scalar::{impl core::ops::arith::Mul<curve25519_dalek::scalar::Scalar, curve25519_dalek::scalar::Scalar> for curve25519_dalek::scalar::Scalar}::mul]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/macros.rs', lines 107:12-107:43; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/scalar.rs', lines 324:0-324:65
+    Name pattern: [curve25519_dalek::scalar::{core::ops::arith::Mul<curve25519_dalek::scalar::Scalar, curve25519_dalek::scalar::Scalar, curve25519_dalek::scalar::Scalar>}::mul]
+    Visibility: public -/
+-- Bound to upstream `curve25519-dalek` (`«64bit-tables»` serial configuration).
+@[rust_fun
+  "curve25519_dalek::scalar::{core::ops::arith::Mul<curve25519_dalek::scalar::Scalar, curve25519_dalek::scalar::Scalar, curve25519_dalek::scalar::Scalar>}::mul"]
+noncomputable abbrev curve25519_dalek.scalar.Scalar.Insts.CoreOpsArithMulScalarScalar.mul
+  :
+  curve25519_dalek.scalar.Scalar → curve25519_dalek.scalar.Scalar → Result
+    curve25519_dalek.scalar.Scalar :=
+  -- `Scalar * Scalar` is `&self * &rhs`; upstream's dispatching wrapper chooses the configuration
+  -- with the axiom `get_target`, so the binding names the `«64bit-tables»` implementation.
+  Curve25519Dalek.scalar.MulShared0ScalarSharedAScalarScalar.mul.«64bit-tables»
+
+/-- [curve25519_dalek::scalar::{impl core::ops::arith::Add<curve25519_dalek::scalar::Scalar, curve25519_dalek::scalar::Scalar> for curve25519_dalek::scalar::Scalar}::add]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/macros.rs', lines 33:12-33:43; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/scalar.rs', lines 344:0-344:65
+    Name pattern: [curve25519_dalek::scalar::{core::ops::arith::Add<curve25519_dalek::scalar::Scalar, curve25519_dalek::scalar::Scalar, curve25519_dalek::scalar::Scalar>}::add]
+    Visibility: public -/
+-- Bound to upstream `curve25519-dalek` (`«64bit-tables»` serial configuration).
+@[rust_fun
+  "curve25519_dalek::scalar::{core::ops::arith::Add<curve25519_dalek::scalar::Scalar, curve25519_dalek::scalar::Scalar, curve25519_dalek::scalar::Scalar>}::add"]
+noncomputable abbrev curve25519_dalek.scalar.Scalar.Insts.CoreOpsArithAddScalarScalar.add
+  :
+  curve25519_dalek.scalar.Scalar → curve25519_dalek.scalar.Scalar → Result
+    curve25519_dalek.scalar.Scalar :=
+  -- `Scalar + Scalar` is `&self + &rhs`; as for `mul`, the `«64bit-tables»` implementation.
+  Curve25519Dalek.scalar.AddShared0ScalarSharedAScalarScalar.add.«64bit-tables»
+
+/-- [curve25519_dalek::scalar::{curve25519_dalek::scalar::Scalar}::from_bytes_mod_order]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/scalar.rs', lines 235:4-235:58
+    Name pattern: [curve25519_dalek::scalar::{curve25519_dalek::scalar::Scalar}::from_bytes_mod_order]
+    Visibility: public -/
+-- Upstream `curve25519-dalek`'s translated body of `from_bytes_mod_order`, with the
+-- `«64bit-tables»` `reduce` in place of upstream's dispatch on the axiom `get_target`.
+@[rust_fun
+  "curve25519_dalek::scalar::{curve25519_dalek::scalar::Scalar}::from_bytes_mod_order"]
+noncomputable abbrev curve25519_dalek.scalar.Scalar.from_bytes_mod_order
+  : Array Std.U8 32#usize → Result curve25519_dalek.scalar.Scalar :=
+  fun bytes => do
+  let s ← Curve25519Dalek.scalar.Scalar.reduce.«64bit-tables» { bytes }
+  let i ← Curve25519Dalek.scalar.Scalar.Insts.CoreOpsIndexIndexUsizeU8.index s 31#usize
+  let right_val ← i >>> 7#i32
+  massert (0#u8 = right_val)
+  ok s
+
+/-- [curve25519_dalek::edwards::{impl core::ops::arith::Mul<&'a curve25519_dalek::edwards::EdwardsBasepointTable, curve25519_dalek::edwards::EdwardsPoint> for &'b curve25519_dalek::scalar::Scalar}::mul]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/edwards.rs', lines 1228:12-1228:62; this code is generated from a macro invocation at: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/edwards.rs', lines 1248:8-1254:9
+    Name pattern: [curve25519_dalek::edwards::{core::ops::arith::Mul<&'b curve25519_dalek::scalar::Scalar, &'a curve25519_dalek::edwards::EdwardsBasepointTable, curve25519_dalek::edwards::EdwardsPoint>}::mul]
+    Visibility: public -/
+-- Bound to upstream `curve25519-dalek` (`«64bit-tables»` serial configuration).
+@[rust_fun
+  "curve25519_dalek::edwards::{core::ops::arith::Mul<&'b curve25519_dalek::scalar::Scalar, &'a curve25519_dalek::edwards::EdwardsBasepointTable, curve25519_dalek::edwards::EdwardsPoint>}::mul"]
+noncomputable abbrev
+  SharedBScalar.Insts.CoreOpsArithMulSharedAEdwardsBasepointTableEdwardsPoint.mul
+  :
+  curve25519_dalek.scalar.Scalar →
+    curve25519_dalek.edwards.EdwardsBasepointTable → Result
+    curve25519_dalek.edwards.EdwardsPoint :=
+  Curve25519Dalek.SharedBScalar.Insts.«CoreOpsArithMulSharedAEdwardsBasepointTable64bit-tablesEdwardsPoint64bit-tables».mul
+
+/-- [curve25519_dalek::edwards::{impl core::ops::arith::Neg<curve25519_dalek::edwards::EdwardsPoint> for curve25519_dalek::edwards::EdwardsPoint}::neg]:
+    Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/edwards.rs', lines 869:4-869:32
+    Name pattern: [curve25519_dalek::edwards::{core::ops::arith::Neg<curve25519_dalek::edwards::EdwardsPoint, curve25519_dalek::edwards::EdwardsPoint>}::neg]
+    Visibility: public -/
+-- Bound to upstream `curve25519-dalek` (`«64bit-tables»` serial configuration).
+@[rust_fun
+  "curve25519_dalek::edwards::{core::ops::arith::Neg<curve25519_dalek::edwards::EdwardsPoint, curve25519_dalek::edwards::EdwardsPoint>}::neg"]
+noncomputable abbrev
+  curve25519_dalek.edwards.EdwardsPoint.Insts.CoreOpsArithNegEdwardsPoint.neg
+  :
+  curve25519_dalek.edwards.EdwardsPoint → Result
+    curve25519_dalek.edwards.EdwardsPoint :=
+  Curve25519Dalek.edwards.EdwardsPoint.«64bit-tables».Insts.«CoreOpsArithNegEdwardsPoint64bit-tables».neg
+
+/-- [libsignal_core::curve::curve25519::sha512_parts]:
+    Source: 'rust/core/src/curve/curve25519.rs', lines 166:0-172:1 -/
+-- SHA-512 of byte slices; the helper that `core-curve_curve25519-sha512_parts` adds. Its body is
+-- one call into `sha2`, which stays external.
+axiom curve.curve25519.sha512_parts
+  :
+  Slice (Slice Std.U8) → Slice (Slice Std.U8) → Slice (Slice Std.U8) →
+    Result (Array Std.U8 64#usize)
+
 /-- [curve25519_dalek::edwards::{curve25519_dalek::edwards::EdwardsPoint}::is_torsion_free]:
     Source: '/cargo/registry/src/index.crates.io-1949cf8c6b5b557f/curve25519-dalek-5.0.0/src/edwards.rs', lines 1435:4-1435:41
     Name pattern: [curve25519_dalek::edwards::{curve25519_dalek::edwards::EdwardsPoint}::is_torsion_free]
@@ -397,35 +554,6 @@ axiom x25519_dalek.x25519.SharedSecret.as_bytes
 def curve.log_public_key_trailing_bytes (_trailing : Std.Usize) : Result Unit :=
   ok ()
 
-/-- [libsignal_core::curve::{libsignal_core::curve::PublicKey}::verify_signature_for_multipart_message]:
-    Source: 'rust/core/src/curve.rs', lines 138:4-151:5
-    Visibility: public -/
-axiom curve.PublicKey.verify_signature_for_multipart_message
-  : curve.PublicKey → Slice (Slice Std.U8) → Slice Std.U8 → Result Bool
-
-/-- [libsignal_core::curve::{libsignal_core::curve::PrivateKey}::calculate_signature]:
-    Source: 'rust/core/src/curve.rs', lines 275:4-281:5
-    Visibility: public -/
-axiom curve.PrivateKey.calculate_signature
-  {R : Type} (rand_core_1CryptoRngInst : rand_core_1.CryptoRng R)
-  (randrngRngInst : rand.rng.Rng R) :
-  curve.PrivateKey → Slice Std.U8 → R → Result ((core.result.Result
-    (Slice Std.U8) curve.CurveError) × R)
-
-/-- [libsignal_core::curve::{libsignal_core::curve::PrivateKey}::calculate_signature_for_multipart_message]:
-    Source: 'rust/core/src/curve.rs', lines 283:4-294:5
-    Visibility: public -/
-axiom curve.PrivateKey.calculate_signature_for_multipart_message
-  {R : Type} (rand_core_1CryptoRngInst : rand_core_1.CryptoRng R)
-  (randrngRngInst : rand.rng.Rng R) :
-  curve.PrivateKey → Slice (Slice Std.U8) → R → Result
-    ((core.result.Result (Slice Std.U8) curve.CurveError) × R)
-
-/-- [libsignal_core::curve::{libsignal_core::curve::KeyPair}::calculate_signature]:
-    Source: 'rust/core/src/curve.rs', lines 362:4-368:5
-    Visibility: public -/
-axiom curve.KeyPair.calculate_signature
-  {R : Type} (rand_core_1CryptoRngInst : rand_core_1.CryptoRng R)
-  (randrngRngInst : rand.rng.Rng R) :
-  curve.KeyPair → Slice Std.U8 → R → Result ((core.result.Result (Slice
-    Std.U8) curve.CurveError) × R)
+-- (dropped axioms curve.PublicKey.verify_signature_for_multipart_message,
+-- curve.PrivateKey.calculate_signature, curve.PrivateKey.calculate_signature_for_multipart_message
+-- and curve.KeyPair.calculate_signature: translated with their bodies in Funs.lean)

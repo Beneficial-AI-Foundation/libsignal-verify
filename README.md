@@ -33,6 +33,23 @@ The main folders are:
 - `vb-docs/`: Verso Blueprint sources of the blueprint book. [`vb-docs/README.md`](vb-docs/README.md)
   explains how to build the book.
 
+## Upstream Rust baseline
+
+The Rust source under `rust/` is upstream libsignal at commit
+[`e8cc2ddd`](https://github.com/signalapp/libsignal/commit/e8cc2dddd578859b4a029c9c94670b24ce2b616a)
+(`upstream.commit` in [`rust/aeneas-config.yml`](rust/aeneas-config.yml)), without changes. The
+"commits behind" counter of GitHub counts Git ancestry. It does not tell how old the Rust baseline is.
+The upstream changes after the baseline are in
+[this comparison](https://github.com/signalapp/libsignal/compare/e8cc2dddd578859b4a029c9c94670b24ce2b616a...main).
+
+Charon and Aeneas cannot translate some Rust items as they are written. Each change made for the
+translation is one patch in [`translation-patches/`](translation-patches/), with a header that gives
+the item, the change, the reason and the effect on the production build. `npm run aeneas-extract`
+copies the Cargo workspace to `.aeneas/work/`, applies the patches there and runs Charon on the copy,
+so the committed Rust source stays upstream. The check `npm run patches-check` fails when `rust/`
+differs from upstream or when a patch does not apply.
+[`translation-patches/README.md`](translation-patches/README.md) explains the format and the checks.
+
 ## License
 
 Copyright 2020-2026 Signal Messenger, LLC

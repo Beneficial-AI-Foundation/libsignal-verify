@@ -1564,13 +1564,16 @@ axiom fingerprint.Fingerprint.display_string
   fingerprint.Fingerprint → Result (core.result.Result String
     fingerprint.Error)
 
-/-- [libsignal_protocol::kem::{libsignal_protocol::kem::KeyPair}::generate]:
-    Source: 'rust/protocol/src/kem.rs', lines 476:4-488:5
-    Visibility: public -/
-axiom kem.KeyPair.generate
-  {R : Type} (rand_1rngRngInst : rand_1.rng.Rng R) (rand_core_1CryptoRngInst :
-  rand_core_1.CryptoRng R) :
-  kem.KeyType → R → Result (kem.KeyPair × R)
+-- (dropped axiom kem.KeyPair.generate: translated with its body in Funs.lean)
+
+/-- [libsignal_protocol::kem::kyber1024::{impl libsignal_protocol::kem::Parameters for libsignal_protocol::kem::kyber1024::Parameters}::generate]:
+    Source: 'rust/protocol/src/kem/kyber1024.rs', lines 23:4-29:5 -/
+-- Kyber-1024 key generation: one call to `libcrux_ml_kem::kyber1024::generate_key_pair` on
+-- random bytes from the RNG. It stays external, as the other `libcrux-ml-kem` functions.
+axiom kem.kyber1024.Parameters.Insts.Libsignal_protocolKemParameters.generate
+  {R : Type} (rand_core_1CryptoRngInst : rand_core_1.CryptoRng R) :
+  R → Result (((kem.KeyMaterial kem.Public) × (kem.KeyMaterial kem.Secret))
+    × R)
 
 /-- [libsignal_protocol::protocol::{impl core::convert::TryFrom<u8, derive_more::convert::try_from::TryFromReprError<u8>> for libsignal_protocol::protocol::CiphertextMessageType}::try_from]:
     Source: 'rust/protocol/src/protocol.rs', lines 30:44-30:64
