@@ -60,4 +60,23 @@ theorem ok_Err {T E : Type} (e : E) :
       Aeneas.Std.Result.ok none :=
   rfl
 
+/-- Weakest-precondition specification for `Result::ok`: succeeds with `some v` on `Ok v` and
+`none` on `Err e`. -/
+@[step]
+theorem ok_spec {T E : Type} (r : core.result.Result T E) :
+    core.result.Result.ok r ⦃ o =>
+      (∀ v, r = .Ok v → o = some v) ∧
+      (∀ e, r = .Err e → o = none) ⦄ := by
+  cases r with
+  | Ok v =>
+    rw [ok_Ok, WP.spec_ok]
+    constructor
+    · intro _ h; cases h; rfl
+    · intro _ h; cases h
+  | Err e =>
+    rw [ok_Err, WP.spec_ok]
+    constructor
+    · intro _ h; cases h
+    · intro _ _; rfl
+
 end core.result.Result

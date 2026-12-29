@@ -171,3 +171,90 @@ info: 'libsignal_protocol.state.session.SessionState.set_sender_chain_ok' depend
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.state.session.SessionState.set_sender_chain_ok
+
+open Aeneas Aeneas.Std Result libsignal_protocol libsignal_protocol.state.session.SessionState in
+recall libsignal_protocol.state.session.SessionState.set_kyber_ciphertext_spec
+    (st : state.session.SessionState) (ct : Slice Std.U8) :
+    st.set_kyber_ciphertext ct ⦃ st' =>
+      st' = { session := { st.session with pending_kyber_pre_key := some (
+          { pre_key_id := core.num.U32.MAX, ciphertext := alloc.slice.Slice.into_vec ct } :
+            proto.storage.session_structure.PendingKyberPreKey) } } ⦄
+
+/--
+info: 'libsignal_protocol.state.session.SessionState.set_kyber_ciphertext_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.state.session.SessionState.set_kyber_ciphertext_spec
+
+open Aeneas Aeneas.Std Result libsignal_protocol libsignal_protocol.state.session.SessionState in
+recall libsignal_protocol.state.session.SessionState.set_unacknowledged_kyber_pre_key_id_spec
+    (st : state.session.SessionState)
+    (p : proto.storage.session_structure.PendingKyberPreKey)
+    (kid : state.kyber_prekey.KyberPreKeyId)
+    (h : st.session.pending_kyber_pre_key = some p) :
+    st.set_unacknowledged_kyber_pre_key_id kid ⦃ st' =>
+      st' = { session := { st.session with
+        pending_kyber_pre_key := some { p with pre_key_id := kid } } } ⦄
+
+/--
+info: 'libsignal_protocol.state.session.SessionState.set_unacknowledged_kyber_pre_key_id_spec'
+ depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.state.session.SessionState.set_unacknowledged_kyber_pre_key_id_spec
+
+open Aeneas Aeneas.Std Result libsignal_protocol libsignal_protocol.state.session.SessionState in
+recall libsignal_protocol.state.session.SessionState.new_spec
+    (version : Std.U8) (our_identity their_identity : identity_key.IdentityKey)
+    (root_key : ratchet.keys.RootKey) (alice_base_key : libsignal_core.curve.PublicKey)
+    (pq_ratchet_state : alloc.vec.Vec Std.U8) :
+    state.session.SessionState.new version our_identity their_identity root_key
+        alice_base_key pq_ratchet_state ⦃ st =>
+      st.session.receiver_chains = alloc.vec.Vec.new _ ⦄
+
+/--
+info: 'libsignal_protocol.state.session.SessionState.new_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.state.session.SessionState.new_spec
+
+open Aeneas Aeneas.Std Result libsignal_protocol libsignal_protocol.state.session.SessionState in
+recall libsignal_protocol.state.session.SessionState.add_receiver_chain_spec
+    (st : state.session.SessionState)
+    (sender : libsignal_core.curve.PublicKey) (chain_key : ratchet.keys.ChainKey)
+    (h : st.session.receiver_chains = alloc.vec.Vec.new _) :
+    state.session.SessionState.add_receiver_chain st sender chain_key ⦃ _ => True ⦄
+
+/--
+info: 'libsignal_protocol.state.session.SessionState.add_receiver_chain_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ alloc.vec.Vec.remove]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.state.session.SessionState.add_receiver_chain_spec
+
+open Aeneas Aeneas.Std Result libsignal_protocol libsignal_protocol.state.session.SessionState in
+recall libsignal_protocol.state.session.SessionState.set_sender_chain_spec
+    (st : state.session.SessionState)
+    (sender : libsignal_core.curve.KeyPair) (next_chain_key : ratchet.keys.ChainKey) :
+    state.session.SessionState.set_sender_chain st sender next_chain_key ⦃ _ => True ⦄
+
+/--
+info: 'libsignal_protocol.state.session.SessionState.set_sender_chain_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.state.session.SessionState.set_sender_chain_spec

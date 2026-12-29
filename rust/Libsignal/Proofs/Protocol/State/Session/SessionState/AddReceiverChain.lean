@@ -64,4 +64,15 @@ theorem add_receiver_chain_ok (st : state.session.SessionState)
     ratchet.keys.ChainKey.impl.key, lift, hs1, hv, hv1, h, alloc.vec.Vec.push,
     consts.MAX_RECEIVER_CHAINS, h1]
 
+/-- Weakest-precondition specification for `SessionState.add_receiver_chain`: succeeds on a
+session with an empty receiver-chain list. -/
+@[step]
+theorem add_receiver_chain_spec (st : state.session.SessionState)
+    (sender : libsignal_core.curve.PublicKey) (chain_key : ratchet.keys.ChainKey)
+    (h : st.session.receiver_chains = alloc.vec.Vec.new _) :
+    state.session.SessionState.add_receiver_chain st sender chain_key ⦃ _ => True ⦄ := by
+  obtain ⟨st', hst'⟩ := add_receiver_chain_ok st sender chain_key h
+  rw [hst', WP.spec_ok]
+  trivial
+
 end libsignal_protocol.state.session.SessionState

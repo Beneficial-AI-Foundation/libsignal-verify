@@ -73,4 +73,17 @@ theorem initialize_recipient_session_ok
     pqxdh.RecipientParameters.impl.their_ephemeral_key, hss,
     state.session.SessionState.with_sender_chain, hst]
 
+/-- Weakest-precondition specification for `ratchet.initialize_recipient_session`: succeeds with
+an `Ok` session state when SPQR's `initial_state` succeeds on `V1` parameters. -/
+@[step]
+theorem initialize_recipient_session_spec
+    (hinit : ∀ p : spqr.Params, p.version = .V1 → p.auth_key.length + 32 ≤ Usize.max →
+      ∃ v : alloc.vec.Vec Std.U8, spqr.initial_state p = .ok (.Ok v))
+    (parameters : pqxdh.RecipientParameters) (kp : libsignal_core.curve.KeyPair)
+    (rk : keys.RootKey) (ck : keys.ChainKey) (pqr : Array Std.U8 32#usize) :
+    initialize_recipient_session parameters kp rk ck pqr ⦃ res => ∃ st, res = .Ok st ⦄ := by
+  obtain ⟨st, h⟩ := initialize_recipient_session_ok hinit parameters kp rk ck pqr
+  rw [h, WP.spec_ok]
+  exact ⟨st, rfl⟩
+
 end libsignal_protocol.ratchet

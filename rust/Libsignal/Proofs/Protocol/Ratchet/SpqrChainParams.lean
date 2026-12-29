@@ -42,4 +42,13 @@ theorem spqr_chain_params_ok (self_connection : Bool) :
     spqr.chain.ChainParams.Insts.CoreDefaultDefault.default, core.num.tryFromUScalar,
     UScalarTy.numBits, U32.max, U32.numBits]
 
+/-- Weakest-precondition specification for `ratchet.spqr_chain_params`: succeeds for both
+values of the self-connection flag. -/
+@[step]
+theorem spqr_chain_params_spec (self_connection : Bool) :
+    spqr_chain_params self_connection ⦃ _ => True ⦄ := by
+  obtain ⟨cp, hcp⟩ := spqr_chain_params_ok self_connection
+  rw [hcp, WP.spec_ok]
+  trivial
+
 end libsignal_protocol.ratchet

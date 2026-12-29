@@ -77,3 +77,17 @@ info: 'Str.Insts.AllocBorrowToOwnedString.not_to_owned_total' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Str.Insts.AllocBorrowToOwnedString.not_to_owned_total
+
+open Aeneas Aeneas.Std Result in
+recall Str.Insts.AllocBorrowToOwnedString.to_owned_toStr_spec (t : String)
+    (h : t.toByteArray.size ≤ U32.max) :
+    Str.Insts.AllocBorrowToOwnedString.to_owned (toStr t h) ⦃ s => s = t ⦄
+
+/--
+info: 'Str.Insts.AllocBorrowToOwnedString.to_owned_toStr_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Str.Insts.AllocBorrowToOwnedString.to_owned_toStr_spec

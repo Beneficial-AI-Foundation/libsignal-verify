@@ -60,4 +60,12 @@ theorem clone_u8 (s : Slice U8) :
   rw [cloneElems_u8]
   simp
 
+/-- Weakest-precondition specification for `Box::<[u8]>::clone`: cloning a boxed byte slice
+succeeds and returns the slice unchanged. -/
+@[step]
+theorem clone_u8_spec (s : Slice U8) :
+    BoxSlice.Insts.CoreCloneClone.clone core.clone.CloneU8 core.clone.CloneGlobal s ⦃ r =>
+      r = s ⦄ := by
+  rw [clone_u8, WP.spec_ok]
+
 end BoxSlice.Insts.CoreCloneClone

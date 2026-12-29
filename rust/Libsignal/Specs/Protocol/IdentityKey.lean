@@ -39,3 +39,27 @@ info: 'libsignal_protocol.identity_key.IdentityKey.is_same_account_returns' depe
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.identity_key.IdentityKey.is_same_account_returns
+
+open Aeneas Aeneas.Std Result libsignal_protocol.identity_key in
+recall libsignal_protocol.identity_key.IdentityKey.is_same_account_spec
+    (hUuid : ∀ s : Str, ∃ r, uuid.parser.Uuid.try_parse s = ok r)
+    (self : IdentityKey) (self_protocol_address : libsignal_core.address.ProtocolAddress)
+    (other_key : IdentityKey) (other_protocol_address : libsignal_core.address.ProtocolAddress)
+    (hSelf : self_protocol_address.name.utf8ByteSize ≤ Usize.max)
+    (hOther : other_protocol_address.name.utf8ByteSize ≤ Usize.max) :
+    IdentityKey.is_same_account self self_protocol_address other_key
+      other_protocol_address ⦃ _ => True ⦄
+
+/--
+info: 'libsignal_protocol.identity_key.IdentityKey.is_same_account_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ RustAx.subtle,
+ uuid.error.Error,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ uuid.parser.Uuid.try_parse]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.identity_key.IdentityKey.is_same_account_spec

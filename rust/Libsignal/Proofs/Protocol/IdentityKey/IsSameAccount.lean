@@ -78,4 +78,19 @@ theorem is_same_account_returns
       | some sid1 => exact libsignal_core.address.ServiceId.eq_ok sid sid1
 
 
+/-- Weakest-precondition specification for `IdentityKey::is_same_account`: succeeds when
+`Uuid::try_parse` returns on every string and both address names fit in `Usize.max` UTF-8 bytes. -/
+@[step]
+theorem is_same_account_spec
+    (hUuid : ∀ s : Str, ∃ r, uuid.parser.Uuid.try_parse s = ok r)
+    (self : IdentityKey) (self_protocol_address : libsignal_core.address.ProtocolAddress)
+    (other_key : IdentityKey) (other_protocol_address : libsignal_core.address.ProtocolAddress)
+    (hSelf : self_protocol_address.name.utf8ByteSize ≤ Usize.max)
+    (hOther : other_protocol_address.name.utf8ByteSize ≤ Usize.max) :
+    is_same_account self self_protocol_address other_key other_protocol_address ⦃ _ => True ⦄ := by
+  obtain ⟨b, hb⟩ := is_same_account_returns hUuid self self_protocol_address other_key
+    other_protocol_address hSelf hOther
+  rw [hb, WP.spec_ok]
+  trivial
+
 end libsignal_protocol.identity_key.IdentityKey

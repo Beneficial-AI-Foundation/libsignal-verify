@@ -126,3 +126,17 @@ info: 'libsignal_core.curve.PublicKey.eq_ok' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_core.curve.PublicKey.eq_ok
+
+open Aeneas Aeneas.Std Result libsignal_core in
+recall libsignal_core.curve.PublicKey.eq_spec (a b : curve.PublicKey) :
+    curve.PublicKey.Insts.CoreCmpPartialEqPublicKey.eq a b ⦃ _ => True ⦄
+
+/--
+info: 'libsignal_core.curve.PublicKey.eq_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ RustAx.subtle]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_core.curve.PublicKey.eq_spec

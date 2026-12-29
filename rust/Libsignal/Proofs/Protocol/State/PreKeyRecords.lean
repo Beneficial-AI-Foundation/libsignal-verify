@@ -328,4 +328,44 @@ theorem preKeyRecord_key_pair_new (id : prekey.PreKeyId) (kp : libsignal_core.cu
     PrivateKey.Insts.CoreConvertTryFromShared0SliceU8CurveError.try_from,
     hpub, hpriv, core.result.Result.Insts.CoreOpsTry.branch]
 
+/-- Weakest-precondition specification for constructing a signed EC prekey record: succeeds
+with a record whose `key_pair` returns `kp` with clamped private bytes `c`. -/
+@[step]
+theorem signedPreKeyRecord_new_spec (id : signed_prekey.SignedPreKeyId)
+    (ts : timestamp.Timestamp) (kp : libsignal_core.curve.KeyPair) (σ : Slice U8)
+    (b c : Array U8 32#usize) (hb : kp.private_key.key = .DjbPrivateKey b)
+    (hc : curve25519_dalek.scalar.clamp_integer b = .ok c) :
+    signed_prekey.GenericSignedPreKey.new.default signedRecordInst id ts kp σ ⦃ r =>
+      signed_prekey.GenericSignedPreKey.key_pair.default signedRecordInst r =
+        .ok (.Ok { kp with private_key := { key := .DjbPrivateKey c } }) ⦄ := by
+  obtain ⟨r, hr, hkp⟩ := signedPreKeyRecord_key_pair_new id ts kp σ b c hb hc
+  rw [hr, WP.spec_ok]
+  exact hkp
+
+/-- Weakest-precondition specification for constructing a signed Kyber prekey record: succeeds
+with a record whose `key_pair` returns `kp`. -/
+@[step]
+theorem kyberPreKeyRecord_new_spec (id : kyber_prekey.KyberPreKeyId)
+    (ts : timestamp.Timestamp) (kp : kem.KeyPair) (σ : Slice U8)
+    (hkp : kp.public_key.key_type = .Kyber1024 ∧ kp.secret_key.key_type = .Kyber1024 ∧
+      kp.public_key.key_data.data.length = 1568 ∧ kp.secret_key.key_data.data.length = 3168) :
+    signed_prekey.GenericSignedPreKey.new.default kyberRecordInst id ts kp σ ⦃ r =>
+      signed_prekey.GenericSignedPreKey.key_pair.default kyberRecordInst r = .ok (.Ok kp) ⦄ := by
+  obtain ⟨r, hr, hret⟩ := kyberPreKeyRecord_key_pair_new id ts kp σ hkp
+  rw [hr, WP.spec_ok]
+  exact hret
+
+/-- Weakest-precondition specification for constructing a one-time EC prekey record: succeeds
+with a record whose `key_pair` returns `kp` with clamped private bytes `c`. -/
+@[step]
+theorem preKeyRecord_new_spec (id : prekey.PreKeyId) (kp : libsignal_core.curve.KeyPair)
+    (b c : Array U8 32#usize) (hb : kp.private_key.key = .DjbPrivateKey b)
+    (hc : curve25519_dalek.scalar.clamp_integer b = .ok c) :
+    prekey.PreKeyRecord.new id kp ⦃ r =>
+      prekey.PreKeyRecord.key_pair r =
+        .ok (.Ok { kp with private_key := { key := .DjbPrivateKey c } }) ⦄ := by
+  obtain ⟨r, hr, hkp⟩ := preKeyRecord_key_pair_new id kp b c hb hc
+  rw [hr, WP.spec_ok]
+  exact hkp
+
 end libsignal_protocol.state

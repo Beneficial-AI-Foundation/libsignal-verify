@@ -56,6 +56,15 @@ returns the `Choice` 0. -/
 theorem ct_eq_zero_one : ct_eq 0#i32 1#i32 = ok 0#u8 := by
   simp [ct_eq]
 
+/-- Weakest-precondition specification for `<i32 as ConstantTimeEq>::ct_eq`: succeeds with `1`
+when `a = b` and `0` otherwise. -/
+@[step]
+theorem ct_eq_step_spec (a b : Std.I32) :
+    ct_eq a b ⦃ c => (c = 1#u8 ↔ a = b) ∧ (c = 0#u8 ↔ a ≠ b) ⦄ := by
+  obtain ⟨c, hc, h1, h0⟩ := ct_eq_spec a b
+  rw [hc, WP.spec_ok]
+  exact ⟨h1, h0⟩
+
 end I32.Insts.SubtleConstantTimeEq
 
 namespace Slice.Insts.SubtleConstantTimeEq
