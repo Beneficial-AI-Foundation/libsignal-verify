@@ -30,12 +30,12 @@ intermediate step relates the experiments of `Games.lean` to the reductions of `
    `decapsErr` holds.
 2. `goodAdvantage_le_forge_add_indist`: the advantage in the good experiment is at most the
    forgery probability plus the advantage in the indistinguishability experiment.
-3. `badProb_dh_le` and `badProb_pq_le`: union bounds over the bad events.
+3. `badProb_dh_le` and `badProb_kem_le`: union bounds over the bad events.
 4. `sigBadProb_le`, `collProb_le`, `preHitProb_le`, and `decapsErrProb_le`: a bound on each bad
    event.
-5. `forgeGood_le_dh` and `forgeGood_le_pq`: the forgery probability, bounded by the advantages of
+5. `forgeGood_le_dh` and `forgeGood_le_kem`: the forgery probability, bounded by the advantages of
    named reductions.
-6. `indistGood_le_dh` and `indistGood_le_pq`: the indistinguishability advantage, bounded by the
+6. `indistGood_le_dh` and `indistGood_le_kem`: the indistinguishability advantage, bounded by the
    advantages of named reductions.
 7. `aliceStep_ok_iff_eligible`: when Alice's identity key pair is valid and the Kyber key of the
    bundle is the public half of a Kyber key pair of the right shape, her step returns a view on a
@@ -106,11 +106,11 @@ theorem badProb_dh_le (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK
       sigBadProb o ae prm msg hasOPK kind .dh A + preHitProb o ae prm msg hasOPK kind A := by
   exact Union.badProb_dh_le_aux o ae prm msg hasOPK kind A
 
-/-- Union bound on the bad events of the post-quantum notion: `sigBad`, `coll`, and `decapsErr`
+/-- Union bound on the bad events of the KEM notion: `sigBad`, `coll`, and `decapsErr`
 without either. -/
-theorem badProb_pq_le (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
-    badProb o ae prm msg hasOPK kind .pq A ≤
-      sigBadProb o ae prm msg hasOPK kind .pq A + collProb o ae prm msg hasOPK kind A +
+theorem badProb_kem_le (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind)) :
+    badProb o ae prm msg hasOPK kind .kem A ≤
+      sigBadProb o ae prm msg hasOPK kind .kem A + collProb o ae prm msg hasOPK kind A +
         decapsErrProb o ae prm msg hasOPK kind A := by
   exact Union.badProb_pq_le_aux o ae prm msg hasOPK kind A
 
@@ -176,22 +176,22 @@ theorem indistGood_le_dh (valid : EC t → Prop) (shape : PQ t → Prop) (good :
   exact DH.Indist.indistGood_le_dh_aux o ae prm msg hasOPK kind valid good shape cipher h hDecGood
     A
 
-/-- Bounds the forgery probability of the post-quantum notion. -/
-theorem forgeGood_le_pq (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop)
+/-- Bounds the forgery probability of the KEM notion (classical adversaries only). -/
+theorem forgeGood_le_kem (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop)
     (cipher : t.CT → Prop)
     (h : ModelReqs o valid shape good cipher)
     (κ : Type) [SampleableType κ] (enc : κ → t.Bytes) (hEncGood : ∀ k, good (enc k))
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) :
-    forgeGoodProb o ae prm msg hasOPK kind .pq A ≤
+    forgeGoodProb o ae prm msg hasOPK kind .kem A ≤
       (mult kind β : ℝ) * (genCCAAdvantage enc (ccaRed₅ A β) +
           genPRFAdvantage good enc (prfRed₅ A β)) +
-        AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A) := by
+        AEAD.INT_CTXT_D_Advantage (aeRed₅ .kem A) := by
   exact PQ.Indist.forgeGood_le_pq_aux o ae prm msg hasOPK kind valid shape good cipher h κ enc
     hEncGood A β hβ
 
-/-- Bounds the indistinguishability advantage of the post-quantum notion. -/
-theorem indistGood_le_pq [Fintype t.Key] (valid : EC t → Prop) (shape : PQ t → Prop)
+/-- Bounds the indistinguishability advantage of the KEM notion (classical adversaries only). -/
+theorem indistGood_le_kem [Fintype t.Key] (valid : EC t → Prop) (shape : PQ t → Prop)
     (good : t.Bytes → Prop) (cipher : t.CT → Prop)
     (h : ModelReqs o valid shape good cipher)
     (κ : Type) [SampleableType κ] (enc : κ → t.Bytes) (hEncGood : ∀ k, good (enc k))
@@ -200,14 +200,23 @@ theorem indistGood_le_pq [Fintype t.Key] (valid : EC t → Prop) (shape : PQ t �
     (freshIn : List (GIn t) → GIn t)
     (hFreshIn : ∀ L : List (GIn t), L.length ≤ β.ch.steps + β.po.steps + 1 →
       goodIn good (freshIn L) ∧ freshIn L ∉ L) :
-    indistGoodAdvantage o ae prm msg hasOPK kind .pq A ≤
+    indistGoodAdvantage o ae prm msg hasOPK kind .kem A ≤
       (mult kind β : ℝ) * (genCCAAdvantage enc (ccaRed₆ A β) +
           genPRFAdvantage good enc (prfRed₆ A β) +
           genPRFAdvantage good enc (prfHitRed freshIn A β) +
           (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3) +
-        AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A) := by
+        AEAD.INT_CTXT_D_Advantage (aeRed₆ .kem A) := by
   exact PQ.Indist.indistGood_le_pq_aux o ae prm msg hasOPK kind valid shape good cipher h κ enc
     hEncGood A β hβ freshIn hFreshIn
+
+@[deprecated badProb_kem_le (since := "2026-12-29")]
+alias badProb_pq_le := badProb_kem_le
+
+@[deprecated forgeGood_le_kem (since := "2026-12-29")]
+alias forgeGood_le_pq := forgeGood_le_kem
+
+@[deprecated indistGood_le_kem (since := "2026-12-29")]
+alias indistGood_le_pq := indistGood_le_kem
 
 end
 
