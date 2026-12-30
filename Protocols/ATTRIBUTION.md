@@ -118,9 +118,11 @@ theorems, and fixtures are original formalizations in this repository:
   `Protocols/ToVCVio/CryptoFoundations/AEAD/Scores.lean`: reference the signed-advantage definition
   of Dodis and Fiore (2017, Definition 8) and VCVio's `boolBias`/`boolDist` API.
 - `Protocols/Models/PQXDHGen/BAKE/*` and `Protocols/PQXDH/BAKE/*`: follow the multi-epoch prekey
-  rotation and mixed one-time/last-resort bundle terminology of Link, Rösler, and Stebila
-  (ePrint 2025/040).
+  rotation and mixed one-time/last-resort bundle terminology of Hashimoto, Katsumata, and Wiggers
+  (*Bundled Authenticated Key Exchange: A Concrete Treatment of (Post-Quantum) Signal's Handshake
+  Protocol*, ePrint 2025/040).
 - `Protocols/ToVCVio/CryptoFoundations/KEMBinding.lean`,
   `Protocols/ToVCVio/CryptoFoundations/AKE/FG/Defs.lean`, `Protocols/Models/PQXDHGen/FG/*`, and
   `Protocols/PQXDH/FG/*`: follow the multi-session key-indistinguishability and KEM binding
-  terminology of Fiedler and Günther (PKC 2025) and Cremers, Dax, and Medinger (IEEE S&P 2024).
+  terminology of Fiedler and Günther (PKC 2025) and Cremers, Dax, and Medinger (*Keeping up with
+  the KEMs*, ACM CCS 2024).

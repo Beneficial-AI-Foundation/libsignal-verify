@@ -755,19 +755,24 @@ signatures or keys give `false`.
 **If false.** The statements of the Full realization that both return keys and the agreement
 statements take `CoreContracts` and, for the wrapper, `SignatureContracts`; both
 `wrapperAgreement_*` also take `GenerateTotal` (section 8), while `coreReturnsKeys_extracted` and
-`jointKeyAgreement_extracted` do not. The three correctness statements of
-`Protocols/PQXDH/Correctness.lean` take `SignTotal` and `SignVerify`, and, in place of
-`AgreementDerived`, `DerivedCanonical`, and `GenerateTotal`, the two contracts on x25519-dalek,
-from which, with upstream's theorems, their proofs derive the three. The sender
-`callerFirstMessageSent_extracted` takes `X25519SecretContract` and `X25519AgreementContract` in
-place of `AgreementDerived` and `GenerateTotal`. The restated code-side security bounds
-(`uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`, `fullExp_noLostMass`, the two `_total`
-corollaries, and the two headlines `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`)
-take neither `CoreContracts`, `PartialContracts`, nor `GenerateTotal`: they take
-`X25519SecretContract` and `X25519AgreementContract` directly, together with `SignTotal` on the
-fault bounds and `SignatureContracts` on `fullExp_noLostMass`, the `_total` corollaries, and the
-headlines (section 20). If one of the two contracts on x25519-dalek is false, the lemmas above give
-nothing for it, and the statements that take it say nothing about production.
+`jointKeyAgreement_extracted` do not. In `Protocols/PQXDH/Correctness.lean`,
+`pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted_of_aead`, and
+`sessionSetup_returnsSessions` still take `SignTotal` and `SignVerify` (frozen as a stated limit),
+whereas the specialized `pqxdh_correct_extracted` takes `Sha512PartsTotal` (section 21) and derives
+`SignTotal` and `SignVerify` via the deferred theorems `signTotal_of_contracts` and
+`signVerify_of_contracts`; all four replace `AgreementDerived`, `DerivedCanonical`, and
+`GenerateTotal` with the two contracts on x25519-dalek, from which, with upstream's theorems, their
+proofs derive the three. The sender `callerFirstMessageSent_extracted` takes
+`X25519SecretContract` and `X25519AgreementContract` in place of `AgreementDerived` and
+`GenerateTotal`. The restated code-side security bounds (`uakeInitiator_secure_dh`,
+`uakeInitiator_secure_kem`, `fullExp_noLostMass`, the two `_total` corollaries, and the two
+headlines `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted`) take neither
+`CoreContracts`, `PartialContracts`, nor `GenerateTotal`: they take `X25519SecretContract` and
+`X25519AgreementContract` directly, together with `SignTotal` on the fault bounds and
+`SignatureContracts` on `fullExp_noLostMass`, while the `_total` corollaries and the two headlines
+take `Sha512PartsTotal` in place of `SignatureContracts` (sections 20–21). If one of the two
+contracts on x25519-dalek is false, the lemmas above give nothing for it, and the statements that
+take it say nothing about production.
 
 **Fault-or-value forms.** `AgreementPartial` and `DerivedCanonicalPartial` follow from the total forms.
 The second part of `SignaturePartial` follows from `SignVerify`. The first part says, for every
@@ -907,7 +912,7 @@ not from the extraction.
 | `libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref`, `libcrux_ml_kem.mlkem1024.kyber.encapsulate` | `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean` and in all restated code-side security bounds; in `Correctness/Full.lean` and `WrapperRun.lean`, through the extracted `encapsulate` as above |
 | `libcrux_ml_kem.mlkem1024.kyber.decapsulate` | `LibcruxKyberDecapsTotal` (section 13), in the three statements of `Protocols/PQXDH/Correctness.lean`, `uakeInitiator_secure_dh`, `fullExp_noLostMass`, the two `_total` security corollaries, and the two headlines (`uakeInitiator_secure_kem` takes `LibcruxKyberDeltaCorrect` instead); in `Correctness/Full.lean` and `WrapperRun.lean`, through `KyberDecaps` as above |
 | `libcrux_ml_kem.types.MlKemPublicKey`, `libcrux_ml_kem.types.MlKemPrivateKey`, `libcrux_ml_kem.types.MlKemCiphertext` | none needed: an axiom that declares a type claims only that the type exists |
-| `curve.curve25519.sha512_parts` (SHA-512 of byte slices; the helper that the translation patch `core-curve_curve25519-sha512_parts` adds) | `SignTotal`, `SignVerify` and `VerifyTotal` (section 7), which speak of the extracted signer and verifier whose bodies call it; no contract names it alone |
+| `curve.curve25519.sha512_parts` (SHA-512 of byte slices; the helper that the translation patch `core-curve_curve25519-sha512_parts` adds) | `Sha512PartsTotal` (section 21) names it alone; through the extracted signer and verifier it also underlies `SignTotal`, `SignVerify`, and `VerifyTotal` (section 7) |
 | `x25519_dalek.x25519.StaticSecret`, `x25519_dalek.x25519.PublicKey`, `x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from`, `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from`, `x25519_dalek.x25519.PublicKey.as_bytes` | `X25519SecretContract` (section 11); the bodies of `public_key` and `generate` call them, and that of `calculate_agreement` calls `StaticSecret::from`, see below |
 | `x25519_dalek.x25519.StaticSecret.to_bytes` | `X25519SecretContract` (section 11); the body of `generate` calls it, see below |
 | `x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from` (`x25519-dalek` 3.0.0, `src/x25519.rs:34-39`), `x25519_dalek.x25519.StaticSecret.diffie_hellman` (`:212-214`), `x25519_dalek.x25519.SharedSecret.as_bytes` (`:297-299`) | `X25519AgreementContract` (section 16); the body of `calculate_agreement` calls them, see below |
@@ -915,13 +920,19 @@ not from the extraction.
 | `RustAx.subtle` (`ForHumans.Specs.External.Subtle.Contract` in `dalek-cryptography/curve25519-dalek`) | upstream's axiomatized specifications for `subtle` (`From<Choice> for bool`, `ConstantTimeEq`, etc.), replacing our former hand models of `Choice`, `From<Choice> for bool`, and `ConstantTimeEq` for `u8` and `[T]`; enters proofs that call `PublicKey.eq_ok`, `calculate_agreement`, or `is_torsion_free` (`Protocols/LEDGER.md`) |
 | `core.num.niche_types.NonZeroU8Inner`, `core.num.nonzero.NonZero` | none needed, see below |
 
-Seven of the opaque functions in these closures and in the closures of the callers' steps and
-session set-up are libsignal's own code without a Lean body, not functions of outside libraries
-(`extraction-notes.md`, "Own code without a body"). The honest run calls two of them: the helper
-`crypto::hkdf_sha256` that a translation patch adds (one call to the `hkdf` crate), which its own
-contract constrains, and the helper `curve25519::sha512_parts` of libsignal-core that another
-translation patch adds (one call to the `sha2` crate), which the signer and the verifier call and
-which the signature contracts constrain through them. `PrivateKey::calculate_signature`, `PublicKey::verify_signature_for_multipart_message`,
+Ten of the opaque functions in these closures and in the closures of the callers' steps,
+session set-up, and the specialized first-message correctness statement `pqxdh_correct_extracted`
+are libsignal's own code without a Lean body, not functions of outside libraries
+(`extraction-notes.md`, "Own code without a body"). Five of them have explicit contracts at the
+extraction boundary: the translation-patch adapter `crypto::hkdf_sha256` (one call to `hkdf`),
+the translation-patch adapter `curve25519::sha512_parts` of libsignal-core (an `update` loop and
+`finalize` over `sha2`, constrained directly by `Sha512PartsTotal` and through the signer/verifier
+by the signature contracts), the translation-patch adapter `crypto::hmac_sha256_parts` of
+libsignal-protocol (an `update` loop and `finalize` over `hmac` and `sha2`, constrained by
+`HmacSha256PartsContract`), and Signal's two `signal_crypto::aes_cbc` wrappers
+(`aes_256_cbc_encrypt` and `aes_256_cbc_decrypt` in `rust/crypto/src/aes_cbc.rs`, which choose
+CBC mode, PKCS#7 padding, and length checks over `aes` and `cbc`, left opaque because extraction
+fails on `cbc::Decryptor`, and constrained by `Aes256CbcContract`). `PrivateKey::calculate_signature`, `PublicKey::verify_signature_for_multipart_message`,
 `PrivateKey::calculate_agreement` and `PublicKey::is_torsion_free` have extracted bodies, which
 call the items of x25519-dalek and curve25519-dalek in the table above. `encapsulate` and
 `decapsulate` of `kem::kyber1024::Parameters` now have extracted bodies. The three types and six
@@ -1871,15 +1882,17 @@ bridge.
 slices `(p1, p2, p3 : Slice (Slice U8))`, `_root_.curve.curve25519.sha512_parts p1 p2 p3` returns
 `.ok h` for some 64-byte `Array U8 64#usize` without panicking or diverging.
 
-**Stands for.** `sha2` (SHA-512) invoked through the translation-patch helper
-`curve::curve25519::sha512_parts` in `rust/core/src/curve/curve25519.rs`.
+**Stands for.** `sha2` (SHA-512) invoked through the translation-patch adapter
+`curve::curve25519::sha512_parts` inside `libsignal-core` (`rust/core/src/curve/curve25519.rs`,
+running an `update` loop over prefix, message, and suffix followed by `finalize`).
 
 **Role and discharge.** Replaces `SignatureContracts` in `ExtractedContracts`,
-`uakeInitiator_secure_{dh,kem}_total`, `pqxdh_secure_{dh,kem}_extracted`, and `FGFaultContracts`.
-`SignTotal`, `VerifyTotal`, and `SignVerify` become own-code theorems in
-`Protocols/PQXDH/XEdDSA.lean` (with outer `curve::PrivateKey` clamping unconditionally, while the
-inner `curve25519::PrivateKey` helper `curve25519_signVerify_clamped` requires clamped stored bytes).
-The proofs of the four XEdDSA theorems are deferred (`Protocols/LEDGER.md`).
+`uakeInitiator_secure_{dh,kem}_total`, `pqxdh_secure_{dh,kem}_extracted`, specialized
+`pqxdh_correct_extracted`, and `FGFaultContracts`. `SignTotal`, `VerifyTotal`, and `SignVerify`
+become own-code theorems in `Protocols/PQXDH/XEdDSA.lean` (with outer `curve::PrivateKey` clamping
+unconditionally, while the inner `curve25519::PrivateKey` helper `curve25519_signVerify_clamped`
+requires clamped stored bytes). The proofs of the four XEdDSA theorems are deferred
+(`Protocols/LEDGER.md`).
 
 ## 22. Session Promotion Contracts (`alloc` and `prost`)
 
@@ -1889,15 +1902,18 @@ The proofs of the four XEdDSA theorems are deferred (`Protocols/LEDGER.md`).
 - `VecRemoveContract`: `alloc.vec.Vec.remove` on `i.val < v.length` returns `(v[i], v.eraseIdx i)`.
 - `VecPopContract`: `alloc.vec.Vec.pop` on `0 < v.length` returns `(some last, v.dropLast)`.
 - `ProstSessionEncodeToVecContract`: `prost.message.Message.encode_to_vec.external` on any
-  `proto.storage.SessionStructure` terminates and returns a `Vec U8`.
+  `proto.storage.SessionStructure` whose `encoded_len` returns `.ok n` with `(n.val : ℤ) ≤ Isize.max`
+  terminates and returns a `Vec U8` of length `n.val`.
 - `ProstSessionDecodeContract decodePrev`: `prost.message.Message.decode.external` on any `Slice U8`
-  terminates and agrees with a total decoder view `decodePrev`.
+  with `1024 * (s.length : ℤ) ≤ Isize.max` terminates and agrees with a total decoder view
+  `decodePrev`.
 
 **Stands for.** Rust `alloc::vec::Vec::{remove, pop}` and `prost` 0.14.4 (`prost::Message` on
-`proto::storage::SessionStructure`).
+`proto::storage::SessionStructure`), with Rust `Vec` (`isize::MAX`) capacity bounds.
 
 **Role.** Outside-crate leaves for the deferred session-promotion specifications
-(`find_previous_session_spec`, `promote_old_session_spec`, `promote_matching_session_spec`,
+(`find_previous_session_spec`, `promote_old_session_spec` — specifying the exact surviving
+archive order via `PromotedArchive` — `promote_matching_session_spec`,
 `reuse_matching_session_spec`, and `bobStep_stored_session_reuse`).
 
 ## 23. Message Cipher Contracts (`Aes256CbcContract` and `HmacSha256PartsContract`)
@@ -1916,13 +1932,21 @@ and re-exported, and parameterized forms `Aes256CbcSpec`, `HmacSha256PartsSpec`,
   `_root_.crypto.hmac_sha256_parts key parts` returns `.ok tag` with
   `tag.val = H.mac key.val (parts.val.flatMap (·.val))`.
 
-**Stands for.** Outside crates `aes`/`cbc` (via opaque `signal_crypto::aes_cbc` in
-`rust/crypto/src/aes_cbc.rs`) and `hmac` 0.13.0 / `sha2` 0.11.0 (via `crypto::hmac_sha256_parts`).
+**Stands for.** Contracts at the opaque extraction boundary: `signal_crypto::aes_cbc`
+(`rust/crypto/src/aes_cbc.rs`) is Signal-written wrapper code in crate `signal-crypto` (choosing
+CBC mode, PKCS#7 padding, length checks, and error mapping over `aes`/`cbc`, left opaque because
+extraction fails on `cbc::Decryptor`, so its mode, padding, and length check are trusted through
+the contract); `crypto::hmac_sha256_parts` is a translation-patch adapter inside
+`libsignal_protocol` (an `update` loop and `finalize` over `hmac` 0.13.0 and `sha2` 0.11.0, left
+opaque because of Charon generic-associated-type limits).
 
-**Role and limits.** Together with `HkdfSha256RfcContract H` over the same `H : crypto.HmacSha256`,
-these discharge the specialized first-message correctness theorem `pqxdh_correct_extracted`
-(`Protocols/PQXDH/Correctness.lean`) via `libsignalMessageCipher_perfectlyCorrect` (zero own-code
-contracts; `pqxdh_correct_extracted_of_aead` preserves the generic theorem). `SignalMessage::new`
+**Role and limits.** Together with `HkdfSha256RfcContract H` (over the translation-patch adapter
+`crypto::hkdf_sha256` and the same `H : crypto.HmacSha256`) and `Sha512PartsTotal`, these serve as
+the opaque-boundary contracts for the specialized first-message correctness theorem
+`pqxdh_correct_extracted` (`Protocols/PQXDH/Correctness.lean`) via `signTotal_of_contracts`,
+`signVerify_of_contracts`, and `libsignalMessageCipher_perfectlyCorrect` (all three proofs
+deferred; no contract on `MessageKeys::derive_keys` or `SignalMessage::new`;
+`pqxdh_correct_extracted_of_aead` preserves the generic `0`-`sorryAx` theorem). `SignalMessage::new`
 protobuf wire framing (`proto::wire::SignalMessage::encoded_len`) is parked; only single-message
 round-trip correctness (`AEAD.PerfectlyCorrect`) is stated, not confidentiality or ciphertext
 integrity (`compute_mac` omits `PQPK_B` and outer `PreKeySignalMessage` headers, and the IV is
@@ -1952,23 +1976,28 @@ randomness revelation, clock behavior, and zeroization are outside scope.
 - **BAKE (`Protocols/Models/PQXDHGen/BAKE/*`, `Protocols/PQXDH/BAKE/*`):** introduces no new
   outside-crate axioms. Uses finite-capacity injective ID allocation `IdAlloc` (`codeIdAlloc` on
   `Fin (2^32)` via `U32.ofNatCore`) with explicit capacity premise `alloc.HasRoom β`, lazy per-epoch
-  last-resort allocation, and classical query-bounded reductions. Key differences from production
-  Rust: single global last-resort key vs per-epoch lazy keys; in-memory `ReceiverPrekeyStore`
-  reusing unmodified `aliceStep`/`bobStep` on fresh `SessionRecord` per step rather than in-place
-  store deletion and `SessionRecord` promotion; explicit `(kyber_id, signed_id, base_key)` replay
-  table; 3-message confirmation wrapper; no key expiry, prekey compromise, server replenishment, or
-  multi-device synchronization.
+  last-resort allocation, `EcSpkUnpredictable` / `bakeSpkCollTerm` for cross-epoch signed-prekey
+  collisions, and classical query-bounded reductions. `revealT` reveals any completed responder
+  session key and marks it revealed (final scoring neutralizes key-distinguishing when a partner is
+  revealed, while early authentication wins precede that check). Key differences from production
+  Rust (`rust/protocol/src/session_management.rs:207-291`): single global last-resort key vs
+  per-epoch lazy keys; in-memory `ReceiverPrekeyStore` reusing unmodified `aliceStep`/`bobStep` on
+  fresh `SessionRecord` per step rather than in-place sequential async updates (`save_identity` →
+  `mark_kyber_pre_key_used` → `remove_pre_key` → `store_session`) and `SessionRecord` promotion;
+  explicit `(kyber_id, signed_id, base_key)` replay table; 3-message confirmation wrapper; no key
+  expiry, prekey compromise, server replenishment, or multi-device synchronization.
 - **FG (`Protocols/Models/PQXDHGen/FG/*`, `Protocols/PQXDH/FG/*`):** introduces no new axioms and
-  no own-code contracts. Bundles existing outside-crate contracts in `Protocols/PQXDH/FG/Premises.lean`
-  as `FGFaultContracts` (using `Sha512PartsTotal`, omitting `UuidTryParseTotal` and
-  `AddressFitsInMemory`), `FGExtractedContracts` (adding `UuidTryParseTotal` and per-party
-  `AddressFitsInMemory` to discharge `fgCodeExp_noLostMass`), and `FGExtractedKEMContracts` (`ε_pk`
-  and average-case `KemDeltaCorrect`). Scope limits: classical adversaries only; initiator-only
-  `Test` on full 96-byte `TripleKey` (no synthetic AEAD confirmation wrapper); no `RevealRand` or
-  one-time prekey store compromise; coupled `full`/`reduced` delivery guard
-  (`w.oneId.isSome = s.opk.isSome`); average-case KEM correctness (`β.initSends * N_KEM * δ`);
-  collapsed `.rejected` status; query-only reductions with no running-time claims; no Double
-  Ratchet, SPQR, wire parsing, or deniability.
+  no new own-code contracts. Bundles existing extraction-boundary contracts in
+  `Protocols/PQXDH/FG/Premises.lean` as `FGFaultContracts` (using `Sha512PartsTotal`, omitting
+  `UuidTryParseTotal` and `AddressFitsInMemory`), `FGExtractedContracts` (adding `UuidTryParseTotal`
+  and per-party `AddressFitsInMemory` to discharge `fgCodeExp_noLostMass`), and
+  `FGExtractedKEMContracts` (`abbrev` of `ExtractedKEMContracts P.toParams`). Scope limits:
+  classical adversaries only; standard-model interactive ODH / `GenINDCCA` / `GenPRF` /
+  joint-signing-key analogue of FG Theorem 5.1; initiator-only `Test` on full 96-byte `TripleKey`
+  (no synthetic AEAD confirmation wrapper); no `RevealRand` or one-time prekey store compromise;
+  coupled `full`/`reduced` delivery guard (`w.oneId.isSome = s.opk.isSome`); average-case KEM
+  correctness (`β.initSends * N_KEM * δ`); collapsed `.rejected` status; query-only reductions with
+  no running-time claims; no Double Ratchet, SPQR, wire parsing, or deniability.
 - **UAKE/AEAD score & honest-relay layers (`AKE/UAKE/Scores.lean`, `AEAD/Scores.lean`,
   `AKE/UAKE/HonestRelay.lean`, `PQXDHGen/Security/HonestRelay.lean`):** `AKE/UAKE/Scores.lean`
   defines raw `(prWin, prLoss, prFail)` scores, `ZeroLostMass`, and the defect bound
