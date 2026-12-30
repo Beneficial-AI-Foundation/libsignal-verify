@@ -52,13 +52,19 @@ persistent store `BakeCodeStore`):
   budget `A.Within β` only (the proofs of the fault forms and `bakeCodeExp_noLostMass` are
   deferred); Lean states no `IsQueryBoundP` query bounds or running-time bounds on the ten
   reductions.
-* **Atomic check-and-mark policy vs. production Rust.** The persistent store models atomic
-  check-and-mark rather than extracting `message_decrypt_prekey`'s four sequential async writes,
-  concurrent storage backends, backend `KyberPreKeyStore` key-kind and retention policies (the
-  `KyberPreKeyStore` trait itself does not distinguish one-time vs. last-resort keys, and
-  backends such as `InMemKyberPreKeyStore` neither delete used one-time Kyber entries nor reject
-  duplicate IDs on `save_*`), client-side prekey-ID allocation, 40-state `SessionRecord` archive
-  promotion, post-`save_identity` replay checking, or independent last-resort rotation outside
+* **Atomic check-and-mark policy vs. production Rust.** The persistent store models one atomic
+  check-and-mark step rather than extracting `message_decrypt_prekey`'s sequential async writes
+  (`save_identity`, then conditionally `mark_kyber_pre_key_used` and `remove_pre_key`, then
+  `store_session`) or concurrent storage backends. The `KyberPreKeyStore` trait does not
+  distinguish one-time from last-resort keys and enforces no policy; its
+  `mark_kyber_pre_key_used` doc comment asks backends to delete a used one-time prekey and to
+  keep a last-resort prekey while rejecting a repeated `(kyber_id, signed_id, base_key)` triple.
+  The in-memory backend `InMemKyberPreKeyStore` deletes no Kyber records, rejects repeated
+  triples for every Kyber ID, and overwrites entries on a duplicate ID via `HashMap::insert`;
+  prekey IDs are allocated by the client, not by libsignal. The model instead marks used
+  one-time keys consumed, logs accepted triples for both kinds, and allocates IDs injectively
+  with finite capacity. It also omits 40-state `SessionRecord` archive promotion,
+  post-`save_identity` replay checking, and independent last-resort rotation outside
   signed-prekey epochs.
 * **Paper differences.** Unlike BAKE's `PreKeyBundleGen` (which resets `D_prek` and `D_{ρ⊥}` per
   epoch and tracks full incoming messages in `D_{ρ⊥}`), `BakeCodeStore` retains prior epochs live,

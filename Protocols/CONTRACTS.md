@@ -2006,11 +2006,17 @@ randomness revelation, clock behavior, and zeroization are outside scope.
   completed responder session key and marks it revealed (final scoring neutralizes
   key-distinguishing when a partner is revealed, while early authentication wins precede that
   check). Key differences from production Rust (`rust/protocol/src/session_management.rs:207-291`):
-  production leaves key kind, count, and retention to the `KyberPreKeyStore` backend implementation
-  (`storage/traits.rs:114-140`, which does not distinguish one-time from last-resort keys; e.g.,
-  `InMemKyberPreKeyStore` replaces entries on save via `HashMap::insert`) and leaves prekey ID
-  allocation to the client, whereas the model chooses lazy per-epoch last-resort keys with
-  injective ID allocation; in-memory `ReceiverPrekeyStore` reusing unmodified `aliceStep`/`bobStep` on
+  the `KyberPreKeyStore` trait (`storage/traits.rs:114-140`) does not distinguish one-time from
+  last-resort keys and enforces no deletion or replay policy, while its `mark_kyber_pre_key_used`
+  doc comment asks backends to delete used one-time keys and to keep last-resort keys while
+  rejecting repeated `(kyber_id, signed_id, base_key)` triples; production calls
+  `mark_kyber_pre_key_used` only when a Kyber prekey ID is present, after `save_identity`
+  (`session_management.rs:263-279`); the in-memory backend `InMemKyberPreKeyStore`
+  (`storage/inmem.rs:196-266`) deletes no Kyber records, rejects repeated triples for every
+  Kyber ID, and overwrites entries on a duplicate ID via `HashMap::insert`; and the client, not
+  libsignal, allocates prekey IDs. The model instead tracks key kinds, marks used one-time keys
+  consumed and logs accepted triples for both kinds in one atomic step, uses lazy per-epoch
+  last-resort keys, and allocates IDs injectively with finite capacity; in-memory `ReceiverPrekeyStore` reusing unmodified `aliceStep`/`bobStep` on
   fresh `SessionRecord` per step rather than in-place sequential async updates (`save_identity` →
   `mark_kyber_pre_key_used` → `remove_pre_key` → `store_session`) and `SessionRecord` promotion;
   explicit `(kyber_id, signed_id, base_key)` replay table; 3-message confirmation wrapper; no key

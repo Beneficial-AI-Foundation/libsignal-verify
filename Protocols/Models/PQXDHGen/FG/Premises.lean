@@ -26,8 +26,9 @@ games used by the Fiedler–Günther model theorems (`pqxdh_fg_secure_kem` and
   explicit key space `κ` and encoding `enc : κ → t.Bytes`.
 * `FGThm51Reqs` (Theorem 5.1 shape, classical hybrid): extends `FGThm52Reqs` with
   `AliceAgreeUnpredictable`.
-* `genLeakBindAdvantage`: specialises `KEMBinding.leakBindAdvantage` to `o.pqKeys` and
-  `o.decaps`.
+* `genLeakBindAdvantage`: specialises the indexed `n`-user `KEMBinding.leakBindAdvantage` (a
+  local generalization of the fixed-two-key `LEAK` game of Fiedler–Günther Fig. 5) to
+  `o.pqKeys` and `o.decaps`.
 * `GenSlotODHExp` / `genSlotODHAdvantage`: one-sided interactive ODH game on the real KDF
   `o.derive` with slot selector `DHSlotKind` (`.dh2` with signing oracle on `ik_B` for
   single-key reuse in `cleanELT`, `.dh3` matching `UAKE.GenODH`, and `.dh4` for `cleanEE`).
@@ -100,7 +101,9 @@ structure FGThm51Reqs (o : Ops t) {DHNorm κ : Type} (enc : κ → t.Bytes)
     extends FGThm52Reqs o enc valid shape good cipher dhNorm ε_ecpk ε_pk δ where
   agreeUnpredictable : UAKE.AliceAgreeUnpredictable o valid ε_dh
 
-/-- Multi-user `LEAK-BIND-SS-{CT,PK}` advantage specialised to `o.pqKeys` and `o.decaps`. -/
+/-- Indexed `n`-user `LEAK-BIND-SS-{CT,PK}` advantage specialised to `o.pqKeys` and `o.decaps`.
+The game (`KEMBinding.leakBindExp`) is a local generalization of the fixed-two-key `LEAK` game
+of Fiedler–Günther Fig. 5: the adversary chooses both key indices, possibly equal. -/
 def genLeakBindAdvantage [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
     (o : Ops t) (n : ℕ) (A : KEMBinding.LeakAdversary t.PK t.SK t.CT n) : ℝ :=
   KEMBinding.leakBindAdvantage o.pqKeys (fun sk ct => (o.decaps sk ct).toOption) n A

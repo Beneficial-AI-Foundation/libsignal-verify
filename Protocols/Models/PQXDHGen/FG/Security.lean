@@ -13,7 +13,8 @@ following Fiedler and Günther (*Security Analysis of Signal's PQXDH Handshake*,
 the Theorem 5.2 shape and a standard-model analogue of the Theorem 5.1 shape), together with
 corollaries (proof bodies without `sorry`; they inherit `sorryAx` from `pqxdh_fg_secure_kem` /
 `pqxdh_fg_secure_classic`) upgrading the binding term
-from `LEAK-BIND-SS-{CT,PK}` to `LEAK+r-BIND-SS-{CT,PK}` whenever `o.pqKeys` is factored
+from the indexed `n`-user `LEAK-BIND-SS-{CT,PK}` game (a local generalization; see
+`KEMBinding.leakBindExp`) to `LEAK+r-BIND-SS-{CT,PK}` whenever `o.pqKeys` is factored
 through explicit key-generation randomness:
 
 * `pqxdh_fg_secure_kem` (Theorem 5.2 shape): authentic-KEM key indistinguishability under
@@ -48,14 +49,20 @@ through explicit key-generation randomness:
   (footnote 12). By contrast, `pqxdh_fg_secure_classic` is a standard-model analogue directly
   on `o.derive`: interactive one-sided and two-sided ODH games (`GenODH2`, `GenSlotODH`,
   `UAKE.GenODH`), `GenINDCCA`, and `GenPRF` replace GapDH, the programmable random oracle,
-  and OW-CCA; the base theorem uses `LEAK-BIND` (with `LEAK+r` via `*_leakPlusR`); and
+  and OW-CCA; the base theorems use the local indexed `n`-user `LEAK-BIND` game (with the
+  paper's `LEAK+r` assumption via `*_leakPlusR`); and
   single identity key reuse (one Curve25519 pair for X25519 agreement and XEdDSA signing) is
   modelled explicitly via `JointAdversary`, `GenSlotODH .dh2 true`, and `GenODH2 true`.
-* **Binding term and normalisation.** The headlines state `n`-user `LEAK-BIND-SS-{CT,PK}`
-  (padded to arity `max 2 N_KEM`) directly on `o.pqKeys`, matching the absence of
-  `RevealRand`, with `*_leakPlusR` upgrades below. Partnering identifiers normalise
-  Diffie–Hellman public keys modulo `dhNorm` while keeping raw KEM public keys and
-  ciphertexts.
+* **Binding term and normalisation.** The headlines state the indexed `n`-user
+  `LEAK-BIND-SS-{CT,PK}` advantage `genLeakBindAdvantage` (padded to arity `max 2 N_KEM`)
+  directly on `o.pqKeys`, matching the absence of `RevealRand`. This indexed game is a local
+  generalization, not the fixed-two-key `LEAK` game of Fiedler–Günther Fig. 5: the reduction
+  chooses both key indices among the honest KEM keys and may use one index twice with distinct
+  ciphertexts, and no result here derives this term from a bound on the fixed-two-key game.
+  The `*_leakPlusR` corollaries below replace it, by exact equality, with the `n`-user
+  `LEAK+r-BIND-SS-{CT,PK}` game of Fig. 5 (left), the binding assumption of Fiedler–Günther
+  Theorems 5.1 and 5.2. Partnering identifiers normalise Diffie–Hellman public keys modulo
+  `dhNorm` while keeping raw KEM public keys and ciphertexts.
 * **Average-case KEM correctness and coupled modes.** Under average-case `KemDeltaCorrect`,
   adaptive choice among `N_KEM` honest keys yields the factor `β.initSends * N_KEM * δ`.
   The experiment models coupled `full`/`reduced` modes with the responder delivery guard
@@ -80,7 +87,8 @@ Under `FGThm52Reqs` (with explicit key space `κ`, injective good encoding
 unpredictability `ε_pk`, and finite average-case `KemDeltaCorrect o δ`), for every
 classical adversary `A` within budget `β` satisfying `β.tests ≤ 1`, its initiator-side
 `cleanPQXDHQ` key-indistinguishability advantage is bounded using only collisions,
-average-case KEM correctness, multi-user `LEAK-BIND-SS-{CT,PK}`, `GenINDCCA`, `GenPRF`,
+average-case KEM correctness, the indexed `n`-user `LEAK-BIND-SS-{CT,PK}` advantage
+`genLeakBindAdvantage` (a local generalization of the fixed-two-key game), `GenINDCCA`, `GenPRF`,
 and the hit term `(β.respDelivers + β.initSends) / |κ|`, with no signature or
 Diffie–Hellman hardness term. -/
 theorem pqxdh_fg_secure_kem
@@ -123,7 +131,8 @@ initiator-side `cleanPQXDH` key-indistinguishability advantage is bounded across
 pairwise-disjoint six-case partition (`cleanCaseA`–`cleanCaseF`) of the Fig. 9 clean
 predicates, with hybrid `min` terms on Cases D and E, using standard-model ODH,
 `GenINDCCA`, `GenPRF`, and joint-signing-key assumptions rather than GapDH, a programmable
-random oracle, and OW-CCA. -/
+random oracle, and OW-CCA. The binding term is the indexed `n`-user `LEAK-BIND-SS-{CT,PK}`
+advantage `genLeakBindAdvantage`, a local generalization of the fixed-two-key game. -/
 theorem pqxdh_fg_secure_classic
     {t : Types} {DHNorm κ : Type}
     [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]

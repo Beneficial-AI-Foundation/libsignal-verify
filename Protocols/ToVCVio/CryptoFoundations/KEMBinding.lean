@@ -11,19 +11,26 @@ import VCVio.OracleComp.Constructions.SampleableType.Measure
 /-!
 # Multi-user KEM binding games and reductions
 
-This file formalises the multi-user KEM binding notions of Fiedler and Günther
+This file formalises the KEM binding notions of Fiedler and Günther
 (*Security Analysis of Signal's PQXDH Handshake*, PKC 2025, Def. 3.5, Fig. 5, and
-Theorems 3.6–3.8):
+Theorems 3.6–3.8), together with one local generalization that the paper does not define
+(the indexed `n`-user `LEAK-BIND` game):
 
 * `LEAK+r-BIND-SS-{CT,PK}` (`leakPlusRBindExp`, `leakPlusRBindAdvantage`): the adversary
   receives `n` honestly generated triples `(pk_k, sk_k, r_k)` (including key-generation
   randomness `r_k`) and wins if it outputs `(i, ct_i, j, ct_j)` such that both
   decapsulations succeed with the same shared secret while `ct_i ≠ ct_j ∨ pk_i ≠ pk_j`.
   There is no requirement `i ≠ j`: distinct ciphertexts under the same key pair count.
-* `LEAK-BIND-SS-{CT,PK}` in both its `n`-user indexed form (`leakBindExp`,
-  `leakBindAdvantage`) and its fixed-two-key form (`leak₂BindExp`, `leak₂BindAdvantage`),
-  working directly on any probabilistic key generator `keygen : ProbComp (PK × SK)` without
-  exposing key-generation coins.
+* `LEAK-BIND-SS-{CT,PK}` (`leak₂BindExp`, `leak₂BindAdvantage`): the `LEAK` game of Fig. 5
+  (right), with two honestly generated key pairs in fixed slots and no key-generation coins
+  exposed, on any probabilistic key generator `keygen : ProbComp (PK × SK)`.
+* Indexed `n`-user `LEAK-BIND-SS-{CT,PK}` (`leakBindExp`, `leakBindAdvantage`): a local
+  generalization that the paper does not define. The adversary receives `n` honestly generated
+  pairs `(pk_k, sk_k)` without coins and chooses both indices, with no requirement `i ≠ j`, so
+  distinct ciphertexts under one key pair count. It is the `LEAK+r` game of Fig. 5 (left) with
+  the coins removed. Every fixed-two-key adversary embeds into it at `n = 2` with equal
+  advantage (`leak₂BindAdvantage_eq_leak`), so a bound on the indexed game is at least as strong
+  an assumption as a bound on the `LEAK` game of Fig. 5; no converse is stated here.
 * `MAL-BIND-SS-{CT,PK}` (`malBindExp`, `malBindAdvantage`): the adversary chooses both key
   pairs and both ciphertexts freely.
 
@@ -34,9 +41,13 @@ witness; total adversaries lift faithfully via `some`.
 Every relation in this file is proved with zero `sorry`:
 * Theorem 3.6 (`leakPlusRBindAdvantage_eq_mal`): `LEAK+r-BIND` equals `MAL-BIND` via the
   explicit reduction `malOfLeakPlusR`.
-* Theorem 3.7 (`leakBindAdvantage_eq_leakPlusR` and `leak₂BindAdvantage_eq_leakPlusR`):
-  both the indexed `n`-user and fixed-two-key `LEAK-BIND` games reduce to `LEAK+r-BIND`
-  whenever `keygen = kgen <$> rDist`.
+* Theorem 3.7 (`leak₂BindAdvantage_eq_leakPlusR`): whenever `keygen = kgen <$> rDist`, the
+  fixed-two-key `LEAK` game of Fig. 5 equals the `2`-user `LEAK+r-BIND` game; composing with
+  `leakPlusRBindAdvantage_two_eq_n` gives the paper's statement for every `n ≥ 2`.
+* Indexed analogue (`leakBindAdvantage_eq_leakPlusR`): whenever `keygen = kgen <$> rDist`, the
+  local indexed `n`-user `LEAK-BIND` game equals `n`-user `LEAK+r-BIND` on the adversary that
+  drops the coins. This applies the argument of the proof of Theorem 3.7 to the local game; the
+  paper does not state it.
 * Theorem 3.8 (`leakPlusRBindAdvantage_two_eq_n` and `leakPlusRBindAdvantage_le_sq_two`):
   for `2 ≤ n`, the `2`-user and `n`-user `LEAK+r-BIND` games are equivalent up to the
   exact `n ^ 2` guessing loss.
@@ -91,8 +102,10 @@ def LeakPlusRAdversary.ofTotal {PK SK R CT : Type} {n : ℕ}
     LeakPlusRAdversary PK SK R CT n where
   run f := some <$> run f
 
-/-- Multi-user indexed `LEAK-BIND-SS-{CT,PK}` adversary: receives `n` pairs `(pk_k, sk_k)`
-without key-generation randomness and outputs `some (i, ct_i, j, ct_j)` or `none`. -/
+/-- Adversary for the indexed `n`-user `LEAK-BIND-SS-{CT,PK}` game, a local generalization of
+the fixed-two-key game of Fiedler–Günther Fig. 5 (right): receives `n` pairs `(pk_k, sk_k)`
+without key-generation randomness and outputs `some (i, ct_i, j, ct_j)` (possibly `i = j`) or
+`none`. -/
 structure LeakAdversary (PK SK CT : Type) (n : ℕ) where
   run : (Fin n → PK × SK) → ProbComp (Option (Fin n × CT × Fin n × CT))
 
@@ -136,7 +149,9 @@ def leakPlusRBindAdvantage {PK SK R CT SS : Type}
     (n : ℕ) (A : LeakPlusRAdversary PK SK R CT n) : ℝ :=
   (Pr{let b ← leakPlusRBindExp rDist kgen dec n A}[b = true]).toReal
 
-/-- The `n`-user indexed `LEAK-BIND-SS-{CT,PK}` experiment on any probabilistic `keygen`. -/
+/-- The indexed `n`-user `LEAK-BIND-SS-{CT,PK}` experiment on any probabilistic `keygen`. This
+is a local generalization of the fixed-two-key `LEAK` game of Fiedler–Günther Fig. 5 (right,
+`leak₂BindExp`): the adversary chooses both key indices, possibly equal. -/
 def leakBindExp {PK SK CT SS : Type} [DecidableEq PK] [DecidableEq CT] [DecidableEq SS]
     (keygen : ProbComp (PK × SK)) (dec : SK → CT → Option SS)
     (n : ℕ) (A : LeakAdversary PK SK CT n) : ProbComp Bool := do
@@ -384,7 +399,7 @@ theorem leakPlusRBindAdvantage_eq_mal {PK SK R CT SS : Type}
   unfold leakPlusRBindAdvantage malBindAdvantage
   rw [leakPlusRBindExp_eq_mal]
 
-/-! ### Theorem 3.7: `LEAK+r-BIND` implies indexed and fixed-two-key `LEAK-BIND` -/
+/-! ### Theorem 3.7: `LEAK+r-BIND` implies fixed-two-key `LEAK-BIND`, with an indexed analogue -/
 
 /-- Reduction from `n`-user indexed `LEAK-BIND` to `n`-user `LEAK+r-BIND`: drops the
 key-generation randomness `r_k`. -/
@@ -400,8 +415,10 @@ def leakOfLeak₂ {PK SK CT : Type} (A : Leak₂Adversary PK SK CT) :
     | none => pure none
     | some (ct₀, ct₁) => pure (some (0, ct₀, 1, ct₁))
 
-/-- **Fiedler–Günther Theorem 3.7 (indexed `n`-user form):** whenever `keygen = kgen <$> rDist`,
-`n`-user `LEAK-BIND` equals `n`-user `LEAK+r-BIND` via `leakPlusROfLeak`. -/
+/-- Indexed analogue of Fiedler–Günther Theorem 3.7 for the local `n`-user game: whenever
+`keygen = kgen <$> rDist`, indexed `n`-user `LEAK-BIND` equals `n`-user `LEAK+r-BIND` via
+`leakPlusROfLeak`. The paper states Theorem 3.7 only for the fixed-two-key game; see
+`leak₂BindAdvantage_eq_leakPlusR`. -/
 theorem leakBindAdvantage_eq_leakPlusR {PK SK R CT SS : Type}
     [DecidableEq PK] [DecidableEq CT] [DecidableEq SS]
     (rDist : ProbComp R) (kgen : R → PK × SK) (dec : SK → CT → Option SS)
@@ -436,8 +453,10 @@ theorem leak₂BindAdvantage_eq_leak {PK SK CT SS : Type}
   unfold leak₂BindAdvantage leakBindAdvantage
   rw [hexp]
 
-/-- **Fiedler–Günther Theorem 3.7 (fixed-two-key form):** whenever `keygen = kgen <$> rDist`,
-fixed-two-key `LEAK-BIND` equals `2`-user `LEAK+r-BIND`. -/
+/-- **Fiedler–Günther Theorem 3.7 (exact equality at `n = 2`):** whenever
+`keygen = kgen <$> rDist`, the fixed-two-key `LEAK` game of Fig. 5 equals `2`-user
+`LEAK+r-BIND`. For any `n ≥ 2`, compose with `leakPlusRBindAdvantage_two_eq_n`, which runs the
+`2`-user adversary on the first two of `n` key pairs, as in the paper's proof. -/
 theorem leak₂BindAdvantage_eq_leakPlusR {PK SK R CT SS : Type}
     [DecidableEq PK] [DecidableEq CT] [DecidableEq SS]
     (rDist : ProbComp R) (kgen : R → PK × SK) (dec : SK → CT → Option SS)

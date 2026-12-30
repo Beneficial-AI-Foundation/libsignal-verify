@@ -55,6 +55,10 @@ Fiedler–Günther key-indistinguishability corollaries for the extracted PQXDH 
   `Usize.max` bytes to leave room for the 1-byte serialization tag; this does not model Rust's
   stricter `isize::MAX` allocation limit, while production Kyber decoding enforces fixed key
   lengths).
+* **Indexed binding term.** All four bounds carry `genLeakBindAdvantage`, the indexed `n`-user
+  `LEAK-BIND-SS-{CT,PK}` advantage on the code KEM key generator. This game is a local
+  generalization of the fixed-two-key `LEAK` game of Fiedler–Günther Fig. 5 in which the
+  adversary chooses both key indices, possibly equal; see `KEMBinding.leakBindExp`.
 * **No running-time claims or outer protocol coverage.** The bounds are query-bounded
   reduction inequalities whose computational advantage terms are unquantified; Double Ratchet,
   SPQR, wire parsing, timing side channels, error distinctions beyond `.accepted`/`.rejected`,

@@ -47,12 +47,17 @@ production Rust are:
   transition.
 * **Storage-backend concurrency.** Production exposes async trait methods without a global lock
   serializing concurrent `process_prekey` calls against one store.
-* **Backend `KyberPreKeyStore` key-kind and retention policy.** The `KyberPreKeyStore` trait
-  itself makes no distinction between one-time and last-resort Kyber prekeys and leaves key
-  count, deletion, and retention to the backend implementation (for example,
-  `InMemKyberPreKeyStore::mark_kyber_pre_key_used` records replay triples without deleting
-  one-time Kyber key entries), whereas `bakeCodeScheme` tracks key kinds explicitly and marks
-  one-time Kyber prekeys consumed.
+* **`KyberPreKeyStore` policy: trait guidance, backend behaviour, and model.** The
+  `KyberPreKeyStore` trait does not distinguish one-time from last-resort Kyber prekeys and
+  enforces no deletion or replay policy. Its `mark_kyber_pre_key_used` doc comment states the
+  intended policy: delete a one-time prekey once used, and keep a last-resort prekey but reject
+  a repeated `(kyber_id, signed_id, base_key)` combination. Production calls
+  `mark_kyber_pre_key_used` only when the processed message names a Kyber prekey, after
+  `save_identity`. The in-memory backend `InMemKyberPreKeyStore` keeps every record in
+  `kyber_pre_keys` and rejects repeated triples for every Kyber ID through `base_keys_seen`, so
+  it treats all Kyber prekeys as last-resort. `bakeCodeScheme` tracks key kinds explicitly and,
+  in one atomic step on acceptance, marks a used one-time Kyber prekey consumed (later lookups
+  fail, as after deletion) and logs the accepted triple for both kinds.
 * **Client-side prekey-ID allocation.** libsignal allocates no prekey IDs; the store traits
   specify `save_*` as setting the entry for an ID (in-memory backends such as
   `InMemKyberPreKeyStore` overwrite existing entries on duplicate IDs via `HashMap::insert`),
@@ -60,8 +65,10 @@ production Rust are:
   closed once `2 ^ 32` signed or Kyber/one-time IDs are exhausted).
 * **Fresh `SessionRecord` per step.** Every call to `Protocols.PQXDH.bobStep` runs on a fresh
   `SessionRecord`, omitting the 40-state session archive and session-promotion path.
-* **Replay check timing.** Production checks Kyber replay triples inside `mark_kyber_pre_key_used`
-  after saving the sender's identity key rather than before decryption.
+* **Replay check timing.** Production leaves the Kyber replay check to the backend's
+  `mark_kyber_pre_key_used` (the trait doc comment asks for it on last-resort prekeys), which
+  runs after decryption and after `save_identity`. `bakeCodeScheme` checks `canAccept` read-only
+  before inner decryption and records the triple atomically after decryption succeeds.
 * **Independent last-resort rotation.** Production can rotate last-resort Kyber prekeys
   independently of signed EC prekeys, whereas `bakeCodeScheme` binds each lazy last-resort key
   to its signed-prekey epoch.
