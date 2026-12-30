@@ -62,4 +62,14 @@ theorem set_sender_chain_ok (st : state.session.SessionState)
     ratchet.keys.ChainKey.impl.key, lift, hs1, hv, hv1, libsignal_core.curve.PrivateKey.serialize,
     hv2, hv3]
 
+/-- Weakest-precondition specification for `SessionState.set_sender_chain`: succeeds for all
+arguments. -/
+@[step]
+theorem set_sender_chain_spec (st : state.session.SessionState)
+    (sender : libsignal_core.curve.KeyPair) (next_chain_key : ratchet.keys.ChainKey) :
+    state.session.SessionState.set_sender_chain st sender next_chain_key ⦃ _ => True ⦄ := by
+  obtain ⟨st', hst'⟩ := set_sender_chain_ok st sender next_chain_key
+  rw [hst', WP.spec_ok]
+  trivial
+
 end libsignal_protocol.state.session.SessionState

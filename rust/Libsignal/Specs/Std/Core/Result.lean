@@ -46,3 +46,18 @@ info: 'core.result.Result.ok_Err' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms core.result.Result.ok_Err
+
+open Aeneas Aeneas.Std in
+recall core.result.Result.ok_spec {T E : Type} (r : core.result.Result T E) :
+    core.result.Result.ok r ⦃ o =>
+      (∀ v, r = .Ok v → o = some v) ∧
+      (∀ e, r = .Err e → o = none) ⦄
+
+/--
+info: 'core.result.Result.ok_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms core.result.Result.ok_spec

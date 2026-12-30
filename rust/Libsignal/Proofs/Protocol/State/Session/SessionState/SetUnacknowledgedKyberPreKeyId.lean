@@ -57,4 +57,16 @@ theorem set_unacknowledged_kyber_pre_key_id_none (st : state.session.SessionStat
   simp [state.session.SessionState.set_unacknowledged_kyber_pre_key_id, h,
     core.option.Option.take, core.option.Option.expect, Result.ofOption]
 
+/-- Weakest-precondition specification for `SessionState.set_unacknowledged_kyber_pre_key_id`
+when a pending Kyber prekey record is present: succeeds and updates its ID to `kid`. -/
+@[step]
+theorem set_unacknowledged_kyber_pre_key_id_spec (st : state.session.SessionState)
+    (p : proto.storage.session_structure.PendingKyberPreKey)
+    (kid : state.kyber_prekey.KyberPreKeyId)
+    (h : st.session.pending_kyber_pre_key = some p) :
+    st.set_unacknowledged_kyber_pre_key_id kid ⦃ st' =>
+      st' = { session := { st.session with
+        pending_kyber_pre_key := some { p with pre_key_id := kid } } } ⦄ := by
+  rw [set_unacknowledged_kyber_pre_key_id_some st p kid h, WP.spec_ok]
+
 end libsignal_protocol.state.session.SessionState

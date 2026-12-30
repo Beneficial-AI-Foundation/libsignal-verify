@@ -42,4 +42,14 @@ theorem set_kyber_ciphertext_eq (st : state.session.SessionState) (ct : Slice St
             proto.storage.session_structure.PendingKyberPreKey) } } := by
   simp [state.session.SessionState.set_kyber_ciphertext]
 
+/-- Weakest-precondition specification for `SessionState.set_kyber_ciphertext`: succeeds and
+stores the pending Kyber prekey record with placeholder ID `u32::MAX`. -/
+@[step]
+theorem set_kyber_ciphertext_spec (st : state.session.SessionState) (ct : Slice Std.U8) :
+    st.set_kyber_ciphertext ct ⦃ st' =>
+      st' = { session := { st.session with pending_kyber_pre_key := some (
+          { pre_key_id := core.num.U32.MAX, ciphertext := alloc.slice.Slice.into_vec ct } :
+            proto.storage.session_structure.PendingKyberPreKey) } } ⦄ := by
+  rw [set_kyber_ciphertext_eq, WP.spec_ok]
+
 end libsignal_protocol.state.session.SessionState

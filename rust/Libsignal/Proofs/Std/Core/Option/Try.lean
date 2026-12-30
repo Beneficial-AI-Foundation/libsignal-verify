@@ -54,4 +54,30 @@ theorem from_residual_eq (T : Type) (r : Option Never) :
   | none => rfl
   | some n => exact nomatch n
 
+/-- Weakest-precondition specification for `Try::branch` on `Option`: continues with `v` on
+`some v` and breaks with `none` on `none`. -/
+@[step]
+theorem branch_spec {T : Type} (o : Option T) :
+    Insts.CoreOpsTry_traitTry.branch o ⦃ r =>
+      (∀ v, o = some v → r = .Continue v) ∧
+      (o = none → r = .Break none) ⦄ := by
+  cases o with
+  | none =>
+    rw [branch_none, WP.spec_ok]
+    constructor
+    · intro _ h; cases h
+    · intro _; rfl
+  | some v =>
+    rw [branch_some, WP.spec_ok]
+    constructor
+    · intro _ h; cases h; rfl
+    · intro h; cases h
+
+/-- Weakest-precondition specification for `FromResidual::from_residual` on `Option`: always
+succeeds and returns `none`. -/
+@[step]
+theorem from_residual_spec (T : Type) (r : Option Never) :
+    Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual T r ⦃ o => o = none ⦄ := by
+  rw [from_residual_eq, WP.spec_ok]
+
 end core.option.Option

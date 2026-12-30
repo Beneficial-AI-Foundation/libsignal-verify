@@ -147,4 +147,14 @@ theorem strip_pni_prefix_ok (x : Str)
   · rw [ite_eq_right hge]
     exact ⟨_, rfl⟩
 
+/-- Weakest-precondition specification for `strip_pni_prefix`: succeeds on every slice whose
+bytes are valid UTF-8. -/
+@[step]
+theorem strip_pni_prefix_spec (x : Str)
+    (hv : (⟨⟨x.val.map (fun b => UInt8.ofNat b.val)⟩⟩ : ByteArray).IsValidUTF8) :
+    strip_pni_prefix x ⦃ _ => True ⦄ := by
+  obtain ⟨o, ho⟩ := strip_pni_prefix_ok x hv
+  rw [ho, WP.spec_ok]
+  trivial
+
 end libsignal_core.address

@@ -133,4 +133,14 @@ example : split_at (toStr "é") 3#usize = fail .panic :=
 example : isCharBoundary (toStr "PNI:é") 4#usize = true := by decide +kernel
 example : isCharBoundary (toStr "PNI:é") 5#usize = false := by decide +kernel
 
+/-- Weakest-precondition specification for `str::split_at` at a character boundary: succeeds and
+returns the prefix of length `mid` together with the remaining suffix. -/
+@[step]
+theorem split_at_step_spec (s : Str) (mid : Std.Usize) (h : isCharBoundary s mid = true) :
+    split_at s mid ⦃ a b =>
+      a.val = s.val.take mid.val ∧ b.val = s.val.drop mid.val ⦄ := by
+  obtain ⟨a, b, hsp, ha, hb⟩ := split_at_spec s mid h
+  rw [hsp, WP.spec_ok]
+  exact ⟨ha, hb⟩
+
 end core.str.Str

@@ -70,4 +70,16 @@ theorem create_chain_ok (H : crypto.HmacSha256) (hH : crypto.HkdfSha256RfcContra
     core.slice.index.SliceIndexRangeFromUsizeSlice.index, Slice.length, Slice.len, hv, h64,
     Array.to_slice, Slice.drop]
 
+/-- Weakest-precondition specification for `RootKey.create_chain`: under the RFC 5869 contract
+and a 32-byte key agreement, the call succeeds with an `Ok` root-key/chain-key pair. -/
+@[step]
+theorem create_chain_spec (H : crypto.HmacSha256) (hH : crypto.HkdfSha256RfcContract H)
+    (root : RootKey) (their : libsignal_core.curve.PublicKey)
+    (our : libsignal_core.curve.PrivateKey) (s : Slice Std.U8) (hs : s.length = 32)
+    (hag : libsignal_core.curve.PrivateKey.calculate_agreement our their = .ok (.Ok s)) :
+    create_chain root their our ⦃ r => ∃ rk ck, r = .Ok (rk, ck) ⦄ := by
+  obtain ⟨rk, ck, h⟩ := create_chain_ok H hH root their our s hs hag
+  rw [h, WP.spec_ok]
+  exact ⟨rk, ck, rfl⟩
+
 end libsignal_protocol.ratchet.keys.RootKey

@@ -119,4 +119,11 @@ theorem not_to_owned_total : ¬ ∀ s : Str, ∃ t, to_owned s = ok t := by
 example : to_owned (toStr "missing pq ciphertext") = ok "missing pq ciphertext" :=
   to_owned_toStr _ _
 
+/-- Weakest-precondition specification for `<str as ToOwned>::to_owned` on `toStr t`: the call
+succeeds and returns `t`. -/
+@[step]
+theorem to_owned_toStr_spec (t : String) (h : t.toByteArray.size ≤ U32.max) :
+    to_owned (toStr t h) ⦃ s => s = t ⦄ := by
+  rw [to_owned_toStr, WP.spec_ok]
+
 end Str.Insts.AllocBorrowToOwnedString
