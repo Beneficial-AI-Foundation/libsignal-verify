@@ -1813,13 +1813,16 @@ decapsulation contracts (`LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`,
 `LibcruxKyberDeltaCorrect` (section 19), together with `hpk` (a bound `εpk` on the probability of
 each public key from `P.pqKeygen`) and the budget bound `hβF`.
 
-**No-lost-mass, total corollaries, and bundled headlines.** `fullExp_noLostMass` and the `_total`
-corollaries (`uakeInitiator_secure_dh_total`, `uakeInitiator_secure_kem_total`) also take
+**No-lost-mass, total corollaries, and bundled headlines.** `fullExp_noLostMass` retains
 `SignatureContracts` (supplying `SignTotal` and `VerifyTotal`), `UuidTryParseTotal`,
-`AddressFitsInMemory` for both addresses, and `A.SendsFittingCodeMessages`. The KEM-route total
-forms also add the three decapsulation contracts omitted by `uakeInitiator_secure_kem`.
-`fullExp_noLostMass` takes each contract as a separate hypothesis and takes neither
-`CoinsDrawsFresh` nor a budget; its proof is deferred.
+`AddressFitsInMemory` for both addresses, and `A.SendsFittingCodeMessages`. The restated `_total`
+corollaries (`uakeInitiator_secure_dh_total`, `uakeInitiator_secure_kem_total`) and the headline
+theorems (`pqxdh_secure_dh_extracted`, `pqxdh_secure_kem_extracted`) replace `SignatureContracts`
+with the narrow outside-crate contract `Sha512PartsTotal` (section 21), discharging `SignTotal`,
+`VerifyTotal`, and `SignVerify` through `Protocols/PQXDH/XEdDSA.lean` (whose proofs are deferred).
+The KEM-route total forms also add the three decapsulation contracts omitted by
+`uakeInitiator_secure_kem`. `fullExp_noLostMass` takes each contract as a separate hypothesis and
+takes neither `CoinsDrawsFresh` nor a budget; its proof is deferred.
 
 The headline theorems `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted` restate the
 `_total` corollaries with their premises bundled in two records of
@@ -1829,7 +1832,8 @@ for the KEM route, `hβF`) stay explicit hypotheses of all four statements:
 
 - `ExtractedContracts P prm (max 1 β.ch.challenges)` holds the shared outside-crate contracts (with
   the HMAC interface `H` and generator domain `Dom` existential, since neither appears in the
-  conclusions), `CoinsDrawsFresh P (max 1 β.ch.challenges)`, `pqKeyShape`, and `addrFits`.
+  conclusions, and field `sha512 : Sha512PartsTotal` in place of the former `sig : SignatureContracts`),
+  `CoinsDrawsFresh P (max 1 β.ch.challenges)`, `pqKeyShape`, and `addrFits`.
 - `ExtractedKEMContracts P εpk δ` holds `LibcruxCiphertextRoundTrip`, `pkMaxProb` (`εpk`), and
   `LibcruxKyberDeltaCorrect P δ`.
 
@@ -1860,3 +1864,115 @@ premise.
 the restated statements cannot weaken those premises to fault-or-value forms, and the KEM-route
 bounds run `GenINDCCA` directly at `codeOps P.withCodeKeygen` rather than through an abstract KEM
 bridge.
+
+## 21. `Sha512PartsTotal`
+
+**Statement.** `Sha512PartsTotal` in `Protocols/PQXDH/Contracts.lean`. On every triple of byte-slice
+slices `(p1, p2, p3 : Slice (Slice U8))`, `_root_.curve.curve25519.sha512_parts p1 p2 p3` returns
+`.ok h` for some 64-byte `Array U8 64#usize` without panicking or diverging.
+
+**Stands for.** `sha2` (SHA-512) invoked through the translation-patch helper
+`curve::curve25519::sha512_parts` in `rust/core/src/curve/curve25519.rs`.
+
+**Role and discharge.** Replaces `SignatureContracts` in `ExtractedContracts`,
+`uakeInitiator_secure_{dh,kem}_total`, `pqxdh_secure_{dh,kem}_extracted`, and `FGFaultContracts`.
+`SignTotal`, `VerifyTotal`, and `SignVerify` become own-code theorems in
+`Protocols/PQXDH/XEdDSA.lean` (with outer `curve::PrivateKey` clamping unconditionally, while the
+inner `curve25519::PrivateKey` helper `curve25519_signVerify_clamped` requires clamped stored bytes).
+The proofs of the four XEdDSA theorems are deferred (`Protocols/LEDGER.md`).
+
+## 22. Session Promotion Contracts (`alloc` and `prost`)
+
+**Statements.** Four outside-crate contracts in
+`rust/Libsignal/Proofs/Protocol/State/Session/SessionRecord/PromoteMatchingSession.lean`:
+
+- `VecRemoveContract`: `alloc.vec.Vec.remove` on `i.val < v.length` returns `(v[i], v.eraseIdx i)`.
+- `VecPopContract`: `alloc.vec.Vec.pop` on `0 < v.length` returns `(some last, v.dropLast)`.
+- `ProstSessionEncodeToVecContract`: `prost.message.Message.encode_to_vec.external` on any
+  `proto.storage.SessionStructure` terminates and returns a `Vec U8`.
+- `ProstSessionDecodeContract decodePrev`: `prost.message.Message.decode.external` on any `Slice U8`
+  terminates and agrees with a total decoder view `decodePrev`.
+
+**Stands for.** Rust `alloc::vec::Vec::{remove, pop}` and `prost` 0.14.4 (`prost::Message` on
+`proto::storage::SessionStructure`).
+
+**Role.** Outside-crate leaves for the deferred session-promotion specifications
+(`find_previous_session_spec`, `promote_old_session_spec`, `promote_matching_session_spec`,
+`reuse_matching_session_spec`, and `bobStep_stored_session_reuse`).
+
+## 23. Message Cipher Contracts (`Aes256CbcContract` and `HmacSha256PartsContract`)
+
+**Statements.** Defined in `Protocols/PQXDH/MessageCipher/Contracts.lean` (with
+`HmacSha256PartsContract` defined in `rust/Libsignal/Proofs/Protocol/Protocol/SignalMessage.lean`
+and re-exported, and parameterized forms `Aes256CbcSpec`, `HmacSha256PartsSpec`,
+`HkdfSha256RfcSpec` alongside):
+
+- `Aes256CbcContract`: on any 32-byte key, 16-byte IV, and plaintext with
+  `(ptext.length : ℤ) + 16 ≤ Isize.max`, `signal_crypto.aes_cbc.aes_256_cbc_encrypt` returns
+  `.ok (.Ok ctext)` with `0 < ctext.length`, `ctext.length % 16 = 0`, and
+  `ctext.length ≤ ptext.length + 16`, and `aes_256_cbc_decrypt` recovers `ptext.val`.
+- `HmacSha256PartsContract H`: on any `key : Slice U8` with `key.length < 2 ^ 61` and
+  `parts : Slice (Slice U8)` with `(parts.val.map (·.length)).sum + 64 < 2 ^ 61`,
+  `_root_.crypto.hmac_sha256_parts key parts` returns `.ok tag` with
+  `tag.val = H.mac key.val (parts.val.flatMap (·.val))`.
+
+**Stands for.** Outside crates `aes`/`cbc` (via opaque `signal_crypto::aes_cbc` in
+`rust/crypto/src/aes_cbc.rs`) and `hmac` 0.13.0 / `sha2` 0.11.0 (via `crypto::hmac_sha256_parts`).
+
+**Role and limits.** Together with `HkdfSha256RfcContract H` over the same `H : crypto.HmacSha256`,
+these discharge the specialized first-message correctness theorem `pqxdh_correct_extracted`
+(`Protocols/PQXDH/Correctness.lean`) via `libsignalMessageCipher_perfectlyCorrect` (zero own-code
+contracts; `pqxdh_correct_extracted_of_aead` preserves the generic theorem). `SignalMessage::new`
+protobuf wire framing (`proto::wire::SignalMessage::encoded_len`) is parked; only single-message
+round-trip correctness (`AEAD.PerfectlyCorrect`) is stated, not confidentiality or ciphertext
+integrity (`compute_mac` omits `PQPK_B` and outer `PreKeySignalMessage` headers, and the IV is
+derived deterministically from HKDF).
+
+## 24. Choice-Mode `OsRng` Handler Contracts
+
+**Statements.** `IsIdealOsRngHandler` and `IsFallibleOsRngHandler` in
+`Protocols/Realization/ChoiceProbComp.lean`, paired with `ChoiceDrawsFresh` and the choice-mode
+schedule lemmas in `Protocols/PQXDH/Security/ChoiceDraws.lean`.
+
+- `IsIdealOsRngHandler`: specifies exact uniformity and zero error/fault probability for Aeneas's
+  choice-effect `rand_core::os::OsRng` requests (`try_next_u32`, `try_next_u64`, and
+  `try_fill_bytes` for `9 ≤ n`). `exists_idealOsRngHandler` constructs a witness from
+  `Finite rand_core.os.OsError`.
+- `IsFallibleOsRngHandler`: bounds the sum of OS error probability and handler fault probability per
+  request by `p` without assuming uniformity.
+
+**Stands for.** `rand_core` 0.9.5 `os::OsRng`, `os::OsError` (`NonZeroU32`-backed), and `UnwrapErr`.
+
+**Limits.** `main`'s extraction remains on `-no-choice-models` (`CoinsDrawsFresh`); these
+contracts govern the choice-mode counterpart over `rand_core.RngCore`. Indefinite blocking at boot,
+randomness revelation, clock behavior, and zeroization are outside scope.
+
+## 25. Multi-Epoch Store (BAKE), Multi-Session (FG), and UAKE/AEAD Score Scope
+
+- **BAKE (`Protocols/Models/PQXDHGen/BAKE/*`, `Protocols/PQXDH/BAKE/*`):** introduces no new
+  outside-crate axioms. Uses finite-capacity injective ID allocation `IdAlloc` (`codeIdAlloc` on
+  `Fin (2^32)` via `U32.ofNatCore`) with explicit capacity premise `alloc.HasRoom β`, lazy per-epoch
+  last-resort allocation, and classical query-bounded reductions. Key differences from production
+  Rust: single global last-resort key vs per-epoch lazy keys; in-memory `ReceiverPrekeyStore`
+  reusing unmodified `aliceStep`/`bobStep` on fresh `SessionRecord` per step rather than in-place
+  store deletion and `SessionRecord` promotion; explicit `(kyber_id, signed_id, base_key)` replay
+  table; 3-message confirmation wrapper; no key expiry, prekey compromise, server replenishment, or
+  multi-device synchronization.
+- **FG (`Protocols/Models/PQXDHGen/FG/*`, `Protocols/PQXDH/FG/*`):** introduces no new axioms and
+  no own-code contracts. Bundles existing outside-crate contracts in `Protocols/PQXDH/FG/Premises.lean`
+  as `FGFaultContracts` (using `Sha512PartsTotal`, omitting `UuidTryParseTotal` and
+  `AddressFitsInMemory`), `FGExtractedContracts` (adding `UuidTryParseTotal` and per-party
+  `AddressFitsInMemory` to discharge `fgCodeExp_noLostMass`), and `FGExtractedKEMContracts` (`ε_pk`
+  and average-case `KemDeltaCorrect`). Scope limits: classical adversaries only; initiator-only
+  `Test` on full 96-byte `TripleKey` (no synthetic AEAD confirmation wrapper); no `RevealRand` or
+  one-time prekey store compromise; coupled `full`/`reduced` delivery guard
+  (`w.oneId.isSome = s.opk.isSome`); average-case KEM correctness (`β.initSends * N_KEM * δ`);
+  collapsed `.rejected` status; query-only reductions with no running-time claims; no Double
+  Ratchet, SPQR, wire parsing, or deniability.
+- **UAKE/AEAD score & honest-relay layers (`AKE/UAKE/Scores.lean`, `AEAD/Scores.lean`,
+  `AKE/UAKE/HonestRelay.lean`, `PQXDHGen/Security/HonestRelay.lean`):** `AKE/UAKE/Scores.lean`
+  defines raw `(prWin, prLoss, prFail)` scores, `ZeroLostMass`, and the defect bound
+  `|boolBias - 2*|prWin - 1/2|| ≤ prFail`; `AEAD/Scores.lean` provides a multi-query equal-length
+  `IND-CPA` and monadic `IND_CPA_GameM`/`INT_CTXT_GameM`/`INT_CTXT_D_GameM` reference layer
+  (inapplicable to production's deterministic-IV cipher); `PQXDHGen/Security/HonestRelay.lean`
+  covers the 3-message `uakeInitiator` wrapper under `KemDeltaCorrect o 0`.

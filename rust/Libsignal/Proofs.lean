@@ -19,6 +19,7 @@ import Libsignal.Proofs.Protocol.Pqxdh.HandshakeKeys.Derive
 import Libsignal.Proofs.Protocol.Pqxdh.HandshakeKeys.DeriveWithLabel
 import Libsignal.Proofs.Protocol.Pqxdh.PqxdhAccept
 import Libsignal.Proofs.Protocol.Pqxdh.PqxdhInitiate
+import Libsignal.Proofs.Protocol.Protocol.SignalMessage
 import Libsignal.Proofs.Protocol.Ratchet.InitializeInitiatorSession
 import Libsignal.Proofs.Protocol.Ratchet.InitializeRecipientSession
 import Libsignal.Proofs.Protocol.Ratchet.Keys.RootKey.CreateChain
@@ -33,6 +34,7 @@ import Libsignal.Proofs.Protocol.SessionCore.StartInitiatorSession
 import Libsignal.Proofs.Protocol.SessionCore.StartResponderSession
 import Libsignal.Proofs.Protocol.SessionCore.VerifyBundleSignatures
 import Libsignal.Proofs.Protocol.State.PreKeyRecords
+import Libsignal.Proofs.Protocol.State.Session.SessionRecord.PromoteMatchingSession
 import Libsignal.Proofs.Protocol.State.Session.SessionState.AddReceiverChain
 import Libsignal.Proofs.Protocol.State.Session.SessionState.New
 import Libsignal.Proofs.Protocol.State.Session.SessionState.SetKyberCiphertext
