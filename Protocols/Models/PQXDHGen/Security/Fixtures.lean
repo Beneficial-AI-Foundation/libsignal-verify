@@ -22,8 +22,8 @@ the zero budget. Hence the budget premise of the bounds can hold and is not triv
 - one key in `ToyKey`;
 - signatures that verify exactly when `v` holds.
 
-**Premises at both instances.** `toy_dhReqs` and `toy_pqReqs` show that, at both instances, the
-requirements `DHReqs` and `PQReqs` of both bounds hold, with `εdh = 1/3`, `εpk = 1`, `δ = 0`, and
+**Premises at both instances.** `toy_dhReqs` and `toy_kemReqs` show that, at both instances, the
+requirements `DHReqs` and `KEMReqs` of both bounds hold, with `εdh = 1/3`, `εpk = 1`, `δ = 0`, and
 an explicit fresh-input function. Both reuse `toy_modelReqs` for the shared requirements.
 
 **Accepting instance.** At `toyOps true` with the cipher `toyAE`, the challenge session of
@@ -296,10 +296,10 @@ theorem toy_dhReqs (v : Bool) :
           exact_mod_cast hc
       _ = 1 / 3 := by norm_num
 
-/-- At `toyOps v`, the requirements of the post-quantum bound hold for every budget `β`, with
+/-- At `toyOps v`, the requirements of the KEM bound hold for every budget `β`, with
 `εpk = 1`, `δ = 0` and the fresh-input function `toyFreshIn`. -/
-theorem toy_pqReqs (v : Bool) (β : AKE.UAKE.Budget) :
-    PQReqs (toyOps v) toyEnc toyValid (fun _ => True) toyGood (fun _ => True) 1 0 β
+theorem toy_kemReqs (v : Bool) (β : AKE.UAKE.Budget) :
+    KEMReqs (toyOps v) toyEnc toyValid (fun _ => True) toyGood (fun _ => True) 1 0 β
       toyFreshIn where
   toModelReqs := toy_modelReqs v
   pkUnpredictable := by
@@ -577,6 +577,9 @@ theorem nullToy_dh_rhs_lt_half (prm : UParams toyTypes) (hasOPK : Bool) (kind : 
   have h1 : (β.ch.steps : ℝ) ≤ 1 := by exact_mod_cast hβ
   simp only [ENNReal.toReal_zero, zero_add, add_zero]
   linarith
+
+@[deprecated toy_kemReqs (since := "2026-12-29")]
+alias toy_pqReqs := toy_kemReqs
 
 end
 

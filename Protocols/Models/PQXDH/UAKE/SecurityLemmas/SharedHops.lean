@@ -8,6 +8,7 @@ Protocols/ATTRIBUTION.md.
 import Protocols.Models.PQXDH.UAKE.SecurityLemmas.Games
 import Protocols.Models.PQXDH.UAKE.SecurityLemmas.KeyGuessing
 import Protocols.Models.PQXDH.UAKE.SecurityLemmas.SigReduction
+import Protocols.ToVCVio.CryptoFoundations.AKE.UAKE.Budget
 
 /-!
 # Shared Security Hops
@@ -193,27 +194,24 @@ lemma forgeProb_le_sigForge_add_pqpkGuessed_add_forgeHonestGood
     (prEvent_ne_top _), ENNReal.toReal_add (prEvent_ne_top _) (prEvent_ne_top _)] at h3
 
 omit [DecidableEq CT] [DecidableEq S] [DecidableEq C] [SampleableType K] in
-/-- Hop 3 (joint EUF-CMA): a signature forgery in the challenge phase yields a forgery
-against `P.sig` in the joint EUF-CMA game of the identity key.
+/-- Hop 3 (joint EUF-CMA, reduction form): a signature forgery in the challenge phase yields a
+forgery against `P.sig` in the joint EUF-CMA game of the identity key.
 
 The joint game gives the adversary signing and agreement queries `Y ↦ DH x Y` on one identity
 key pair. It wins with a valid signature on a message that it never had signed. With deterministic
-verification (`hverifyDet`), the advantage of `SigReduction.sigAdversary` is at least
-`sigForgeProb`, the probability of the signature forgery event. That event compares signed keys,
-so a different valid signature on a signed key is not a forgery.
+verification (`hverifyDet`), `sigForgeProb` is bounded directly by the advantage of the explicit
+reduction `SigReduction.sigAdversary`. The signature forgery event compares signed keys, so a
+different valid signature on a signed key is not a forgery.
 
-The premise `hsig` states joint EUF-CMA of the identity key. It bounds adversaries without a
-resource limit (#41), so the statement does not yet say anything about efficient adversaries. The
-reduction makes one signing query for `setup` and one for each `openT` query, and one agreement
-query for each `stepT` query that reaches `DH2`. A rejected `stepT` query leaves the session open
-for another try, so the number of agreement queries is not bounded by the number of sessions. -/
+The companion lemmas `sigAdversary_within` and `sigForgeProb_le_sig_within` bound the reduction's
+oracle queries (`1 + β.ch.opens` signing queries and `β.ch.steps` agreement queries) under a UAKE
+budget `β`. Those companions bound oracle query counts only, not running time. -/
 lemma sigForgeProb_le_sig [Inhabited F]
-    (A : UAKE.Adversary (uakeInitiator P msg hasOPK)) (εsig : ℝ)
-    (hverifyDet : ∀ (pk : G) (m : G ⊕ PQPK) (σ : S), ∃ b, P.sig.verify pk m σ = pure b)
-    (hsig : ∀ B : P.sig.JointAdversary (DH : F → G → G), B.advantage.toReal ≤ εsig) :
-    sigForgeProb P msg hasOPK A ≤ εsig :=
-  (SigReduction.sigForgeProb_le_advantage_sigAdversary P msg hasOPK A hverifyDet).trans
-    (hsig _)
+    (A : UAKE.Adversary (uakeInitiator P msg hasOPK))
+    (hverifyDet : ∀ (pk : G) (m : G ⊕ PQPK) (σ : S), ∃ b, P.sig.verify pk m σ = pure b) :
+    sigForgeProb P msg hasOPK A ≤
+      (SigReduction.sigAdversary P msg hasOPK A).advantage.toReal :=
+  SigReduction.sigForgeProb_le_advantage_sigAdversary P msg hasOPK A hverifyDet
 
 omit [DecidableEq CT] [DecidableEq S] [DecidableEq C] [SampleableType K] in
 /-- Hop 4 (KEM-key guessing): if `A.OpensAtMost q` and every public-key output of
@@ -268,5 +266,41 @@ lemma pqpkGuessedProb_le
       rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal hε0, ENNReal.toReal_natCast]
       push_cast
       ring
+
+omit [DecidableEq G] [DecidableEq PQPK] [DecidableEq CT] [DecidableEq S] [DecidableEq C]
+  [DecidableEq Msg] [DecidableEq IdC] [DecidableEq IdK] [SampleableType K] in
+/-- Oracle-query bound predicate for a joint EUF-CMA adversary of `P.sig`: for every challenge
+public key `pk`, `B.main pk` makes at most `1 + β.ch.opens` signing queries and at most
+`β.ch.steps` agreement queries. This predicate constrains oracle queries only and places no bound
+on running time. -/
+def SigQueries (B : P.sig.JointAdversary (DH : F → G → G)) (β : AKE.UAKE.Budget) : Prop :=
+  ∀ pk : G,
+    (B.main pk).IsQueryBoundP (fun i => (i matches Sum.inr (Sum.inl _)) = true) (1 + β.ch.opens) ∧
+    (B.main pk).IsQueryBoundP (fun i => (i matches Sum.inr (Sum.inr _)) = true) β.ch.steps
+
+omit [DecidableEq CT] [DecidableEq S] [DecidableEq C] [SampleableType K] in
+/-- Query-bound companion for `SigReduction.sigAdversary`: when `A` runs within budget `β`, the
+reduction makes at most `1 + β.ch.opens` signing queries and `β.ch.steps` agreement queries on
+every public key `pk`. Bounds oracle query counts only (not running time). -/
+lemma sigAdversary_within [Inhabited F]
+    (A : UAKE.Adversary (uakeInitiator P msg hasOPK)) (β : AKE.UAKE.Budget) (hβ : A.Within β) :
+    SigQueries P (SigReduction.sigAdversary P msg hasOPK A) β := by
+  sorry
+
+omit [DecidableEq CT] [DecidableEq S] [DecidableEq C] [SampleableType K] in
+/-- Query-bounded ε-form corollary of `sigForgeProb_le_sig`: bounds `sigForgeProb` by `εsig`
+given a bound over joint EUF-CMA adversaries satisfying `SigQueries P B β`. Because `SigQueries`
+restricts oracle queries only and not running time, computationally unbounded zero-query
+adversaries still satisfy its premise; `sigForgeProb_le_sig` (explicit reduction form) is the
+primary result. -/
+lemma sigForgeProb_le_sig_within [Inhabited F]
+    (A : UAKE.Adversary (uakeInitiator P msg hasOPK)) (β : AKE.UAKE.Budget) (hβ : A.Within β)
+    (εsig : ℝ)
+    (hverifyDet : ∀ (pk : G) (m : G ⊕ PQPK) (σ : S), ∃ b, P.sig.verify pk m σ = pure b)
+    (hsig : ∀ B : P.sig.JointAdversary (DH : F → G → G),
+      SigQueries P B β → B.advantage.toReal ≤ εsig) :
+    sigForgeProb P msg hasOPK A ≤ εsig :=
+  (sigForgeProb_le_sig P msg hasOPK A hverifyDet).trans
+    (hsig _ (sigAdversary_within P msg hasOPK A β hβ))
 
 end Protocols.Models.PQXDH

@@ -19,13 +19,14 @@ The three-message UAKE wrapper and the splitting of each bound into hops follow 
 of PQXDH by Galois Inc. (Ben Hamlin) in `Protocols/Models/PQXDH/UAKE/`.
 
 The scheme `uakeInitiator` is defined in `Construction.lean`. The two theorems restate
-`UAKE.uakeInitiator_secure_dh` and `UAKE.uakeInitiator_secure_pq` of `Security/Bounds.lean`. The
+`UAKE.uakeInitiator_secure_dh` and `UAKE.uakeInitiator_secure_kem` of `Security/Bounds.lean`. The
 games, premises, reductions, query bounds and hops that their proofs use, and the proofs, are in
 `Security/`.
 
 No hypothesis bounds the advantage of every adversary in a game. `pqxdh_secure_dh` assumes no
 security property of the KEM. Its requirement `DecapsGood` concerns only the format of the KEM's
-outputs. `pqxdh_secure_pq` assumes no hardness of Diffie-Hellman.
+outputs. `pqxdh_secure_kem` assumes no hardness of Diffie-Hellman; it bounds classical adversaries
+only, because the signature reduction `sigRed` is classical.
 
 **Limits of both theorems:**
 - **Partnering.** Original-key partnering suffices here because the experiment has no corruption
@@ -86,9 +87,9 @@ theorem pqxdh_secure_dh {t : Types} {Msg C : Type}
       + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A) :=
   uakeInitiator_secure_dh o ae prm msg hasOPK kind valid shape good cipher εdh h A β hβ
 
-/-- **UAKE security, post-quantum bound.**
+/-- **UAKE security, KEM bound (classical adversaries only).**
 
-Suppose that the primitives `o` satisfy `PQReqs`: the shared requirements `ModelReqs`
+Suppose that the primitives `o` satisfy `KEMReqs`: the shared requirements `ModelReqs`
 (`EcKeysValid`, `PqKeysShape`, `AliceDrawValid`, `AgreeSymm`, `AgreeGood`, `AgreeErrorPublic`,
 `DeriveReturns`, `SignReturns`, `FreshNoReuse` and `EncodeSeparated`), and:
 
@@ -98,8 +99,8 @@ Suppose that the primitives `o` satisfy `PQReqs`: the shared requirements `Model
 * `freshIn` returns a good input outside every list of length at most
   `β.ch.steps + β.po.steps + 1`.
 
-Then for every adversary `A` within `β`, the advantage of `A` in the partnered experiment is at
-most the sum of:
+Then for every classical adversary `A` within `β`, the advantage of `A` in the partnered
+experiment is at most the sum of:
 
 * the joint unforgeability advantage of `sigRed`;
 * the collision term;
@@ -108,8 +109,11 @@ most the sum of:
 * the INT-CTXT advantage of `aeRed₅`;
 * `mult kind β` times the sum of `(β.ch.steps + β.po.steps) / |t.Key| ^ 3` and the advantages of
   `ccaRed₆`, `prfRed₆`, and `prfHitRed`;
-* the INT-CTXT advantage of `aeRed₆`. -/
-theorem pqxdh_secure_pq {t : Types} {Msg C : Type}
+* the INT-CTXT advantage of `aeRed₆`.
+
+This bound covers classical adversaries only (the signature reduction `sigRed` is classical) and
+makes no active-quantum or harvest-now-decrypt-later claim. -/
+theorem pqxdh_secure_kem {t : Types} {Msg C : Type}
     [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
     [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] [Fintype t.Key]
     (o : Ops t) (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C)
@@ -118,20 +122,23 @@ theorem pqxdh_secure_pq {t : Types} {Msg C : Type}
     (κ : Type) [SampleableType κ] (enc : κ → t.Bytes) (εpk : ℝ) (δ : ℝ≥0∞)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) (freshIn : List (GIn t) → GIn t)
-    (h : PQReqs o enc valid shape good cipher εpk δ β freshIn) :
+    (h : KEMReqs o enc valid shape good cipher εpk δ β freshIn) :
     AKE.UAKE.partneredAdvantage ProbCompRuntime.probComp
         (genPartnering o ae prm msg hasOPK kind) A ≤
-      (sigRed .pq A).advantage.toReal + collTerm kind β εpk
+      (sigRed .kem A).advantage.toReal + collTerm kind β εpk
       + (mult kind β : ℝ) * δ.toReal
       + (mult kind β : ℝ) * (genCCAAdvantage enc (ccaRed₅ A β)
           + genPRFAdvantage good enc (prfRed₅ A β))
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .kem A)
       + (mult kind β : ℝ) * (genCCAAdvantage enc (ccaRed₆ A β)
           + genPRFAdvantage good enc (prfRed₆ A β)
           + genPRFAdvantage good enc (prfHitRed freshIn A β)
           + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3)
-      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A) :=
-  uakeInitiator_secure_pq o ae prm msg hasOPK kind valid shape good cipher κ enc εpk δ A β hβ
+      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .kem A) :=
+  uakeInitiator_secure_kem o ae prm msg hasOPK kind valid shape good cipher κ enc εpk δ A β hβ
     freshIn h
+
+@[deprecated pqxdh_secure_kem (since := "2026-12-29")]
+alias pqxdh_secure_pq := pqxdh_secure_kem
 
 end Protocols.Models.PQXDHGen

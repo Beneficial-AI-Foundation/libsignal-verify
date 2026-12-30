@@ -12,7 +12,7 @@ import Protocols.Models.PQXDHGen.Security.Proofs.PQ.Indist
 
 This file proves the two bounds of the UAKE experiment of `uakeInitiator`, from the hops of
 `Hops.lean` and the proofs in `Proofs/`. `Protocols/Models/PQXDHGen/Security.lean` restates them
-as `pqxdh_secure_dh` and `pqxdh_secure_pq`, and its module docstring states their limits.
+as `pqxdh_secure_dh` and `pqxdh_secure_kem`, and its module docstring states their limits.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -42,9 +42,9 @@ theorem uakeInitiator_secure_dh {t : Types} {Msg C : Type}
   exact DH.Indist.uakeInitiator_secure_dh_aux o ae prm msg hasOPK kind valid good shape cipher εdh h
     A β hβ
 
-/-- The post-quantum bound of `pqxdh_secure_pq`; `Protocols/Models/PQXDHGen/Security.lean`
-restates it under that name. -/
-theorem uakeInitiator_secure_pq {t : Types} {Msg C : Type}
+/-- The KEM bound of `pqxdh_secure_kem` (classical adversaries only; the signature reduction
+`sigRed` is classical); `Protocols/Models/PQXDHGen/Security.lean` restates it under that name. -/
+theorem uakeInitiator_secure_kem {t : Types} {Msg C : Type}
     [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
     [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] [Fintype t.Key]
     (o : Ops t) (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C)
@@ -53,21 +53,24 @@ theorem uakeInitiator_secure_pq {t : Types} {Msg C : Type}
     (κ : Type) [SampleableType κ] (enc : κ → t.Bytes) (εpk : ℝ) (δ : ℝ≥0∞)
     (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
     (β : AKE.UAKE.Budget) (hβ : A.Within β) (freshIn : List (GIn t) → GIn t)
-    (h : PQReqs o enc valid shape good cipher εpk δ β freshIn) :
+    (h : KEMReqs o enc valid shape good cipher εpk δ β freshIn) :
     AKE.UAKE.partneredAdvantage ProbCompRuntime.probComp
         (genPartnering o ae prm msg hasOPK kind) A ≤
-      (sigRed .pq A).advantage.toReal + collTerm kind β εpk
+      (sigRed .kem A).advantage.toReal + collTerm kind β εpk
       + (mult kind β : ℝ) * δ.toReal
       + (mult kind β : ℝ) * (genCCAAdvantage enc (ccaRed₅ A β)
           + genPRFAdvantage good enc (prfRed₅ A β))
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .kem A)
       + (mult kind β : ℝ) * (genCCAAdvantage enc (ccaRed₆ A β)
           + genPRFAdvantage good enc (prfRed₆ A β)
           + genPRFAdvantage good enc (prfHitRed freshIn A β)
           + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3)
-      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A) := by
+      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .kem A) := by
   exact PQ.Indist.uakeInitiator_secure_pq_aux o ae prm msg hasOPK kind valid shape good cipher κ
     enc εpk δ A β hβ freshIn h
+
+@[deprecated uakeInitiator_secure_kem (since := "2026-12-29")]
+alias uakeInitiator_secure_pq := uakeInitiator_secure_kem
 
 end
 

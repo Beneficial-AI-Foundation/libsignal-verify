@@ -460,6 +460,12 @@ def genODHAdvantage [DecidableEq t.Bytes] [SampleableType t.Key] {o : Ops t}
   |(Pr{let b ← GenODHExp o good A true}[b = true]).toReal -
     (Pr{let b ← GenODHExp o good A false}[b = true]).toReal|
 
+/-- Preferred spelling for `PQReqs`: the KEM-route requirements (the route's signature reduction
+is classical). -/
+abbrev KEMReqs := @PQReqs
+
+attribute [deprecated KEMReqs (since := "2026-12-29")] PQReqs
+
 end
 
 end Protocols.Models.PQXDHGen.UAKE
