@@ -66,4 +66,26 @@ theorem required_kyber_pre_key_id_none (m : protocol.PreKeySignalMessage) (s : S
     core.option.Option.as_ref, core.option.Option.map,
     CoreOpsFunctionFnOnceTupleShared1KyberPayloadKyberPreKeyId.call_once]
 
+/-- Weakest-precondition specification for `session_core.required_kyber_pre_key_id`: returns
+`Ok p.pre_key_id` when `kyber_payload = some p`, and `InvalidMessage PreKey s` when absent. -/
+@[step]
+theorem required_kyber_pre_key_id_spec (m : protocol.PreKeySignalMessage) (s : String)
+    (hs : Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq pre-key ID") = .ok s) :
+    required_kyber_pre_key_id m ⦃ r =>
+      (∀ p, m.kyber_payload = some p → r = .Ok p.pre_key_id) ∧
+      (m.kyber_payload = none →
+        r = .Err (error.SignalProtocolError.InvalidMessage
+          protocol.CiphertextMessageType.PreKey s)) ⦄ := by
+  cases h : m.kyber_payload with
+  | some p =>
+    rw [required_kyber_pre_key_id_some m p h, WP.spec_ok]
+    constructor
+    · intro p' hp'; cases hp'; rfl
+    · intro hnone; cases hnone
+  | none =>
+    rw [required_kyber_pre_key_id_none m s h hs, WP.spec_ok]
+    constructor
+    · intro _ hsome; cases hsome
+    · intro _; rfl
+
 end libsignal_protocol.session_core
