@@ -21,8 +21,9 @@ replay and store-validity invariants:
   `bakeCollTerm β εpk = (β.ch.opens ^ 2 + β.po.opens) * εpk` (lazy per-epoch last-resort
   allocation guarantees at most one fresh Kyber generation per `openT`).
 * `pqxdh_bake_recovers_fixed_dh` and `pqxdh_bake_recovers_fixed_kem_oneTime`: direct
-  specializations at `BakeBudget.ofUAKE β` (`rotates = 0`), proved directly from the unified
-  bounds (`bakeEpochMult = 1`, `bakeMult = UAKE.mult .oneTime β`,
+  specializations at `BakeBudget.ofUAKE β` (`rotates = 0`) with proof bodies without `sorry`,
+  derived directly from the unified bounds (inheriting `sorryAx` from `pqxdh_bake_secure_dh` /
+  `pqxdh_bake_secure_kem`; `bakeEpochMult = 1`, `bakeMult = UAKE.mult .oneTime β`,
   `bakeCollTerm = UAKE.collTerm .oneTime β εpk`).
 * `pqxdh_bake_recovers_fixed_kem_lastResort`: separate last-resort recovery theorem using the
   lifetime at-most-one-generation invariant across both stages to recover exact
@@ -155,7 +156,8 @@ theorem pqxdh_bake_secure_kem {t : Types} {Msg C : Type}
   sorry
 
 /-- **Fixed-kind recovery (DH route, zero rotations):** specializes `pqxdh_bake_secure_dh` at
-`BakeBudget.ofUAKE β`, recovering epoch multiplier `1`. -/
+`BakeBudget.ofUAKE β`, recovering epoch multiplier `1` (proof body without `sorry`; inherits
+`sorryAx` from `pqxdh_bake_secure_dh`). -/
 theorem pqxdh_bake_recovers_fixed_dh {t : Types} {Msg C : Type}
     [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key]
@@ -180,7 +182,8 @@ theorem pqxdh_bake_recovers_fixed_dh {t : Types} {Msg C : Type}
 
 /-- **Fixed-kind recovery (KEM route, `.oneTime`, zero rotations):** specializes
 `pqxdh_bake_secure_kem` at `BakeBudget.ofUAKE β`, recovering `UAKE.mult .oneTime β` and
-`UAKE.collTerm .oneTime β εpk` identically. -/
+`UAKE.collTerm .oneTime β εpk` identically (proof body without `sorry`; inherits `sorryAx` from
+`pqxdh_bake_secure_kem`). -/
 theorem pqxdh_bake_recovers_fixed_kem_oneTime {t : Types} {Msg C : Type}
     [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] [Fintype t.Key]

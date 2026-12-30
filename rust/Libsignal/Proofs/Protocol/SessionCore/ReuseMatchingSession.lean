@@ -82,12 +82,13 @@ theorem reuse_matching_session_new_fresh (m : protocol.PreKeySignalMessage)
   simp [lift]
 
 /-- **Spec theorem for `session_core.reuse_matching_session`**, arbitrary session record:
-under the encode/decode capacity bounds (`hCurEnc`, `hDecBound`) and the four outside-crate leaf
-contracts (`Vec::remove`, `Vec::pop`, `prost::Message::encode_to_vec`, and
-`prost::Message::decode`), searching `record` for a session matching
-`(m.message_version, m.base_key)` terminates without panicking, preserves the 40-state archive cap
-conditionally, and falls into one of five exact branches specifying both the returned result and
-the returned `SessionRecord`:
+under the two Rust `alloc` outside-crate contracts (`Vec::remove`, `Vec::pop`) and path-guarded
+per-input factual trace premises (`hDec`, `hEnc`) on only the `prost` decode/encode calls actually
+executed along the taken branch (zero `prost` premises when `current_session` matches; zero encode
+premise when `current_session = none` or no archive entry matches; not contracts on `prost` or
+generated `SessionStructure` methods), searching `record` for a session matching
+`(m.message_version, m.base_key)` preserves the 40-state archive cap conditionally and falls into
+one of five exact branches specifying both the returned result and the returned `SessionRecord`:
 1. No matching session: returns `(Ok false, record)`.
 2. Promoted matching session in `record'` with stored remote identity key equal to
    `m.identity_key`: returns `(Ok true, record')`.
@@ -95,21 +96,32 @@ the returned `SessionRecord`:
    `InvalidMessage PreKey` together with the promoted `record'`.
 4. `promote_matching_session` error `e`: returns `(Err (InvalidSessionStructure e), record)`.
 5. `remote_identity_key` error `e` on the promoted session: returns
-   `(Err (InvalidSessionStructure e), record')`. -/
+   `(Err (InvalidSessionStructure e), record')`.
+
+If an executed `prost` call returns `.fail e` or `.div` in Aeneas `Result`, this success
+statement does not apply, and its outcome depends on opaque generated methods about which nothing
+is proved or assumed. -/
 theorem reuse_matching_session_spec (m : protocol.PreKeySignalMessage)
     (record : state.session.SessionRecord)
     (decodePrev : Slice Std.U8 →
       core.result.Result proto.storage.SessionStructure prost.error.DecodeError)
-    (hCurEnc : ∀ cur, record.current_session = some cur →
-      ∃ n : Std.Usize,
-        proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len
-          (state.session.SessionRecord.clearedSession cur) = .ok n ∧
-        (n.val : ℤ) ≤ Isize.max)
-    (hDecBound : ∀ b ∈ record.previous_sessions.val, 1024 * (b.length : ℤ) ≤ Isize.max)
     (hRem : state.session.SessionRecord.VecRemoveContract)
     (hPop : state.session.SessionRecord.VecPopContract)
-    (hEnc : state.session.SessionRecord.ProstSessionEncodeToVecContract)
-    (hDec : state.session.SessionRecord.ProstSessionDecodeContract decodePrev) :
+    (hDec : ∀ s : Slice Std.U8,
+      libsignal_core.curve.PublicKey.serialize m.base_key = .ok s →
+      (∀ cur, record.current_session = some cur →
+        ¬ state.session.SessionRecord.SessionMatches cur
+            (UScalar.cast .U32 m.message_version) s) →
+      state.session.SessionRecord.FindPreviousDecodeTrace record
+        (UScalar.cast .U32 m.message_version) s decodePrev)
+    (hEnc : ∀ s : Slice Std.U8,
+      libsignal_core.curve.PublicKey.serialize m.base_key = .ok s →
+      (∀ cur, record.current_session = some cur →
+        ¬ state.session.SessionRecord.SessionMatches cur
+            (UScalar.cast .U32 m.message_version) s) →
+      state.session.SessionRecord.HasFirstArchiveMatch record
+        (UScalar.cast .U32 m.message_version) s decodePrev →
+      state.session.SessionRecord.PromoteOldEncodeTrace record) :
     reuse_matching_session m record ⦃ res record' =>
       (record.previous_sessions.length ≤ 40 → record'.previous_sessions.length ≤ 40) ∧
       ∃ s : Slice Std.U8,

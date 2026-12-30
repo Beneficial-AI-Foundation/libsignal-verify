@@ -10,8 +10,9 @@ import Protocols.PQXDH.FG.GenFresh
 /-!
 # Code-side Fiedler–Günther key-indistinguishability corollaries for extracted PQXDH
 
-This file assembles (with zero `sorry` in this file) the four code-side Fiedler–Günther
-key-indistinguishability corollaries for the extracted PQXDH caller steps
+This file assembles (with proof bodies without `sorry` in this file; they inherit `sorryAx` from
+the deferred model-side FG theorems and code-side bridge/no-lost-mass lemmas) the four code-side
+Fiedler–Günther key-indistinguishability corollaries for the extracted PQXDH caller steps
 `Protocols.PQXDH.aliceStep` and `Protocols.PQXDH.bobStep` at `EntryPoints.extracted`:
 
 * `pqxdh_fg_secure_kem_code` (Theorem 5.2 shape, fault form): bounds `fgCodeAdvantage` under
@@ -42,14 +43,18 @@ key-indistinguishability corollaries for the extracted PQXDH caller steps
 * **Coupled modes and experiment guard.** `fgSim` enforces `w.oneId.isSome = s.opk.isSome` on
   responder delivery (an experiment restriction rather than a Rust check) so `full` and
   `reduced` modes stay coupled; decoupled four-mode prekey pools are handled separately.
-* **Outside-crate contracts and idealised generator.** The corollaries rely on contracts for
-  outside crates (`x25519-dalek`, `libcrux-ml-kem`, `Sha512PartsTotal`, total HKDF, and on
-  `_extracted`, `UuidTryParseTotal`), the idealised OS generator contract
-  `CoinsDrawsFresh P.toParams (max 1 β.initSends)`, and the idealised KEM key generator
+* **Extraction-boundary contracts and idealised generator.** The corollaries rely on
+  extraction-boundary contracts: on outside crates (`x25519-dalek`, `libcrux-ml-kem`, and on
+  `_extracted`, `UuidTryParseTotal`) and on the opaque libsignal adapters (`Sha512PartsTotal` on
+  `curve25519::sha512_parts` over `sha2`, and total HKDF on `crypto::hkdf_sha256` over `hkdf`),
+  together with the idealised OS generator contract
+  `CoinsDrawsFresh P.toParams (max 1 β.initSends)` and the idealised KEM key generator
   `P.pqKeygen`. XEdDSA totality is discharged through `Protocols/PQXDH/XEdDSA.lean`.
 * **Input-domain premises.** The `_extracted` corollaries require `AddressFitsInMemory` for
   every user address and `A.SendsFittingFGMessages` (submitted Kyber public keys below
-  `Usize.max` bytes).
+  `Usize.max` bytes to leave room for the 1-byte serialization tag; this does not model Rust's
+  stricter `isize::MAX` allocation limit, while production Kyber decoding enforces fixed key
+  lengths).
 * **No running-time claims or outer protocol coverage.** The bounds are query-bounded
   reduction inequalities whose computational advantage terms are unquantified; Double Ratchet,
   SPQR, wire parsing, timing side channels, error distinctions beyond `.accepted`/`.rejected`,

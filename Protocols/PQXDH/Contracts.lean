@@ -678,7 +678,12 @@ digest.
 XEdDSA signing (`calculate_signature`) calls `sha512_parts` twice and verification
 (`verify_signature`) calls it once with the exact same challenge inputs when the public key
 recovers the signing Edwards point. Because `sha512_parts` is a Lean function, determinism is
-automatic and totality alone suffices for `SignTotal`, `VerifyTotal`, and `SignVerify`. -/
+automatic and totality alone suffices for `SignTotal`, `VerifyTotal`, and `SignVerify`.
+
+Scope note: because the contract quantifies over arbitrary Lean slices, it is stronger than the
+Rust adapter only at aggregate inputs of `2^125` bytes or more (where checked `u128` bit-length
+multiplication in `sha2` would overflow; this workspace's release profile disables overflow
+checks for `sha2` at `Cargo.toml:257-258`). -/
 def Sha512PartsTotal : Prop :=
   ∀ (p1 p2 p3 : Slice (Slice U8)),
     ∃ out : Array U8 64#usize, _root_.curve.curve25519.sha512_parts p1 p2 p3 = .ok out

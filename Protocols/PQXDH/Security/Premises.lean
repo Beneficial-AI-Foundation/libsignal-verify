@@ -11,11 +11,13 @@ import Protocols.PQXDH.Security.Requirements
 
 The two headline theorems of `Protocols/PQXDH/Security.lean` take their premises in two records:
 
-* `ExtractedContracts P prm q` holds the premises that both headlines share: the contracts on
-  crates outside libsignal (x25519-dalek, libcrux-ml-kem, SHA-512, HKDF, and uuid),
-  a domain `Dom` on which both views of the generator are total and which contains every state
-  from `P.coins`, the generator contract `CoinsDrawsFresh P q` for `q` draws, the Kyber1024 shape
-  of the key pairs from `P.pqKeygen`, and the size of the two protocol addresses.
+* `ExtractedContracts P prm q` holds the premises that both headlines share: the
+  extraction-boundary contracts — on crates outside libsignal (`x25519-dalek`, `libcrux-ml-kem`,
+  `uuid`) and on the opaque libsignal adapters `curve25519::sha512_parts` (over `sha2`) and
+  `crypto::hkdf_sha256` (over `hkdf`) — a domain `Dom` on which both views of the generator are
+  total and which contains every state from `P.coins`, the generator contract `CoinsDrawsFresh P q`
+  for `q` draws, the Kyber1024 shape of the key pairs from `P.pqKeygen`, and the size of the two
+  protocol addresses.
 * `ExtractedKEMContracts P εpk δ` holds the premises of the KEM-route headline only: the libcrux
   ciphertext round trip, the bound `εpk` on the probability of each Kyber public key, and the
   Kyber correctness error `δ`.
@@ -37,8 +39,10 @@ namespace Protocols.PQXDH
 variable {Rand Msg C IdC IdK : Type}
 
 /-- The premises that both code-side headlines share, for `q` draws of Alice's generator: the
-contracts on crates outside libsignal, a common generator domain, the generator contract
-`CoinsDrawsFresh P q`, the shape of the Kyber key pairs, and the size of the two addresses. -/
+extraction-boundary contracts (on crates outside libsignal — `x25519-dalek`, `libcrux-ml-kem`,
+`uuid` — and on the opaque libsignal adapters `curve25519::sha512_parts` and
+`crypto::hkdf_sha256`), a common generator domain, the generator contract `CoinsDrawsFresh P q`,
+the shape of the Kyber key pairs, and the size of the two addresses. -/
 structure ExtractedContracts (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (q : ℕ) :
     Prop where
   /-- See `X25519SecretContract`. -/

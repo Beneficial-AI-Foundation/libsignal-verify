@@ -17,13 +17,16 @@ persistent store `BakeCodeStore`):
 * `pqxdh_bake_secure_dh_fault` and `pqxdh_bake_secure_kem_fault`: fault-term bounds for
   classical adversaries with mixed prekeys and signed-prekey epoch rotation, using `A.reindex`
   (no separate replay wrapper, because `bakeInitiator` already embeds `ReceiverPrekeyStore`),
-  `codeIdAlloc.HasRoom β`, outside-crate contracts (including `Sha512PartsTotal` in place of
-  `SignTotal`), and `+ (rustRuntime.prFail (bakeCodeExp P prm msg cc A)).toReal`.
+  `codeIdAlloc.HasRoom β`, extraction-boundary contracts on outside crates (`x25519-dalek`,
+  `libcrux-ml-kem`) and opaque libsignal adapters (`Sha512PartsTotal` on
+  `curve25519::sha512_parts` in place of `SignTotal`, and total HKDF on `crypto::hkdf_sha256`),
+  and `+ (rustRuntime.prFail (bakeCodeExp P prm msg cc A)).toReal`.
 * `bakeCodeExp_noLostMass`: states `Pr[⊥] = 0` under `ExtractedContracts`,
   `A.SendsFittingBakeCodeMessages`, `A.Within β`, and `codeIdAlloc.HasRoom β`.
 * `pqxdh_bake_secure_dh_extracted` and `pqxdh_bake_secure_kem_extracted`: no-fault bounds
   combining the fault forms with `bakeCodeExp_noLostMass` over `ExtractedContracts` and
-  `ExtractedKEMContracts` (proved directly from the fault forms and `bakeCodeExp_noLostMass`).
+  `ExtractedKEMContracts` (proof bodies without `sorry`; they inherit `sorryAx` from the deferred
+  fault forms and `bakeCodeExp_noLostMass`).
 * `bakeCodeExp_replay_installs_at_most_once`: unconditional transcript-based replay uniqueness
   across both stages, together with uniqueness of consumed one-time Kyber and EC prekey IDs.
 * `pqxdh_bake_recovers_fixed_dh_extracted`, `pqxdh_bake_recovers_fixed_kem_oneTime_extracted`,
@@ -45,8 +48,9 @@ persistent store `BakeCodeStore`):
 * **Three-message synthetic confirmation wrapper and initiator direction.** Alice accepts on
   Bob's confirmation rather than on send, and the wrapper supplies `(IK_A, IK_B, PK_B)` as
   associated data to `P.aead`.
-* **Query budgets only.** Lean proves query-bounded advantage inequalities with no running-time
-  claim for the adversary or any reduction.
+* **Query budgets only.** The advantage inequalities are stated with query bounds only (the proofs
+  of the fault forms and `bakeCodeExp_noLostMass` are deferred), with no running-time claim for
+  the adversary or any reduction.
 * **Atomic check-and-mark policy vs. production Rust.** The persistent store models atomic
   check-and-mark rather than extracting `message_decrypt_prekey`'s four sequential async writes,
   concurrent storage backends, `InMemKyberPreKeyStore` non-deletion of one-time Kyber keys,
@@ -184,7 +188,9 @@ theorem pqxdh_bake_secure_kem_fault [DecidableEq Msg] [DecidableEq C]
 only.**
 
 Combines `pqxdh_bake_secure_dh_fault` with `bakeCodeExp_noLostMass` over
-`ExtractedContracts P prm (max 1 β.ch.challenges)` to eliminate the `Pr[⊥]` term. -/
+`ExtractedContracts P prm (max 1 β.ch.challenges)` to eliminate the `Pr[⊥]` term (proof body
+without `sorry`; inherits `sorryAx` from `pqxdh_bake_secure_dh_fault` and
+`bakeCodeExp_noLostMass`). -/
 theorem pqxdh_bake_secure_dh_extracted [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
     (A : BakeAdversary (bakeCodeScheme P prm msg cc))
@@ -219,7 +225,8 @@ theorem pqxdh_bake_secure_dh_extracted [DecidableEq Msg] [DecidableEq C]
 
 Combines `pqxdh_bake_secure_kem_fault` with `bakeCodeExp_noLostMass` over
 `ExtractedContracts P prm (max 1 β.ch.challenges)` and `ExtractedKEMContracts P εpk δ` to
-eliminate the `Pr[⊥]` term. -/
+eliminate the `Pr[⊥]` term (proof body without `sorry`; inherits `sorryAx` from
+`pqxdh_bake_secure_kem_fault` and `bakeCodeExp_noLostMass`). -/
 theorem pqxdh_bake_secure_kem_extracted [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
     (A : BakeAdversary (bakeCodeScheme P prm msg cc))
@@ -277,7 +284,8 @@ theorem bakeCodeExp_replay_installs_at_most_once [DecidableEq Msg]
   sorry
 
 /-- **Code-side fixed-kind recovery (DH route, zero rotations):** specializes
-`pqxdh_bake_secure_dh_extracted` at `BakeBudget.ofUAKE β`, recovering epoch multiplier `1`. -/
+`pqxdh_bake_secure_dh_extracted` at `BakeBudget.ofUAKE β`, recovering epoch multiplier `1` (proof
+body without `sorry`; inherits `sorryAx` from `pqxdh_bake_secure_dh_extracted`). -/
 theorem pqxdh_bake_recovers_fixed_dh_extracted [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
     (A : BakeAdversary (bakeCodeScheme P prm msg cc))
@@ -298,7 +306,8 @@ theorem pqxdh_bake_recovers_fixed_dh_extracted [DecidableEq Msg] [DecidableEq C]
 
 /-- **Code-side fixed-kind recovery (KEM route, `.oneTime`, zero rotations):** specializes
 `pqxdh_bake_secure_kem_extracted` at `BakeBudget.ofUAKE β`, recovering
-`UAKE.mult .oneTime β` and `UAKE.collTerm .oneTime β εpk` identically. -/
+`UAKE.mult .oneTime β` and `UAKE.collTerm .oneTime β εpk` identically (proof body without `sorry`;
+inherits `sorryAx` from `pqxdh_bake_secure_kem_extracted`). -/
 theorem pqxdh_bake_recovers_fixed_kem_oneTime_extracted [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
     (A : BakeAdversary (bakeCodeScheme P prm msg cc))

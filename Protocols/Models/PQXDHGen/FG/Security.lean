@@ -11,7 +11,8 @@ import Protocols.Models.PQXDHGen.FG.Reductions
 This file states the two abstract-model key-indistinguishability theorems for PQXDH
 following Fiedler and Günther (*Security Analysis of Signal's PQXDH Handshake*, PKC 2025,
 the Theorem 5.2 shape and a standard-model analogue of the Theorem 5.1 shape), together with
-zero-`sorry` corollaries upgrading the binding term
+corollaries (proof bodies without `sorry`; they inherit `sorryAx` from `pqxdh_fg_secure_kem` /
+`pqxdh_fg_secure_classic`) upgrading the binding term
 from `LEAK-BIND-SS-{CT,PK}` to `LEAK+r-BIND-SS-{CT,PK}` whenever `o.pqKeys` is factored
 through explicit key-generation randomness:
 
@@ -22,9 +23,10 @@ through explicit key-generation randomness:
   indistinguishability under `cleanPQXDH`, decomposed across the pairwise-disjoint six-case
   partition (`cleanCaseA`–`cleanCaseF`) of the Fig. 9 cases with hybrid `min` terms on
   Cases D and E.
-* `pqxdh_fg_secure_kem_leakPlusR` and `pqxdh_fg_secure_classic_leakPlusR`: zero-`sorry`
-  corollaries rewriting `genLeakBindAdvantage` to `KEMBinding.leakPlusRBindAdvantage` via
-  `KEMBinding.leakBindAdvantage_eq_leakPlusR`.
+* `pqxdh_fg_secure_kem_leakPlusR` and `pqxdh_fg_secure_classic_leakPlusR`: corollaries (proof
+  bodies without `sorry`; they inherit `sorryAx` from `pqxdh_fg_secure_kem` /
+  `pqxdh_fg_secure_classic`) rewriting `genLeakBindAdvantage` to
+  `KEMBinding.leakPlusRBindAdvantage` via `KEMBinding.leakBindAdvantage_eq_leakPlusR`.
 
 **Stated scope and limits of both model theorems:**
 * **Classical adversaries only.** Both bounds quantify over classical oracle computations
@@ -170,8 +172,9 @@ theorem pqxdh_fg_secure_classic
                + ssHit)) := by
   sorry
 
-/-- Zero-`sorry` upgrade of `pqxdh_fg_secure_kem` replacing `genLeakBindAdvantage` with
-`KEMBinding.leakPlusRBindAdvantage` whenever `o.pqKeys = kgen <$> rDist`. -/
+/-- Upgrade of `pqxdh_fg_secure_kem` (proof body without `sorry`; inherits `sorryAx` from
+`pqxdh_fg_secure_kem`) replacing `genLeakBindAdvantage` with `KEMBinding.leakPlusRBindAdvantage`
+whenever `o.pqKeys = kgen <$> rDist`. -/
 theorem pqxdh_fg_secure_kem_leakPlusR
     {t : Types} {DHNorm κ R : Type}
     [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
@@ -209,7 +212,8 @@ theorem pqxdh_fg_secure_kem_leakPlusR
   rw [genLeakBindAdvantage, hfac, KEMBinding.leakBindAdvantage_eq_leakPlusR] at h
   exact h
 
-/-- Zero-`sorry` upgrade of `pqxdh_fg_secure_classic` replacing `genLeakBindAdvantage` with
+/-- Upgrade of `pqxdh_fg_secure_classic` (proof body without `sorry`; inherits `sorryAx` from
+`pqxdh_fg_secure_classic`) replacing `genLeakBindAdvantage` with
 `KEMBinding.leakPlusRBindAdvantage` whenever `o.pqKeys = kgen <$> rDist`. -/
 theorem pqxdh_fg_secure_classic_leakPlusR
     {t : Types} {DHNorm κ R : Type}

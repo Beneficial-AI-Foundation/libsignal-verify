@@ -17,14 +17,20 @@ constants `FGConsts n_p`, the fixed Curve25519 normalisation scalar `fgNormScala
 normalisation map `codeDHNorm`, and the three premise records for the code-side Fiedler–Günther
 corollaries:
 
-* `FGFaultContracts P q`: contracts on outside crates (`x25519-dalek`, `libcrux-ml-kem`,
-  `Sha512PartsTotal`, total HKDF), a common total generator domain `Dom`, `CoinsDrawsFresh` for
-  `q` draws, and `PQKeyPairShape`. It omits `SignatureContracts`, `UuidTryParseTotal`, and
-  `AddressFitsInMemory`, because XEdDSA signing totality is discharged as an own-code theorem
-  from `X25519SecretContract` and `Sha512PartsTotal` (`Protocols/PQXDH/XEdDSA.lean`), while
-  fault-freedom (`Pr[⊥] = 0`) is handled separately.
+* `FGFaultContracts P q`: extraction-boundary contracts on outside crates (`x25519-dalek`,
+  `libcrux-ml-kem`) and on the opaque libsignal adapters (`Sha512PartsTotal` on
+  `curve25519::sha512_parts` over `sha2`, and total HKDF on `crypto::hkdf_sha256` over `hkdf`),
+  a common total generator domain `Dom`, `CoinsDrawsFresh` for `q` draws, and `PQKeyPairShape`.
+  It omits `SignatureContracts`, `UuidTryParseTotal`, and `AddressFitsInMemory`, because XEdDSA
+  signing totality is discharged as an own-code theorem from `X25519SecretContract` and
+  `Sha512PartsTotal` (`Protocols/PQXDH/XEdDSA.lean`), while fault-freedom (`Pr[⊥] = 0`) is handled
+  separately.
 * `FGExtractedContracts P prm q`: extends `FGFaultContracts P q` with `UuidTryParseTotal` and
-  `AddressFitsInMemory (prm.addr u)` for every user `u : Fin n_p`.
+  `AddressFitsInMemory (prm.addr u)` for every user `u : Fin n_p`. Note that FG message fitting
+  (`FitsInMemoryFG` in `Protocols/PQXDH/FG/Experiment.lean`) bounds submitted Kyber public-key
+  data by `< Usize.max` (leaving room for the 1-byte serialization tag) rather than modeling
+  Rust's stricter `isize::MAX` allocation limit (production Kyber decoding enforces fixed key
+  lengths).
 * `FGExtractedKEMContracts P ε_pk δ`: abbreviation for
   `ExtractedKEMContracts P.toParams ε_pk δ` (`LibcruxCiphertextRoundTrip`, public-key
   unpredictability `ε_pk`, and `LibcruxKyberDeltaCorrect` with error `δ`).
@@ -107,8 +113,10 @@ def codeDHNorm (Y : ECPub) : Option (Slice U8) :=
   (returnedOr (curveAnswer <$> curve.PrivateKey.calculate_agreement fgNormScalar Y)
     (.error .InvalidKeyAgreement)).toOption
 
-/-- Outside-crate contracts for the fault-form code-side FG corollaries (`Pr[⊥]` retained).
-Omits `SignatureContracts`, `UuidTryParseTotal`, and `AddressFitsInMemory`. -/
+/-- Extraction-boundary contracts (on outside crates `x25519-dalek` and `libcrux-ml-kem`, and
+on opaque libsignal adapters `curve25519::sha512_parts` and `crypto::hkdf_sha256`) for the
+fault-form code-side FG corollaries (`Pr[⊥]` retained). Omits `SignatureContracts`,
+`UuidTryParseTotal`, and `AddressFitsInMemory`. -/
 structure FGFaultContracts {Rand : Type} (P : FGParams Rand) (q : ℕ) : Prop where
   /-- See `X25519SecretContract`. -/
   x25519Secret : X25519SecretContract
@@ -126,8 +134,9 @@ structure FGFaultContracts {Rand : Type} (P : FGParams Rand) (q : ℕ) : Prop wh
   encapsTotal : LibcruxKyberEncapsTotal
   /-- See `LibcruxKyberDecapsTotal`. -/
   decapsTotal : LibcruxKyberDecapsTotal
-  /-- Outside-crate SHA-512 multipart contract, discharging XEdDSA totality via
-  `Protocols/PQXDH/XEdDSA.lean`. -/
+  /-- Extraction-boundary contract on the opaque libsignal-core adapter
+  `curve25519::sha512_parts` (an `update` loop and `finalize` over `sha2`), discharging XEdDSA
+  totality via `Protocols/PQXDH/XEdDSA.lean`. -/
   sha512 : Sha512PartsTotal
   /-- Some HMAC-SHA256 function satisfies the total HKDF contract. -/
   hkdf : ∃ H : crypto.HmacSha256, crypto.HkdfSha256Contract H
@@ -141,9 +150,9 @@ structure FGFaultContracts {Rand : Type} (P : FGParams Rand) (q : ℕ) : Prop wh
   /-- Every Kyber key pair from `P.pqKeygen` has Kyber-1024 key lengths. -/
   pqKeyShape : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp
 
-/-- Outside-crate contracts and address bounds for the no-fault (`_extracted`) code-side FG
-corollaries, extending `FGFaultContracts` with `UuidTryParseTotal` and per-user
-`AddressFitsInMemory`. -/
+/-- Extraction-boundary contracts (on outside crates and opaque libsignal adapters) and address
+bounds for the no-fault (`_extracted`) code-side FG corollaries, extending `FGFaultContracts` with
+`UuidTryParseTotal` and per-user `AddressFitsInMemory`. -/
 structure FGExtractedContracts {Rand : Type} (P : FGParams Rand) {n_p : ℕ}
     (prm : FGModelParams codeTypes n_p) (q : ℕ) : Prop
     extends FGFaultContracts P q where
