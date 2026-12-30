@@ -1,0 +1,353 @@
+/-
+Copyright (c) 2026 Beneficial AI Foundation. All rights reserved.
+Released under the terms of the LICENSE file in the project root.
+Authors: Alessandro D'Angelo
+-/
+import Protocols.Models.PQXDHGen.FG.Security
+import Protocols.PQXDH.FG.Bridge
+import Protocols.PQXDH.FG.GenFresh
+
+/-!
+# Code-side Fiedler–Günther key-indistinguishability corollaries for extracted PQXDH
+
+This file assembles (with zero `sorry` in this file) the four code-side Fiedler–Günther
+key-indistinguishability corollaries for the extracted PQXDH caller steps
+`Protocols.PQXDH.aliceStep` and `Protocols.PQXDH.bobStep` at `EntryPoints.extracted`:
+
+* `pqxdh_fg_secure_kem_code` (Theorem 5.2 shape, fault form): bounds `fgCodeAdvantage` under
+  `cleanPQXDHQ` with an additive fault probability `(rustRuntime.prFail (fgCodeExp ...)).toReal`,
+  requiring only `FGFaultContracts` (which omits `SignatureContracts`, `UuidTryParseTotal`, and
+  `AddressFitsInMemory`) and `FGExtractedKEMContracts`.
+* `pqxdh_fg_secure_kem_extracted` (Theorem 5.2 shape, no-fault form): drops the `Pr[⊥]` term
+  using `fgCodeExp_noLostMass` under `FGExtractedContracts`, `FGExtractedKEMContracts`, and
+  `A.SendsFittingFGMessages`.
+* `pqxdh_fg_secure_classic_code` (Theorem 5.1 shape, fault form): bounds `fgCodeAdvantage`
+  under `cleanPQXDH` over all six Fig. 9 cases (A–F) with hybrid `min` terms on Cases D and E,
+  retaining `+ Pr[⊥]`.
+* `pqxdh_fg_secure_classic_extracted` (Theorem 5.1 shape, no-fault form): drops the `Pr[⊥]`
+  term using `fgCodeExp_noLostMass`.
+
+## Scope and limits
+
+* **Classical adversaries only.** All four corollaries quantify over classical oracle
+  computations (`OracleComp`). The Theorem 5.2 shape (`*_kem_*`) drops signature and
+  Diffie–Hellman terms to match the standard-model structure for future quantum lifting, but
+  makes no claim against quantum adversaries or quantum oracles.
+* **Initiator-only `Test` and no AEAD wrapper.** The experiment tests the full 96-byte
+  handshake triple `(root, chain, pqr)` upon Alice's send (`TestScope.initiatorOnly`) with no
+  synthetic confirmation wrapper. Responder-side key indistinguishability is out of scope.
+* **No `RevealRand`.** The oracle interface provides `Send`, `CorruptLTKey`, `CorruptSSKey`,
+  `RevealSessKey`, and single-shot `Test` (`β.tests ≤ 1`), omitting `RevealRand` and compromise
+  of ephemeral randomness or the production one-time prekey store.
+* **Coupled modes and experiment guard.** `fgSim` enforces `w.oneId.isSome = s.opk.isSome` on
+  responder delivery (an experiment restriction rather than a Rust check) so `full` and
+  `reduced` modes stay coupled; decoupled four-mode prekey pools are handled separately.
+* **Outside-crate contracts and idealised generator.** The corollaries rely on contracts for
+  outside crates (`x25519-dalek`, `libcrux-ml-kem`, `Sha512PartsTotal`, total HKDF, and on
+  `_extracted`, `UuidTryParseTotal`), the idealised OS generator contract
+  `CoinsDrawsFresh P.toParams (max 1 β.initSends)`, and the idealised KEM key generator
+  `P.pqKeygen`. XEdDSA totality is discharged through `Protocols/PQXDH/XEdDSA.lean`.
+* **Input-domain premises.** The `_extracted` corollaries require `AddressFitsInMemory` for
+  every user address and `A.SendsFittingFGMessages` (submitted Kyber public keys below
+  `Usize.max` bytes).
+* **No running-time claims or outer protocol coverage.** The bounds are query-bounded
+  reduction inequalities whose computational advantage terms are unquantified; Double Ratchet,
+  SPQR, wire parsing, timing side channels, error distinctions beyond `.accepted`/`.rejected`,
+  and deniability are out of scope.
+-/
+
+open OracleSpec OracleComp ENNReal NNReal
+open Aeneas Aeneas.Std
+open libsignal_protocol
+open Protocols.Realization
+open Protocols.Models.PQXDHGen (Types Ops)
+open Protocols.Models.PQXDHGen.FG (FGModelParams FGEnv FGSession FGAdversary fgModelScheme
+  cleanPQXDH cleanPQXDHQ
+  fgNumDH fgNumKEM genLeakBindAdvantage genSlotODHAdvantage genODH2Advantage
+  fgBindRed52 fgCcaRed52_ESS fgPrfRed52_ESS fgCcaRed52_EE fgPrfRed52_EE
+  fgBindRed51 fgSigRed_LTSS fgOdh2Red_LTSS fgOdhRed_ELT fgSigRed_ESS_full fgOdhRed_ESS_full
+  fgSigRed_ESS_red fgOdhRed_ESS_red fgCcaRed_ESS_red fgPrfRed_ESS_red
+  fgOdhRed_EE_peer fgCcaRed_EE_peer fgPrfRed_EE_peer
+  fgSigRed_EE_sig fgCcaRed_EE_sig fgPrfRed_EE_sig
+  pqxdh_fg_secure_kem pqxdh_fg_secure_classic)
+
+namespace Protocols.PQXDH.FG
+
+noncomputable section
+
+open scoped Protocols.PQXDH
+
+/-- Helper combining `fgCodeExp_refines_threaded`, `fgThreadedStoreExp_eq_dropReplays`,
+`fgGenRed_eq_threaded`, `fgGenRed_eq_fresh`, and `fgGenFreshAdvantage_eq_zero` to reduce
+`fgCodeAdvantage` to the abstract model advantage plus `Pr[⊥]`. -/
+private theorem fgCodeAdvantage_le_model {Rand : Type} (P : FGParams Rand) {n_p n_ss : ℕ}
+    (prm : FGModelParams codeTypes n_p) (cc : FGConsts n_p) (scope : AKE.FG.TestScope)
+    (clean : ∀ {η : Type},
+      AKE.FG.Clean (Fin n_p) (FGEnv codeTypes (Option (Slice U8)) n_p n_ss η)
+        (FGSession codeTypes (Option (Slice U8)) n_p n_ss η))
+    (hClean : CleanObsOnly clean)
+    (A : FGAdversary codeTypes n_p n_ss) (β : AKE.FG.Budget) (hβ : A.Within β)
+    (hC : FGFaultContracts P (max 1 β.initSends)) :
+    fgCodeAdvantage P prm cc scope clean A ≤
+      AKE.FG.advantage ProbCompRuntime.probComp scope clean
+        (fgModelScheme (codeOps P.toParams.withCodeKeygen) prm codeDHNorm n_ss)
+        (fgDropReplays A)
+      + (rustRuntime.prFail (fgCodeExp P prm cc scope clean A)).toReal := by
+  have h₀ := refines_abs_sub_half _ _
+    (fgCodeExp_refines_threaded P prm cc scope clean hClean hC.x25519Secret hC.pqKeyShape A)
+  rw [fgThreadedStoreExp_eq_dropReplays P prm scope clean hClean A] at h₀
+  let A' := fgDropReplays A
+  have h_thr := fgGenRed_eq_threaded P prm scope clean A'
+  have h_fr := fgGenRed_eq_fresh P prm scope clean A'
+  let pe := AKE.FG.Exp ProbCompRuntime.probComp.toProbCompLift scope clean
+    (fgModelScheme (codeOps P.toParams.withCodeKeygen) prm codeDHNorm n_ss) A'
+  have h₁ : |(Pr{let b ← fgThreadedExp P prm scope clean A'}[b = true]).toReal - 1 / 2| ≤
+      |(Pr{let b ← pe}[b = true]).toReal - 1 / 2| +
+        genFreshAdvantage P.toParams (fgGenRed P prm scope clean A') := by
+    rw [h_thr, h_fr, genFreshAdvantage]
+    let g := fgGenRed P prm scope clean A'
+    have htri := abs_sub_abs_le_abs_sub
+      ((Pr{let b ← GenFreshExp P.toParams g true}[b = true]).toReal - 1 / 2)
+      ((Pr{let b ← GenFreshExp P.toParams g false}[b = true]).toReal - 1 / 2)
+    have heq :
+        ((Pr{let b ← GenFreshExp P.toParams g true}[b = true]).toReal - 1 / 2) -
+        ((Pr{let b ← GenFreshExp P.toParams g false}[b = true]).toReal - 1 / 2) =
+        (Pr{let b ← GenFreshExp P.toParams g true}[b = true]).toReal -
+        (Pr{let b ← GenFreshExp P.toParams g false}[b = true]).toReal := by
+      ring
+    rw [heq] at htri
+    linarith
+  have hg0 := fgGenFreshAdvantage_eq_zero P prm scope clean
+    hC.x25519Secret hC.pkFrom hC.encapsTotal hC.ctRef A' β
+    (fgDropReplays_within A β hβ) hC.drawsFresh
+  rw [hg0, add_zero] at h₁
+  have hpe : |(Pr{let b ← pe}[b = true]).toReal - 1 / 2| =
+      AKE.FG.advantage ProbCompRuntime.probComp scope clean
+        (fgModelScheme (codeOps P.toParams.withCodeKeygen) prm codeDHNorm n_ss) A' := by
+    unfold AKE.FG.advantage
+    rw [ProbCompRuntime.probComp_evalDist, ← prEvent_eq_evalDist_singleton]
+  have h₀' : fgCodeAdvantage P prm cc scope clean A ≤
+      |(Pr{let b ← fgThreadedExp P prm scope clean A'}[b = true]).toReal - 1 / 2| +
+        (rustRuntime.prFail (fgCodeExp P prm cc scope clean A)).toReal := h₀
+  rw [hpe] at h₁
+  linarith
+
+/-- **Code-side FG Theorem 5.2 shape with fault term (authentic KEM keys, classical
+adversaries only).**
+
+Combines `fgCodeExp_refines_threaded`, `fgThreadedStoreExp_eq_dropReplays`, `fgGenRed_*`,
+`code_fgThm52Reqs`, and `pqxdh_fg_secure_kem` at `codeOps P.toParams.withCodeKeygen`,
+retaining the additive fault term `Pr[⊥]`. -/
+theorem pqxdh_fg_secure_kem_code {Rand : Type} (P : FGParams Rand) {n_p n_ss : ℕ}
+    (prm : FGModelParams codeTypes n_p) (cc : FGConsts n_p)
+    (A : FGAdversary codeTypes n_p n_ss) (β : AKE.FG.Budget)
+    (hβ : A.Within β) (hTest : β.tests ≤ 1)
+    (hC : FGFaultContracts P (max 1 β.initSends))
+    {ε_pk : ℝ} {δ : ℝ≥0} (hK : FGExtractedKEMContracts P ε_pk δ) :
+    let o := codeOps P.toParams.withCodeKeygen
+    let A' := fgDropReplays A
+    let N_DH := fgNumDH n_p n_ss β
+    let N_KEM := fgNumKEM n_p n_ss β
+    let ssHit := (β.respDelivers + β.initSends : ℝ) / 2 ^ 256
+    fgCodeAdvantage P prm cc .initiatorOnly cleanPQXDHQ A ≤
+      (N_DH : ℝ) ^ 2 / 2 ^ 250
+      + (N_KEM : ℝ) ^ 2 * ε_pk
+      + (β.initSends * N_KEM : ℝ) * (δ : ℝ)
+      + genLeakBindAdvantage o (max 2 N_KEM) (fgBindRed52 o prm codeDHNorm A' β)
+      + (n_p * n_ss * β.initSends : ℝ) *
+          (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
+              (fgCcaRed52_ESS o prm codeDHNorm A' β)
+           + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
+              (fgPrfRed52_ESS o prm codeDHNorm A' β)
+           + ssHit)
+      + (β.initSends * β.respCreates : ℝ) *
+          (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
+              (fgCcaRed52_EE o prm codeDHNorm A' β)
+           + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
+              (fgPrfRed52_EE o prm codeDHNorm A' β)
+           + ssHit)
+      + (rustRuntime.prFail (fgCodeExp P prm cc .initiatorOnly cleanPQXDHQ A)).toReal := by
+  intro o A' N_DH N_KEM ssHit
+  have hred := fgCodeAdvantage_le_model P prm cc .initiatorOnly
+    (fun {η} => cleanPQXDHQ (η := η)) cleanPQXDHQ_obsOnly A β hβ hC
+  have hmod := pqxdh_fg_secure_kem o prm codeDHNorm codeValid codeShape codeGood codeCipher
+    keyToSlice (1 / 2 ^ 250) ε_pk (δ : ℝ≥0∞)
+    (code_fgThm52Reqs P (le_max_left 1 _) hC hK) A' β (fgDropReplays_within A β hβ) hTest
+  dsimp only at hmod
+  rw [card_key, ENNReal.coe_toReal, mul_one_div] at hmod
+  have hpow : ((2 ^ 256 : ℕ) : ℝ) = (2 : ℝ) ^ 256 := by norm_num
+  rw [hpow] at hmod
+  dsimp only [o, A', N_DH, N_KEM, ssHit] at hred hmod ⊢
+  exact hred.trans (add_le_add hmod le_rfl)
+
+/-- **Code-side FG Theorem 5.2 shape without fault term (authentic KEM keys, classical
+adversaries only).**
+
+Combines `pqxdh_fg_secure_kem_code` with `fgCodeExp_noLostMass` under `FGExtractedContracts`
+and `A.SendsFittingFGMessages` to drop `Pr[⊥]`. -/
+theorem pqxdh_fg_secure_kem_extracted {Rand : Type} (P : FGParams Rand) {n_p n_ss : ℕ}
+    (prm : FGModelParams codeTypes n_p) (cc : FGConsts n_p)
+    (A : FGAdversary codeTypes n_p n_ss) (hA : A.SendsFittingFGMessages)
+    (β : AKE.FG.Budget) (hβ : A.Within β) (hTest : β.tests ≤ 1)
+    (hExt : FGExtractedContracts P prm (max 1 β.initSends))
+    {ε_pk : ℝ} {δ : ℝ≥0} (hK : FGExtractedKEMContracts P ε_pk δ) :
+    let o := codeOps P.toParams.withCodeKeygen
+    let A' := fgDropReplays A
+    let N_DH := fgNumDH n_p n_ss β
+    let N_KEM := fgNumKEM n_p n_ss β
+    let ssHit := (β.respDelivers + β.initSends : ℝ) / 2 ^ 256
+    fgCodeAdvantage P prm cc .initiatorOnly cleanPQXDHQ A ≤
+      (N_DH : ℝ) ^ 2 / 2 ^ 250
+      + (N_KEM : ℝ) ^ 2 * ε_pk
+      + (β.initSends * N_KEM : ℝ) * (δ : ℝ)
+      + genLeakBindAdvantage o (max 2 N_KEM) (fgBindRed52 o prm codeDHNorm A' β)
+      + (n_p * n_ss * β.initSends : ℝ) *
+          (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
+              (fgCcaRed52_ESS o prm codeDHNorm A' β)
+           + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
+              (fgPrfRed52_ESS o prm codeDHNorm A' β)
+           + ssHit)
+      + (β.initSends * β.respCreates : ℝ) *
+          (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
+              (fgCcaRed52_EE o prm codeDHNorm A' β)
+           + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
+              (fgPrfRed52_EE o prm codeDHNorm A' β)
+           + ssHit) := by
+  have h := pqxdh_fg_secure_kem_code P prm cc A β hβ hTest hExt.toFGFaultContracts hK
+  have hfail := fgCodeExp_noLostMass P prm cc .initiatorOnly cleanPQXDHQ hExt A hA
+  dsimp only at h ⊢
+  rwa [hfail, ENNReal.toReal_zero, add_zero] at h
+
+/-- **Code-side FG Theorem 5.1 shape with fault term (classical hybrid, classical adversaries
+only).**
+
+Combines `fgCodeExp_refines_threaded`, `fgThreadedStoreExp_eq_dropReplays`, `fgGenRed_*`,
+`code_fgThm51Reqs`, and `pqxdh_fg_secure_classic` at `codeOps P.toParams.withCodeKeygen`,
+retaining the additive fault term `Pr[⊥]`. -/
+theorem pqxdh_fg_secure_classic_code {Rand : Type} (P : FGParams Rand) {n_p n_ss : ℕ}
+    (prm : FGModelParams codeTypes n_p) (cc : FGConsts n_p)
+    (A : FGAdversary codeTypes n_p n_ss) (β : AKE.FG.Budget)
+    (hβ : A.Within β) (hTest : β.tests ≤ 1)
+    (hC : FGFaultContracts P (max 1 β.initSends))
+    {ε_pk : ℝ} {δ : ℝ≥0} (hK : FGExtractedKEMContracts P ε_pk δ) :
+    let o := codeOps P.toParams.withCodeKeygen
+    let A' := fgDropReplays A
+    let N_DH := fgNumDH n_p n_ss β
+    let N_KEM := fgNumKEM n_p n_ss β
+    let dhHit := (β.respDelivers + β.initSends : ℝ) / 2 ^ 250
+    let ssHit := (β.respDelivers + β.initSends : ℝ) / 2 ^ 256
+    fgCodeAdvantage P prm cc .initiatorOnly cleanPQXDH A ≤
+      (N_DH : ℝ) ^ 2 / 2 ^ 250
+      + (N_KEM : ℝ) ^ 2 * ε_pk
+      + (β.initSends * N_KEM : ℝ) * (δ : ℝ)
+      + genLeakBindAdvantage o (max 2 N_KEM) (fgBindRed51 o prm codeDHNorm A' β)
+      + (n_p : ℝ) * ((fgSigRed_LTSS o prm codeDHNorm A' β).advantage.toReal
+          + (n_p * n_ss * β.initSends : ℝ) *
+              (genODH2Advantage true codeGood (fgOdh2Red_LTSS o prm codeDHNorm A' β) + dhHit))
+      + (n_p * β.initSends : ℝ) *
+          (genSlotODHAdvantage .dh2 true codeGood (fgOdhRed_ELT o prm codeDHNorm A' β) + dhHit)
+      + (n_p : ℝ) * ((fgSigRed_ESS_full o prm codeDHNorm A' β).advantage.toReal
+          + (n_ss * β.initSends : ℝ) *
+              (Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood
+                (fgOdhRed_ESS_full o prm codeDHNorm A' β) + dhHit))
+      + (n_p : ℝ) * ((fgSigRed_ESS_red o prm codeDHNorm A' β).advantage.toReal
+          + (n_ss * β.initSends : ℝ) *
+              min (Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood
+                    (fgOdhRed_ESS_red o prm codeDHNorm A' β) + dhHit)
+                  (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
+                      (fgCcaRed_ESS_red o prm codeDHNorm A' β)
+                   + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
+                      (fgPrfRed_ESS_red o prm codeDHNorm A' β)
+                   + ssHit))
+      + (β.initSends * β.respCreates : ℝ) *
+          min (genSlotODHAdvantage .dh4 false codeGood
+                (fgOdhRed_EE_peer o prm codeDHNorm A' β) + dhHit)
+              (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
+                  (fgCcaRed_EE_peer o prm codeDHNorm A' β)
+               + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
+                  (fgPrfRed_EE_peer o prm codeDHNorm A' β)
+               + ssHit)
+      + (n_p : ℝ) * ((fgSigRed_EE_sig o prm codeDHNorm A' β).advantage.toReal
+          + (β.initSends * β.respCreates : ℝ) *
+              (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
+                  (fgCcaRed_EE_sig o prm codeDHNorm A' β)
+               + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
+                  (fgPrfRed_EE_sig o prm codeDHNorm A' β)
+               + ssHit))
+      + (rustRuntime.prFail (fgCodeExp P prm cc .initiatorOnly cleanPQXDH A)).toReal := by
+  intro o A' N_DH N_KEM dhHit ssHit
+  have hred := fgCodeAdvantage_le_model P prm cc .initiatorOnly
+    (fun {η} => cleanPQXDH (η := η)) cleanPQXDH_obsOnly A β hβ hC
+  have hmod := pqxdh_fg_secure_classic o prm codeDHNorm codeValid codeShape codeGood codeCipher
+    keyToSlice (1 / 2 ^ 250) ε_pk (1 / 2 ^ 250) (δ : ℝ≥0∞)
+    (code_fgThm51Reqs P (le_max_left 1 _) hC hK) A' β (fgDropReplays_within A β hβ) hTest
+  dsimp only at hmod
+  rw [card_key, ENNReal.coe_toReal] at hmod
+  have hpow : ((2 ^ 256 : ℕ) : ℝ) = (2 : ℝ) ^ 256 := by norm_num
+  simp only [mul_one_div, hpow] at hmod
+  dsimp only [o, A', N_DH, N_KEM, dhHit, ssHit] at hred hmod ⊢
+  exact hred.trans (add_le_add hmod le_rfl)
+
+/-- **Code-side FG Theorem 5.1 shape without fault term (classical hybrid, classical
+adversaries only).**
+
+Combines `pqxdh_fg_secure_classic_code` with `fgCodeExp_noLostMass` under `FGExtractedContracts`
+and `A.SendsFittingFGMessages` to drop `Pr[⊥]`. -/
+theorem pqxdh_fg_secure_classic_extracted {Rand : Type} (P : FGParams Rand) {n_p n_ss : ℕ}
+    (prm : FGModelParams codeTypes n_p) (cc : FGConsts n_p)
+    (A : FGAdversary codeTypes n_p n_ss) (hA : A.SendsFittingFGMessages)
+    (β : AKE.FG.Budget) (hβ : A.Within β) (hTest : β.tests ≤ 1)
+    (hExt : FGExtractedContracts P prm (max 1 β.initSends))
+    {ε_pk : ℝ} {δ : ℝ≥0} (hK : FGExtractedKEMContracts P ε_pk δ) :
+    let o := codeOps P.toParams.withCodeKeygen
+    let A' := fgDropReplays A
+    let N_DH := fgNumDH n_p n_ss β
+    let N_KEM := fgNumKEM n_p n_ss β
+    let dhHit := (β.respDelivers + β.initSends : ℝ) / 2 ^ 250
+    let ssHit := (β.respDelivers + β.initSends : ℝ) / 2 ^ 256
+    fgCodeAdvantage P prm cc .initiatorOnly cleanPQXDH A ≤
+      (N_DH : ℝ) ^ 2 / 2 ^ 250
+      + (N_KEM : ℝ) ^ 2 * ε_pk
+      + (β.initSends * N_KEM : ℝ) * (δ : ℝ)
+      + genLeakBindAdvantage o (max 2 N_KEM) (fgBindRed51 o prm codeDHNorm A' β)
+      + (n_p : ℝ) * ((fgSigRed_LTSS o prm codeDHNorm A' β).advantage.toReal
+          + (n_p * n_ss * β.initSends : ℝ) *
+              (genODH2Advantage true codeGood (fgOdh2Red_LTSS o prm codeDHNorm A' β) + dhHit))
+      + (n_p * β.initSends : ℝ) *
+          (genSlotODHAdvantage .dh2 true codeGood (fgOdhRed_ELT o prm codeDHNorm A' β) + dhHit)
+      + (n_p : ℝ) * ((fgSigRed_ESS_full o prm codeDHNorm A' β).advantage.toReal
+          + (n_ss * β.initSends : ℝ) *
+              (Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood
+                (fgOdhRed_ESS_full o prm codeDHNorm A' β) + dhHit))
+      + (n_p : ℝ) * ((fgSigRed_ESS_red o prm codeDHNorm A' β).advantage.toReal
+          + (n_ss * β.initSends : ℝ) *
+              min (Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood
+                    (fgOdhRed_ESS_red o prm codeDHNorm A' β) + dhHit)
+                  (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
+                      (fgCcaRed_ESS_red o prm codeDHNorm A' β)
+                   + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
+                      (fgPrfRed_ESS_red o prm codeDHNorm A' β)
+                   + ssHit))
+      + (β.initSends * β.respCreates : ℝ) *
+          min (genSlotODHAdvantage .dh4 false codeGood
+                (fgOdhRed_EE_peer o prm codeDHNorm A' β) + dhHit)
+              (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
+                  (fgCcaRed_EE_peer o prm codeDHNorm A' β)
+               + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
+                  (fgPrfRed_EE_peer o prm codeDHNorm A' β)
+               + ssHit)
+      + (n_p : ℝ) * ((fgSigRed_EE_sig o prm codeDHNorm A' β).advantage.toReal
+          + (β.initSends * β.respCreates : ℝ) *
+              (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
+                  (fgCcaRed_EE_sig o prm codeDHNorm A' β)
+               + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
+                  (fgPrfRed_EE_sig o prm codeDHNorm A' β)
+               + ssHit)) := by
+  have h := pqxdh_fg_secure_classic_code P prm cc A β hβ hTest hExt.toFGFaultContracts hK
+  have hfail := fgCodeExp_noLostMass P prm cc .initiatorOnly cleanPQXDH hExt A hA
+  dsimp only at h ⊢
+  rwa [hfail, ENNReal.toReal_zero, add_zero] at h
+
+end
+
+end Protocols.PQXDH.FG
