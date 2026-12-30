@@ -986,8 +986,9 @@ def fgPrfRedSSCore [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
       let (b', st) ← runFGSim liftProbToSpec prm dhNorm hooks lts sss false A
       pure (fgDistOutput clean casePred b' st)
 
-/-- Shared `GenPRF` reduction for full-mode ephemeral KEM (`EE`): guesses `(r*, i*)` and
-replaces the KDF on responder `r*`'s ephemeral KEM key with `fgPrfQ`. -/
+/-- Shared `GenPRF` reduction for full-mode ephemeral KEM (`EE`): guesses `(r*, i*)`,
+samples the target ephemeral KEM key pair ahead of simulation, plants it at responder
+creation `r*`, and replaces the KDF on initiator step `i*` targeting that key with `fgPrfQ`. -/
 def fgPrfRedEECore [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
@@ -1006,26 +1007,27 @@ def fgPrfRedEECore [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
       have : NeZero β.respCreates := ⟨fun h => h0 (Or.inr (Or.inr h))⟩
       let rStar ← ($ᵗ Fin β.respCreates : ProbComp (Fin β.respCreates))
       let iStar ← ($ᵗ Fin β.initSends : ProbComp (Fin β.initSends))
+      let tgt ← (o.pqKeys : ProbComp (PQ t))
       let (lts, sss) ← (fgSetup o n_p n_ss : ProbComp _)
       let hooks : FGSimHooks t DHNorm n_p n_ss (Option t.PK) (OracleComp (UAKE.GPRFSpec t)) := {
         openResp := fun lts' sss' u _ ssidKEM htype => do
           let st ← get
-          match ← liftM (fgOpenDraw o (lts' u) (sss' u ssidKEM) htype : ProbComp _) with
-          | none => pure none
-          | some s =>
-              let tag := if htype = .full ∧ st.respCount = rStar.val then some s.pq.1 else none
-              pure (some (s, tag))
+          if htype = .full ∧ st.respCount = rStar.val then do
+            let opk ← liftM (o.ecKeys : ProbComp (EC t))
+            match ← liftM (o.sign (lts' u).2 (o.encodePQ tgt.1) : ProbComp _) with
+            | .ok σ => pure (some (⟨some opk, tgt, σ⟩, some tgt.1))
+            | .error _ => pure none
+          else do
+            match ← liftM (fgOpenDraw o (lts' u) (sss' u ssidKEM) htype : ProbComp _) with
+            | none => pure none
+            | some s => pure (some (s, none))
         aliceRun := fun lts' _ u sessIdx msg => do
           let B := msg.bundle
           let st ← get
           let (key, enc) ← liftM (o.aliceDraw B.kyber : ProbComp _)
-          let targetPk? : Option t.PK := st.env.sessions.findSome? fun p =>
-            match p.2.proto with
-            | .respAwaiting _ _ _ _ (some pk) => some pk
-            | _ => none
           let isTarget :=
             decide (st.initCount = iStar.val) && !st.aborted && B.one.isSome &&
-            decide (targetPk? = some B.kyber) &&
+            decide (B.kyber = tgt.1) &&
             fgAlicePublicOk o prm u msg.peer (lts' u) (lts' msg.peer).1 B
           if isTarget then
             match key, enc with
@@ -1551,8 +1553,9 @@ def fgPrfRed_ESS_red [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
 
 /-- Case E (`cleanCaseE`) `GenSlotODH .dh4 false` reduction: embeds `b` as
 the ephemeral one-time DH key `opk` of responder creation `r*`, invokes `fgSlotChalQ (.dh4
-...)` on initiator step `i*` when the bundle is full and `B.one = some bpub`, and delegates
-responder `r*`'s derivation to `fgSlotDeriveQ`. -/
+...)` on initiator step `i*` when the bundle is full and
+`B.one.map dhNorm = some (dhNorm bpub)`, and delegates responder `r*`'s derivation to
+`fgSlotDeriveQ`. -/
 def fgOdhRed_EE_peer [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
@@ -1586,7 +1589,7 @@ def fgOdhRed_EE_peer [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
           let st ← get
           let isTarget :=
             decide (st.initCount = iStar.val) && !st.aborted &&
-            decide (B.one = some bpub) &&
+            decide (B.one.map dhNorm = some (dhNorm bpub)) &&
             fgAlicePublicOk o prm u msg.peer (lts' u) (lts' msg.peer).1 B
           if isTarget then
             match o.agree (lts' u).2 B.signed with

@@ -56,6 +56,14 @@ closure (checked individually in `ProtocolsTest/PQXDH/FGAxioms.lean`):
   - `fg_divergence_requires_fault_term`: test-only FG experiment parameterised by
     `EntryPoints (List U8)` reaching `EntryPoints.alwaysDiverge` (`Result.div`), giving
     `Pr[⊥] = 1` and advantage `1 / 2` versus model advantage `0`.
+* **Group 6 (Ephemeral KEM PRF and Case E `dhNorm` reduction triggers):**
+  - `fg_prfEE_rejected_resp_triggers`: confirms that after a rejected delivery transitions the
+    target responder `r*` to `.respDone`, a subsequent `cleanQCaseEE` initiator on `r*`'s
+    bundle still triggers `fgPrfRedEECore` (`chalUsed = true`) and makes `fgPrfRed52_EE`
+    output `true` with probability `1`.
+  - `fg_odhEE_dhNorm_equiv_triggers`: confirms under `DHNormSpec` that substituting a
+    non-equal `dhNorm`-equivalent one-time key `bpub + 2 ≠ bpub` preserves `cid` partnering
+    and still triggers `fgOdhRed_EE_peer` (`chalUsed = true`) with output probability `1`.
 -/
 
 open OracleSpec OracleComp ENNReal NNReal
@@ -1106,7 +1114,8 @@ private theorem idleFGA_prfEE_zero {t : Types} {DHNorm κ : Type} {n_p n_ss : �
       fgDistOutput_false] at hx
     exact simQ_bind_false _ _ _ _ x hx fun _ _ _ hy =>
       simQ_bind_false _ _ _ _ _ hy fun _ _ _ hy =>
-        simQ_bind_pure_false _ _ _ _ hy
+        simQ_bind_false _ _ _ _ _ hy fun _ _ _ hy =>
+          simQ_bind_pure_false _ _ _ _ hy
 
 private theorem idleFGA_odh2_zero {t : Types} {DHNorm : Type} {n_p n_ss : ℕ}
     [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
@@ -5398,26 +5407,27 @@ private theorem reencapA_prfEE_zero
     by decide, ↓reduceDIte] at hx
   exact simQ_bind_false _ _ _ _ x hx fun _ _ _ hy =>
     simQ_bind_false _ _ _ _ _ hy fun _ _ _ hy =>
-      simQ_bind_false _ _ _ _ _ hy fun _ _ _ hy => by
-        simp only [simulateQ_bind, simulateQ_pure, StateT.run_bind, StateT.run_pure,
-          mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hy
-        obtain ⟨⟨⟨b', st⟩, s'⟩, hrun, rfl⟩ := hy
-        have hEnv := reencapA_fgSim_env hrun (by
-          refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> intros <;> dsimp -zeta only <;>
-            repeat (first
-              | with_reducible exact hookPreservesEnv_pure _ _
-              | with_reducible exact hookPreservesEnv_get _
-              | with_reducible exact hookPreservesEnv_liftM _ _
-              | with_reducible exact hookPreservesEnv_liftProb _ _
-              | with_reducible exact hookPreservesEnv_modify _ _ (fun _ => rfl)
-              | with_reducible refine hookPreservesEnv_ite _ ?_ ?_
-              | with_reducible refine hookPreservesEnv_bind _ ?_ (fun _ => ?_)
-              | split))
-        dsimp only
-        refine fgDistOutput_false_of_casePred_false cleanPQXDH _ b' st
-          fun id π hts hlu => ?_
-        obtain ⟨-, -, -, htype, -⟩ := hEnv id π hts hlu
-        intro h; have hf := hFull _ _ _ h; rw [htype] at hf; cases hf
+      simQ_bind_false _ _ _ _ _ hy fun _ _ _ hy =>
+        simQ_bind_false _ _ _ _ _ hy fun _ _ _ hy => by
+          simp only [simulateQ_bind, simulateQ_pure, StateT.run_bind, StateT.run_pure,
+            mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hy
+          obtain ⟨⟨⟨b', st⟩, s'⟩, hrun, rfl⟩ := hy
+          have hEnv := reencapA_fgSim_env hrun (by
+            refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> intros <;> dsimp -zeta only <;>
+              repeat (first
+                | with_reducible exact hookPreservesEnv_pure _ _
+                | with_reducible exact hookPreservesEnv_get _
+                | with_reducible exact hookPreservesEnv_liftM _ _
+                | with_reducible exact hookPreservesEnv_liftProb _ _
+                | with_reducible exact hookPreservesEnv_modify _ _ (fun _ => rfl)
+                | with_reducible refine hookPreservesEnv_ite _ ?_ ?_
+                | with_reducible refine hookPreservesEnv_bind _ ?_ (fun _ => ?_)
+                | split))
+          dsimp only
+          refine fgDistOutput_false_of_casePred_false cleanPQXDH _ b' st
+            fun id π hts hlu => ?_
+          obtain ⟨-, -, -, htype, -⟩ := hEnv id π hts hlu
+          intro h; have hf := hFull _ _ _ h; rw [htype] at hf; cases hf
 
 /-- Support-aware `genSlotODHAdvantage` zero lemma (retains `b ∈ support o.ecKeys`). -/
 private theorem genSlotODHAdvantage_zero_of_support_false {t : Types}
@@ -6153,6 +6163,703 @@ theorem fg_divergence_requires_fault_term (d : libsignal_core.address.DeviceId) 
 theorem fg_kemContracts_eq_shared {Rand : Type} (P : FGParams Rand) (ε : ℝ) (δ : ℝ≥0) :
     FGExtractedKEMContracts P ε δ = ExtractedKEMContracts P.toParams ε δ :=
   rfl
+
+/-! ## Section 6: Ephemeral KEM PRF and Case E `dhNorm` reduction triggers -/
+
+/-- Helper: simulating a lifted `ProbComp` through `AEAD.withUnif impl` preserves the oracle
+state and keeps the returned value in `support c`. -/
+private theorem simQ_withUnif_liftM {ι σ α : Type} {spec : OracleSpec ι}
+    (impl : QueryImpl spec (StateT σ ProbComp)) (c : ProbComp α) (sA : σ) (a : α) (sB : σ)
+    (h : (a, sB) ∈ support ((simulateQ (AEAD.withUnif impl)
+      (liftM c : OracleComp (unifSpec + spec) α)).run sA)) :
+    a ∈ support c ∧ sB = sA := by
+  induction c using OracleComp.inductionOn generalizing sA with
+  | pure y =>
+      simp only [liftM_pure, simulateQ_pure, StateT.run_pure, support_pure,
+        Set.mem_singleton_iff] at h
+      injection h with ha hs; subst ha hs; exact ⟨by simp, rfl⟩
+  | query_bind q k ih =>
+      rw [liftM_bind, simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at h
+      obtain ⟨⟨r, sM⟩, hr, hk⟩ := h
+      have hqSim : (simulateQ (AEAD.withUnif impl)
+          (liftM (liftM (unifSpec.query q) : ProbComp (unifSpec.Range q)) :
+            OracleComp (unifSpec + spec) (unifSpec.Range q))).run sA =
+          (liftM (unifSpec.query q) : ProbComp (unifSpec.Range q)) >>=
+            fun r' => pure (r', sA) := by
+        change (simulateQ (AEAD.withUnif impl)
+          (liftM ((unifSpec + spec).query (Sum.inl q)))).run sA = _
+        rw [simulateQ_spec_query]
+        rfl
+      rw [hqSim, mem_support_bind_iff] at hr
+      obtain ⟨r', hr', heq⟩ := hr
+      simp only [support_pure, Set.mem_singleton_iff] at heq
+      injection heq with hrEq hsM
+      subst hrEq
+      rw [hsM] at hk
+      obtain ⟨hkA, hsB⟩ := ih r sA hk
+      exact ⟨by rw [mem_support_bind_iff]; exact ⟨r, hr', hkA⟩, hsB⟩
+
+/-- Helper: simulating a `ProbComp` lifted into `StateT σ' (OracleComp (unifSpec + spec))`
+through `AEAD.withUnif impl` preserves both states and keeps the returned value in `support c`. -/
+private theorem simQ_withUnif_stateLift_prob {ι σ σ' α : Type} {spec : OracleSpec ι}
+    (impl : QueryImpl spec (StateT σ ProbComp)) (c : ProbComp α)
+    (stA : σ') (sA : σ) (a : α) (stB : σ') (sB : σ)
+    (h : ((a, stB), sB) ∈ support ((simulateQ (AEAD.withUnif impl)
+      ((liftM c : StateT σ' (OracleComp (unifSpec + spec)) α).run stA)).run sA)) :
+    a ∈ support c ∧ stB = stA ∧ sB = sA := by
+  have ⟨hp, hs⟩ := simQ_withUnif_liftM impl (c >>= fun x => pure (x, stA)) sA (a, stB) sB h
+  simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hp
+  obtain ⟨x, hx, heq⟩ := hp
+  injection heq with hxa hst
+  subst hxa hst
+  exact ⟨hx, rfl, hs⟩
+
+/-- Helper: simulating `liftM (liftProbSpec.liftProbComp c)` through `AEAD.withUnif impl`
+preserves both states and keeps the returned value in `support c`. -/
+private theorem simQ_withUnif_stateLift_liftProb {ι σ σ' α : Type} {spec : OracleSpec ι}
+    (impl : QueryImpl spec (StateT σ ProbComp)) (c : ProbComp α)
+    (stA : σ') (sA : σ) (a : α) (stB : σ') (sB : σ)
+    (h : ((a, stB), sB) ∈ support ((simulateQ (AEAD.withUnif impl)
+      ((liftM ((liftProbSpec (spec := spec)).liftProbComp c) :
+        StateT σ' (OracleComp (unifSpec + spec)) α).run stA)).run sA)) :
+    a ∈ support c ∧ stB = stA ∧ sB = sA := by
+  simp only [liftProbSpec, ProbCompLift.ofMonadLift, StateT.run_monadLift, monadLift_self,
+    simulateQ_bind, simulateQ_pure, StateT.run_bind, StateT.run_pure,
+    mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
+  obtain ⟨⟨x, sM⟩, hx, hfin⟩ := h
+  obtain ⟨hxc, rfl⟩ := simQ_withUnif_liftM impl c sA x sM hx
+  injection hfin with h1 h2; injection h1 with hxa hst
+  subst hxa hst h2
+  exact ⟨hxc, rfl, rfl⟩
+
+/-- Query budget for `prfRejInitA`: one responder create, one rejected responder deliver, one
+initiator send, and one test query. -/
+private def prfRejInitBudget : AKE.FG.Budget := ⟨1, 1, 1, 0, 0, 0, 1, 0⟩
+
+/-- Adversary that creates full-mode responder `(1, 0)`, delivers a mode-mismatched wire so
+`(1, 0)` transitions to `.rejected` / `.respDone`, then initiates `(0, 0)` on `(1, 0)`'s
+original bundle and tests `(0, 0)`. -/
+private def prfRejInitA : FGAdversary (fgToyTypes 4 Bool) 2 1 where
+  run _ _ := do
+    let (outB, _) ← query (spec := ToyFGSpec 4 Bool 2 1)
+      (Sum.inr (.send 1 0 (.create 0 0 .full)))
+    match outB with
+    | .bundle B =>
+        let badW : Wire (fgToyTypes 4 Bool) :=
+          ⟨(), none, B.signedId, none, 0, 0, ()⟩
+        let _ ← query (spec := ToyFGSpec 4 Bool 2 1)
+          (Sum.inr (.send 1 0 (.deliver ⟨0, badW⟩)))
+        let _ ← query (spec := ToyFGSpec 4 Bool 2 1)
+          (Sum.inr (.send 0 0 (.init ⟨1, B⟩)))
+        let _ ← query (spec := ToyFGSpec 4 Bool 2 1)
+          (Sum.inr (.test 0 0))
+        pure true
+    | _ => pure false
+
+private theorem isQueryBoundP_prfRejInitA
+    (p : (ℕ ⊕ AKE.FG.Op (Fin 2) (Fin 1) (InitMsg (fgToyTypes 4 Bool) 2)
+      (RespMsg (fgToyTypes 4 Bool) 2)) → Prop) [DecidablePred p]
+    (cC cD cI cT : ℕ)
+    (hC : p (Sum.inr (.send 1 0 (.create 0 0 .full))) → cC = 1)
+    (hD : ∀ m, p (Sum.inr (.send 1 0 (.deliver m))) → cD = 1)
+    (hI : ∀ m, p (Sum.inr (.send 0 0 (.init m))) → cI = 1)
+    (hT : p (Sum.inr (.test 0 0)) → cT = 1) :
+    ∀ ltpk sspk, (prfRejInitA.run ltpk sspk).IsQueryBoundP p (cC + cD + cI + cT) := by
+  intro _ _
+  have hStep : ∀ {α : Type} {i} {k : (ToyFGSpec 4 Bool 2 1).Range i →
+      OracleComp (ToyFGSpec 4 Bool 2 1) α} (c rest : ℕ),
+      (p i → c = 1) → (∀ x, (k x).IsQueryBoundP p rest) →
+      (query (spec := ToyFGSpec 4 Bool 2 1) i >>= k).IsQueryBoundP p (c + rest) := by
+    intro α i k c rest hc hk
+    refine isQueryBoundP_query_bind_step (c + rest)
+      (fun _ x => (hk x).mono (Nat.le_add_left rest c))
+      (fun hp => ⟨rest, by rw [hc hp]; omega, hk⟩)
+  dsimp only [prfRejInitA]
+  have hEq : cC + cD + cI + cT = cC + (cD + (cI + cT)) := by omega
+  rw [hEq]
+  refine hStep cC _ hC fun x1 => ?_
+  rcases x1 with ⟨outB, _⟩
+  dsimp only
+  cases outB <;> try (simp; done)
+  refine hStep cD _ (hD _) fun _ =>
+    hStep cI _ (hI _) fun _ => ?_
+  rw [← Nat.add_zero cT]
+  exact hStep cT 0 hT fun _ => by simp
+
+private theorem prfRejInitA_within : prfRejInitA.Within prfRejInitBudget := by
+  intro ltpk sspk
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · simpa [prfRejInitBudget] using isQueryBoundP_prfRejInitA AKE.FG.IsInitSendQuery
+      0 0 1 0 (by simp) (fun _ h => by simp at h) (fun _ _ => rfl) (by simp) ltpk sspk
+  · simpa [prfRejInitBudget] using isQueryBoundP_prfRejInitA AKE.FG.IsRespCreateQuery
+      1 0 0 0 (fun _ => rfl) (fun _ h => by simp at h) (fun _ h => by simp at h) (by simp) ltpk sspk
+  · simpa [prfRejInitBudget] using isQueryBoundP_prfRejInitA AKE.FG.IsRespDeliverQuery
+      0 1 0 0 (by simp) (fun _ _ => rfl) (fun _ h => by simp at h) (by simp) ltpk sspk
+  · simpa [prfRejInitBudget] using isQueryBoundP_prfRejInitA AKE.FG.IsCorrLTQuery
+      0 0 0 0 (by simp) (fun _ h => by simp at h) (fun _ h => by simp at h) (by simp) ltpk sspk
+  · simpa [prfRejInitBudget] using isQueryBoundP_prfRejInitA AKE.FG.IsCorrSSQuery
+      0 0 0 0 (by simp) (fun _ h => by simp at h) (fun _ h => by simp at h) (by simp) ltpk sspk
+  · simpa [prfRejInitBudget] using isQueryBoundP_prfRejInitA AKE.FG.IsRevealQuery
+      0 0 0 0 (by simp) (fun _ h => by simp at h) (fun _ h => by simp at h) (by simp) ltpk sspk
+  · simpa [prfRejInitBudget] using isQueryBoundP_prfRejInitA AKE.FG.IsTestQuery
+      0 0 0 1 (by simp) (fun _ h => by simp at h) (fun _ h => by simp at h) (fun _ => rfl) ltpk sspk
+  · simpa [prfRejInitBudget] using isQueryBoundP_prfRejInitA AKE.FG.IsUnifQuery
+      0 0 0 0 (by simp) (fun _ h => by simp at h) (fun _ h => by simp at h) (by simp) ltpk sspk
+
+/-- **Fixture 6a (`fg_prfEE_rejected_resp_triggers`):** After a mode-mismatched delivery
+transitions the target responder `r*` (`(1, 0)`) to `.rejected` and `.respDone`, a subsequent
+`cleanQCaseEE` initiator `(0, 0)` on `r*`'s original bundle still triggers `fgPrfRedEECore`
+(`chalUsed = true`), so `fgPrfRed52_EE` outputs `true` with probability `1` in real `GenPRFExp`. -/
+theorem fg_prfEE_rejected_resp_triggers :
+    let o := fgToyOps 4 (false : Bool)
+    let prm := fgToyPrm 4 (Key := Bool) 2
+    prfRejInitA.Within prfRejInitBudget ∧
+    (∀ (st : FGSimState (fgToyTypes 4 Bool) (Fin 4) 2 1 (Option (Fin 4))) (b' : Bool),
+      fgDistOutput cleanPQXDHQ cleanQCaseEE b' st = true →
+      st.chalUsed = true ∧
+        ∃ id π, st.env.testSess = some id ∧ st.env.sessions.lookup id = some π ∧
+          cleanQCaseEE st.env id π) ∧
+    Pr{let b ← Protocols.Models.PQXDHGen.UAKE.GenPRFExp o fgToyGood (fgToyEnc 4)
+        (fgPrfRed52_EE o prm id prfRejInitA prfRejInitBudget) true}[b = true] = 1 := by
+  intro o prm
+  refine ⟨prfRejInitA_within, ?_, ?_⟩
+  · intro st b' h
+    unfold fgDistOutput at h
+    cases hc : st.chalUsed
+    · simp [hc] at h
+    · simp only [hc, Bool.true_and] at h
+      split_ifs at h with hflag
+      cases hcs : st.chalSessId with
+      | none => simp [hcs] at h
+      | some id =>
+          simp only [hcs] at h
+          split_ifs at h with hts
+          cases hlu : st.env.sessions.lookup id with
+          | none => simp [hlu] at h
+          | some π =>
+              simp only [hlu] at h
+              split_ifs at h with hcond
+              exact ⟨rfl, id, π, hts, hlu, hcond.2.2⟩
+  · apply prEvent_eq_one_of_support_true
+    intro res hres
+    unfold Protocols.Models.PQXDHGen.UAKE.GenPRFExp at hres
+    simp only [StateT.run', mem_support_bind_iff, support_map, Set.mem_image] at hres
+    obtain ⟨k, -, ⟨out, sFin⟩, hx, rfl⟩ := hres
+    change (out, sFin) ∈ support ((simulateQ
+      (AEAD.withUnif (Protocols.Models.PQXDHGen.UAKE.gprfImpl o fgToyGood (fgToyEnc 4) k true))
+      (fgPrfRed52_EE o prm id prfRejInitA prfRejInitBudget).run).run []) at hx
+    set impl := AEAD.withUnif
+      (Protocols.Models.PQXDHGen.UAKE.gprfImpl o fgToyGood (fgToyEnc 4) k true)
+    dsimp only [fgPrfRed52_EE, fgPrfRedEECore] at hx
+    simp only [show ¬ ((2 : ℕ) = 0 ∨ prfRejInitBudget.initSends = 0 ∨
+      prfRejInitBudget.respCreates = 0) by decide, ↓reduceDIte,
+      simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hx
+    obtain ⟨⟨rStar, s1⟩, hr1, ⟨iStar, s2⟩, hr2, ⟨tgt, s3⟩, hr3,
+      ⟨⟨lts, sss⟩, s4⟩, hr4, ⟨⟨b', st⟩, s5⟩, hrun, hfin⟩ := hx
+    have hrStar : rStar.val = 0 := Nat.lt_one_iff.mp rStar.isLt
+    have hiStar : iStar.val = 0 := Nat.lt_one_iff.mp iStar.isLt
+    obtain ⟨-, rfl⟩ := simQ_withUnif_liftM _ _ _ _ _ hr1
+    obtain ⟨-, rfl⟩ := simQ_withUnif_liftM _ _ _ _ _ hr2
+    obtain ⟨hTgtS, rfl⟩ := simQ_withUnif_liftM _ _ _ _ _ hr3
+    obtain ⟨hSetupS, rfl⟩ := simQ_withUnif_liftM _ _ _ _ _ hr4
+    simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hfin
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj hfin
+    simp only [o, fgToyOps, support_map, Set.mem_image] at hTgtS
+    obtain ⟨kTgt, -, rfl⟩ := hTgtS
+    obtain ⟨hLtsEq, hSssEq⟩ := fgToy_setup_support false hSetupS
+    have hLts1 : (lts 1).1 = (lts 1).2 := hLtsEq 1
+    obtain ⟨-, hSpkSig1, -, -⟩ := hSssEq 1 0
+    have step : ∀ {β : Type}
+        {H : FGSimHooks (fgToyTypes 4 Bool) (Fin 4) 2 1 (Option (Fin 4))
+          (OracleComp (Protocols.Models.PQXDHGen.UAKE.GPRFSpec (fgToyTypes 4 Bool)))}
+        (op) (cont : _ → OracleComp (ToyFGSpec 4 Bool 2 1) β)
+        (stA : FGSimState (fgToyTypes 4 Bool) (Fin 4) 2 1 (Option (Fin 4)))
+        (sA : List _),
+        ∀ r, r ∈ support ((simulateQ impl ((simulateQ
+          (fgSimOpImpl liftProbSpec prm id H lts sss false)
+          (query (spec := ToyFGSpec 4 Bool 2 1) (Sum.inr op) >>= cont)).run stA)).run sA) →
+        ∃ a stB sB,
+          ((a, stB), sB) ∈ support ((simulateQ impl (((fgSimOpImpl liftProbSpec
+            prm id H lts sss false) (Sum.inr op)).run stA)).run sA) ∧
+          r ∈ support ((simulateQ impl ((simulateQ
+            (fgSimOpImpl liftProbSpec prm id H lts sss false)
+            (cont a)).run stB)).run sB) := by
+      intro β H op cont stA sA r h
+      rw [simQ_query_bind, simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at h
+      obtain ⟨⟨⟨a, stB⟩, sB⟩, h1, h2⟩ := h
+      exact ⟨a, stB, sB, h1, h2⟩
+    unfold runFGSim at hrun
+    dsimp only [prfRejInitA] at hrun
+    -- Step 1: create responder `(1, 0)` at `respCount = 0 = rStar.val` (plants `tgt`).
+    obtain ⟨⟨outB, _⟩, st1, sA1, hq1, hrun1⟩ := step _ _ _ _ _ hrun
+    simp only [fgSimOpImpl, QueryImpl.add_apply, FGSimState.init, StateT.run_bind, StateT.run_get,
+      List.lookup, pure_bind, hSpkSig1, hrStar, and_self, ↓reduceIte,
+      simulateQ_bind, bind_assoc] at hq1
+    erw [mem_support_bind_iff] at hq1
+    obtain ⟨⟨⟨opk, st1a⟩, sA1a⟩, hopk, hq1⟩ := hq1
+    obtain ⟨hOpkS, rfl, rfl⟩ := simQ_withUnif_stateLift_prob _ _ _ _ _ _ _ hopk
+    simp only [o, fgToyOps, support_map, Set.mem_image] at hOpkS
+    obtain ⟨op, -, rfl⟩ := hOpkS
+    erw [mem_support_bind_iff] at hq1
+    obtain ⟨⟨⟨sigAns, st1b⟩, sA1b⟩, hsig, hq1⟩ := hq1
+    obtain ⟨hSigS, rfl, rfl⟩ := simQ_withUnif_stateLift_prob _ _ _ _ _ _ _ hsig
+    simp only [o, fgToyOps, support_pure, Set.mem_singleton_iff] at hSigS
+    subst hSigS
+    simp only [StateT.run_bind, StateT.run_set, StateT.run_pure, pure_bind,
+      Option.isSome_some, show (AKE.FG.HandshakeType.full == .full) = true from rfl,
+      bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, AKE.FG.upsertSession,
+      simulateQ_pure] at hq1
+    injection hq1 with h1 hsA1; injection h1 with h1p hst1; injection h1p with houtB _
+    subst houtB hst1 hsA1
+    -- Step 2: deliver mode-mismatched wire (`oneId := none`), moving `(1, 0)` to `.respDone`.
+    obtain ⟨_, st2, sA2, hq2, hrun2⟩ := step _ _ _ _ _ hrun1
+    simp only [fgSimOpImpl, QueryImpl.add_apply, StateT.run_bind, StateT.run_get,
+      pure_bind, List.lookup, beq_self_eq_true, Option.isSome_none, Option.isSome_some,
+      show (false != true) = true from rfl, ↓reduceIte, AKE.FG.upsertSession] at hq2
+    injection hq2 with h2 hsA2; injection h2 with _ hst2; subst hst2 hsA2
+    -- Step 3: initiate `(0, 0)` on `B`; despite `(1, 0)` being `.respDone`, `B.kyber = kTgt`
+    -- triggers `fgPrfQ` and sets `chalUsed := true`.
+    obtain ⟨_, st3, sA3, hq3, hrun3⟩ := step _ _ _ _ _ hrun2
+    have hPubOk : fgAlicePublicOk o prm 0 1 (lts 0) (lts 1).1
+        (fgBundleOf prm (lts 1).1 (sss 1 0).spk.1 ((lts 1).2, (false, (sss 1 0).spk.1))
+          ⟨some (op, op), (kTgt, kTgt), ((lts 1).2, (true, kTgt))⟩) = true := by
+      simp [fgAlicePublicOk, o, fgToyOps, fgBundleOf, hLts1, Except.toBool]
+    simp only [fgSimOpImpl, QueryImpl.add_apply, StateT.run_bind, StateT.run_get,
+      List.lookup, pure_bind, hiStar,
+      show (((0 : Fin 2), 0) == ((1 : Fin 2), 0)) = false from rfl,
+      hPubOk, decide_true, Bool.not_false, Bool.and_self,
+      simulateQ_bind, bind_assoc] at hq3
+    erw [mem_support_bind_iff] at hq3
+    obtain ⟨⟨⟨⟨keyA, encA⟩, st3a⟩, sA3a⟩, hdraw, hq3⟩ := hq3
+    obtain ⟨hDrawS, rfl, rfl⟩ := simQ_withUnif_stateLift_prob _ _ _ _ _ _ _ hdraw
+    simp only [o, fgToyOps_aliceDraw, mem_support_bind_iff, support_pure,
+      Set.mem_singleton_iff] at hDrawS
+    obtain ⟨ekA, -, ssA, -, heqDraw⟩ := hDrawS
+    injection heqDraw with hKeyA hEncA; subst hKeyA hEncA
+    simp only [fgBundleOf, Option.map_some, Option.isSome_some, decide_true, Bool.and_self,
+      ↓reduceIte, o, fgToyOps, Option.mapM_some,
+      show (some <$> (Except.ok (false, ekA + op) : Except Unit (Bool × Fin 4))) =
+        Except.ok (some (false, ekA + op)) from rfl] at hq3
+    erw [mem_support_bind_iff] at hq3
+    obtain ⟨⟨⟨av?, st3b⟩, sA3b⟩, hAl, hq3⟩ := hq3
+    simp only [StateT.run_bind, StateT.run_monadLift, monadLift_self, pure_bind,
+      simulateQ_bind, bind_assoc] at hAl
+    erw [mem_support_bind_iff] at hAl
+    obtain ⟨⟨k?, sA3c⟩, hprfQ, hAl⟩ := hAl
+    change (k?, sA3c) ∈ support ((simulateQ impl
+      (query (spec := Protocols.Models.PQXDHGen.UAKE.GPRFSpec (fgToyTypes 4 Bool))
+        (Sum.inr _))).run _) at hprfQ
+    rw [simQ_query] at hprfQ
+    simp only [impl, AEAD.withUnif, Protocols.Models.PQXDHGen.UAKE.gprfImpl, QueryImpl.add_apply,
+      Protocols.Models.PQXDHGen.UAKE.goodIn, fgToyGood, o, fgToyOps, Except.toOption,
+      implies_true, true_and, ↓reduceIte, StateT.run_pure, support_pure,
+      Set.mem_singleton_iff] at hprfQ
+    injection hprfQ with hk? hsA3c; subst hk? hsA3c
+    have hAlOk : fgAliceTry { o with derive := fun _ _ _ _ _ => .ok ⟨false, false, 0, false⟩ } prm
+        0 1 (lts 0) (lts 1).1
+        (fgBundleOf prm (lts 1).1 (sss 1 0).spk.1 ((lts 1).2, (false, (sss 1 0).spk.1))
+          ⟨some (op, op), (kTgt, kTgt), ((lts 1).2, (true, kTgt))⟩)
+        (.ok (ekA, ekA)) (.ok ((false, ssA), (kTgt, false, ssA))) =
+      .ok ⟨⟨lts 0, (ekA, ekA), (lts 1).1, (sss 1 0).spk.1, some op, (sss 1 0).spk.1, kTgt, false⟩,
+        ⟨false, false, 0, false⟩, (kTgt, false, ssA)⟩ := by
+      unfold fgAliceTry Protocols.Models.PQXDHGen.aliceStep Protocols.Models.PQXDHGen.aliceCore
+      simp [o, fgToyOps, fgBundleOf, hLts1, liftExcept, ExceptT.run, ExceptT.mk]
+      rfl
+    dsimp only [o, fgToyOps, fgBundleOf, Option.map_some] at hAlOk
+    dsimp only at hAl
+    rw [hAlOk] at hAl
+    simp only [StateT.run_bind, StateT.run_modify, StateT.run_pure, pure_bind,
+      simulateQ_pure] at hAl
+    injection hAl with hAl1 hsA3b; injection hAl1 with hav? hst3b; subst hav? hst3b hsA3b
+    simp only [StateT.run_bind, StateT.run_set, pure_bind,
+      ↓reduceIte, AKE.FG.sanitizeNewSession, AKE.FG.upsertSession,
+      show ((1 : Fin 2), 0) ≠ ((0 : Fin 2), 0) by decide] at hq3
+    injection hq3 with h3 hsA3; injection h3 with _ hst3; subst hst3 hsA3
+    -- Step 4: test `(0, 0)` and finish.
+    obtain ⟨_, st4, sA4, hq4, hrun4⟩ := step _ _ _ _ _ hrun3
+    simp only [fgSimOpImpl, QueryImpl.add_apply, StateT.run_bind, StateT.run_get,
+      List.lookup, pure_bind,
+      show (((0 : Fin 2), 0) == ((1 : Fin 2), 0)) = false from rfl, beq_self_eq_true,
+      Option.isSome_none, Bool.false_eq_true, and_self, ↓reduceIte,
+      simulateQ_bind, bind_assoc] at hq4
+    erw [mem_support_bind_iff] at hq4
+    obtain ⟨⟨⟨_, st4a⟩, sA4a⟩, htk, hq4⟩ := hq4
+    obtain ⟨-, rfl, rfl⟩ := simQ_withUnif_stateLift_liftProb _ _ _ _ _ _ _ htk
+    simp only [StateT.run_set, StateT.run_pure, pure_bind, simulateQ_pure] at hq4
+    injection hq4 with h4 hsA4; injection h4 with _ hst4; subst hst4 hsA4
+    simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hrun4
+    injection hrun4 with hfin4 _; injection hfin4 with hb' hstFin
+    rw [hb']
+    -- Evaluate `fgDistOutput`: `st.chalUsed = true`, `sound`, `fresh cleanPQXDHQ`, `cleanQCaseEE`.
+    have hSound : AKE.FG.sound st.env := by
+      rw [hstFin]
+      refine ⟨?_, ?_, ?_⟩
+      · intro p₁ hp₁ p₂ hp₂ hne s hs₁ hs₂
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hp₁ hp₂
+        rcases hp₁ with rfl | rfl <;> rcases hp₂ with rfl | rfl
+        · exact absurd rfl hne
+        · cases hs₁
+        · cases hs₂
+        · exact absurd rfl hne
+      · intro p₁ hp₁ p₂ hp₂ hne s hs₁ hs₂ _
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hp₁ hp₂
+        rcases hp₁ with rfl | rfl <;> rcases hp₂ with rfl | rfl
+        · exact absurd rfl hne
+        · cases hs₁
+        · cases hs₂
+        · exact absurd rfl hne
+      · intro p₁ hp₁ p₂ hp₂ p₃ hp₃ h12 h13 h23 _ _ _ _
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hp₁ hp₂ hp₃
+        rcases hp₁ with rfl | rfl <;> rcases hp₂ with rfl | rfl <;>
+          rcases hp₃ with rfl | rfl <;>
+          first | exact absurd rfl h12 | exact absurd rfl h13 | exact absurd rfl h23
+    let π0 : FGSession (fgToyTypes 4 Bool) (Fin 4) 2 1 (Option (Fin 4)) :=
+      ⟨0, some 1, .initiator, .accepted, .full,
+        some ⟨0, 1, id (lts 0).1, id (lts 1).1, id (sss 1 0).spk.1, none,
+          some (id op, kTgt), id ekA, (kTgt, false, ssA)⟩,
+        some ⟨1, id (lts 1).1, id (sss 1 0).spk.1, none, some (id op, kTgt)⟩,
+        some ((sss 1 0).spk.1, none), some (op, kTgt),
+        some (tripleOf ⟨false, false, 0, false⟩), false, false, .empty⟩
+    have hCleanQ : cleanQCaseEE st.env (0, 0) π0 := by
+      rw [hstFin]
+      refine ⟨Or.inl ⟨rfl, ?_⟩, rfl⟩
+      refine ⟨((1, 0), _), List.mem_cons_self, show ((1 : Fin 2), 0) ≠ (0, 0) by decide,
+        rfl, rfl, rfl⟩
+    have hFresh : AKE.FG.fresh cleanPQXDHQ st.env := by
+      refine ⟨(0, 0), π0, by rw [hstFin], ?_, rfl, rfl, ?_, hCleanQ.1⟩
+      · rw [hstFin]
+        simp [π0, List.lookup, show (((0 : Fin 2), 0) == ((1 : Fin 2), 0)) = false from rfl]
+      · rw [hstFin]; intro p hp hne ⟨s, _, hps⟩
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+        rcases hp with rfl | rfl
+        · cases hps
+        · exact absurd rfl hne
+    rw [hstFin] at hSound hFresh hCleanQ ⊢
+    dsimp only
+    simp only [fgDistOutput, List.lookup,
+      show (((0 : Fin 2), 0) == ((1 : Fin 2), 0)) = false from rfl,
+      beq_self_eq_true, Bool.not_false, Bool.and_self, ↓reduceIte]
+    split_ifs with h
+    · rfl
+    · exact absurd ⟨hSound, hFresh, hCleanQ⟩ h
+
+/-- Toy `Ops` over `Fin 4` whose agreement depends only on `pk % 2`, with canonical keys `0, 1`. -/
+private def dhNormToyOps : Ops (fgToyTypes 4 Bool) :=
+  { fgToyOps 4 false with
+    agree := fun _ pk => .ok (false, ⟨pk.val % 2, by omega⟩)
+    canonical := fun pk => decide (pk.val < 2) }
+
+/-- Toy agreement normalisation `pk ↦ pk % 2` on `Fin 4`. -/
+private def dhNormToy (pk : Fin 4) : ℕ := pk.val % 2
+
+private theorem dhNormToy_spec : DHNormSpec dhNormToyOps (fun _ => True) dhNormToy where
+  agree_eq_of_norm := by
+    intro x Y Z _ h
+    simp only [dhNormToyOps, dhNormToy] at *
+    simp [h]
+  norm_eq_of_agree_ok := by
+    intro x Y Z dd _ h1 h2
+    simp only [dhNormToyOps, dhNormToy] at *
+    rw [← h2] at h1
+    simp only [Except.ok.injEq, Prod.mk.injEq, Fin.mk.injEq, true_and] at h1
+    exact h1
+  inj_canonical := by decide
+
+/-- Query budget for `odhNormSubA`: one LT corruption, one responder create, one initiator send,
+and one test query. -/
+private def odhNormSubBudget : AKE.FG.Budget := ⟨1, 1, 0, 1, 0, 0, 1, 0⟩
+
+/-- Adversary that corrupts responder `1`'s long-term key (placing the session in Case E),
+creates full-mode responder `(1, 0)`, substitutes the non-equal `dhNorm`-equivalent one-time key
+`bpub + 2` into the bundle, initiates `(0, 0)`, and tests `(0, 0)`. -/
+private def odhNormSubA : FGAdversary (fgToyTypes 4 Bool) 2 1 where
+  run _ _ := do
+    let _ ← query (spec := ToyFGSpec 4 Bool 2 1) (Sum.inr (.corruptLT 1))
+    let (outB, _) ← query (spec := ToyFGSpec 4 Bool 2 1)
+      (Sum.inr (.send 1 0 (.create 0 0 .full)))
+    match outB with
+    | .bundle B =>
+        let B' : Bundle (fgToyTypes 4 Bool) := { B with one := B.one.map (· + 2) }
+        let _ ← query (spec := ToyFGSpec 4 Bool 2 1)
+          (Sum.inr (.send 0 0 (.init ⟨1, B'⟩)))
+        let _ ← query (spec := ToyFGSpec 4 Bool 2 1)
+          (Sum.inr (.test 0 0))
+        pure true
+    | _ => pure false
+
+private theorem isQueryBoundP_odhNormSubA
+    (p : (ℕ ⊕ AKE.FG.Op (Fin 2) (Fin 1) (InitMsg (fgToyTypes 4 Bool) 2)
+      (RespMsg (fgToyTypes 4 Bool) 2)) → Prop) [DecidablePred p]
+    (cLT cC cI cT : ℕ)
+    (hLT : p (Sum.inr (.corruptLT 1)) → cLT = 1)
+    (hC : p (Sum.inr (.send 1 0 (.create 0 0 .full))) → cC = 1)
+    (hI : ∀ m, p (Sum.inr (.send 0 0 (.init m))) → cI = 1)
+    (hT : p (Sum.inr (.test 0 0)) → cT = 1) :
+    ∀ ltpk sspk, (odhNormSubA.run ltpk sspk).IsQueryBoundP p (cLT + cC + cI + cT) := by
+  intro _ _
+  have hStep : ∀ {α : Type} {i} {k : (ToyFGSpec 4 Bool 2 1).Range i →
+      OracleComp (ToyFGSpec 4 Bool 2 1) α} (c rest : ℕ),
+      (p i → c = 1) → (∀ x, (k x).IsQueryBoundP p rest) →
+      (query (spec := ToyFGSpec 4 Bool 2 1) i >>= k).IsQueryBoundP p (c + rest) := by
+    intro α i k c rest hc hk
+    refine isQueryBoundP_query_bind_step (c + rest)
+      (fun _ x => (hk x).mono (Nat.le_add_left rest c))
+      (fun hp => ⟨rest, by rw [hc hp]; omega, hk⟩)
+  dsimp only [odhNormSubA]
+  have hEq : cLT + cC + cI + cT = cLT + (cC + (cI + cT)) := by omega
+  rw [hEq]
+  refine hStep cLT _ hLT fun _ =>
+    hStep cC _ hC fun x1 => ?_
+  rcases x1 with ⟨outB, _⟩
+  dsimp only
+  cases outB <;> try (simp; done)
+  refine hStep cI _ (hI _) fun _ => ?_
+  rw [← Nat.add_zero cT]
+  exact hStep cT 0 hT fun _ => by simp
+
+private theorem odhNormSubA_within : odhNormSubA.Within odhNormSubBudget := by
+  intro ltpk sspk
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · simpa [odhNormSubBudget] using isQueryBoundP_odhNormSubA AKE.FG.IsInitSendQuery
+      0 0 1 0 (by simp) (by simp) (fun _ _ => rfl) (by simp) ltpk sspk
+  · simpa [odhNormSubBudget] using isQueryBoundP_odhNormSubA AKE.FG.IsRespCreateQuery
+      0 1 0 0 (by simp) (fun _ => rfl) (fun _ h => by simp at h) (by simp) ltpk sspk
+  · simpa [odhNormSubBudget] using isQueryBoundP_odhNormSubA AKE.FG.IsRespDeliverQuery
+      0 0 0 0 (by simp) (by simp) (fun _ h => by simp at h) (by simp) ltpk sspk
+  · simpa [odhNormSubBudget] using isQueryBoundP_odhNormSubA AKE.FG.IsCorrLTQuery
+      1 0 0 0 (fun _ => rfl) (by simp) (fun _ h => by simp at h) (by simp) ltpk sspk
+  · simpa [odhNormSubBudget] using isQueryBoundP_odhNormSubA AKE.FG.IsCorrSSQuery
+      0 0 0 0 (by simp) (by simp) (fun _ h => by simp at h) (by simp) ltpk sspk
+  · simpa [odhNormSubBudget] using isQueryBoundP_odhNormSubA AKE.FG.IsRevealQuery
+      0 0 0 0 (by simp) (by simp) (fun _ h => by simp at h) (by simp) ltpk sspk
+  · simpa [odhNormSubBudget] using isQueryBoundP_odhNormSubA AKE.FG.IsTestQuery
+      0 0 0 1 (by simp) (by simp) (fun _ h => by simp at h) (fun _ => rfl) ltpk sspk
+  · simpa [odhNormSubBudget] using isQueryBoundP_odhNormSubA AKE.FG.IsUnifQuery
+      0 0 0 0 (by simp) (by simp) (fun _ h => by simp at h) (by simp) ltpk sspk
+
+/-- **Fixture 6b (`fg_odhEE_dhNorm_equiv_triggers`):** Under `DHNormSpec` (`dhNormToy`),
+substituting a non-equal `dhNorm`-equivalent one-time key `bpub + 2 ≠ bpub` preserves `cid`
+partnering and Case E (`cleanCaseE`), misses a raw equality check, and triggers
+`fgOdhRed_EE_peer` (`chalUsed = true`) so real `GenSlotODHExp .dh4 false` outputs `true` with
+probability `1`. -/
+theorem fg_odhEE_dhNorm_equiv_triggers :
+    let prm := fgToyPrm 4 (Key := Bool) 2
+    DHNormSpec dhNormToyOps (fun _ => True) dhNormToy ∧
+    odhNormSubA.Within odhNormSubBudget ∧
+    (∀ bpub : Fin 4,
+      bpub + 2 ≠ bpub ∧
+      dhNormToy (bpub + 2) = dhNormToy bpub ∧
+      decide ((some (bpub + 2) : Option (Fin 4)) = some bpub) = false ∧
+      decide ((some (bpub + 2) : Option (Fin 4)).map dhNormToy = some (dhNormToy bpub)) = true) ∧
+    Pr{let b ← GenSlotODHExp .dh4 false dhNormToyOps fgToyGood
+        (fgOdhRed_EE_peer dhNormToyOps prm dhNormToy odhNormSubA odhNormSubBudget) true}[b = true] =
+      1 := by
+  intro prm
+  have hNorm : ∀ bpub : Fin 4,
+      bpub + 2 ≠ bpub ∧
+      dhNormToy (bpub + 2) = dhNormToy bpub ∧
+      decide ((some (bpub + 2) : Option (Fin 4)) = some bpub) = false ∧
+      decide ((some (bpub + 2) : Option (Fin 4)).map dhNormToy = some (dhNormToy bpub)) = true := by
+    intro bpub; fin_cases bpub <;> decide
+  refine ⟨dhNormToy_spec, odhNormSubA_within, hNorm, ?_⟩
+  apply prEvent_eq_one_of_support_true
+  intro res hres
+  unfold GenSlotODHExp at hres
+  simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hres
+  obtain ⟨b, hb, ⟨out, sFin⟩, hx, rfl⟩ := hres
+  simp only [dhNormToyOps, fgToyOps, support_map, Set.mem_image] at hb
+  obtain ⟨bval, -, rfl⟩ := hb
+  set impl := AEAD.withUnif (slotODHImpl .dh4 false dhNormToyOps fgToyGood (bval, bval) true)
+  dsimp only [fgOdhRed_EE_peer] at hx
+  simp only [show ¬ ((2 : ℕ) = 0 ∨ odhNormSubBudget.initSends = 0 ∨
+    odhNormSubBudget.respCreates = 0) by decide, ↓reduceDIte,
+    simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hx
+  obtain ⟨⟨rStar, s1⟩, hr1, ⟨iStar, s2⟩, hr2, ⟨dummyEC, s3⟩, hr3,
+    ⟨⟨lts, sss⟩, s4⟩, hr4, ⟨⟨b', st⟩, s5⟩, hrun, hfin⟩ := hx
+  have hrStar : rStar.val = 0 := Nat.lt_one_iff.mp rStar.isLt
+  have hiStar : iStar.val = 0 := Nat.lt_one_iff.mp iStar.isLt
+  obtain ⟨-, rfl⟩ := simQ_withUnif_liftM _ _ _ _ _ hr1
+  obtain ⟨-, rfl⟩ := simQ_withUnif_liftM _ _ _ _ _ hr2
+  obtain ⟨-, rfl⟩ := simQ_withUnif_liftM _ _ _ _ _ hr3
+  obtain ⟨hSetupS, rfl⟩ := simQ_withUnif_liftM _ _ _ _ _ hr4
+  simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hfin
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj hfin
+  obtain ⟨hLtsEq, hSssEq⟩ := fgToy_setup_support false hSetupS
+  have hLts1 : (lts 1).1 = (lts 1).2 := hLtsEq 1
+  obtain ⟨-, hSpkSig1, -, -⟩ := hSssEq 1 0
+  have step : ∀ {β : Type}
+      {H : FGSimHooks (fgToyTypes 4 Bool) ℕ 2 1 Bool
+        (OracleComp (SlotSpec (fgToyTypes 4 Bool) .dh4))}
+      (op) (cont : _ → OracleComp (ToyFGSpec 4 Bool 2 1) β)
+      (stA : FGSimState (fgToyTypes 4 Bool) ℕ 2 1 Bool)
+      (sA : Protocols.Models.PQXDHGen.UAKE.GODHState _),
+      ∀ r, r ∈ support ((simulateQ impl ((simulateQ
+        (fgSimOpImpl liftProbSpec prm dhNormToy H lts sss false)
+        (query (spec := ToyFGSpec 4 Bool 2 1) (Sum.inr op) >>= cont)).run stA)).run sA) →
+      ∃ a stB sB,
+        ((a, stB), sB) ∈ support ((simulateQ impl (((fgSimOpImpl liftProbSpec
+          prm dhNormToy H lts sss false) (Sum.inr op)).run stA)).run sA) ∧
+        r ∈ support ((simulateQ impl ((simulateQ
+          (fgSimOpImpl liftProbSpec prm dhNormToy H lts sss false)
+          (cont a)).run stB)).run sB) := by
+    intro β H op cont stA sA r h
+    rw [simQ_query_bind, simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at h
+    obtain ⟨⟨⟨a, stB⟩, sB⟩, h1, h2⟩ := h
+    exact ⟨a, stB, sB, h1, h2⟩
+  unfold runFGSim at hrun
+  dsimp only [odhNormSubA] at hrun
+  -- Step 1: corruptLT 1.
+  obtain ⟨_, st1, sA1, hq1, hrun1⟩ := step _ _ _ _ _ hrun
+  simp only [fgSimOpImpl, QueryImpl.add_apply, FGSimState.init] at hq1
+  injection hq1 with h1 hsA1; injection h1 with _ hst1; subst hst1 hsA1
+  -- Step 2: create responder `(1, 0)` planting `bval` as `opk`.
+  obtain ⟨⟨outB, _⟩, st2, sA2, hq2, hrun2⟩ := step _ _ _ _ _ hrun1
+  simp only [fgSimOpImpl, QueryImpl.add_apply, StateT.run_bind, StateT.run_get,
+    List.lookup, pure_bind, hSpkSig1, hrStar, and_self, ↓reduceIte,
+    simulateQ_bind, bind_assoc] at hq2
+  erw [mem_support_bind_iff] at hq2
+  obtain ⟨⟨⟨pq, st2a⟩, sA2a⟩, hpq, hq2⟩ := hq2
+  obtain ⟨hPqS, rfl, rfl⟩ := simQ_withUnif_stateLift_prob _ _ _ _ _ _ _ hpq
+  simp only [dhNormToyOps, fgToyOps, support_map, Set.mem_image] at hPqS
+  obtain ⟨kPq, -, rfl⟩ := hPqS
+  erw [mem_support_bind_iff] at hq2
+  obtain ⟨⟨⟨sigAns, st2b⟩, sA2b⟩, hsig, hq2⟩ := hq2
+  obtain ⟨hSigS, rfl, rfl⟩ := simQ_withUnif_stateLift_prob _ _ _ _ _ _ _ hsig
+  simp only [dhNormToyOps, fgToyOps, support_pure, Set.mem_singleton_iff] at hSigS
+  subst hSigS
+  simp only [StateT.run_bind, StateT.run_set, StateT.run_pure, pure_bind,
+    Option.isSome_some, show (AKE.FG.HandshakeType.full == .full) = true from rfl,
+    bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, AKE.FG.upsertSession,
+    simulateQ_pure] at hq2
+  injection hq2 with h2 hsA2; injection h2 with h2p hst2; injection h2p with houtB _
+  subst houtB hst2 hsA2
+  -- Step 3: initiate `(0, 0)` with `B'.one = some (bval + 2)` (`bval + 2 ≠ bval`, same `dhNorm`).
+  obtain ⟨_, st3, sA3, hq3, hrun3⟩ := step _ _ _ _ _ hrun2
+  have hPubOk : fgAlicePublicOk dhNormToyOps prm 0 1 (lts 0) (lts 1).1
+      { fgBundleOf prm (lts 1).1 (sss 1 0).spk.1 ((lts 1).2, (false, (sss 1 0).spk.1))
+          ⟨some (bval, dummyEC.2), (kPq, kPq), ((lts 1).2, (true, kPq))⟩ with
+        one := Option.map (· + 2) (fgBundleOf prm (lts 1).1 (sss 1 0).spk.1
+          ((lts 1).2, (false, (sss 1 0).spk.1))
+          ⟨some (bval, dummyEC.2), (kPq, kPq), ((lts 1).2, (true, kPq))⟩).one } = true := by
+    simp [fgAlicePublicOk, dhNormToyOps, fgToyOps, fgBundleOf, hLts1, Except.toBool]
+  have hNormEq : dhNormToy (bval + 2) = dhNormToy bval := (hNorm bval).2.1
+  simp only [fgSimOpImpl, QueryImpl.add_apply, StateT.run_bind, StateT.run_get,
+    List.lookup, pure_bind, hiStar,
+    show (((0 : Fin 2), 0) == ((1 : Fin 2), 0)) = false from rfl,
+    hPubOk, decide_true, Bool.not_false, Bool.and_self] at hq3
+  simp only [fgBundleOf, Option.map_some, Option.isSome_some, hNormEq, decide_true, Bool.and_self,
+    ↓reduceIte, dhNormToyOps, fgToyOps, StateT.run_bind, StateT.run_monadLift, monadLift_self,
+    pure_bind, simulateQ_bind, bind_assoc] at hq3
+  erw [mem_support_bind_iff] at hq3
+  obtain ⟨⟨r?, sA3a⟩, hchal, hq3⟩ := hq3
+  change (r?, sA3a) ∈ support ((simulateQ impl
+    (query (spec := SlotSpec (fgToyTypes 4 Bool) .dh4)
+      (Sum.inr (Sum.inr (Sum.inl _))))).run _) at hchal
+  rw [simQ_query] at hchal
+  simp only [impl, AEAD.withUnif, slotODHImpl, QueryImpl.add_apply, fgToyGood,
+    StateT.run_bind, StateT.run_get, StateT.run_monadLift, monadLift_self,
+    Option.isSome_none, Bool.false_eq_true, ↓reduceIte, dhNormToyOps, fgToyOps_aliceDraw,
+    bind_assoc, pure_bind, mem_support_bind_iff] at hchal
+  obtain ⟨ekA, -, ssA, -, hchal⟩ := hchal
+  simp only [fgToyOps, Except.toOption, Option.bind_eq_bind, Option.bind,
+    List.not_mem_nil, decide_false] at hchal
+  injection hchal with hr? hsA3a; subst hr? hsA3a
+  have hAlOk : fgAliceTry
+      { dhNormToyOps with derive := fun _ _ _ _ _ => .ok ⟨false, false, 0, false⟩ }
+      prm 0 1 (lts 0) (lts 1).1
+      { fgBundleOf prm (lts 1).1 (sss 1 0).spk.1 ((lts 1).2, (false, (sss 1 0).spk.1))
+          ⟨some (bval, dummyEC.2), (kPq, kPq), ((lts 1).2, (true, kPq))⟩ with
+        one := some (bval + 2) }
+      (.ok (ekA, dummyEC.2)) (.ok ((false, ssA), (kPq, false, ssA))) =
+    .ok ⟨⟨lts 0, (ekA, dummyEC.2), (lts 1).1, (sss 1 0).spk.1, some (bval + 2),
+      (sss 1 0).spk.1, kPq, false⟩, ⟨false, false, 0, false⟩, (kPq, false, ssA)⟩ := by
+    unfold fgAliceTry Protocols.Models.PQXDHGen.aliceStep Protocols.Models.PQXDHGen.aliceCore
+    simp [dhNormToyOps, fgToyOps, fgBundleOf, hLts1, liftExcept, ExceptT.run, ExceptT.mk]
+    rfl
+  dsimp only [dhNormToyOps, fgToyOps, fgBundleOf, Option.map_some] at hAlOk
+  dsimp only at hq3
+  rw [hAlOk] at hq3
+  simp only [StateT.run_bind, StateT.run_modify, StateT.run_set, StateT.run_pure, pure_bind,
+    simulateQ_pure, ↓reduceIte, AKE.FG.sanitizeNewSession, AKE.FG.upsertSession,
+    show ((1 : Fin 2), 0) ≠ ((0 : Fin 2), 0) by decide] at hq3
+  injection hq3 with h3 hsA3; injection h3 with _ hst3; subst hst3 hsA3
+  -- Step 4: test `(0, 0)` and finish.
+  obtain ⟨_, st4, sA4, hq4, hrun4⟩ := step _ _ _ _ _ hrun3
+  simp only [fgSimOpImpl, QueryImpl.add_apply, StateT.run_bind, StateT.run_get,
+    List.lookup, pure_bind,
+    show (((0 : Fin 2), 0) == ((1 : Fin 2), 0)) = false from rfl, beq_self_eq_true,
+    Option.isSome_none, Bool.false_eq_true, and_self, ↓reduceIte,
+    simulateQ_bind, bind_assoc] at hq4
+  erw [mem_support_bind_iff] at hq4
+  obtain ⟨⟨⟨_, st4a⟩, sA4a⟩, htk, hq4⟩ := hq4
+  obtain ⟨-, rfl, rfl⟩ := simQ_withUnif_stateLift_liftProb _ _ _ _ _ _ _ htk
+  simp only [StateT.run_set, StateT.run_pure, pure_bind, simulateQ_pure] at hq4
+  injection hq4 with h4 hsA4; injection h4 with _ hst4; subst hst4 hsA4
+  simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hrun4
+  injection hrun4 with hfin4 hsFin; injection hfin4 with hb' hstFin
+  rw [hb', hsFin]
+  -- Evaluate `fgDistOutput cleanPQXDH cleanCaseE true st && !false`.
+  have hSound : AKE.FG.sound st.env := by
+    rw [hstFin]
+    refine ⟨?_, ?_, ?_⟩
+    · intro p₁ hp₁ p₂ hp₂ hne s hs₁ hs₂
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp₁ hp₂
+      rcases hp₁ with rfl | rfl <;> rcases hp₂ with rfl | rfl
+      · exact absurd rfl hne
+      · cases hs₁
+      · cases hs₂
+      · exact absurd rfl hne
+    · intro p₁ hp₁ p₂ hp₂ hne s hs₁ hs₂ _
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp₁ hp₂
+      rcases hp₁ with rfl | rfl <;> rcases hp₂ with rfl | rfl
+      · exact absurd rfl hne
+      · cases hs₁
+      · cases hs₂
+      · exact absurd rfl hne
+    · intro p₁ hp₁ p₂ hp₂ p₃ hp₃ h12 h13 h23 _ _ _ _
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp₁ hp₂ hp₃
+      rcases hp₁ with rfl | rfl <;> rcases hp₂ with rfl | rfl <;>
+        rcases hp₃ with rfl | rfl <;>
+        first | exact absurd rfl h12 | exact absurd rfl h13 | exact absurd rfl h23
+  let π0 : FGSession (fgToyTypes 4 Bool) ℕ 2 1 Bool :=
+    ⟨0, some 1, .initiator, .accepted, .full,
+      some ⟨0, 1, dhNormToy (lts 0).1, dhNormToy (lts 1).1, dhNormToy (sss 1 0).spk.1, none,
+        some (dhNormToy bval, kPq), dhNormToy ekA, (kPq, false, ssA)⟩,
+      some ⟨1, dhNormToy (lts 1).1, dhNormToy (sss 1 0).spk.1, none,
+        some (dhNormToy bval, kPq)⟩,
+      some ((sss 1 0).spk.1, none), some (bval + 2, kPq),
+      some (tripleOf ⟨false, false, 0, false⟩), false, true, .empty⟩
+  have hCaseE : cleanCaseE st.env (0, 0) π0 := by
+    rw [hstFin]
+    refine ⟨?_, rfl, ?_, ?_, ?_⟩
+    · exact Or.inl ⟨rfl, ((1, 0), _), List.mem_cons_self, show ((1 : Fin 2), 0) ≠ (0, 0) by decide,
+        rfl, rfl, rfl⟩
+    · rintro (⟨-, -, -, hpc⟩ | ⟨hr, -⟩)
+      · cases hpc
+      · cases hr
+    · rintro (⟨-, v, hv, hnc⟩ | ⟨hr, -⟩)
+      · injection hv with hv; subst hv; simp at hnc
+      · cases hr
+    · rintro (⟨-, -, -, hpc, -⟩ | ⟨hr, -⟩)
+      · cases hpc
+      · cases hr
+  have hFresh : AKE.FG.fresh cleanPQXDH st.env := by
+    refine ⟨(0, 0), π0, by rw [hstFin], ?_, rfl, rfl, ?_, Or.inr (Or.inl hCaseE.1)⟩
+    · rw [hstFin]
+      simp [π0, List.lookup, show (((0 : Fin 2), 0) == ((1 : Fin 2), 0)) = false from rfl]
+    · rw [hstFin]; intro p hp hne ⟨s, _, hps⟩
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+      rcases hp with rfl | rfl
+      · cases hps
+      · exact absurd rfl hne
+  rw [hstFin] at hSound hFresh hCaseE ⊢
+  dsimp only
+  simp only [fgDistOutput, List.lookup,
+    show (((0 : Fin 2), 0) == ((1 : Fin 2), 0)) = false from rfl,
+    beq_self_eq_true, Bool.not_false, Bool.and_self, Bool.and_true, ↓reduceIte]
+  split_ifs with h
+  · rfl
+  · exact absurd ⟨hSound, hFresh, hCaseE⟩ h
 
 end
 

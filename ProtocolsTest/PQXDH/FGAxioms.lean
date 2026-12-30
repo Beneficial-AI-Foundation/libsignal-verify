@@ -334,6 +334,20 @@ info: 'Protocols.PQXDH.FGFixtures.fg_kemContracts_eq_shared' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.FGFixtures.fg_kemContracts_eq_shared
 
+/--
+info: 'Protocols.PQXDH.FGFixtures.fg_prfEE_rejected_resp_triggers' depends on axioms:
+ [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.FGFixtures.fg_prfEE_rejected_resp_triggers
+
+/--
+info: 'Protocols.PQXDH.FGFixtures.fg_odhEE_dhNorm_equiv_triggers' depends on axioms:
+ [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.FGFixtures.fg_odhEE_dhNorm_equiv_triggers
+
 /-! ## Abstract-model headlines (`Protocols/Models/PQXDHGen/FG/Security.lean`) -/
 
 /--

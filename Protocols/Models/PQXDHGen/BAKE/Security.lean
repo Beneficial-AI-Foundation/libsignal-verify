@@ -46,7 +46,8 @@ replay and store-validity invariants:
   partner) is scored before, and independently of, that check.
 * **Three-message synthetic confirmation wrapper.** Alice accepts on Bob's confirmation rather
   than asynchronously on send, and the wrapper passes `(IK_A, IK_B, PK_B)` as associated data.
-* **Query budgets only.** Lean states query-bounded reductions with no running-time claim.
+* **Adversary query budget only.** The bounds assume `A.Within β` on the BAKE adversary; Lean
+  states no `IsQueryBoundP` query bounds or running-time bounds for the ten named reductions.
 * **Paper differences.** Unlike BAKE's `PreKeyBundleGen` (which resets `D_prek` and `D_{ρ⊥}` per
   epoch and tracks full incoming messages in `D_{ρ⊥}`), this store retains prior epochs live,
   generates per-epoch last-resort keys lazily, and tracks libsignal's `(kyber_id, signed_id,
@@ -101,8 +102,9 @@ unified budget, classical adversaries only).**
   `Adv(A) ≤ ε_sig + q_B · ε_dh + ((1 + r_ch) · r_ch + r_po) · ε_ecpk`
           `+ (1 + r_ch) · ε_odh,5 + ε_ae,5 + (1 + r_ch) · ε_odh,6 + ε_ae,6`.
 
-No corruption, no `RevealRand`, synthetic three-message confirmation wrapper, and query-bounded
-reductions only (no running-time claim). -/
+No corruption, no `RevealRand`, synthetic three-message confirmation wrapper, and query budget `β`
+on `A` only (no `IsQueryBoundP` query bounds or running-time bounds are stated on the ten
+reductions). -/
 theorem pqxdh_bake_secure_dh {t : Types} {Msg C : Type}
     [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key]
@@ -130,7 +132,8 @@ classical adversaries only).**
 
 with `N = bakeMult β = β.ch.opens` and `coll = bakeCollTerm β εpk = (β.ch.opens^2 + β.po.opens) *
 εpk`. Classical adversaries only (`bakeSigRed` is classical); no corruption, no `RevealRand`,
-synthetic three-message confirmation wrapper, and query-bounded reductions only. -/
+synthetic three-message confirmation wrapper, and query budget `β` on `A` only (no
+`IsQueryBoundP` query bounds or running-time bounds are stated on the ten reductions). -/
 theorem pqxdh_bake_secure_kem {t : Types} {Msg C : Type}
     [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] [Fintype t.Key]

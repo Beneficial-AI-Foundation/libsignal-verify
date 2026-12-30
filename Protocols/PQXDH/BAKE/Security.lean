@@ -48,14 +48,18 @@ persistent store `BakeCodeStore`):
 * **Three-message synthetic confirmation wrapper and initiator direction.** Alice accepts on
   Bob's confirmation rather than on send, and the wrapper supplies `(IK_A, IK_B, PK_B)` as
   associated data to `P.aead`.
-* **Query budgets only.** The advantage inequalities are stated with query bounds only (the proofs
-  of the fault forms and `bakeCodeExp_noLostMass` are deferred), with no running-time claim for
-  the adversary or any reduction.
+* **Adversary query budget only.** The advantage inequalities are stated under the adversary
+  budget `A.Within β` only (the proofs of the fault forms and `bakeCodeExp_noLostMass` are
+  deferred); Lean states no `IsQueryBoundP` query bounds or running-time bounds on the ten
+  reductions.
 * **Atomic check-and-mark policy vs. production Rust.** The persistent store models atomic
   check-and-mark rather than extracting `message_decrypt_prekey`'s four sequential async writes,
-  concurrent storage backends, `InMemKyberPreKeyStore` non-deletion of one-time Kyber keys,
-  silent ID overwrite on reuse, 40-state `SessionRecord` archive promotion, post-`save_identity`
-  replay checking, or independent last-resort rotation outside signed-prekey epochs.
+  concurrent storage backends, backend `KyberPreKeyStore` key-kind and retention policies (the
+  `KyberPreKeyStore` trait itself does not distinguish one-time vs. last-resort keys, and
+  backends such as `InMemKyberPreKeyStore` neither delete used one-time Kyber entries nor reject
+  duplicate IDs on `save_*`), client-side prekey-ID allocation, 40-state `SessionRecord` archive
+  promotion, post-`save_identity` replay checking, or independent last-resort rotation outside
+  signed-prekey epochs.
 * **Paper differences.** Unlike BAKE's `PreKeyBundleGen` (which resets `D_prek` and `D_{ρ⊥}` per
   epoch and tracks full incoming messages in `D_{ρ⊥}`), `BakeCodeStore` retains prior epochs live,
   allocates per-epoch last-resort keys lazily, and tracks `(kyber_id, signed_id, base_key)`
@@ -103,7 +107,8 @@ only.**
 Covers mixed one-time/last-resort prekeys, optional one-time EC prekeys, and signed-prekey epoch
 rotation under `A.Within β` and `codeIdAlloc.HasRoom β`, using `A.reindex` and external curve,
 `libcrux`, SHA-512, HKDF, and generator contracts. No corruption, no `RevealRand`, synthetic
-three-message confirmation wrapper, and query-bounded reductions only (no running-time claim). -/
+three-message confirmation wrapper, and query budget `β` on `A` only (no `IsQueryBoundP` query
+bounds or running-time bounds are stated on the ten reductions). -/
 theorem pqxdh_bake_secure_dh_fault [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
@@ -143,8 +148,9 @@ theorem pqxdh_bake_secure_dh_fault [DecidableEq Msg] [DecidableEq C]
 with `N = bakeMult β = β.ch.opens` and `coll = bakeCollTerm β εpk`. Covers mixed prekeys,
 optional one-time EC prekeys, and epoch rotation under `A.Within β`, `codeIdAlloc.HasRoom β`,
 and `β.ch.steps + β.po.steps + 1 < 2 ^ 768`. Classical adversaries only (`bakeSigRed` is
-classical); no corruption, no `RevealRand`, synthetic confirmation wrapper, and query-bounded
-reductions only. -/
+classical); no corruption, no `RevealRand`, synthetic confirmation wrapper, and query budget `β`
+on `A` only (no `IsQueryBoundP` query bounds or running-time bounds are stated on the ten
+reductions). -/
 theorem pqxdh_bake_secure_kem_fault [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
