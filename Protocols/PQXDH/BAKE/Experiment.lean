@@ -47,12 +47,17 @@ production Rust are:
   transition.
 * **Storage-backend concurrency.** Production exposes async trait methods without a global lock
   serializing concurrent `process_prekey` calls against one store.
-* **In-memory test store non-deletion.** `InMemKyberPreKeyStore::mark_kyber_pre_key_used` records
-  replay triples without deleting one-time Kyber key entries, whereas `bakeCodeScheme` marks
+* **Backend `KyberPreKeyStore` key-kind and retention policy.** The `KyberPreKeyStore` trait
+  itself makes no distinction between one-time and last-resort Kyber prekeys and leaves key
+  count, deletion, and retention to the backend implementation (for example,
+  `InMemKyberPreKeyStore::mark_kyber_pre_key_used` records replay triples without deleting
+  one-time Kyber key entries), whereas `bakeCodeScheme` tracks key kinds explicitly and marks
   one-time Kyber prekeys consumed.
-* **Silent ID overwrite on reuse.** Production stores overwrite existing entries on duplicate IDs
-  rather than enforcing injective finite-capacity allocation (`codeIdAlloc` fails closed once
-  `2 ^ 32` signed or Kyber/one-time IDs are exhausted).
+* **Client-side prekey-ID allocation.** libsignal allocates no prekey IDs; the store traits
+  specify `save_*` as setting the entry for an ID (in-memory backends such as
+  `InMemKyberPreKeyStore` overwrite existing entries on duplicate IDs via `HashMap::insert`),
+  whereas `bakeCodeScheme` enforces injective finite-capacity allocation (`codeIdAlloc` fails
+  closed once `2 ^ 32` signed or Kyber/one-time IDs are exhausted).
 * **Fresh `SessionRecord` per step.** Every call to `Protocols.PQXDH.bobStep` runs on a fresh
   `SessionRecord`, omitting the 40-state session archive and session-promotion path.
 * **Replay check timing.** Production checks Kyber replay triples inside `mark_kyber_pre_key_used`
