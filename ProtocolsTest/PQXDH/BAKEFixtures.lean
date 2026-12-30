@@ -14,20 +14,23 @@ import ProtocolsTest.PQXDH.CodeSecurityFixtures
 This file exercises the BAKE model and code-side definitions, premises, non-triviality bounds,
 honest mixed-rotation and cross-epoch completion, adaptive branching across asymmetric prekey
 modes, the full seven-case atomic check-and-mark replay suite, fixed-kind embedding, and
-code-side total/fault premise joint satisfiability. Every named fixture theorem is proved with
-zero `sorry` and zero `sorryAx` (checked in `ProtocolsTest/PQXDH/BAKEAxioms.lean`).
+conditional code-side total/fault premise joint satisfiability (parameterized over the opaque
+outside-crate contracts). Every named fixture theorem is proved with zero `sorry` and zero
+`sorryAx` (checked in `ProtocolsTest/PQXDH/BAKEAxioms.lean`).
 
 * **Group 1 (Finite-capacity accepting toy instance & non-trivial RHS < 1/2):** builds
-  `bakeToyOps` (`Fin 8` curve keys, uniform `Fin 32` Kyber public keys, `Fin 4` keys, `δ = 0`,
-  accepting signatures, and accepting/rejecting `bakeToyAE`) with finite-capacity `bakeToyAlloc`
-  (`spkCap = 4`, `keyCap = 8`). Proves joint satisfiability of `DHReqs`, `KEMReqs`,
-  `bakeToyAlloc.HasRoom`, `bakeIdleA.Within`, and `AEAD.PerfectlyCorrect bakeToyAE`, shows all
-  ten concrete BAKE reductions have advantage `0` on `bakeIdleA`, and proves concrete
-  `DH RHS = 1 / 4 < 1 / 2` and `KEM RHS = 3 / 16 < 1 / 2` at `opens = 2, rotates = 1, steps = 2`.
+  `bakeToyOps` (uniform `Fin 16` curve keys with `εecpk = 1 / 16` and `εdh = 1 / 16`, uniform
+  `Fin 32` Kyber public keys with `εpk = 1 / 32`, `Fin 4` keys, `δ = 0`, accepting signatures,
+  and accepting/rejecting `bakeToyAE`) with finite-capacity `bakeToyAlloc` (`spkCap = 4`,
+  `keyCap = 8`). Proves unconditional joint satisfiability of `DHReqs`, `EcSpkUnpredictable`,
+  `KEMReqs`, `bakeToyAlloc.HasRoom`, `bakeIdleA.Within`, and `AEAD.PerfectlyCorrect bakeToyAE`,
+  shows all ten concrete BAKE reductions have advantage `0` on `bakeIdleA`, and proves concrete
+  `DH RHS = 1 / 4 < 1 / 2` (including `bakeSpkCollTerm`) and `KEM RHS = 3 / 16 < 1 / 2` at
+  `opens = 2, rotates = 1, steps = 2`.
 * **Group 2 (Honest mixed-rotation & cross-epoch completion):** exercises
   `openT .oneTime true → rotateEpoch → openT .lastResort false` and a cross-epoch wire combining
-  epoch 0's signed prekey with epoch 1's last-resort Kyber prekey, proving key agreement `= 1`
-  and `bakeAdvantage = 0 < 1 / 2`.
+  epoch 0's signed prekey with epoch 1's last-resort Kyber prekey on the same `bakeToyOps`
+  instance, proving key agreement `= 1` and `bakeAdvantage = 0 < 1 / 2`.
 * **Group 3 (Adaptive asymmetric `(kind, hasOPK)` branching):** inspects a live bundle's Kyber
   public key to branch adaptively across both asymmetric modes `(.oneTime, false)` and
   `(.lastResort, true)`, with a post-challenge first `.lastResort` allocation on the odd branch.
@@ -36,11 +39,13 @@ zero `sorry` and zero `sorryAx` (checked in `ProtocolsTest/PQXDH/BAKEAxioms.lean
   `.oneTime` consumed blocks fresh `base_key`, rejected inner MAC preserves store for retry,
   double completion of one session rejected, cross-phase replay blocked, and ID capacity
   exhaustion fails closed).
-* **Group 5 (Fixed-kind recovery & code-side total/fault joint satisfiability):** proves direct
-  embedding equality on `UAKE.toyScheme` and `UAKE.idleA` without calling any deferred theorem,
-  checks `embedFixed_within` and fixed-kind multiplier/collision identities, and builds separate
-  joint-satisfiability witnesses for both total (`_extracted`) and unbundled (`_fault`) code-side
-  BAKE statements.
+* **Group 5 (Fixed-kind recovery & conditional code-side total/fault joint satisfiability):**
+  proves direct embedding equality on `UAKE.toyScheme` and `UAKE.idleA` without calling any
+  deferred theorem, checks `embedFixed_within` and fixed-kind multiplier/collision identities,
+  and builds separate conditional joint-satisfiability witnesses for both total (`_extracted`)
+  and unbundled (`_fault`) code-side BAKE statements, parameterized over the opaque outside-crate
+  contracts supplied as hypotheses (distinguished from the unconditional toy model witness in
+  Group 1).
 -/
 
 open OracleSpec OracleComp ENNReal NNReal
@@ -102,11 +107,11 @@ instance : SampleableType BakeToyKey where
     rw [hcard]
     norm_num
 
-/-- Carrier types of the finite-capacity BAKE toy instance (`Fin 8` EC, `Fin 32` Kyber PK,
+/-- Carrier types of the finite-capacity BAKE toy instance (`Fin 16` EC, `Fin 32` Kyber PK,
 `BakeToyKey` of cardinality `4`, and `ℕ` prekey IDs). -/
 abbrev bakeToyTypes : Types where
-  Pub := Fin 8
-  Priv := Fin 8
+  Pub := Fin 16
+  Priv := Fin 16
   PK := Fin 32
   SK := Fin 32
   Bytes := ℕ
@@ -120,25 +125,26 @@ abbrev bakeToyTypes : Types where
   Record := Unit
   Tail := Unit
 
-/-- Bob's fixed EC identity key pair in the toy instance. -/
+/-- Default EC key pair `(0, 0)` used in direct local replay fixture steps. -/
 def bakeToyIK : EC bakeToyTypes := (0, 0)
 
-/-- Accepting BAKE toy operations: deterministic EC keygen `(0, 0)`, uniform Kyber keygen over
-`Fin 32` (`εpk = 1/32`), uniform Alice base key over `Fin 8` (`εdh = 1/8`), injective disjoint
-EC/PQ encodings, accepting signatures (`verify = true`), and exact `δ = 0` decapsulation. -/
+/-- Accepting BAKE toy operations: uniform EC keygen over `Fin 16` (`εecpk = 1 / 16`), uniform
+Kyber keygen over `Fin 32` (`εpk = 1 / 32`), uniform Alice base key over `Fin 16`
+(`εdh = 1 / 16`), injective disjoint EC/PQ encodings, accepting signatures (`verify = true`),
+and exact `δ = 0` decapsulation. -/
 def bakeToyOps : Ops bakeToyTypes where
-  ecKeys := pure (0, 0)
+  ecKeys := (fun x : Fin 16 => (x, x)) <$> $[0..15]
   pqKeys := (fun p : Fin 32 => (p, p)) <$> $[0..31]
   agree x Y := .ok (x + Y).val
   canonical _ := true
   encodeEC X := X.val
-  encodePQ pk := 8 + pk.val
+  encodePQ pk := 16 + pk.val
   sign _ _ := pure (.ok ())
   verify _ _ _ := true
   aliceDraw _ :=
-    (fun x : Fin 8 =>
+    (fun x : Fin 16 =>
       ((.ok (x, x) : Ans bakeToyTypes (EC bakeToyTypes)),
-       (.ok (0, ()) : Ans bakeToyTypes (ℕ × Unit)))) <$> $[0..7]
+       (.ok (0, ()) : Ans bakeToyTypes (ℕ × Unit)))) <$> $[0..15]
   decaps _ _ := .ok 0
   derive _ _ _ _ _ := .ok ⟨⟨0⟩, ⟨0⟩, 0, ⟨0⟩⟩
   account _ _ _ _ := .ok false
@@ -158,7 +164,7 @@ def bakeToyOps : Ops bakeToyTypes where
 /-- Toy AEAD with a genuine accepting ciphertext `(true, m)` and a genuine rejecting ciphertext
 `(false, m)`. -/
 def bakeToyAE :
-    AEAD.Scheme ProbComp Bool BakeToyKey (Fin 8 × Fin 8 × Fin 32) (Bool × Bool) where
+    AEAD.Scheme ProbComp Bool BakeToyKey (Fin 16 × Fin 16 × Fin 32) (Bool × Bool) where
   encrypt _ _ m := pure (true, m)
   decrypt _ _ c := if c.1 then some c.2 else none
 
@@ -220,8 +226,9 @@ theorem bakeToy_modelReqs :
       bakeToyGood (fun _ => True) where
   ecValid := by
     intro k hk
-    simp only [bakeToyOps, ExceptT.stM_eq, MonadAttach.support_pure, Set.mem_singleton_iff] at hk
-    subst hk
+    simp only [bakeToyOps, ExceptT.stM_eq, MonadAttach.support_map, ProbComp.support_uniformFin,
+      Nat.reduceAdd, Set.image_univ, Set.mem_range] at hk
+    obtain ⟨x, rfl⟩ := hk
     rfl
   pqShape := fun _ _ => trivial
   aliceDrawValid := by
@@ -245,9 +252,7 @@ theorem bakeToy_modelReqs :
   freshNoReuse := fun _ => rfl
   encodeSeparated := by
     refine ⟨?_, ?_, ?_, ?_⟩
-    · intro k hk X hX
-      simp only [bakeToyOps, ExceptT.stM_eq, MonadAttach.support_pure, Set.mem_singleton_iff] at hk
-      subst hk
+    · intro k _ X hX
       exact Fin.ext hX
     · intro k hk pk hpk
       simp only [bakeToyOps, ExceptT.stM_eq, MonadAttach.support_map, ProbComp.support_uniformFin,
@@ -255,24 +260,27 @@ theorem bakeToy_modelReqs :
       obtain ⟨p, rfl⟩ := hk
       exact Fin.ext (by simp [bakeToyOps] at hpk; omega)
     · intro k hk pk
-      simp only [bakeToyOps, ExceptT.stM_eq, MonadAttach.support_pure, Set.mem_singleton_iff] at hk
-      subst hk
-      simp [bakeToyOps]
-    · intro k hk X hX
+      simp only [bakeToyOps, ExceptT.stM_eq, MonadAttach.support_map, ProbComp.support_uniformFin,
+        Nat.reduceAdd, Set.image_univ, Set.mem_range] at hk
+      obtain ⟨x, rfl⟩ := hk
+      have hlt := x.isLt
+      simp only [bakeToyOps]
+      omega
+    · intro k _ X hX
       have hlt := X.isLt
       simp only [bakeToyOps] at hX
       omega
 
-/-- Diffie-Hellman requirements hold at `bakeToyOps` with `εdh = 1 / 8`. -/
+/-- Diffie-Hellman requirements hold at `bakeToyOps` with `εdh = 1 / 16`. -/
 theorem bakeToy_dhReqs :
     Protocols.Models.PQXDHGen.UAKE.DHReqs bakeToyOps bakeToyValid (fun _ => True)
-      bakeToyGood (fun _ => True) (1 / 8) where
+      bakeToyGood (fun _ => True) (1 / 16) where
   toModelReqs := bakeToy_modelReqs
   decapsGood := fun _ _ _ _ _ => trivial
   agreeUnpredictable := by
     intro pk b _ d
     classical
-    have hc : (Finset.univ.filter fun x : Fin 8 =>
+    have hc : (Finset.univ.filter fun x : Fin 16 =>
         ∃ a : EC bakeToyTypes, (Except.ok (x, x) : Ans bakeToyTypes (EC bakeToyTypes)) = .ok a ∧
           bakeToyOps.agree a.2 b.1 = .ok d).card ≤ 1 := by
       refine Finset.card_le_one.2 fun x hx y hy => ?_
@@ -281,17 +289,33 @@ theorem bakeToy_dhReqs :
       obtain ⟨a', rfl, ha'⟩ := hy
       simp only [bakeToyOps, Except.ok.injEq] at ha ha'
       exact add_right_cancel (Fin.ext (ha.trans ha'.symm))
-    change (Pr{let z ← (fun x : Fin 8 =>
+    change (Pr{let z ← (fun x : Fin 16 =>
       ((.ok (x, x) : Ans bakeToyTypes (EC bakeToyTypes)),
-       (.ok (0, ()) : Ans bakeToyTypes (ℕ × Unit)))) <$> $[0..7]}[∃ a, z.1 = .ok a ∧
-        bakeToyOps.agree a.2 b.1 = .ok d]).toReal ≤ 1 / 8
+       (.ok (0, ()) : Ans bakeToyTypes (ℕ × Unit)))) <$> $[0..15]}[∃ a, z.1 = .ok a ∧
+        bakeToyOps.agree a.2 b.1 = .ok d]).toReal ≤ 1 / 16
     rw [prEvent_map, ProbComp.prEvent_uniformFin]
     dsimp only
-    calc _ ≤ ((1 : ℝ≥0∞) / (((7 : ℕ) : ℝ≥0∞) + 1)).toReal := by
+    calc _ ≤ ((1 : ℝ≥0∞) / (((15 : ℕ) : ℝ≥0∞) + 1)).toReal := by
           apply ENNReal.toReal_mono (ENNReal.div_ne_top ENNReal.one_ne_top (by positivity))
           gcongr
           exact_mod_cast hc
-      _ = 1 / 8 := by norm_num
+      _ = 1 / 16 := by norm_num
+
+/-- Signed EC prekey public-key unpredictability holds at `bakeToyOps` with `εecpk = 1 / 16`. -/
+theorem bakeToy_ecSpkUnpredictable :
+    EcSpkUnpredictable bakeToyOps (1 / 16) := by
+  intro Y
+  classical
+  have hc : (Finset.univ.filter fun x : Fin 16 => x = Y).card = 1 := by
+    have : (Finset.univ.filter fun x : Fin 16 => x = Y) = {Y} := by
+      ext x; simp
+    rw [this, Finset.card_singleton]
+  change (Pr{let y ← Prod.fst <$> ((fun x : Fin 16 => (x, x)) <$> $[0..15])}[y = Y]).toReal ≤
+    1 / 16
+  rw [← comp_map, prEvent_map, ProbComp.prEvent_uniformFin]
+  dsimp only [Function.comp_apply]
+  rw [hc]
+  norm_num
 
 /-- KEM requirements hold at `bakeToyOps` with `εpk = 1 / 32`, `δ = 0`, and `bakeToyFreshIn`. -/
 theorem bakeToy_kemReqs (β : AKE.UAKE.Budget) :
@@ -335,19 +359,20 @@ theorem bakeToyAE_perfectlyCorrect : AEAD.PerfectlyCorrect bakeToyAE := by
   intro b hb
   simpa [AEAD.CorrectExp, bakeToyAE] using hb
 
-/-- **Group 1 joint satisfiability:** `DHReqs`, `KEMReqs`, `bakeToyAlloc.HasRoom`,
-`bakeIdleA.Within`, and `AEAD.PerfectlyCorrect bakeToyAE` all hold simultaneously at
-`nonTrivBudget` (`opens = 2, rotates = 1, steps = 2, challenges = 2`). -/
+/-- **Group 1 unconditional joint satisfiability:** `DHReqs`, `EcSpkUnpredictable`, `KEMReqs`,
+`bakeToyAlloc.HasRoom`, `bakeIdleA.Within`, and `AEAD.PerfectlyCorrect bakeToyAE` all hold
+simultaneously at `nonTrivBudget` (`opens = 2, rotates = 1, steps = 2, challenges = 2`). -/
 theorem bakeToy_jointSat_nonTriv :
     Protocols.Models.PQXDHGen.UAKE.DHReqs bakeToyOps bakeToyValid (fun _ => True)
-      bakeToyGood (fun _ => True) (1 / 8) ∧
+      bakeToyGood (fun _ => True) (1 / 16) ∧
+    EcSpkUnpredictable bakeToyOps (1 / 16) ∧
     Protocols.Models.PQXDHGen.UAKE.KEMReqs bakeToyOps bakeToyEnc bakeToyValid (fun _ => True)
       bakeToyGood (fun _ => True) (1 / 32) 0 nonTrivBudget.toUAKE bakeToyFreshIn ∧
     bakeToyAlloc.HasRoom nonTrivBudget ∧
     (bakeIdleA : BakeAdversary bakeToyScheme).Within nonTrivBudget ∧
     AEAD.PerfectlyCorrect bakeToyAE :=
-  ⟨bakeToy_dhReqs, bakeToy_kemReqs _, ⟨by decide, by decide⟩, bakeIdleA_within _,
-   bakeToyAE_perfectlyCorrect⟩
+  ⟨bakeToy_dhReqs, bakeToy_ecSpkUnpredictable, bakeToy_kemReqs _, ⟨by decide, by decide⟩,
+   bakeIdleA_within _, bakeToyAE_perfectlyCorrect⟩
 
 /-! ### Exact zero advantage of all ten concrete BAKE reductions on `bakeIdleA` -/
 
@@ -511,17 +536,36 @@ theorem bakeToy_sigRed_idle_zero (notion : Protocols.Models.PQXDHGen.UAKE.Notion
   unfold SignatureAlg.jointUnforgeableExp Protocols.Models.PQXDHGen.UAKE.sigOf bakeSigRed at hres
   simp only [bakeIdleA_reindex] at hres
   rw [mem_support_bind_iff] at hres
-  obtain ⟨⟨ikPub, ikPriv⟩, hik, hres⟩ := hres
-  simp only [bakeToyOps, MonadAttach.support_pure, Set.mem_singleton_iff] at hik
-  cases hik
+  obtain ⟨⟨ikPub, ikPriv⟩, -, hres⟩ := hres
   rw [mem_support_bind_iff] at hres
   obtain ⟨⟨⟨m, σ⟩, signed⟩, hsim, hres⟩ := hres
-  simp only [bakeToyOps, liftM_pure, pure_bind, bind_assoc, BakeRedState.init,
-    simulateQ_bind, simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
-    simulateQ_pure, StateT.run_bind, StateT.run_pure, id_map, SignatureAlg.jointImpl,
-    QueryImpl.add_apply_inr, QueryImpl.add_apply_inl, HasQuery.instOfMonadLift_query,
-    StateT.run_modify] at hsim
-  obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hsim
+  simp only [bakeToyOps, bakeSimChallenge_idle, bakeSim, bakeU, bakeSigHooks,
+    BakeRedState.init, bind_assoc, simulateQ_bind, StateT.run_bind,
+    StateT.run_pure, pure_bind] at hsim
+  simp only [mem_support_bind_iff] at hsim
+  obtain ⟨⟨dummy, s1⟩, hd, ⟨ikA, s2⟩, ha, ⟨spk0, s3⟩, hs, ⟨σspk, s4⟩, hsig,
+    ⟨⟨_, rst⟩, s5⟩, hch, hfin⟩ := hsim
+  have hs1 : s1 = [] :=
+    simulateQ_withUnif_preserves_of_no_inr _ _ (isQueryBoundP_liftM_no_inr _) [] (dummy, s1) hd
+  subst hs1
+  have hs2 : s2 = [] :=
+    simulateQ_withUnif_preserves_of_no_inr _ _ (isQueryBoundP_liftM_no_inr _) [] (ikA, s2) ha
+  subst hs2
+  have hs3 : s3 = [] :=
+    simulateQ_withUnif_preserves_of_no_inr _ _ (isQueryBoundP_liftM_no_inr _) [] (spk0, s3) hs
+  subst hs3
+  simp only [simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, id_map,
+    SignatureAlg.jointImpl, QueryImpl.add_apply_inr, QueryImpl.add_apply_inl,
+    HasQuery.instOfMonadLift_query, StateT.run_bind, StateT.run_modify, StateT.run_monadLift,
+    pure_bind] at hsig
+  rcases hsig with ⟨rfl, rfl⟩
+  dsimp only [AKE.UAKE.Party.InitResult.state] at hch
+  simp only [simulateQ_pure, StateT.run_pure, MonadAttach.support_pure,
+    Set.mem_singleton_iff, Prod.mk.injEq] at hch
+  rcases hch with ⟨⟨-, rfl⟩, rfl⟩
+  simp only [simulateQ_pure, StateT.run_pure, Option.getD_none, MonadAttach.support_pure,
+    Set.mem_singleton_iff, Prod.mk.injEq] at hfin
+  rcases hfin with ⟨⟨rfl, rfl⟩, rfl⟩
   simp only [bakeToyOps, pure_bind, MonadAttach.support_pure, Set.mem_singleton_iff] at hres
   subst hres
   simp
@@ -837,12 +881,13 @@ theorem bakeToy_aeRed6_idle_zero (notion : Protocols.Models.PQXDHGen.UAKE.Notion
 
 /-- **Group 1 DH non-triviality (`RHS = 1 / 4 < 1 / 2`):** on the accepting finite-capacity toy
 instance at `nonTrivBudget` (`opens = 2, rotates = 1, steps = 2`), the exact right-hand side of
-`pqxdh_bake_secure_dh` evaluates to `1 / 4 < 1 / 2` (proved directly without calling any deferred
-headline). -/
+`pqxdh_bake_secure_dh` (including `bakeSpkCollTerm β (1 / 16) = 1 / 8`) evaluates to
+`1 / 4 < 1 / 2` (proved directly without calling any deferred headline). -/
 theorem bakeToy_dh_rhs_lt_half :
     let A : BakeAdversary bakeToyScheme := bakeIdleA
     let β := nonTrivBudget
-    (bakeSigRed .dh A).advantage.toReal + (β.ch.steps : ℝ) * (1 / 8)
+    (bakeSigRed .dh A).advantage.toReal + (β.ch.steps : ℝ) * (1 / 16)
+      + bakeSpkCollTerm β (1 / 16)
       + (bakeEpochMult β : ℝ) *
           Protocols.Models.PQXDHGen.UAKE.genODHAdvantage bakeToyGood
             (bakeOdhRed₅ A (bakeEpochMult β))
@@ -854,7 +899,7 @@ theorem bakeToy_dh_rhs_lt_half :
   dsimp only
   rw [bakeToy_sigRed_idle_zero, bakeToy_odhRed5_idle_zero, bakeToy_odhRed6_idle_zero,
     bakeToy_aeRed5_idle_zero, bakeToy_aeRed6_idle_zero]
-  norm_num [nonTrivBudget]
+  norm_num [nonTrivBudget, BakePhaseBudget.zero, bakeSpkCollTerm, bakeEpochMult]
 
 /-- **Group 1 KEM non-triviality (`RHS = 3 / 16 < 1 / 2`):** on the accepting finite-capacity toy
 instance at `nonTrivBudget` (`opens = 2, rotates = 1, steps = 2`), the exact right-hand side of
@@ -951,42 +996,51 @@ def crossEpochHonestA : BakeAdversary bakeToyScheme where
     pure ()
   post _ _ := pure false
 
-/-- Alice's long-term input in `bakeToyScheme`. -/
-def bakeToyUK : AliceLT bakeToyTypes Bool := ⟨bakeToyIK, 0, true⟩
+/-- Alice's long-term input in `bakeToyScheme` for key indices `ikA`, `ikB`. -/
+def bakeToyUK (ikA ikB : Fin 16) : AliceLT bakeToyTypes Bool := ⟨(ikA, ikA), ikB, true⟩
 
-/-- Initial epoch-0 persistent store produced by `bakeSetup bakeToyOps bakeToyAlloc true`. -/
-def bakeToyStore0 : ReceiverPrekeyStore bakeToyTypes where
+/-- Initial epoch-0 persistent store produced by `bakeSetup bakeToyOps bakeToyAlloc true` with
+signed prekey `spk0`. -/
+def bakeToyStore0 (spk0 : Fin 16) : ReceiverPrekeyStore bakeToyTypes where
   currentEpoch := 0
   nextSpkIdx := 1
   nextKyberIdx := 0
   nextOpkIdx := 0
-  signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩]
+  signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩]
   kyberKeys := []
   oneTimeECKeys := []
-  epochs := [⟨0, 0, bakeToyIK, .ok (), none, 0⟩]
+  epochs := [⟨0, 0, (spk0, spk0), .ok (), none, 0⟩]
   usedReplays := []
 
 /-- Concrete bundle helper on `bakeToyTypes`. -/
-def bakeToyBundle (sid kid : ℕ) (pk : Fin 32) (opk? : Option (ℕ × Fin 8)) :
+def bakeToyBundle (ikB spk : Fin 16) (sid kid : ℕ) (pk : Fin 32) (opk? : Option (ℕ × Fin 16)) :
     Bundle bakeToyTypes :=
-  ⟨0, 0, sid, (), pk, kid, (), opk?.map Prod.snd, opk?.map Prod.fst⟩
+  ⟨ikB, spk, sid, (), pk, kid, (), opk?.map Prod.snd, opk?.map Prod.fst⟩
 
-/-- Concrete Alice view for base key `x` and bundle parameters. -/
-def bakeToyAV (x : Fin 8) (pk : Fin 32) (opk? : Option (Fin 8)) : AView bakeToyTypes :=
-  ⟨⟨bakeToyIK, (x, x), 0, 0, opk?, 0, pk, false⟩, ⟨⟨0⟩, ⟨0⟩, 0, ⟨0⟩⟩, ()⟩
+/-- Concrete Alice view for identity/SPK/base keys and bundle parameters. -/
+def bakeToyAV (ikA ikB spk x : Fin 16) (pk : Fin 32) (opk? : Option (Fin 16)) :
+    AView bakeToyTypes :=
+  ⟨⟨(ikA, ikA), (x, x), ikB, spk, opk?, spk, pk, false⟩, ⟨⟨0⟩, ⟨0⟩, 0, ⟨0⟩⟩, ()⟩
 
-/-- Concrete Bob view for base key `x` and Kyber key `pk`. -/
-def bakeToyBV (x : Fin 8) (pk : Fin 32) (opk? : Option (EC bakeToyTypes)) : BView bakeToyTypes :=
-  ⟨⟨bakeToyIK, bakeToyIK, opk?, (pk, pk), 0, x, (), false⟩, ⟨⟨0⟩, ⟨0⟩, 0, ⟨0⟩⟩⟩
+/-- Concrete Bob view for identity/SPK/base keys and Kyber key `pk`. -/
+def bakeToyBV (ikA ikB spk x : Fin 16) (pk : Fin 32) (opk? : Option (EC bakeToyTypes)) :
+    BView bakeToyTypes :=
+  ⟨⟨(ikB, ikB), (spk, spk), opk?, (pk, pk), ikA, x, (), false⟩, ⟨⟨0⟩, ⟨0⟩, 0, ⟨0⟩⟩⟩
 
 /-- Concrete wire message corresponding to `bakeToyBundle` and base key `x`. -/
-def bakeToyWire (sid kid : ℕ) (x : Fin 8) (opkId? : Option ℕ) : Wire bakeToyTypes :=
-  ⟨(), opkId?, sid, some (kid, ()), x, 0, ()⟩
+def bakeToyWire (ikA : Fin 16) (sid kid : ℕ) (x : Fin 16) (opkId? : Option ℕ) :
+    Wire bakeToyTypes :=
+  ⟨(), opkId?, sid, some (kid, ()), x, ikA, ()⟩
 
 private theorem bakeToy_setup :
-    bakeToyScheme.setup = pure (bakeToyUK, bakeToyIK, bakeToyStore0) := by
+    bakeToyScheme.setup =
+      (do
+        let ikA ← ($[0..15] : ProbComp (Fin 16))
+        let ikB ← ($[0..15] : ProbComp (Fin 16))
+        let spk0 ← ($[0..15] : ProbComp (Fin 16))
+        pure (bakeToyUK ikA ikB, (ikB, ikB), bakeToyStore0 spk0)) := by
   simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeSetup, bakeToyOps,
-    bakeToyAlloc, IdAlloc.allocSpk, bakeToyUK, bakeToyIK, bakeToyStore0]
+    bakeToyAlloc, IdAlloc.allocSpk, bakeToyUK, bakeToyStore0, bind_map_left]
   rfl
 
 private theorem bakeExp_setup_bind {K UK TK W α : Type}
@@ -996,6 +1050,19 @@ private theorem bakeExp_setup_bind {K UK TK W α : Type}
   rw [h]
   exact pure_bind x f
 
+private theorem bakeToy_setup_bind {α : Type}
+    (f : AliceLT bakeToyTypes Bool × EC bakeToyTypes × bakeToyScheme.Store → ProbComp α) :
+    @Bind.bind ProbComp Monad.toBind _ _ bakeToyScheme.setup f =
+      (do
+        let ikA ← ($[0..15] : ProbComp (Fin 16))
+        let ikB ← ($[0..15] : ProbComp (Fin 16))
+        let spk0 ← ($[0..15] : ProbComp (Fin 16))
+        f (bakeToyUK ikA ikB, (ikB, ikB), bakeToyStore0 spk0)) := by
+  rw [bakeToy_setup]
+  exact (bind_assoc _ _ _).trans <| bind_congr fun _ =>
+    (bind_assoc _ _ _).trans <| bind_congr fun _ =>
+    (bind_assoc _ _ _).trans <| bind_congr fun _ => pure_bind _ _
+
 private theorem bakeExp_U_output_bind {K UK TK W α : Type}
     (proto : BakeScheme ProbComp K UK TK W) (st : proto.U.State) (k : Option (Option K))
     (hout : proto.U.output st = pure k) (f : Option (Option K) → ProbComp α) :
@@ -1003,11 +1070,11 @@ private theorem bakeExp_U_output_bind {K UK TK W α : Type}
   rw [hout]
   exact pure_bind k f
 
-private theorem bakeToy_U_init_bind {α : Type}
+private theorem bakeToy_U_init_bind {α : Type} (uk : AliceLT bakeToyTypes Bool)
     (f : AKE.UAKE.Party.InitResult bakeToyScheme.U.State (UMsg bakeToyTypes (Bool × Bool)) →
       ProbComp α) :
-    @Bind.bind ProbComp Monad.toBind _ _ (bakeToyScheme.U.init bakeToyUK) f =
-      f (.waitForMsg (Protocols.Models.PQXDHGen.UAKE.AliceState.start bakeToyUK)) :=
+    @Bind.bind ProbComp Monad.toBind _ _ (bakeToyScheme.U.init uk) f =
+      f (.waitForMsg (Protocols.Models.PQXDHGen.UAKE.AliceState.start uk)) :=
   pure_bind _ f
 
 private theorem bakeExp_openT_bind {K UK TK W α : Type}
@@ -1127,109 +1194,138 @@ private theorem bakeExp_stepT_bind {K UK TK W α : Type}
       exact pure_bind _ _
 
 private theorem bakeExp_openT_bind_map {α : Type}
-    (lift : ProbCompLift ProbComp) (kind : PrekeyKind) (hasOPK : Bool)
+    (lift : ProbCompLift ProbComp) (tk : EC bakeToyTypes) (kind : PrekeyKind) (hasOPK : Bool)
     (env : BakeEnv bakeToyScheme)
     (f : Fin 32 → AKE.UAKE.Party.InitResult (BakeBobState bakeToyTypes Unit Unit)
         (UMsg bakeToyTypes (Bool × Bool)) × ReceiverPrekeyStore bakeToyTypes)
-    (hopen : bakeToyScheme.initT bakeToyIK kind hasOPK env.store = f <$> $[0..31])
+    (hopen : bakeToyScheme.initT tk kind hasOPK env.store = f <$> $[0..31])
     (k : (unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool))).Range
         (Sum.inr (.openT kind hasOPK)) →
       OracleComp (unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool))) α) :
-    (simulateQ (bakeOracleImpl lift bakeToyScheme bakeToyIK)
+    (simulateQ (bakeOracleImpl lift bakeToyScheme tk)
       ((query (spec := unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool)))
         (Sum.inr (.openT kind hasOPK))) >>= k)).run env =
     ($[0..31] : ProbComp (Fin 32)) >>= fun pk =>
       let p := f pk
       let rc := AKE.UAKE.recordOpt ⟨[]⟩ p.1.opening env.clock
       let t0 : BakeTSession bakeToyScheme := ⟨p.1.state, rc.1, none, false⟩
-      (simulateQ (bakeOracleImpl lift bakeToyScheme bakeToyIK)
+      (simulateQ (bakeOracleImpl lift bakeToyScheme tk)
         (k (env.tSessions.length, p.1.opening))).run
         { env with clock := rc.2, tSessions := env.tSessions ++ [t0], store := p.2 } := by
   rw [bakeExp_openT_bind, hopen]
   exact bind_map_left f $[0..31] _
 
-private theorem bakeExp_openT_bind_pure {α : Type}
-    (lift : ProbCompLift ProbComp) (kind : PrekeyKind) (hasOPK : Bool)
+private theorem bakeExp_openT_bind_map2 {α : Type}
+    (lift : ProbCompLift ProbComp) (tk : EC bakeToyTypes) (kind : PrekeyKind) (hasOPK : Bool)
     (env : BakeEnv bakeToyScheme)
-    (p : AKE.UAKE.Party.InitResult (BakeBobState bakeToyTypes Unit Unit)
+    (f : Fin 16 → Fin 32 → AKE.UAKE.Party.InitResult (BakeBobState bakeToyTypes Unit Unit)
         (UMsg bakeToyTypes (Bool × Bool)) × ReceiverPrekeyStore bakeToyTypes)
-    (hopen : bakeToyScheme.initT bakeToyIK kind hasOPK env.store = pure p)
+    (hopen : bakeToyScheme.initT tk kind hasOPK env.store =
+      (($[0..15] : ProbComp (Fin 16)) >>= fun opk =>
+       ($[0..31] : ProbComp (Fin 32)) >>= fun pk =>
+       pure (f opk pk)))
     (k : (unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool))).Range
         (Sum.inr (.openT kind hasOPK)) →
       OracleComp (unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool))) α) :
-    (simulateQ (bakeOracleImpl lift bakeToyScheme bakeToyIK)
+    (simulateQ (bakeOracleImpl lift bakeToyScheme tk)
+      ((query (spec := unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool)))
+        (Sum.inr (.openT kind hasOPK))) >>= k)).run env =
+    ($[0..15] : ProbComp (Fin 16)) >>= fun opk =>
+    ($[0..31] : ProbComp (Fin 32)) >>= fun pk =>
+      let p := f opk pk
+      let rc := AKE.UAKE.recordOpt ⟨[]⟩ p.1.opening env.clock
+      let t0 : BakeTSession bakeToyScheme := ⟨p.1.state, rc.1, none, false⟩
+      (simulateQ (bakeOracleImpl lift bakeToyScheme tk)
+        (k (env.tSessions.length, p.1.opening))).run
+        { env with clock := rc.2, tSessions := env.tSessions ++ [t0], store := p.2 } := by
+  rw [bakeExp_openT_bind, hopen]
+  exact (bind_assoc _ _ _).trans <| bind_congr fun _ =>
+    (bind_assoc _ _ _).trans <| bind_congr fun _ => pure_bind _ _
+
+private theorem bakeExp_openT_bind_pure {α : Type}
+    (lift : ProbCompLift ProbComp) (tk : EC bakeToyTypes) (kind : PrekeyKind) (hasOPK : Bool)
+    (env : BakeEnv bakeToyScheme)
+    (p : AKE.UAKE.Party.InitResult (BakeBobState bakeToyTypes Unit Unit)
+        (UMsg bakeToyTypes (Bool × Bool)) × ReceiverPrekeyStore bakeToyTypes)
+    (hopen : bakeToyScheme.initT tk kind hasOPK env.store = pure p)
+    (k : (unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool))).Range
+        (Sum.inr (.openT kind hasOPK)) →
+      OracleComp (unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool))) α) :
+    (simulateQ (bakeOracleImpl lift bakeToyScheme tk)
       ((query (spec := unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool)))
         (Sum.inr (.openT kind hasOPK))) >>= k)).run env =
     let rc := AKE.UAKE.recordOpt ⟨[]⟩ p.1.opening env.clock
     let t0 : BakeTSession bakeToyScheme := ⟨p.1.state, rc.1, none, false⟩
-    (simulateQ (bakeOracleImpl lift bakeToyScheme bakeToyIK)
+    (simulateQ (bakeOracleImpl lift bakeToyScheme tk)
       (k (env.tSessions.length, p.1.opening))).run
       { env with clock := rc.2, tSessions := env.tSessions ++ [t0], store := p.2 } := by
   rw [bakeExp_openT_bind, hopen]
   exact pure_bind _ _
 
-private theorem bakeExp_rotateEpoch_bind_pure {α : Type}
-    (lift : ProbCompLift ProbComp) (env : BakeEnv bakeToyScheme)
-    (ep : ℕ) (st' : ReceiverPrekeyStore bakeToyTypes)
-    (hrot : bakeToyScheme.rotateT bakeToyIK env.store = pure (ep, st'))
+private theorem bakeExp_rotateEpoch_bind_map {α : Type}
+    (lift : ProbCompLift ProbComp) (tk : EC bakeToyTypes) (env : BakeEnv bakeToyScheme)
+    (ep : ℕ) (f : Fin 16 → ReceiverPrekeyStore bakeToyTypes)
+    (hrot : bakeToyScheme.rotateT tk env.store = (fun spk : Fin 16 => (ep, f spk)) <$> $[0..15])
     (k : (unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool))).Range
         (Sum.inr .rotateEpoch) →
       OracleComp (unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool))) α) :
-    (simulateQ (bakeOracleImpl lift bakeToyScheme bakeToyIK)
+    (simulateQ (bakeOracleImpl lift bakeToyScheme tk)
       ((query (spec := unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool)))
         (Sum.inr .rotateEpoch)) >>= k)).run env =
-    (simulateQ (bakeOracleImpl lift bakeToyScheme bakeToyIK) (k ep)).run
-      { env with store := st' } := by
+    ($[0..15] : ProbComp (Fin 16)) >>= fun spk =>
+      (simulateQ (bakeOracleImpl lift bakeToyScheme tk) (k ep)).run
+        { env with store := f spk } := by
   rw [bakeExp_rotateEpoch_bind, hrot]
-  exact pure_bind _ _
+  exact bind_map_left (fun spk : Fin 16 => (ep, f spk)) $[0..15] _
 
 private theorem bakeExp_stepChallenge_bind_map {α : Type}
-    (lift : ProbCompLift ProbComp) (w : UMsg bakeToyTypes (Bool × Bool))
+    (lift : ProbCompLift ProbComp) (tk : EC bakeToyTypes) (w : UMsg bakeToyTypes (Bool × Bool))
     (env : BakeEnv bakeToyScheme) (hnd : env.challengeDone = false)
-    (f : Fin 8 → AKE.UAKE.Party.StepResult
+    (f : Fin 16 → AKE.UAKE.Party.StepResult
         (Protocols.Models.PQXDHGen.UAKE.AliceState bakeToyTypes Bool Unit)
         (UMsg bakeToyTypes (Bool × Bool)))
-    (hstep : bakeToyScheme.U.step env.challenge.state w = f <$> $[0..7])
+    (hstep : bakeToyScheme.U.step env.challenge.state w = f <$> $[0..15])
     (k : (unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool))).Range
         (Sum.inr (.stepChallenge w)) →
       OracleComp (unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool))) α) :
-    (simulateQ (bakeOracleImpl lift bakeToyScheme bakeToyIK)
+    (simulateQ (bakeOracleImpl lift bakeToyScheme tk)
       ((query (spec := unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool)))
         (Sum.inr (.stepChallenge w))) >>= k)).run env =
-    ($[0..7] : ProbComp (Fin 8)) >>= fun x =>
+    ($[0..15] : ProbComp (Fin 16)) >>= fun x =>
       match f x with
-      | .reject => (simulateQ (bakeOracleImpl lift bakeToyScheme bakeToyIK) (k (.inr ()))).run env
+      | .reject => (simulateQ (bakeOracleImpl lift bakeToyScheme tk) (k (.inr ()))).run env
       | .acceptAndSend st' w' done =>
           let rc1 := AKE.UAKE.recordOne env.challenge.transcript w env.clock
           let rc2 := AKE.UAKE.recordOne rc1.1 w' rc1.2
-          (simulateQ (bakeOracleImpl lift bakeToyScheme bakeToyIK) (k (.inl w'))).run
+          (simulateQ (bakeOracleImpl lift bakeToyScheme tk) (k (.inl w'))).run
             { env with clock := rc2.2, challenge := ⟨st', rc2.1⟩, challengeDone := done }
       | .complete st' =>
           let rc1 := AKE.UAKE.recordOne env.challenge.transcript w env.clock
-          (simulateQ (bakeOracleImpl lift bakeToyScheme bakeToyIK) (k (.inr ()))).run
+          (simulateQ (bakeOracleImpl lift bakeToyScheme tk) (k (.inr ()))).run
             { env with clock := rc1.2, challenge := ⟨st', rc1.1⟩, challengeDone := true } := by
   rw [bakeExp_stepChallenge_bind _ _ _ _ _ hnd, hstep]
-  exact (bind_map_left f $[0..7] _).trans (bind_congr fun x => by cases f x <;> rfl)
+  exact (bind_map_left f $[0..15] _).trans (bind_congr fun x => by cases f x <;> rfl)
 
 private theorem bakeExp_stepChallenge_bind_complete {α : Type}
-    (lift : ProbCompLift ProbComp) (w : UMsg bakeToyTypes (Bool × Bool))
+    (lift : ProbCompLift ProbComp) (tk : EC bakeToyTypes) (w : UMsg bakeToyTypes (Bool × Bool))
     (env : BakeEnv bakeToyScheme) (hnd : env.challengeDone = false)
     (st' : Protocols.Models.PQXDHGen.UAKE.AliceState bakeToyTypes Bool Unit)
     (hstep : bakeToyScheme.U.step env.challenge.state w = pure (.complete st'))
     (k : (unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool))).Range
         (Sum.inr (.stepChallenge w)) →
       OracleComp (unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool))) α) :
-    (simulateQ (bakeOracleImpl lift bakeToyScheme bakeToyIK)
+    (simulateQ (bakeOracleImpl lift bakeToyScheme tk)
       ((query (spec := unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool)))
         (Sum.inr (.stepChallenge w))) >>= k)).run env =
     let rc1 := AKE.UAKE.recordOne env.challenge.transcript w env.clock
-    (simulateQ (bakeOracleImpl lift bakeToyScheme bakeToyIK) (k (.inr ()))).run
+    (simulateQ (bakeOracleImpl lift bakeToyScheme tk) (k (.inr ()))).run
       { env with clock := rc1.2, challenge := ⟨st', rc1.1⟩, challengeDone := true } := by
   rw [bakeExp_stepChallenge_bind _ _ _ _ _ hnd, hstep]
   exact pure_bind _ _
 
 private theorem bakeExp_stepT_bind_acceptDone {α : Type}
-    (lift : ProbCompLift ProbComp) (sid : ℕ) (w : UMsg bakeToyTypes (Bool × Bool))
+    (lift : ProbCompLift ProbComp) (tk : EC bakeToyTypes) (sid : ℕ)
+    (w : UMsg bakeToyTypes (Bool × Bool))
     (env : BakeEnv bakeToyScheme) (t : BakeTSession bakeToyScheme)
     (hs : env.tSessions[sid]? = some t) (hk : t.key = none)
     (stT' : BakeBobState bakeToyTypes Unit Unit) (w' : UMsg bakeToyTypes (Bool × Bool))
@@ -1239,13 +1335,13 @@ private theorem bakeExp_stepT_bind_acceptDone {α : Type}
     (k : (unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool))).Range
         (Sum.inr (.stepT sid w)) →
       OracleComp (unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool))) α) :
-    (simulateQ (bakeOracleImpl lift bakeToyScheme bakeToyIK)
+    (simulateQ (bakeOracleImpl lift bakeToyScheme tk)
       ((query (spec := unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool)))
         (Sum.inr (.stepT sid w))) >>= k)).run env =
     let rc1 := AKE.UAKE.recordOne t.transcript w env.clock
     let rc2 := AKE.UAKE.recordOne rc1.1 w' rc1.2
     let t' : BakeTSession bakeToyScheme := ⟨stT', rc2.1, outKey, t.revealed⟩
-    (simulateQ (bakeOracleImpl lift bakeToyScheme bakeToyIK) (k (.inl w'))).run
+    (simulateQ (bakeOracleImpl lift bakeToyScheme tk) (k (.inl w'))).run
       { env with clock := rc2.2, tSessions := env.tSessions.set sid t', store := st' } := by
   rw [bakeExp_stepT_bind _ _ _ _ _ _ _ hs hk, hstep]
   refine (pure_bind _ _).trans ?_
@@ -1253,7 +1349,8 @@ private theorem bakeExp_stepT_bind_acceptDone {α : Type}
   exact pure_bind _ _
 
 private theorem bakeExp_stepT_bind_reject {α : Type}
-    (lift : ProbCompLift ProbComp) (sid : ℕ) (w : UMsg bakeToyTypes (Bool × Bool))
+    (lift : ProbCompLift ProbComp) (tk : EC bakeToyTypes) (sid : ℕ)
+    (w : UMsg bakeToyTypes (Bool × Bool))
     (env : BakeEnv bakeToyScheme) (t : BakeTSession bakeToyScheme)
     (hs : env.tSessions[sid]? = some t) (hk : t.key = none)
     (st' : ReceiverPrekeyStore bakeToyTypes)
@@ -1261,62 +1358,64 @@ private theorem bakeExp_stepT_bind_reject {α : Type}
     (k : (unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool))).Range
         (Sum.inr (.stepT sid w)) →
       OracleComp (unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool))) α) :
-    (simulateQ (bakeOracleImpl lift bakeToyScheme bakeToyIK)
+    (simulateQ (bakeOracleImpl lift bakeToyScheme tk)
       ((query (spec := unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool)))
         (Sum.inr (.stepT sid w))) >>= k)).run env =
-    (simulateQ (bakeOracleImpl lift bakeToyScheme bakeToyIK) (k (.inr ()))).run
+    (simulateQ (bakeOracleImpl lift bakeToyScheme tk) (k (.inr ()))).run
       { env with store := st' } := by
   rw [bakeExp_stepT_bind _ _ _ _ _ _ _ hs hk, hstep]
   exact pure_bind _ _
 
-private theorem bakeToy_aliceTry (sid kid : ℕ) (pk : Fin 32) (opk? : Option (ℕ × Fin 8))
-    (x : Fin 8) :
-    Protocols.Models.PQXDHGen.UAKE.aliceTry bakeToyOps bakeToyPrm bakeToyUK
-        (bakeToyBundle sid kid pk opk?) (.ok (x, x)) (.ok (0, ())) =
-      .ok (bakeToyAV x pk (opk?.map Prod.snd)) := by
-  cases opk? with
-  | none => fin_cases x <;> rfl
-  | some p => fin_cases x <;> rfl
+private theorem bakeToy_aliceTry (ikA ikB spk : Fin 16) (sid kid : ℕ) (pk : Fin 32)
+    (opk? : Option (ℕ × Fin 16)) (x : Fin 16) :
+    Protocols.Models.PQXDHGen.UAKE.aliceTry bakeToyOps bakeToyPrm (bakeToyUK ikA ikB)
+        (bakeToyBundle ikB spk sid kid pk opk?) (.ok (x, x)) (.ok (0, ())) =
+      .ok (bakeToyAV ikA ikB spk x pk (opk?.map Prod.snd)) := by
+  unfold Protocols.Models.PQXDHGen.UAKE.aliceTry Protocols.Models.PQXDHGen.UAKE.trustOf
+  simp only [bakeToyUK, bakeToyBundle, decide_true]
+  cases opk? <;> rfl
 
-private theorem bakeToy_U_step_bundle (sid kid : ℕ) (pk : Fin 32) (opk? : Option (ℕ × Fin 8)) :
-    bakeToyScheme.U.step (Protocols.Models.PQXDHGen.UAKE.AliceState.start bakeToyUK)
-        (UMsg.bundle (bakeToyBundle sid kid pk opk?)) =
-      (fun x : Fin 8 =>
+private theorem bakeToy_U_step_bundle (ikA ikB spk : Fin 16) (sid kid : ℕ) (pk : Fin 32)
+    (opk? : Option (ℕ × Fin 16)) :
+    bakeToyScheme.U.step (Protocols.Models.PQXDHGen.UAKE.AliceState.start (bakeToyUK ikA ikB))
+        (UMsg.bundle (bakeToyBundle ikB spk sid kid pk opk?)) =
+      (fun x : Fin 16 =>
         .acceptAndSend
-          (Protocols.Models.PQXDHGen.UAKE.AliceState.sent bakeToyUK
-            (bakeToyAV x pk (opk?.map Prod.snd)) (.ok (0, ())) ())
-          (UMsg.initial (bakeToyWire sid kid x (opk?.map Prod.fst)) (true, true))
-          false) <$> $[0..7] := by
-  have hd : bakeToyOps.aliceDraw (bakeToyBundle sid kid pk opk?).kyber =
-      (fun x : Fin 8 =>
+          (Protocols.Models.PQXDHGen.UAKE.AliceState.sent (bakeToyUK ikA ikB)
+            (bakeToyAV ikA ikB spk x pk (opk?.map Prod.snd)) (.ok (0, ())) ())
+          (UMsg.initial (bakeToyWire ikA sid kid x (opk?.map Prod.fst)) (true, true))
+          false) <$> $[0..15] := by
+  have hd : bakeToyOps.aliceDraw (bakeToyBundle ikB spk sid kid pk opk?).kyber =
+      (fun x : Fin 16 =>
         ((.ok (x, x) : Ans bakeToyTypes (EC bakeToyTypes)),
-         (.ok (0, ()) : Ans bakeToyTypes (ℕ × Unit)))) <$> $[0..7] := rfl
+         (.ok (0, ()) : Ans bakeToyTypes (ℕ × Unit)))) <$> $[0..15] := rfl
   simp only [bakeToyScheme, bakeInitiator, bakeSim, bakeU, bakeRealHooks, bakeToyAE, hd, bind_assoc]
   rw [bind_map_left, map_eq_bind_pure_comp ProbComp]
   refine bind_congr fun x => ?_
-  have htry := bakeToy_aliceTry sid kid pk opk? x
+  have htry := bakeToy_aliceTry ikA ikB spk sid kid pk opk? x
   have hwire : Protocols.Models.PQXDHGen.UAKE.wireOf bakeToyPrm
-      (bakeToyBundle sid kid pk opk?) (bakeToyAV x pk (opk?.map Prod.snd)) =
-      bakeToyWire sid kid x (opk?.map Prod.fst) := rfl
+      (bakeToyBundle ikB spk sid kid pk opk?) (bakeToyAV ikA ikB spk x pk (opk?.map Prod.snd)) =
+      bakeToyWire ikA sid kid x (opk?.map Prod.fst) := rfl
   simp [htry, hwire]
   rfl
 
-private theorem bakeToy_U_step_confirmation (pk : Fin 32) (opk? : Option (Fin 8)) (x : Fin 8) :
+private theorem bakeToy_U_step_confirmation (ikA ikB spk : Fin 16) (pk : Fin 32)
+    (opk? : Option (Fin 16)) (x : Fin 16) :
     bakeToyScheme.U.step
-        (Protocols.Models.PQXDHGen.UAKE.AliceState.sent bakeToyUK
-          (bakeToyAV x pk opk?) (.ok (0, ())) ())
+        (Protocols.Models.PQXDHGen.UAKE.AliceState.sent (bakeToyUK ikA ikB)
+          (bakeToyAV ikA ikB spk x pk opk?) (.ok (0, ())) ())
         (UMsg.confirmation (true, true)) =
       pure (.complete
-        (Protocols.Models.PQXDHGen.UAKE.AliceState.done bakeToyUK
-          (bakeToyAV x pk opk?) (.ok (0, ())) ())) := rfl
+        (Protocols.Models.PQXDHGen.UAKE.AliceState.done (bakeToyUK ikA ikB)
+          (bakeToyAV ikA ikB spk x pk opk?) (.ok (0, ())) ())) := rfl
 
 private theorem bakeToy_bobTry_of_lookup (st : ReceiverPrekeyStore bakeToyTypes)
-    (sid kid : ℕ) (pk : Fin 32) (x : Fin 8)
-    (hS : (st.lookupSigned sid).map (·.pair) = some bakeToyIK)
+    (ikA ikB spk : Fin 16) (sid kid : ℕ) (pk : Fin 32) (x : Fin 16)
+    (hS : (st.lookupSigned sid).map (·.pair) = some (spk, spk))
     (hK : (st.lookupLiveKyber kid).map (·.pair) = some (pk, pk))
-    (hcan : st.canAccept (bakeToyWire sid kid x none) = true) :
-    bakeBobTry bakeToyOps bakeToyPrm bakeToyIK st (bakeToyWire sid kid x none) =
-      .ok (some (bakeToyBV x pk none)) := by
+    (hcan : st.canAccept (bakeToyWire ikA sid kid x none) = true) :
+    bakeBobTry bakeToyOps bakeToyPrm (ikB, ikB) st (bakeToyWire ikA sid kid x none) =
+      .ok (some (bakeToyBV ikA ikB spk x pk none)) := by
   rw [bakeBobTry, hcan]
   cases hls : st.lookupSigned sid with
   | none => simp [hls] at hS
@@ -1328,20 +1427,19 @@ private theorem bakeToy_bobTry_of_lookup (st : ReceiverPrekeyStore bakeToyTypes)
       simp only [hlk, Option.map_some, Option.some.injEq] at hK
       simp only [↓reduceIte, Bool.false_eq_true, Option.map_some, Protocols.Models.PQXDHGen.bobStep,
         Protocols.Models.PQXDHGen.bobCore, Protocols.Models.PQXDHGen.orError, liftExcept,
-        ReceiverPrekeyStore.toStores, bakeToyOps, bakeToyPrm, bakeToyWire, bakeToyIK, bakeToyBV,
+        ReceiverPrekeyStore.toStores, bakeToyOps, bakeToyPrm, bakeToyWire, bakeToyBV,
         Option.mapM_none, Bind.bind, Pure.pure, StateT.bind, StateT.pure, ExceptT.run, ExceptT.mk,
         ExceptT.bind, ExceptT.bindCont, ExceptT.pure, hls, hlk, hS, hK]
-      fin_cases x <;> rfl
+      rfl
 
-private theorem bakeToy_mixed_partner (x : Fin 8) (pk : Fin 32) :
+private theorem bakeToy_mixed_partner (ikA ikB spk x : Fin 16) (pk : Fin 32) :
     bakeToyPartnering.partner
-      (Protocols.Models.PQXDHGen.UAKE.AliceState.done bakeToyUK (bakeToyAV x pk none)
-        (.ok (0, ())) ())
-      (BakeBobState.done bakeToyIK () (bakeToyBV x pk none) ()) := by
-  refine ⟨((0, 0, pk), ((0 + 0 : Fin 8).val, (x + 0 : Fin 8).val, (x + 0 : Fin 8).val, none, 0)),
-    ?_, ?_⟩
-  · fin_cases x <;> rfl
-  · fin_cases x <;> rfl
+      (Protocols.Models.PQXDHGen.UAKE.AliceState.done (bakeToyUK ikA ikB)
+        (bakeToyAV ikA ikB spk x pk none) (.ok (0, ())) ())
+      (BakeBobState.done (ikB, ikB) () (bakeToyBV ikA ikB spk x pk none) ()) := by
+  refine ⟨((ikA, ikB, pk), ((ikA + spk).val, (x + ikB).val, (x + spk).val, none, 0)), rfl, ?_⟩
+  change some (((ikA, ikB, pk), ((spk + ikA).val, (ikB + x).val, (spk + x).val, none, 0))) = _
+  simp only [add_comm]
 
 /-- Helper: `Pr{let b ← $ᵗ Bool}[decide (false = b) = true] = 1 / 2`. -/
 private theorem prEvent_uniform_decide_false :
@@ -1373,21 +1471,32 @@ private theorem prEvent_coin_ignore_tail {α : Type} (d : ProbComp α) :
   rw [prEvent_eq_evalDist_singleton, heq, ← prEvent_eq_evalDist_singleton]
   simpa [bind_pure_comp, prEvent_map] using prEvent_uniform_decide_false
 
+/-- Helper: prefix draws before a fair coin and ignored tail still give `1 / 2`. -/
+private theorem prEvent_prefix_coin_ignore_tail {α γ : Type} (p : ProbComp α)
+    (d : α → ProbComp γ) :
+    Pr{let z ← (p >>= fun a =>
+        ($ᵗ Bool : ProbComp Bool) >>= fun b =>
+        d a >>= fun _ =>
+        pure (decide (false = b)))}[z = true] = 1 / 2 :=
+  prEvent_bind_eq_of_forall_eq p (by simp) _ _ fun a => prEvent_coin_ignore_tail (d a)
+
 /-- Store resulting from `openT .oneTime true`, `rotateEpoch`, and `openT .lastResort false` on
-`bakeToyStore0` with Kyber public keys `pk0` and `pk1`. -/
-private def mixedRotStoreAfterOpen (pk0 pk1 : Fin 32) : ReceiverPrekeyStore bakeToyTypes where
+`bakeToyStore0 spk0` with one-time EC key `opk0`, rotated SPK `spk1`, and Kyber keys `pk0`,
+`pk1`. -/
+private def mixedRotStoreAfterOpen (spk0 spk1 opk0 : Fin 16) (pk0 pk1 : Fin 32) :
+    ReceiverPrekeyStore bakeToyTypes where
   currentEpoch := 1
   nextSpkIdx := 2
   nextKyberIdx := 2
   nextOpkIdx := 1
-  signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩, ⟨1, 1, bakeToyIK, .ok ()⟩]
+  signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩, ⟨1, 1, (spk1, spk1), .ok ()⟩]
   kyberKeys :=
     [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩,
      ⟨1, .lastResort 1, (pk1, pk1), .ok (), false⟩]
-  oneTimeECKeys := [⟨0, 0, 0, bakeToyIK, false⟩]
+  oneTimeECKeys := [⟨0, 0, 0, (opk0, opk0), false⟩]
   epochs :=
-    [⟨0, 0, bakeToyIK, .ok (), none, 1⟩,
-     ⟨1, 1, bakeToyIK, .ok (), some (some (1, (pk1, pk1), .ok ())), 1⟩]
+    [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩,
+     ⟨1, 1, (spk1, spk1), .ok (), some (some (1, (pk1, pk1), .ok ())), 1⟩]
   usedReplays := []
 
 /-- **Group 2a (Honest mixed-rotation completion & agreement = 1, advantage = 0 < 1/2):**
@@ -1407,149 +1516,171 @@ theorem bakeToy_mixedRot_completes_and_agrees :
   have hStep :
       bakeExpWithEnv ProbCompRuntime.probComp.toProbCompLift bakeToyPartnering mixedRotHonestA =
       (do
+        let ikA ← ($[0..15] : ProbComp (Fin 16))
+        let ikB ← ($[0..15] : ProbComp (Fin 16))
+        let spk0 ← ($[0..15] : ProbComp (Fin 16))
         let b ← ($ᵗ Bool : ProbComp Bool)
+        let opk0 ← ($[0..15] : ProbComp (Fin 16))
         let pk0 ← ($[0..31] : ProbComp (Fin 32))
+        let spk1 ← ($[0..15] : ProbComp (Fin 16))
         let pk1 ← ($[0..31] : ProbComp (Fin 32))
-        let x ← ($[0..7] : ProbComp (Fin 8))
+        let x ← ($[0..15] : ProbComp (Fin 16))
         let _ ← ($ᵗ BakeToyKey : ProbComp BakeToyKey)
-        let st1 := mixedRotStoreAfterOpen pk0 pk1
-        let w := bakeToyWire 1 1 x none
+        let st1 := mixedRotStoreAfterOpen spk0 spk1 opk0 pk0 pk1
+        let w := bakeToyWire ikA 1 1 x none
         let st2 := { st1 with usedReplays := [(1, 1, x)] }
-        let b0 := bakeToyBundle 0 0 pk0 (some (0, 0))
-        let b1 := bakeToyBundle 1 1 pk1 none
+        let b0 := bakeToyBundle ikB spk0 0 0 pk0 (some (0, opk0))
+        let b1 := bakeToyBundle ikB spk1 1 1 pk1 none
         let s0 : BakeTSession bakeToyScheme :=
-          ⟨BakeBobState.awaiting bakeToyIK (), ⟨[(UMsg.bundle b0, 0)]⟩, none, false⟩
+          ⟨BakeBobState.awaiting (ikB, ikB) (), ⟨[(UMsg.bundle b0, 0)]⟩, none, false⟩
         let s1 : BakeTSession bakeToyScheme :=
-          ⟨BakeBobState.done bakeToyIK () (bakeToyBV x pk1 none) (),
+          ⟨BakeBobState.done (ikB, ikB) () (bakeToyBV ikA ikB spk1 x pk1 none) (),
            ⟨[(UMsg.bundle b1, 1), (UMsg.initial w (true, true), 4),
              (UMsg.confirmation (true, true), 5)]⟩,
            some (some ⟨0⟩), false⟩
-        let aSt := Protocols.Models.PQXDHGen.UAKE.AliceState.done bakeToyUK
-          (bakeToyAV x pk1 none) (.ok (0, ())) ()
+        let aSt := Protocols.Models.PQXDHGen.UAKE.AliceState.done (bakeToyUK ikA ikB)
+          (bakeToyAV ikA ikB spk1 x pk1 none) (.ok (0, ())) ()
         let envPo : BakeEnv bakeToyScheme :=
           ⟨7, ⟨aSt, ⟨[(UMsg.bundle b1, 2), (UMsg.initial w (true, true), 3),
             (UMsg.confirmation (true, true), 6)]⟩⟩, true, [s0, s1], st2⟩
         pure (decide (false = b), envPo)) := by
-    have hbob : ∀ (pk0 pk1 : Fin 32) (x : Fin 8),
-        bakeToyScheme.stepT (BakeBobState.awaiting bakeToyIK ())
-          (UMsg.initial (bakeToyWire 1 1 x none) (true, true))
-          (mixedRotStoreAfterOpen pk0 pk1) =
-        pure (.acceptAndSend (BakeBobState.done bakeToyIK () (bakeToyBV x pk1 none) ())
+    have hbob : ∀ (ikA ikB spk0 spk1 opk0 : Fin 16) (pk0 pk1 : Fin 32) (x : Fin 16),
+        bakeToyScheme.stepT (BakeBobState.awaiting (ikB, ikB) ())
+          (UMsg.initial (bakeToyWire ikA 1 1 x none) (true, true))
+          (mixedRotStoreAfterOpen spk0 spk1 opk0 pk0 pk1) =
+        pure (.acceptAndSend
+          (BakeBobState.done (ikB, ikB) () (bakeToyBV ikA ikB spk1 x pk1 none) ())
           (UMsg.confirmation (true, true)) true,
-          { mixedRotStoreAfterOpen pk0 pk1 with usedReplays := [(1, 1, x)] }) := by
-      intro pk0 pk1 x
-      have hcan : (mixedRotStoreAfterOpen pk0 pk1).canAccept (bakeToyWire 1 1 x none) = true := by
+          { mixedRotStoreAfterOpen spk0 spk1 opk0 pk0 pk1 with usedReplays := [(1, 1, x)] }) := by
+      intro ikA ikB spk0 spk1 opk0 pk0 pk1 x
+      have hcan : (mixedRotStoreAfterOpen spk0 spk1 opk0 pk0 pk1).canAccept
+          (bakeToyWire ikA 1 1 x none) = true := by
         simp [mixedRotStoreAfterOpen, ReceiverPrekeyStore.canAccept, wireReplayTriple,
           bakeToyWire, ReceiverPrekeyStore.lookupSigned, ReceiverPrekeyStore.lookupLiveKyber]
-      have hmark : (mixedRotStoreAfterOpen pk0 pk1).markAccepted (bakeToyWire 1 1 x none) =
-          some { mixedRotStoreAfterOpen pk0 pk1 with usedReplays := [(1, 1, x)] } := by
+      have hmark : (mixedRotStoreAfterOpen spk0 spk1 opk0 pk0 pk1).markAccepted
+          (bakeToyWire ikA 1 1 x none) =
+          some { mixedRotStoreAfterOpen spk0 spk1 opk0 pk0 pk1 with
+            usedReplays := [(1, 1, x)] } := by
         unfold ReceiverPrekeyStore.markAccepted
         rw [hcan]
         rfl
-      have htry := bakeToy_bobTry_of_lookup (mixedRotStoreAfterOpen pk0 pk1) 1 1 pk1 x
+      have htry := bakeToy_bobTry_of_lookup (mixedRotStoreAfterOpen spk0 spk1 opk0 pk0 pk1)
+        ikA ikB spk1 1 1 pk1 x
         (by simp [mixedRotStoreAfterOpen, ReceiverPrekeyStore.lookupSigned])
         (by simp [mixedRotStoreAfterOpen, ReceiverPrekeyStore.lookupLiveKyber]) hcan
       simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeToyAE, htry, hmark]
-    have hopen0 :
-        bakeToyScheme.initT bakeToyIK .oneTime true bakeToyStore0 =
-        (fun pk0 : Fin 32 =>
-          (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting bakeToyIK ())
-            (UMsg.bundle (bakeToyBundle 0 0 pk0 (some (0, 0)))),
+    have hopen0 : ∀ (ikB spk0 : Fin 16),
+        bakeToyScheme.initT (ikB, ikB) .oneTime true (bakeToyStore0 spk0) =
+        (do
+          let opk0 ← ($[0..15] : ProbComp (Fin 16))
+          let pk0 ← ($[0..31] : ProbComp (Fin 32))
+          pure (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting (ikB, ikB) ())
+            (UMsg.bundle (bakeToyBundle ikB spk0 0 0 pk0 (some (0, opk0)))),
            { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 1, nextOpkIdx := 1,
-             signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+             signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
              kyberKeys := [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩],
-             oneTimeECKeys := [⟨0, 0, 0, bakeToyIK, false⟩],
-             epochs := [⟨0, 0, bakeToyIK, .ok (), none, 1⟩],
-             usedReplays := [] })) <$> $[0..31] := by
+             oneTimeECKeys := [⟨0, 0, 0, (opk0, opk0), false⟩],
+             epochs := [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩],
+             usedReplays := [] })) := by
+      intro ikB spk0
       simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeOpen, drawOptionalOPK,
-        bakeToyStore0, bakeToyAlloc, bakeToyOps, bakeToyIK, IdAlloc.allocKyber, IdAlloc.allocOpk,
+        bakeToyStore0, bakeToyAlloc, bakeToyOps, IdAlloc.allocKyber, IdAlloc.allocOpk,
         ReceiverPrekeyStore.currentEpochRecord, updateEpochRecord, bakeBundle, bakeToyBundle,
-        bind_map_left, Functor.map_map]
+        bind_map_left]
       rfl
-    have hrot : ∀ pk0 : Fin 32,
-        bakeToyScheme.rotateT bakeToyIK
+    have hrot : ∀ (ikB spk0 opk0 : Fin 16) (pk0 : Fin 32),
+        bakeToyScheme.rotateT (ikB, ikB)
           { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 1, nextOpkIdx := 1,
-            signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+            signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
             kyberKeys := [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩],
-            oneTimeECKeys := [⟨0, 0, 0, bakeToyIK, false⟩],
-            epochs := [⟨0, 0, bakeToyIK, .ok (), none, 1⟩], usedReplays := [] } =
-        pure (1,
+            oneTimeECKeys := [⟨0, 0, 0, (opk0, opk0), false⟩],
+            epochs := [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩], usedReplays := [] } =
+        (fun spk1 : Fin 16 => (1,
           { currentEpoch := 1, nextSpkIdx := 2, nextKyberIdx := 1, nextOpkIdx := 1,
-            signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩, ⟨1, 1, bakeToyIK, .ok ()⟩],
+            signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩, ⟨1, 1, (spk1, spk1), .ok ()⟩],
             kyberKeys := [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩],
-            oneTimeECKeys := [⟨0, 0, 0, bakeToyIK, false⟩],
-            epochs := [⟨0, 0, bakeToyIK, .ok (), none, 1⟩, ⟨1, 1, bakeToyIK, .ok (), none, 0⟩],
-            usedReplays := [] }) := by
-      intro pk0
+            oneTimeECKeys := [⟨0, 0, 0, (opk0, opk0), false⟩],
+            epochs := [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩,
+              ⟨1, 1, (spk1, spk1), .ok (), none, 0⟩],
+            usedReplays := [] })) <$> $[0..15] := by
+      intro ikB spk0 opk0 pk0
       simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeRotate, bakeToyAlloc,
-        bakeToyOps, bakeToyIK, IdAlloc.allocSpk]
+        bakeToyOps, IdAlloc.allocSpk]
       rfl
-    have hopen1 : ∀ pk0 : Fin 32,
-        bakeToyScheme.initT bakeToyIK .lastResort false
+    have hopen1 : ∀ (ikB spk0 spk1 opk0 : Fin 16) (pk0 : Fin 32),
+        bakeToyScheme.initT (ikB, ikB) .lastResort false
           { currentEpoch := 1, nextSpkIdx := 2, nextKyberIdx := 1, nextOpkIdx := 1,
-            signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩, ⟨1, 1, bakeToyIK, .ok ()⟩],
+            signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩, ⟨1, 1, (spk1, spk1), .ok ()⟩],
             kyberKeys := [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩],
-            oneTimeECKeys := [⟨0, 0, 0, bakeToyIK, false⟩],
-            epochs := [⟨0, 0, bakeToyIK, .ok (), none, 1⟩, ⟨1, 1, bakeToyIK, .ok (), none, 0⟩],
+            oneTimeECKeys := [⟨0, 0, 0, (opk0, opk0), false⟩],
+            epochs := [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩,
+              ⟨1, 1, (spk1, spk1), .ok (), none, 0⟩],
             usedReplays := [] } =
         (fun pk1 : Fin 32 =>
-          (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting bakeToyIK ())
-            (UMsg.bundle (bakeToyBundle 1 1 pk1 none)),
-           mixedRotStoreAfterOpen pk0 pk1)) <$> $[0..31] := by
-      intro pk0
+          (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting (ikB, ikB) ())
+            (UMsg.bundle (bakeToyBundle ikB spk1 1 1 pk1 none)),
+           mixedRotStoreAfterOpen spk0 spk1 opk0 pk0 pk1)) <$> $[0..31] := by
+      intro ikB spk0 spk1 opk0 pk0
       simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeOpen, drawOptionalOPK,
-        bakeToyAlloc, bakeToyOps, bakeToyIK, IdAlloc.allocKyber,
-        ReceiverPrekeyStore.currentEpochRecord, updateEpochRecord, bakeBundle, bakeToyBundle,
-        mixedRotStoreAfterOpen, bind_map_left, Functor.map_map]
+        bakeToyAlloc, bakeToyOps, IdAlloc.allocKyber, ReceiverPrekeyStore.currentEpochRecord,
+        updateEpochRecord, bakeBundle, bakeToyBundle, mixedRotStoreAfterOpen, bind_map_left,
+        Functor.map_map]
       rfl
     unfold bakeExpWithEnv bakeChallengeSession bakeFinalizePartneredWithEnv
-    rw [bakeExp_setup_bind bakeToyScheme _ bakeToy_setup]
+    rw [bakeToy_setup_bind]
     simp only [mixedRotHonestA, ProbCompRuntime.probComp, ProbCompLift.id,
       MonadHom.id_apply, pure_bind, bind_assoc]
+    refine bind_congr fun ikA => ?_
+    refine bind_congr fun ikB => ?_
+    refine bind_congr fun spk0 => ?_
     refine bind_congr fun b => ?_
     rw [bakeToy_U_init_bind]
     dsimp only [AKE.UAKE.Party.InitResult.opening, AKE.UAKE.Party.InitResult.state]
-    rw [bakeExp_openT_bind_map _ _ _ _ _ hopen0, bind_assoc]
+    rw [bakeExp_openT_bind_map2 _ _ _ _ _ _ (hopen0 ikB spk0), bind_assoc (m := ProbComp)]
+    refine bind_congr fun opk0 => ?_
+    rw [bind_assoc (m := ProbComp)]
     refine bind_congr fun pk0 => ?_
     dsimp only [AKE.UAKE.Party.InitResult.opening, AKE.UAKE.Party.InitResult.state,
       List.length_nil, List.nil_append]
-    rw [bakeExp_rotateEpoch_bind_pure _ _ _ _ (hrot pk0),
-      bakeExp_openT_bind_map _ _ _ _ _ (hopen1 pk0), bind_assoc]
+    rw [bakeExp_rotateEpoch_bind_map _ _ _ _ _ (hrot ikB spk0 opk0 pk0), bind_assoc]
+    refine bind_congr fun spk1 => ?_
+    rw [bakeExp_openT_bind_map _ _ _ _ _ _ (hopen1 ikB spk0 spk1 opk0 pk0), bind_assoc]
     refine bind_congr fun pk1 => ?_
     dsimp only [AKE.UAKE.Party.InitResult.opening, AKE.UAKE.Party.InitResult.state,
       Option.getD_some, List.length_cons, List.length_nil, List.cons_append, List.nil_append]
-    rw [bakeExp_stepChallenge_bind_map _ _ _ rfl _ (bakeToy_U_step_bundle 1 1 pk1 none),
-      bind_assoc]
+    rw [bakeExp_stepChallenge_bind_map _ _ _ _ rfl _
+      (bakeToy_U_step_bundle ikA ikB spk1 1 1 pk1 none), bind_assoc]
     refine bind_congr fun x => ?_
-    have hTo : bakeToyScheme.outputT (BakeBobState.done bakeToyIK () (bakeToyBV x pk1 none) ()) =
+    have hTo : bakeToyScheme.outputT
+        (BakeBobState.done (ikB, ikB) () (bakeToyBV ikA ikB spk1 x pk1 none) ()) =
         pure (some (some ⟨0⟩)) := rfl
     have hUo : bakeToyScheme.U.output
-        (Protocols.Models.PQXDHGen.UAKE.AliceState.done bakeToyUK
-          (bakeToyAV x pk1 none) (.ok (0, ())) ()) =
+        (Protocols.Models.PQXDHGen.UAKE.AliceState.done (bakeToyUK ikA ikB)
+          (bakeToyAV ikA ikB spk1 x pk1 none) (.ok (0, ())) ()) =
         pure (some (some ⟨0⟩)) := rfl
     have hauth : bakeAuthPartnered bakeToyPartnering
-        (Protocols.Models.PQXDHGen.UAKE.AliceState.done bakeToyUK
-          (bakeToyAV x pk1 none) (.ok (0, ())) ())
-        ⟨[(UMsg.bundle (bakeToyBundle 1 1 pk1 none), 2),
-          (UMsg.initial (bakeToyWire 1 1 x none) (true, true), 3),
+        (Protocols.Models.PQXDHGen.UAKE.AliceState.done (bakeToyUK ikA ikB)
+          (bakeToyAV ikA ikB spk1 x pk1 none) (.ok (0, ())) ())
+        ⟨[(UMsg.bundle (bakeToyBundle ikB spk1 1 1 pk1 none), 2),
+          (UMsg.initial (bakeToyWire ikA 1 1 x none) (true, true), 3),
           (UMsg.confirmation (true, true), 6)]⟩
-        [⟨BakeBobState.awaiting bakeToyIK (),
-          ⟨[(UMsg.bundle (bakeToyBundle 0 0 pk0 (some (0, 0))), 0)]⟩, none, false⟩,
-         ⟨BakeBobState.done bakeToyIK () (bakeToyBV x pk1 none) (),
-          ⟨[(UMsg.bundle (bakeToyBundle 1 1 pk1 none), 1),
-            (UMsg.initial (bakeToyWire 1 1 x none) (true, true), 4),
+        [⟨BakeBobState.awaiting (ikB, ikB) (),
+          ⟨[(UMsg.bundle (bakeToyBundle ikB spk0 0 0 pk0 (some (0, opk0))), 0)]⟩, none, false⟩,
+         ⟨BakeBobState.done (ikB, ikB) () (bakeToyBV ikA ikB spk1 x pk1 none) (),
+          ⟨[(UMsg.bundle (bakeToyBundle ikB spk1 1 1 pk1 none), 1),
+            (UMsg.initial (bakeToyWire ikA 1 1 x none) (true, true), 4),
             (UMsg.confirmation (true, true), 5)]⟩,
           some (some ⟨0⟩), false⟩] := by
       refine ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), ⟨⟨0⟩, rfl⟩,
-        bakeToy_mixed_partner x pk1, 6, 5, rfl, rfl, by decide⟩
+        bakeToy_mixed_partner ikA ikB spk1 x pk1, 6, 5, rfl, rfl, by decide⟩
     have hrev : ¬ bakeRevealedPartnered bakeToyPartnering
-        (Protocols.Models.PQXDHGen.UAKE.AliceState.done bakeToyUK
-          (bakeToyAV x pk1 none) (.ok (0, ())) ())
-        [⟨BakeBobState.awaiting bakeToyIK (),
-          ⟨[(UMsg.bundle (bakeToyBundle 0 0 pk0 (some (0, 0))), 0)]⟩, none, false⟩,
-         ⟨BakeBobState.done bakeToyIK () (bakeToyBV x pk1 none) (),
-          ⟨[(UMsg.bundle (bakeToyBundle 1 1 pk1 none), 1),
-            (UMsg.initial (bakeToyWire 1 1 x none) (true, true), 4),
+        (Protocols.Models.PQXDHGen.UAKE.AliceState.done (bakeToyUK ikA ikB)
+          (bakeToyAV ikA ikB spk1 x pk1 none) (.ok (0, ())) ())
+        [⟨BakeBobState.awaiting (ikB, ikB) (),
+          ⟨[(UMsg.bundle (bakeToyBundle ikB spk0 0 0 pk0 (some (0, opk0))), 0)]⟩, none, false⟩,
+         ⟨BakeBobState.done (ikB, ikB) () (bakeToyBV ikA ikB spk1 x pk1 none) (),
+          ⟨[(UMsg.bundle (bakeToyBundle ikB spk1 1 1 pk1 none), 1),
+            (UMsg.initial (bakeToyWire ikA 1 1 x none) (true, true), 4),
             (UMsg.confirmation (true, true), 5)]⟩,
           some (some ⟨0⟩), false⟩] := by
       rintro ⟨ts, hts, hrv, _⟩
@@ -1558,9 +1689,11 @@ theorem bakeToy_mixedRot_completes_and_agrees :
       · rcases List.mem_singleton.mp hts' with rfl
         cases hrv
     dsimp only [Sum.elim_inl, id_eq]
-    rw [bakeExp_stepT_bind_acceptDone _ _ _ _ _ rfl rfl _ _ _ _ (hbob pk0 pk1 x) hTo]
+    rw [bakeExp_stepT_bind_acceptDone _ _ _ _ _ _ rfl rfl _ _ _ _
+      (hbob ikA ikB spk0 spk1 opk0 pk0 pk1 x) hTo]
     dsimp only [List.set_cons_succ, List.set_cons_zero]
-    rw [bakeExp_stepChallenge_bind_complete _ _ _ rfl _ (bakeToy_U_step_confirmation pk1 none x)]
+    rw [bakeExp_stepChallenge_bind_complete _ _ _ _ rfl _
+      (bakeToy_U_step_confirmation ikA ikB spk1 pk1 none x)]
     simp only [simulateQ_pure, StateT.run_pure, pure_bind]
     rw [bakeExp_U_output_bind bakeToyScheme _ _ hUo]
     simp only [Option.join_some, Option.isNone_some, Bool.false_eq_true, ↓reduceIte,
@@ -1575,62 +1708,74 @@ theorem bakeToy_mixedRot_completes_and_agrees :
     intro z hz
     rw [hStep] at hz
     simp only [mem_support_bind_iff, MonadAttach.support_pure, Set.mem_singleton_iff] at hz
-    obtain ⟨_, -, _, -, _, -, _, -, _, -, rfl⟩ := hz
+    obtain ⟨_, -, _, -, _, -, _, -, _, -, _, -, _, -, _, -, _, -, _, -, rfl⟩ := hz
     exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   · unfold bakeAdvantage BakeExp
     rw [ProbCompRuntime.probComp_evalDist, ← prEvent_eq_evalDist_singleton, hStep]
     have hmap :
         (Prod.fst <$> (do
+          let ikA ← ($[0..15] : ProbComp (Fin 16))
+          let ikB ← ($[0..15] : ProbComp (Fin 16))
+          let spk0 ← ($[0..15] : ProbComp (Fin 16))
           let b ← ($ᵗ Bool : ProbComp Bool)
+          let opk0 ← ($[0..15] : ProbComp (Fin 16))
           let pk0 ← ($[0..31] : ProbComp (Fin 32))
+          let spk1 ← ($[0..15] : ProbComp (Fin 16))
           let pk1 ← ($[0..31] : ProbComp (Fin 32))
-          let x ← ($[0..7] : ProbComp (Fin 8))
+          let x ← ($[0..15] : ProbComp (Fin 16))
           let _ ← ($ᵗ BakeToyKey : ProbComp BakeToyKey)
-          let st1 := mixedRotStoreAfterOpen pk0 pk1
-          let w := bakeToyWire 1 1 x none
+          let st1 := mixedRotStoreAfterOpen spk0 spk1 opk0 pk0 pk1
+          let w := bakeToyWire ikA 1 1 x none
           let st2 := { st1 with usedReplays := [(1, 1, x)] }
-          let b0 := bakeToyBundle 0 0 pk0 (some (0, 0))
-          let b1 := bakeToyBundle 1 1 pk1 none
+          let b0 := bakeToyBundle ikB spk0 0 0 pk0 (some (0, opk0))
+          let b1 := bakeToyBundle ikB spk1 1 1 pk1 none
           let s0 : BakeTSession bakeToyScheme :=
-            ⟨BakeBobState.awaiting bakeToyIK (), ⟨[(UMsg.bundle b0, 0)]⟩, none, false⟩
+            ⟨BakeBobState.awaiting (ikB, ikB) (), ⟨[(UMsg.bundle b0, 0)]⟩, none, false⟩
           let s1 : BakeTSession bakeToyScheme :=
-            ⟨BakeBobState.done bakeToyIK () (bakeToyBV x pk1 none) (),
+            ⟨BakeBobState.done (ikB, ikB) () (bakeToyBV ikA ikB spk1 x pk1 none) (),
              ⟨[(UMsg.bundle b1, 1), (UMsg.initial w (true, true), 4),
                (UMsg.confirmation (true, true), 5)]⟩,
              some (some ⟨0⟩), false⟩
-          let aSt := Protocols.Models.PQXDHGen.UAKE.AliceState.done bakeToyUK
-            (bakeToyAV x pk1 none) (.ok (0, ())) ()
+          let aSt := Protocols.Models.PQXDHGen.UAKE.AliceState.done (bakeToyUK ikA ikB)
+            (bakeToyAV ikA ikB spk1 x pk1 none) (.ok (0, ())) ()
           let envPo : BakeEnv bakeToyScheme :=
             ⟨7, ⟨aSt, ⟨[(UMsg.bundle b1, 2), (UMsg.initial w (true, true), 3),
               (UMsg.confirmation (true, true), 6)]⟩⟩, true, [s0, s1], st2⟩
           pure (decide (false = b), envPo))) =
         (do
+          let _ ← (do
+            let _ ← ($[0..15] : ProbComp (Fin 16))
+            let _ ← ($[0..15] : ProbComp (Fin 16))
+            ($[0..15] : ProbComp (Fin 16)))
           let b ← ($ᵗ Bool : ProbComp Bool)
           let _ ← (do
+            let _ ← ($[0..15] : ProbComp (Fin 16))
             let _ ← ($[0..31] : ProbComp (Fin 32))
+            let _ ← ($[0..15] : ProbComp (Fin 16))
             let _ ← ($[0..31] : ProbComp (Fin 32))
-            let _ ← ($[0..7] : ProbComp (Fin 8))
+            let _ ← ($[0..15] : ProbComp (Fin 16))
             ($ᵗ BakeToyKey : ProbComp BakeToyKey))
           pure (decide (false = b))) := by
       simp only [map_bind, map_pure, bind_assoc]
-    rw [hmap, prEvent_coin_ignore_tail]
+    rw [hmap, prEvent_prefix_coin_ignore_tail]
     norm_num
 
 /-- Store resulting from `openT .oneTime false`, `rotateEpoch`, and `openT .lastResort false` on
-`bakeToyStore0` with Kyber public keys `pk0` and `pk1`. -/
-private def crossEpochStoreAfterOpen (pk0 pk1 : Fin 32) : ReceiverPrekeyStore bakeToyTypes where
+`bakeToyStore0 spk0` with rotated SPK `spk1` and Kyber public keys `pk0` and `pk1`. -/
+private def crossEpochStoreAfterOpen (spk0 spk1 : Fin 16) (pk0 pk1 : Fin 32) :
+    ReceiverPrekeyStore bakeToyTypes where
   currentEpoch := 1
   nextSpkIdx := 2
   nextKyberIdx := 2
   nextOpkIdx := 0
-  signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩, ⟨1, 1, bakeToyIK, .ok ()⟩]
+  signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩, ⟨1, 1, (spk1, spk1), .ok ()⟩]
   kyberKeys :=
     [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩,
      ⟨1, .lastResort 1, (pk1, pk1), .ok (), false⟩]
   oneTimeECKeys := []
   epochs :=
-    [⟨0, 0, bakeToyIK, .ok (), none, 1⟩,
-     ⟨1, 1, bakeToyIK, .ok (), some (some (1, (pk1, pk1), .ok ())), 1⟩]
+    [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩,
+     ⟨1, 1, (spk1, spk1), .ok (), some (some (1, (pk1, pk1), .ok ())), 1⟩]
   usedReplays := []
 
 /-- **Group 2b (Cross-epoch wire `spk_0` + `lr_1` acceptance, agreement = 1, advantage = 0):**
@@ -1643,160 +1788,177 @@ theorem bakeToy_crossEpoch_completes_and_agrees :
       z.2.store.currentEpoch = 1 ∧
       (z.2.tSessions[1]?.bind (·.key.join)) = some ⟨0⟩ ∧
       bakeToyScheme.U.output z.2.challenge.state = pure (some (some ⟨0⟩)) ∧
-      (∃ x : Fin 8, z.2.store.usedReplays = [(1, 0, x)])] = 1) ∧
+      (∃ x : Fin 16, z.2.store.usedReplays = [(1, 0, x)])] = 1) ∧
     bakeAdvantage ProbCompRuntime.probComp bakeToyPartnering crossEpochHonestA = 0 := by
   have hStep :
       bakeExpWithEnv ProbCompRuntime.probComp.toProbCompLift bakeToyPartnering crossEpochHonestA =
       (do
+        let ikA ← ($[0..15] : ProbComp (Fin 16))
+        let ikB ← ($[0..15] : ProbComp (Fin 16))
+        let spk0 ← ($[0..15] : ProbComp (Fin 16))
         let b ← ($ᵗ Bool : ProbComp Bool)
         let pk0 ← ($[0..31] : ProbComp (Fin 32))
+        let spk1 ← ($[0..15] : ProbComp (Fin 16))
         let pk1 ← ($[0..31] : ProbComp (Fin 32))
-        let x ← ($[0..7] : ProbComp (Fin 8))
+        let x ← ($[0..15] : ProbComp (Fin 16))
         let _ ← ($ᵗ BakeToyKey : ProbComp BakeToyKey)
-        let st1 := crossEpochStoreAfterOpen pk0 pk1
-        let w := bakeToyWire 0 1 x none
+        let st1 := crossEpochStoreAfterOpen spk0 spk1 pk0 pk1
+        let w := bakeToyWire ikA 0 1 x none
         let st2 := { st1 with usedReplays := [(1, 0, x)] }
-        let b0 := bakeToyBundle 0 0 pk0 none
-        let b1 := bakeToyBundle 1 1 pk1 none
-        let bm := bakeToyBundle 0 1 pk1 none
+        let b0 := bakeToyBundle ikB spk0 0 0 pk0 none
+        let b1 := bakeToyBundle ikB spk1 1 1 pk1 none
+        let bm := bakeToyBundle ikB spk0 0 1 pk1 none
         let s0 : BakeTSession bakeToyScheme :=
-          ⟨BakeBobState.awaiting bakeToyIK (), ⟨[(UMsg.bundle b0, 0)]⟩, none, false⟩
+          ⟨BakeBobState.awaiting (ikB, ikB) (), ⟨[(UMsg.bundle b0, 0)]⟩, none, false⟩
         let s1 : BakeTSession bakeToyScheme :=
-          ⟨BakeBobState.done bakeToyIK () (bakeToyBV x pk1 none) (),
+          ⟨BakeBobState.done (ikB, ikB) () (bakeToyBV ikA ikB spk0 x pk1 none) (),
            ⟨[(UMsg.bundle b1, 1), (UMsg.initial w (true, true), 4),
              (UMsg.confirmation (true, true), 5)]⟩,
            some (some ⟨0⟩), false⟩
-        let aSt := Protocols.Models.PQXDHGen.UAKE.AliceState.done bakeToyUK
-          (bakeToyAV x pk1 none) (.ok (0, ())) ()
+        let aSt := Protocols.Models.PQXDHGen.UAKE.AliceState.done (bakeToyUK ikA ikB)
+          (bakeToyAV ikA ikB spk0 x pk1 none) (.ok (0, ())) ()
         let envPo : BakeEnv bakeToyScheme :=
           ⟨7, ⟨aSt, ⟨[(UMsg.bundle bm, 2), (UMsg.initial w (true, true), 3),
             (UMsg.confirmation (true, true), 6)]⟩⟩, true, [s0, s1], st2⟩
         pure (decide (false = b), envPo)) := by
-    have hbob : ∀ (pk0 pk1 : Fin 32) (x : Fin 8),
-        bakeToyScheme.stepT (BakeBobState.awaiting bakeToyIK ())
-          (UMsg.initial (bakeToyWire 0 1 x none) (true, true))
-          (crossEpochStoreAfterOpen pk0 pk1) =
-        pure (.acceptAndSend (BakeBobState.done bakeToyIK () (bakeToyBV x pk1 none) ())
+    have hbob : ∀ (ikA ikB spk0 spk1 : Fin 16) (pk0 pk1 : Fin 32) (x : Fin 16),
+        bakeToyScheme.stepT (BakeBobState.awaiting (ikB, ikB) ())
+          (UMsg.initial (bakeToyWire ikA 0 1 x none) (true, true))
+          (crossEpochStoreAfterOpen spk0 spk1 pk0 pk1) =
+        pure (.acceptAndSend
+          (BakeBobState.done (ikB, ikB) () (bakeToyBV ikA ikB spk0 x pk1 none) ())
           (UMsg.confirmation (true, true)) true,
-          { crossEpochStoreAfterOpen pk0 pk1 with usedReplays := [(1, 0, x)] }) := by
-      intro pk0 pk1 x
-      have hcan : (crossEpochStoreAfterOpen pk0 pk1).canAccept (bakeToyWire 0 1 x none) = true := by
+          { crossEpochStoreAfterOpen spk0 spk1 pk0 pk1 with usedReplays := [(1, 0, x)] }) := by
+      intro ikA ikB spk0 spk1 pk0 pk1 x
+      have hcan : (crossEpochStoreAfterOpen spk0 spk1 pk0 pk1).canAccept
+          (bakeToyWire ikA 0 1 x none) = true := by
         simp [crossEpochStoreAfterOpen, ReceiverPrekeyStore.canAccept, wireReplayTriple,
           bakeToyWire, ReceiverPrekeyStore.lookupSigned, ReceiverPrekeyStore.lookupLiveKyber]
-      have hmark : (crossEpochStoreAfterOpen pk0 pk1).markAccepted (bakeToyWire 0 1 x none) =
-          some { crossEpochStoreAfterOpen pk0 pk1 with usedReplays := [(1, 0, x)] } := by
+      have hmark : (crossEpochStoreAfterOpen spk0 spk1 pk0 pk1).markAccepted
+          (bakeToyWire ikA 0 1 x none) =
+          some { crossEpochStoreAfterOpen spk0 spk1 pk0 pk1 with
+            usedReplays := [(1, 0, x)] } := by
         unfold ReceiverPrekeyStore.markAccepted
         rw [hcan]
         rfl
-      have htry := bakeToy_bobTry_of_lookup (crossEpochStoreAfterOpen pk0 pk1) 0 1 pk1 x
+      have htry := bakeToy_bobTry_of_lookup (crossEpochStoreAfterOpen spk0 spk1 pk0 pk1)
+        ikA ikB spk0 0 1 pk1 x
         (by simp [crossEpochStoreAfterOpen, ReceiverPrekeyStore.lookupSigned])
         (by simp [crossEpochStoreAfterOpen, ReceiverPrekeyStore.lookupLiveKyber]) hcan
       simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeToyAE, htry, hmark]
-    have hopen0 :
-        bakeToyScheme.initT bakeToyIK .oneTime false bakeToyStore0 =
+    have hopen0 : ∀ (ikB spk0 : Fin 16),
+        bakeToyScheme.initT (ikB, ikB) .oneTime false (bakeToyStore0 spk0) =
         (fun pk0 : Fin 32 =>
-          (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting bakeToyIK ())
-            (UMsg.bundle (bakeToyBundle 0 0 pk0 none)),
+          (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting (ikB, ikB) ())
+            (UMsg.bundle (bakeToyBundle ikB spk0 0 0 pk0 none)),
            { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 1, nextOpkIdx := 0,
-             signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+             signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
              kyberKeys := [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩],
              oneTimeECKeys := [],
-             epochs := [⟨0, 0, bakeToyIK, .ok (), none, 1⟩],
+             epochs := [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩],
              usedReplays := [] })) <$> $[0..31] := by
+      intro ikB spk0
       simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeOpen, drawOptionalOPK,
-        bakeToyStore0, bakeToyAlloc, bakeToyOps, bakeToyIK, IdAlloc.allocKyber,
+        bakeToyStore0, bakeToyAlloc, bakeToyOps, IdAlloc.allocKyber,
         ReceiverPrekeyStore.currentEpochRecord, updateEpochRecord, bakeBundle, bakeToyBundle,
         bind_map_left, Functor.map_map]
       rfl
-    have hrot : ∀ pk0 : Fin 32,
-        bakeToyScheme.rotateT bakeToyIK
+    have hrot : ∀ (ikB spk0 : Fin 16) (pk0 : Fin 32),
+        bakeToyScheme.rotateT (ikB, ikB)
           { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 1, nextOpkIdx := 0,
-            signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+            signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
             kyberKeys := [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩],
             oneTimeECKeys := [],
-            epochs := [⟨0, 0, bakeToyIK, .ok (), none, 1⟩], usedReplays := [] } =
-        pure (1,
+            epochs := [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩], usedReplays := [] } =
+        (fun spk1 : Fin 16 => (1,
           { currentEpoch := 1, nextSpkIdx := 2, nextKyberIdx := 1, nextOpkIdx := 0,
-            signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩, ⟨1, 1, bakeToyIK, .ok ()⟩],
+            signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩, ⟨1, 1, (spk1, spk1), .ok ()⟩],
             kyberKeys := [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩],
             oneTimeECKeys := [],
-            epochs := [⟨0, 0, bakeToyIK, .ok (), none, 1⟩, ⟨1, 1, bakeToyIK, .ok (), none, 0⟩],
-            usedReplays := [] }) := by
-      intro pk0
+            epochs := [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩,
+              ⟨1, 1, (spk1, spk1), .ok (), none, 0⟩],
+            usedReplays := [] })) <$> $[0..15] := by
+      intro ikB spk0 pk0
       simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeRotate, bakeToyAlloc,
-        bakeToyOps, bakeToyIK, IdAlloc.allocSpk]
+        bakeToyOps, IdAlloc.allocSpk]
       rfl
-    have hopen1 : ∀ pk0 : Fin 32,
-        bakeToyScheme.initT bakeToyIK .lastResort false
+    have hopen1 : ∀ (ikB spk0 spk1 : Fin 16) (pk0 : Fin 32),
+        bakeToyScheme.initT (ikB, ikB) .lastResort false
           { currentEpoch := 1, nextSpkIdx := 2, nextKyberIdx := 1, nextOpkIdx := 0,
-            signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩, ⟨1, 1, bakeToyIK, .ok ()⟩],
+            signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩, ⟨1, 1, (spk1, spk1), .ok ()⟩],
             kyberKeys := [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩],
             oneTimeECKeys := [],
-            epochs := [⟨0, 0, bakeToyIK, .ok (), none, 1⟩, ⟨1, 1, bakeToyIK, .ok (), none, 0⟩],
+            epochs := [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩,
+              ⟨1, 1, (spk1, spk1), .ok (), none, 0⟩],
             usedReplays := [] } =
         (fun pk1 : Fin 32 =>
-          (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting bakeToyIK ())
-            (UMsg.bundle (bakeToyBundle 1 1 pk1 none)),
-           crossEpochStoreAfterOpen pk0 pk1)) <$> $[0..31] := by
-      intro pk0
+          (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting (ikB, ikB) ())
+            (UMsg.bundle (bakeToyBundle ikB spk1 1 1 pk1 none)),
+           crossEpochStoreAfterOpen spk0 spk1 pk0 pk1)) <$> $[0..31] := by
+      intro ikB spk0 spk1 pk0
       simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeOpen, drawOptionalOPK,
-        bakeToyAlloc, bakeToyOps, bakeToyIK, IdAlloc.allocKyber,
-        ReceiverPrekeyStore.currentEpochRecord, updateEpochRecord, bakeBundle, bakeToyBundle,
-        crossEpochStoreAfterOpen, bind_map_left, Functor.map_map]
+        bakeToyAlloc, bakeToyOps, IdAlloc.allocKyber, ReceiverPrekeyStore.currentEpochRecord,
+        updateEpochRecord, bakeBundle, bakeToyBundle, crossEpochStoreAfterOpen, bind_map_left,
+        Functor.map_map]
       rfl
     unfold bakeExpWithEnv bakeChallengeSession bakeFinalizePartneredWithEnv
-    rw [bakeExp_setup_bind bakeToyScheme _ bakeToy_setup]
+    rw [bakeToy_setup_bind]
     simp only [crossEpochHonestA, ProbCompRuntime.probComp, ProbCompLift.id,
       MonadHom.id_apply, pure_bind, bind_assoc]
+    refine bind_congr fun ikA => ?_
+    refine bind_congr fun ikB => ?_
+    refine bind_congr fun spk0 => ?_
     refine bind_congr fun b => ?_
     rw [bakeToy_U_init_bind]
     dsimp only [AKE.UAKE.Party.InitResult.opening, AKE.UAKE.Party.InitResult.state]
-    rw [bakeExp_openT_bind_map _ _ _ _ _ hopen0, bind_assoc]
+    rw [bakeExp_openT_bind_map _ _ _ _ _ _ (hopen0 ikB spk0), bind_assoc]
     refine bind_congr fun pk0 => ?_
     dsimp only [AKE.UAKE.Party.InitResult.opening, AKE.UAKE.Party.InitResult.state,
       List.length_nil, List.nil_append]
-    rw [bakeExp_rotateEpoch_bind_pure _ _ _ _ (hrot pk0),
-      bakeExp_openT_bind_map _ _ _ _ _ (hopen1 pk0), bind_assoc]
+    rw [bakeExp_rotateEpoch_bind_map _ _ _ _ _ (hrot ikB spk0 pk0), bind_assoc]
+    refine bind_congr fun spk1 => ?_
+    rw [bakeExp_openT_bind_map _ _ _ _ _ _ (hopen1 ikB spk0 spk1 pk0), bind_assoc]
     refine bind_congr fun pk1 => ?_
-    have hbm : ({ bakeToyBundle 1 1 pk1 none with
-        signed := (bakeToyBundle 0 0 pk0 none).signed
-        signedId := (bakeToyBundle 0 0 pk0 none).signedId
-        signedSig := (bakeToyBundle 0 0 pk0 none).signedSig } : Bundle bakeToyTypes) =
-        bakeToyBundle 0 1 pk1 none := rfl
+    have hbm : ({ bakeToyBundle ikB spk1 1 1 pk1 none with
+        signed := (bakeToyBundle ikB spk0 0 0 pk0 none).signed
+        signedId := (bakeToyBundle ikB spk0 0 0 pk0 none).signedId
+        signedSig := (bakeToyBundle ikB spk0 0 0 pk0 none).signedSig } : Bundle bakeToyTypes) =
+        bakeToyBundle ikB spk0 0 1 pk1 none := rfl
     dsimp only [AKE.UAKE.Party.InitResult.opening, AKE.UAKE.Party.InitResult.state,
       List.length_cons, List.length_nil, List.cons_append, List.nil_append]
-    rw [hbm, bakeExp_stepChallenge_bind_map _ _ _ rfl _ (bakeToy_U_step_bundle 0 1 pk1 none),
-      bind_assoc]
+    rw [hbm, bakeExp_stepChallenge_bind_map _ _ _ _ rfl _
+      (bakeToy_U_step_bundle ikA ikB spk0 0 1 pk1 none), bind_assoc]
     refine bind_congr fun x => ?_
-    have hTo : bakeToyScheme.outputT (BakeBobState.done bakeToyIK () (bakeToyBV x pk1 none) ()) =
+    have hTo : bakeToyScheme.outputT
+        (BakeBobState.done (ikB, ikB) () (bakeToyBV ikA ikB spk0 x pk1 none) ()) =
         pure (some (some ⟨0⟩)) := rfl
     have hUo : bakeToyScheme.U.output
-        (Protocols.Models.PQXDHGen.UAKE.AliceState.done bakeToyUK
-          (bakeToyAV x pk1 none) (.ok (0, ())) ()) =
+        (Protocols.Models.PQXDHGen.UAKE.AliceState.done (bakeToyUK ikA ikB)
+          (bakeToyAV ikA ikB spk0 x pk1 none) (.ok (0, ())) ()) =
         pure (some (some ⟨0⟩)) := rfl
     have hauth : bakeAuthPartnered bakeToyPartnering
-        (Protocols.Models.PQXDHGen.UAKE.AliceState.done bakeToyUK
-          (bakeToyAV x pk1 none) (.ok (0, ())) ())
-        ⟨[(UMsg.bundle (bakeToyBundle 0 1 pk1 none), 2),
-          (UMsg.initial (bakeToyWire 0 1 x none) (true, true), 3),
+        (Protocols.Models.PQXDHGen.UAKE.AliceState.done (bakeToyUK ikA ikB)
+          (bakeToyAV ikA ikB spk0 x pk1 none) (.ok (0, ())) ())
+        ⟨[(UMsg.bundle (bakeToyBundle ikB spk0 0 1 pk1 none), 2),
+          (UMsg.initial (bakeToyWire ikA 0 1 x none) (true, true), 3),
           (UMsg.confirmation (true, true), 6)]⟩
-        [⟨BakeBobState.awaiting bakeToyIK (),
-          ⟨[(UMsg.bundle (bakeToyBundle 0 0 pk0 none), 0)]⟩, none, false⟩,
-         ⟨BakeBobState.done bakeToyIK () (bakeToyBV x pk1 none) (),
-          ⟨[(UMsg.bundle (bakeToyBundle 1 1 pk1 none), 1),
-            (UMsg.initial (bakeToyWire 0 1 x none) (true, true), 4),
+        [⟨BakeBobState.awaiting (ikB, ikB) (),
+          ⟨[(UMsg.bundle (bakeToyBundle ikB spk0 0 0 pk0 none), 0)]⟩, none, false⟩,
+         ⟨BakeBobState.done (ikB, ikB) () (bakeToyBV ikA ikB spk0 x pk1 none) (),
+          ⟨[(UMsg.bundle (bakeToyBundle ikB spk1 1 1 pk1 none), 1),
+            (UMsg.initial (bakeToyWire ikA 0 1 x none) (true, true), 4),
             (UMsg.confirmation (true, true), 5)]⟩,
           some (some ⟨0⟩), false⟩] := by
       refine ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _), ⟨⟨0⟩, rfl⟩,
-        bakeToy_mixed_partner x pk1, 6, 5, rfl, rfl, by decide⟩
+        bakeToy_mixed_partner ikA ikB spk0 x pk1, 6, 5, rfl, rfl, by decide⟩
     have hrev : ¬ bakeRevealedPartnered bakeToyPartnering
-        (Protocols.Models.PQXDHGen.UAKE.AliceState.done bakeToyUK
-          (bakeToyAV x pk1 none) (.ok (0, ())) ())
-        [⟨BakeBobState.awaiting bakeToyIK (),
-          ⟨[(UMsg.bundle (bakeToyBundle 0 0 pk0 none), 0)]⟩, none, false⟩,
-         ⟨BakeBobState.done bakeToyIK () (bakeToyBV x pk1 none) (),
-          ⟨[(UMsg.bundle (bakeToyBundle 1 1 pk1 none), 1),
-            (UMsg.initial (bakeToyWire 0 1 x none) (true, true), 4),
+        (Protocols.Models.PQXDHGen.UAKE.AliceState.done (bakeToyUK ikA ikB)
+          (bakeToyAV ikA ikB spk0 x pk1 none) (.ok (0, ())) ())
+        [⟨BakeBobState.awaiting (ikB, ikB) (),
+          ⟨[(UMsg.bundle (bakeToyBundle ikB spk0 0 0 pk0 none), 0)]⟩, none, false⟩,
+         ⟨BakeBobState.done (ikB, ikB) () (bakeToyBV ikA ikB spk0 x pk1 none) (),
+          ⟨[(UMsg.bundle (bakeToyBundle ikB spk1 1 1 pk1 none), 1),
+            (UMsg.initial (bakeToyWire ikA 0 1 x none) (true, true), 4),
             (UMsg.confirmation (true, true), 5)]⟩,
           some (some ⟨0⟩), false⟩] := by
       rintro ⟨ts, hts, hrv, _⟩
@@ -1805,9 +1967,11 @@ theorem bakeToy_crossEpoch_completes_and_agrees :
       · rcases List.mem_singleton.mp hts' with rfl
         cases hrv
     dsimp only [Sum.elim_inl, id_eq]
-    rw [bakeExp_stepT_bind_acceptDone _ _ _ _ _ rfl rfl _ _ _ _ (hbob pk0 pk1 x) hTo]
+    rw [bakeExp_stepT_bind_acceptDone _ _ _ _ _ _ rfl rfl _ _ _ _
+      (hbob ikA ikB spk0 spk1 pk0 pk1 x) hTo]
     dsimp only [List.set_cons_succ, List.set_cons_zero]
-    rw [bakeExp_stepChallenge_bind_complete _ _ _ rfl _ (bakeToy_U_step_confirmation pk1 none x)]
+    rw [bakeExp_stepChallenge_bind_complete _ _ _ _ rfl _
+      (bakeToy_U_step_confirmation ikA ikB spk0 pk1 none x)]
     simp only [simulateQ_pure, StateT.run_pure, pure_bind]
     rw [bakeExp_U_output_bind bakeToyScheme _ _ hUo]
     simp only [Option.join_some, Option.isNone_some, Bool.false_eq_true, ↓reduceIte,
@@ -1822,46 +1986,55 @@ theorem bakeToy_crossEpoch_completes_and_agrees :
     intro z hz
     rw [hStep] at hz
     simp only [mem_support_bind_iff, MonadAttach.support_pure, Set.mem_singleton_iff] at hz
-    obtain ⟨_, -, _, -, _, -, x, -, _, -, rfl⟩ := hz
+    obtain ⟨_, -, _, -, _, -, _, -, _, -, _, -, _, -, x, -, _, -, rfl⟩ := hz
     exact ⟨rfl, rfl, rfl, ⟨x, rfl⟩⟩
   · unfold bakeAdvantage BakeExp
     rw [ProbCompRuntime.probComp_evalDist, ← prEvent_eq_evalDist_singleton, hStep]
     have hmap :
         (Prod.fst <$> (do
+          let ikA ← ($[0..15] : ProbComp (Fin 16))
+          let ikB ← ($[0..15] : ProbComp (Fin 16))
+          let spk0 ← ($[0..15] : ProbComp (Fin 16))
           let b ← ($ᵗ Bool : ProbComp Bool)
           let pk0 ← ($[0..31] : ProbComp (Fin 32))
+          let spk1 ← ($[0..15] : ProbComp (Fin 16))
           let pk1 ← ($[0..31] : ProbComp (Fin 32))
-          let x ← ($[0..7] : ProbComp (Fin 8))
+          let x ← ($[0..15] : ProbComp (Fin 16))
           let _ ← ($ᵗ BakeToyKey : ProbComp BakeToyKey)
-          let st1 := crossEpochStoreAfterOpen pk0 pk1
-          let w := bakeToyWire 0 1 x none
+          let st1 := crossEpochStoreAfterOpen spk0 spk1 pk0 pk1
+          let w := bakeToyWire ikA 0 1 x none
           let st2 := { st1 with usedReplays := [(1, 0, x)] }
-          let b0 := bakeToyBundle 0 0 pk0 none
-          let b1 := bakeToyBundle 1 1 pk1 none
-          let bm := bakeToyBundle 0 1 pk1 none
+          let b0 := bakeToyBundle ikB spk0 0 0 pk0 none
+          let b1 := bakeToyBundle ikB spk1 1 1 pk1 none
+          let bm := bakeToyBundle ikB spk0 0 1 pk1 none
           let s0 : BakeTSession bakeToyScheme :=
-            ⟨BakeBobState.awaiting bakeToyIK (), ⟨[(UMsg.bundle b0, 0)]⟩, none, false⟩
+            ⟨BakeBobState.awaiting (ikB, ikB) (), ⟨[(UMsg.bundle b0, 0)]⟩, none, false⟩
           let s1 : BakeTSession bakeToyScheme :=
-            ⟨BakeBobState.done bakeToyIK () (bakeToyBV x pk1 none) (),
+            ⟨BakeBobState.done (ikB, ikB) () (bakeToyBV ikA ikB spk0 x pk1 none) (),
              ⟨[(UMsg.bundle b1, 1), (UMsg.initial w (true, true), 4),
                (UMsg.confirmation (true, true), 5)]⟩,
              some (some ⟨0⟩), false⟩
-          let aSt := Protocols.Models.PQXDHGen.UAKE.AliceState.done bakeToyUK
-            (bakeToyAV x pk1 none) (.ok (0, ())) ()
+          let aSt := Protocols.Models.PQXDHGen.UAKE.AliceState.done (bakeToyUK ikA ikB)
+            (bakeToyAV ikA ikB spk0 x pk1 none) (.ok (0, ())) ()
           let envPo : BakeEnv bakeToyScheme :=
             ⟨7, ⟨aSt, ⟨[(UMsg.bundle bm, 2), (UMsg.initial w (true, true), 3),
               (UMsg.confirmation (true, true), 6)]⟩⟩, true, [s0, s1], st2⟩
           pure (decide (false = b), envPo))) =
         (do
+          let _ ← (do
+            let _ ← ($[0..15] : ProbComp (Fin 16))
+            let _ ← ($[0..15] : ProbComp (Fin 16))
+            ($[0..15] : ProbComp (Fin 16)))
           let b ← ($ᵗ Bool : ProbComp Bool)
           let _ ← (do
             let _ ← ($[0..31] : ProbComp (Fin 32))
+            let _ ← ($[0..15] : ProbComp (Fin 16))
             let _ ← ($[0..31] : ProbComp (Fin 32))
-            let _ ← ($[0..7] : ProbComp (Fin 8))
+            let _ ← ($[0..15] : ProbComp (Fin 16))
             ($ᵗ BakeToyKey : ProbComp BakeToyKey))
           pure (decide (false = b))) := by
       simp only [map_bind, map_pure, bind_assoc]
-    rw [hmap, prEvent_coin_ignore_tail]
+    rw [hmap, prEvent_prefix_coin_ignore_tail]
     norm_num
 
 /-! ## Group 3: Adaptive asymmetric `(kind, hasOPK)` branching and post-challenge `.lastResort` -/
@@ -1949,179 +2122,200 @@ theorem bakeToy_adaptiveBranch_both_modes_reachable :
       z.2.store.currentEpoch = 0 ∧
       z.2.store.kyberKeys.map (·.origin) = [.oneTime 0 0, .oneTime 0 1, .lastResort 0] ∧
       z.2.store.oneTimeECKeys.length = 1) := by
-  have hopen0 :
-      bakeToyScheme.initT bakeToyIK .oneTime false bakeToyStore0 =
+  have hopen0 : ∀ (ikB spk0 : Fin 16),
+      bakeToyScheme.initT (ikB, ikB) .oneTime false (bakeToyStore0 spk0) =
       (fun pk0 : Fin 32 =>
-        (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting bakeToyIK ())
-          (UMsg.bundle (bakeToyBundle 0 0 pk0 none)),
+        (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting (ikB, ikB) ())
+          (UMsg.bundle (bakeToyBundle ikB spk0 0 0 pk0 none)),
          { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 1, nextOpkIdx := 0,
-           signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+           signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
            kyberKeys := [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩],
            oneTimeECKeys := [],
-           epochs := [⟨0, 0, bakeToyIK, .ok (), none, 1⟩], usedReplays := [] })) <$> $[0..31] := by
+           epochs := [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩],
+           usedReplays := [] })) <$> $[0..31] := by
+    intro ikB spk0
     simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeOpen, drawOptionalOPK,
-      bakeToyStore0, bakeToyAlloc, bakeToyOps, bakeToyIK, IdAlloc.allocKyber,
+      bakeToyStore0, bakeToyAlloc, bakeToyOps, IdAlloc.allocKyber,
       ReceiverPrekeyStore.currentEpochRecord, updateEpochRecord, bakeBundle, bakeToyBundle,
       bind_map_left, Functor.map_map]
     rfl
-  have hrot : ∀ pk0 : Fin 32,
-      bakeToyScheme.rotateT bakeToyIK
+  have hrot : ∀ (ikB spk0 : Fin 16) (pk0 : Fin 32),
+      bakeToyScheme.rotateT (ikB, ikB)
         { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 1, nextOpkIdx := 0,
-          signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+          signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
           kyberKeys := [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩],
           oneTimeECKeys := [],
-          epochs := [⟨0, 0, bakeToyIK, .ok (), none, 1⟩], usedReplays := [] } =
-      pure (1,
+          epochs := [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩], usedReplays := [] } =
+      (fun spk1 : Fin 16 => (1,
         { currentEpoch := 1, nextSpkIdx := 2, nextKyberIdx := 1, nextOpkIdx := 0,
-          signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩, ⟨1, 1, bakeToyIK, .ok ()⟩],
+          signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩, ⟨1, 1, (spk1, spk1), .ok ()⟩],
           kyberKeys := [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩],
           oneTimeECKeys := [],
-          epochs := [⟨0, 0, bakeToyIK, .ok (), none, 1⟩, ⟨1, 1, bakeToyIK, .ok (), none, 0⟩],
-          usedReplays := [] }) := by
-    intro pk0
+          epochs := [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩,
+            ⟨1, 1, (spk1, spk1), .ok (), none, 0⟩],
+          usedReplays := [] })) <$> $[0..15] := by
+    intro ikB spk0 pk0
     simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeRotate, bakeToyAlloc,
-      bakeToyOps, bakeToyIK, IdAlloc.allocSpk]
+      bakeToyOps, IdAlloc.allocSpk]
     rfl
-  have hopenEven : ∀ pk0 : Fin 32,
-      bakeToyScheme.initT bakeToyIK .lastResort true
+  have hopenEven : ∀ (ikB spk0 spk1 : Fin 16) (pk0 : Fin 32),
+      bakeToyScheme.initT (ikB, ikB) .lastResort true
         { currentEpoch := 1, nextSpkIdx := 2, nextKyberIdx := 1, nextOpkIdx := 0,
-          signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩, ⟨1, 1, bakeToyIK, .ok ()⟩],
+          signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩, ⟨1, 1, (spk1, spk1), .ok ()⟩],
           kyberKeys := [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩],
           oneTimeECKeys := [],
-          epochs := [⟨0, 0, bakeToyIK, .ok (), none, 1⟩, ⟨1, 1, bakeToyIK, .ok (), none, 0⟩],
+          epochs := [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩,
+            ⟨1, 1, (spk1, spk1), .ok (), none, 0⟩],
           usedReplays := [] } =
-      (fun pk1 : Fin 32 =>
-        (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting bakeToyIK ())
-          (UMsg.bundle (bakeToyBundle 1 1 pk1 (some (0, 0)))),
+      (do
+        let opk ← ($[0..15] : ProbComp (Fin 16))
+        let pk1 ← ($[0..31] : ProbComp (Fin 32))
+        pure (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting (ikB, ikB) ())
+          (UMsg.bundle (bakeToyBundle ikB spk1 1 1 pk1 (some (0, opk)))),
          { currentEpoch := 1, nextSpkIdx := 2, nextKyberIdx := 2, nextOpkIdx := 1,
-           signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩, ⟨1, 1, bakeToyIK, .ok ()⟩],
+           signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩, ⟨1, 1, (spk1, spk1), .ok ()⟩],
            kyberKeys :=
              [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩,
               ⟨1, .lastResort 1, (pk1, pk1), .ok (), false⟩],
-           oneTimeECKeys := [⟨1, 0, 0, bakeToyIK, false⟩],
+           oneTimeECKeys := [⟨1, 0, 0, (opk, opk), false⟩],
            epochs :=
-             [⟨0, 0, bakeToyIK, .ok (), none, 1⟩,
-              ⟨1, 1, bakeToyIK, .ok (), some (some (1, (pk1, pk1), .ok ())), 1⟩],
-           usedReplays := [] })) <$> $[0..31] := by
-    intro pk0
+             [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩,
+              ⟨1, 1, (spk1, spk1), .ok (), some (some (1, (pk1, pk1), .ok ())), 1⟩],
+           usedReplays := [] })) := by
+    intro ikB spk0 spk1 pk0
     simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeOpen, drawOptionalOPK,
-      bakeToyAlloc, bakeToyOps, bakeToyIK, IdAlloc.allocKyber, IdAlloc.allocOpk,
+      bakeToyAlloc, bakeToyOps, IdAlloc.allocKyber, IdAlloc.allocOpk,
       ReceiverPrekeyStore.currentEpochRecord, updateEpochRecord, bakeBundle, bakeToyBundle,
-      bind_map_left, Functor.map_map]
+      bind_map_left]
     rfl
-  have hopenOdd1 : ∀ pk0 : Fin 32,
-      bakeToyScheme.initT bakeToyIK .oneTime false
+  have hopenOdd1 : ∀ (ikB spk0 : Fin 16) (pk0 : Fin 32),
+      bakeToyScheme.initT (ikB, ikB) .oneTime false
         { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 1, nextOpkIdx := 0,
-          signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+          signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
           kyberKeys := [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩],
           oneTimeECKeys := [],
-          epochs := [⟨0, 0, bakeToyIK, .ok (), none, 1⟩], usedReplays := [] } =
+          epochs := [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩], usedReplays := [] } =
       (fun pk1 : Fin 32 =>
-        (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting bakeToyIK ())
-          (UMsg.bundle (bakeToyBundle 0 1 pk1 none)),
+        (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting (ikB, ikB) ())
+          (UMsg.bundle (bakeToyBundle ikB spk0 0 1 pk1 none)),
          { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 2, nextOpkIdx := 0,
-           signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+           signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
            kyberKeys :=
              [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩,
               ⟨1, .oneTime 0 1, (pk1, pk1), .ok (), false⟩],
            oneTimeECKeys := [],
-           epochs := [⟨0, 0, bakeToyIK, .ok (), none, 2⟩], usedReplays := [] })) <$> $[0..31] := by
-    intro pk0
+           epochs := [⟨0, 0, (spk0, spk0), .ok (), none, 2⟩],
+           usedReplays := [] })) <$> $[0..31] := by
+    intro ikB spk0 pk0
     simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeOpen, drawOptionalOPK,
-      bakeToyAlloc, bakeToyOps, bakeToyIK, IdAlloc.allocKyber,
-      ReceiverPrekeyStore.currentEpochRecord, updateEpochRecord, bakeBundle, bakeToyBundle,
-      bind_map_left, Functor.map_map]
+      bakeToyAlloc, bakeToyOps, IdAlloc.allocKyber, ReceiverPrekeyStore.currentEpochRecord,
+      updateEpochRecord, bakeBundle, bakeToyBundle, bind_map_left, Functor.map_map]
     rfl
-  have hopenOdd2 : ∀ pk0 pk1 : Fin 32,
-      bakeToyScheme.initT bakeToyIK .lastResort true
+  have hopenOdd2 : ∀ (ikB spk0 : Fin 16) (pk0 pk1 : Fin 32),
+      bakeToyScheme.initT (ikB, ikB) .lastResort true
         { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 2, nextOpkIdx := 0,
-          signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+          signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
           kyberKeys :=
             [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩,
              ⟨1, .oneTime 0 1, (pk1, pk1), .ok (), false⟩],
           oneTimeECKeys := [],
-          epochs := [⟨0, 0, bakeToyIK, .ok (), none, 2⟩], usedReplays := [] } =
-      (fun pk2 : Fin 32 =>
-        (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting bakeToyIK ())
-          (UMsg.bundle (bakeToyBundle 0 2 pk2 (some (0, 0)))),
+          epochs := [⟨0, 0, (spk0, spk0), .ok (), none, 2⟩], usedReplays := [] } =
+      (do
+        let opk ← ($[0..15] : ProbComp (Fin 16))
+        let pk2 ← ($[0..31] : ProbComp (Fin 32))
+        pure (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting (ikB, ikB) ())
+          (UMsg.bundle (bakeToyBundle ikB spk0 0 2 pk2 (some (0, opk)))),
          { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 3, nextOpkIdx := 1,
-           signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+           signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
            kyberKeys :=
              [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩,
               ⟨1, .oneTime 0 1, (pk1, pk1), .ok (), false⟩,
               ⟨2, .lastResort 0, (pk2, pk2), .ok (), false⟩],
-           oneTimeECKeys := [⟨0, 2, 0, bakeToyIK, false⟩],
-           epochs := [⟨0, 0, bakeToyIK, .ok (), some (some (2, (pk2, pk2), .ok ())), 3⟩],
-           usedReplays := [] })) <$> $[0..31] := by
-    intro pk0 pk1
+           oneTimeECKeys := [⟨0, 2, 0, (opk, opk), false⟩],
+           epochs := [⟨0, 0, (spk0, spk0), .ok (), some (some (2, (pk2, pk2), .ok ())), 3⟩],
+           usedReplays := [] })) := by
+    intro ikB spk0 pk0 pk1
     simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeOpen, drawOptionalOPK,
-      bakeToyAlloc, bakeToyOps, bakeToyIK, IdAlloc.allocKyber, IdAlloc.allocOpk,
+      bakeToyAlloc, bakeToyOps, IdAlloc.allocKyber, IdAlloc.allocOpk,
       ReceiverPrekeyStore.currentEpochRecord, updateEpochRecord, bakeBundle, bakeToyBundle,
-      bind_map_left, Functor.map_map]
+      bind_map_left]
     rfl
-  have hUinit : bakeToyScheme.U.init bakeToyUK =
-      pure (.waitForMsg (Protocols.Models.PQXDHGen.UAKE.AliceState.start bakeToyUK)) := rfl
-  have hUo : bakeToyScheme.U.output (Protocols.Models.PQXDHGen.UAKE.AliceState.start bakeToyUK) =
-      pure none := rfl
-  let mkEvenEnv (pk0 pk1 : Fin 32) : BakeEnv bakeToyScheme :=
-    ⟨2, ⟨Protocols.Models.PQXDHGen.UAKE.AliceState.start bakeToyUK, ⟨[]⟩⟩, true,
-      [⟨BakeBobState.awaiting bakeToyIK (), ⟨[(UMsg.bundle (bakeToyBundle 0 0 pk0 none), 0)]⟩,
-          none, false⟩,
-       ⟨BakeBobState.awaiting bakeToyIK (),
-          ⟨[(UMsg.bundle (bakeToyBundle 1 1 pk1 (some (0, 0))), 1)]⟩, none, false⟩],
+  have hUo : ∀ (ikA ikB : Fin 16),
+      bakeToyScheme.U.output
+        (Protocols.Models.PQXDHGen.UAKE.AliceState.start (bakeToyUK ikA ikB)) =
+      pure none := fun _ _ => rfl
+  let mkEvenEnv (ikA ikB spk0 spk1 opk : Fin 16) (pk0 pk1 : Fin 32) : BakeEnv bakeToyScheme :=
+    ⟨2, ⟨Protocols.Models.PQXDHGen.UAKE.AliceState.start (bakeToyUK ikA ikB), ⟨[]⟩⟩, true,
+      [⟨BakeBobState.awaiting (ikB, ikB) (),
+          ⟨[(UMsg.bundle (bakeToyBundle ikB spk0 0 0 pk0 none), 0)]⟩, none, false⟩,
+       ⟨BakeBobState.awaiting (ikB, ikB) (),
+          ⟨[(UMsg.bundle (bakeToyBundle ikB spk1 1 1 pk1 (some (0, opk))), 1)]⟩, none, false⟩],
       { currentEpoch := 1, nextSpkIdx := 2, nextKyberIdx := 2, nextOpkIdx := 1,
-        signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩, ⟨1, 1, bakeToyIK, .ok ()⟩],
+        signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩, ⟨1, 1, (spk1, spk1), .ok ()⟩],
         kyberKeys :=
           [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩,
            ⟨1, .lastResort 1, (pk1, pk1), .ok (), false⟩],
-        oneTimeECKeys := [⟨1, 0, 0, bakeToyIK, false⟩],
+        oneTimeECKeys := [⟨1, 0, 0, (opk, opk), false⟩],
         epochs :=
-          [⟨0, 0, bakeToyIK, .ok (), none, 1⟩,
-           ⟨1, 1, bakeToyIK, .ok (), some (some (1, (pk1, pk1), .ok ())), 1⟩],
+          [⟨0, 0, (spk0, spk0), .ok (), none, 1⟩,
+           ⟨1, 1, (spk1, spk1), .ok (), some (some (1, (pk1, pk1), .ok ())), 1⟩],
         usedReplays := [] }⟩
-  let mkOddEnv (pk0 pk1 pk2 : Fin 32) : BakeEnv bakeToyScheme :=
-    ⟨3, ⟨Protocols.Models.PQXDHGen.UAKE.AliceState.start bakeToyUK, ⟨[]⟩⟩, true,
-      [⟨BakeBobState.awaiting bakeToyIK (), ⟨[(UMsg.bundle (bakeToyBundle 0 0 pk0 none), 0)]⟩,
-          none, false⟩,
-       ⟨BakeBobState.awaiting bakeToyIK (), ⟨[(UMsg.bundle (bakeToyBundle 0 1 pk1 none), 1)]⟩,
-          none, false⟩,
-       ⟨BakeBobState.awaiting bakeToyIK (),
-          ⟨[(UMsg.bundle (bakeToyBundle 0 2 pk2 (some (0, 0))), 2)]⟩, none, false⟩],
+  let mkOddEnv (ikA ikB spk0 opk : Fin 16) (pk0 pk1 pk2 : Fin 32) : BakeEnv bakeToyScheme :=
+    ⟨3, ⟨Protocols.Models.PQXDHGen.UAKE.AliceState.start (bakeToyUK ikA ikB), ⟨[]⟩⟩, true,
+      [⟨BakeBobState.awaiting (ikB, ikB) (),
+          ⟨[(UMsg.bundle (bakeToyBundle ikB spk0 0 0 pk0 none), 0)]⟩, none, false⟩,
+       ⟨BakeBobState.awaiting (ikB, ikB) (),
+          ⟨[(UMsg.bundle (bakeToyBundle ikB spk0 0 1 pk1 none), 1)]⟩, none, false⟩,
+       ⟨BakeBobState.awaiting (ikB, ikB) (),
+          ⟨[(UMsg.bundle (bakeToyBundle ikB spk0 0 2 pk2 (some (0, opk))), 2)]⟩, none, false⟩],
       { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 3, nextOpkIdx := 1,
-        signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+        signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
         kyberKeys :=
           [⟨0, .oneTime 0 0, (pk0, pk0), .ok (), false⟩,
            ⟨1, .oneTime 0 1, (pk1, pk1), .ok (), false⟩,
            ⟨2, .lastResort 0, (pk2, pk2), .ok (), false⟩],
-        oneTimeECKeys := [⟨0, 2, 0, bakeToyIK, false⟩],
-        epochs := [⟨0, 0, bakeToyIK, .ok (), some (some (2, (pk2, pk2), .ok ())), 3⟩],
+        oneTimeECKeys := [⟨0, 2, 0, (opk, opk), false⟩],
+        epochs := [⟨0, 0, (spk0, spk0), .ok (), some (some (2, (pk2, pk2), .ok ())), 3⟩],
         usedReplays := [] }⟩
   have hExp :
       bakeExpWithEnv ProbCompRuntime.probComp.toProbCompLift bakeToyPartnering adaptiveBranchA =
       (do
+        let ikA ← ($[0..15] : ProbComp (Fin 16))
+        let ikB ← ($[0..15] : ProbComp (Fin 16))
+        let spk0 ← ($[0..15] : ProbComp (Fin 16))
         let b ← ($ᵗ Bool : ProbComp Bool)
         let pk0 ← ($[0..31] : ProbComp (Fin 32))
         if (pk0.val % 2 == 0) = true then
+          let spk1 ← ($[0..15] : ProbComp (Fin 16))
+          let opk ← ($[0..15] : ProbComp (Fin 16))
           let pk1 ← ($[0..31] : ProbComp (Fin 32))
-          pure (decide (false = b), mkEvenEnv pk0 pk1)
+          pure (decide (false = b), mkEvenEnv ikA ikB spk0 spk1 opk pk0 pk1)
         else
           let pk1 ← ($[0..31] : ProbComp (Fin 32))
+          let opk ← ($[0..15] : ProbComp (Fin 16))
           let pk2 ← ($[0..31] : ProbComp (Fin 32))
-          pure (decide (false = b), mkOddEnv pk0 pk1 pk2)) := by
+          pure (decide (false = b), mkOddEnv ikA ikB spk0 opk pk0 pk1 pk2)) := by
     unfold bakeExpWithEnv bakeChallengeSession bakeFinalizePartneredWithEnv
-    rw [bakeExp_setup_bind bakeToyScheme _ bakeToy_setup]
+    rw [bakeToy_setup_bind]
     simp only [adaptiveBranchA, ProbCompRuntime.probComp, ProbCompLift.id,
       MonadHom.id_apply, pure_bind, bind_assoc]
+    refine bind_congr fun ikA => ?_
+    refine bind_congr fun ikB => ?_
+    refine bind_congr fun spk0 => ?_
     refine bind_congr fun b => ?_
     rw [bakeToy_U_init_bind]
     dsimp only [AKE.UAKE.Party.InitResult.opening, AKE.UAKE.Party.InitResult.state]
-    rw [bakeExp_openT_bind_map _ _ _ _ _ hopen0, bind_assoc]
+    rw [bakeExp_openT_bind_map _ _ _ _ _ _ (hopen0 ikB spk0), bind_assoc]
     refine bind_congr fun pk0 => ?_
     dsimp only [bakeToyBundle, AKE.UAKE.Party.InitResult.opening,
       AKE.UAKE.Party.InitResult.state, List.length_nil, List.nil_append]
     split_ifs with hev
-    · rw [bakeExp_rotateEpoch_bind_pure _ _ _ _ (hrot pk0),
-        bakeExp_openT_bind_map _ _ _ _ _ (hopenEven pk0), bind_assoc]
+    · rw [bakeExp_rotateEpoch_bind_map _ _ _ _ _ (hrot ikB spk0 pk0), bind_assoc]
+      refine bind_congr fun spk1 => ?_
+      rw [bakeExp_openT_bind_map2 _ _ _ _ _ _ (hopenEven ikB spk0 spk1 pk0),
+        bind_assoc (m := ProbComp)]
+      refine bind_congr fun opk => ?_
+      rw [bind_assoc (m := ProbComp)]
       refine bind_congr fun pk1 => ?_
       simp only [AKE.UAKE.Party.InitResult.opening, AKE.UAKE.Party.InitResult.state,
         simulateQ_pure, StateT.run_pure, pure_bind, hUo, Option.join_none, Option.isNone_none,
@@ -2129,12 +2323,15 @@ theorem bakeToy_adaptiveBranch_both_modes_reachable :
         bakePartnering, Protocols.Models.PQXDHGen.UAKE.aliceSid, reduceCtorEq, false_and,
         exists_false]
       cases b <;> rfl
-    · rw [bakeExp_openT_bind_map _ _ _ _ _ (hopenOdd1 pk0), bind_assoc]
+    · rw [bakeExp_openT_bind_map _ _ _ _ _ _ (hopenOdd1 ikB spk0 pk0), bind_assoc]
       refine bind_congr fun pk1 => ?_
       simp only [AKE.UAKE.Party.InitResult.opening, AKE.UAKE.Party.InitResult.state,
         simulateQ_pure, StateT.run_pure, pure_bind, hUo, Option.join_none, Option.isNone_none,
         Bool.not_false, ↓reduceIte]
-      rw [bakeExp_openT_bind_map _ _ _ _ _ (hopenOdd2 pk0 pk1), bind_assoc]
+      rw [bakeExp_openT_bind_map2 _ _ _ _ _ _ (hopenOdd2 ikB spk0 pk0 pk1),
+        bind_assoc (m := ProbComp)]
+      refine bind_congr fun opk => ?_
+      rw [bind_assoc (m := ProbComp)]
       refine bind_congr fun pk2 => ?_
       simp only [AKE.UAKE.Party.InitResult.opening, AKE.UAKE.Party.InitResult.state,
         simulateQ_pure, StateT.run_pure, pure_bind, bakeRevealedPartnered, bakeToyPartnering,
@@ -2142,24 +2339,28 @@ theorem bakeToy_adaptiveBranch_both_modes_reachable :
         exists_false]
       cases b <;> rfl
   constructor
-  · refine ⟨(true, mkEvenEnv 0 0), ?_, rfl, rfl, rfl⟩
+  · refine ⟨(true, mkEvenEnv 0 0 0 0 0 0 0), ?_, rfl, rfl, rfl⟩
     rw [hExp]
-    rw [mem_support_bind_iff]
-    refine ⟨false, by simp, ?_⟩
-    rw [mem_support_bind_iff]
-    refine ⟨(0 : Fin 32), by simp, ?_⟩
+    rw [mem_support_bind_iff]; refine ⟨(0 : Fin 16), by simp, ?_⟩
+    rw [mem_support_bind_iff]; refine ⟨(0 : Fin 16), by simp, ?_⟩
+    rw [mem_support_bind_iff]; refine ⟨(0 : Fin 16), by simp, ?_⟩
+    rw [mem_support_bind_iff]; refine ⟨false, by simp, ?_⟩
+    rw [mem_support_bind_iff]; refine ⟨(0 : Fin 32), by simp, ?_⟩
     simp only [show ((0 : Fin 32).val % 2 == 0) = true by decide, ↓reduceIte]
+    rw [mem_support_bind_iff]; refine ⟨(0 : Fin 16), by simp, ?_⟩
+    rw [mem_support_bind_iff]; refine ⟨(0 : Fin 16), by simp, ?_⟩
     rw [mem_support_bind_iff]
     exact ⟨(0 : Fin 32), by simp, by simp [MonadAttach.support_pure]⟩
-  · refine ⟨(true, mkOddEnv 1 0 0), ?_, rfl, rfl, rfl⟩
+  · refine ⟨(true, mkOddEnv 0 0 0 0 1 0 0), ?_, rfl, rfl, rfl⟩
     rw [hExp]
-    rw [mem_support_bind_iff]
-    refine ⟨false, by simp, ?_⟩
-    rw [mem_support_bind_iff]
-    refine ⟨(1 : Fin 32), by simp, ?_⟩
+    rw [mem_support_bind_iff]; refine ⟨(0 : Fin 16), by simp, ?_⟩
+    rw [mem_support_bind_iff]; refine ⟨(0 : Fin 16), by simp, ?_⟩
+    rw [mem_support_bind_iff]; refine ⟨(0 : Fin 16), by simp, ?_⟩
+    rw [mem_support_bind_iff]; refine ⟨false, by simp, ?_⟩
+    rw [mem_support_bind_iff]; refine ⟨(1 : Fin 32), by simp, ?_⟩
     simp only [show ((1 : Fin 32).val % 2 == 0) = false by decide, Bool.false_eq_true, ↓reduceIte]
-    rw [mem_support_bind_iff]
-    refine ⟨(0 : Fin 32), by simp, ?_⟩
+    rw [mem_support_bind_iff]; refine ⟨(0 : Fin 32), by simp, ?_⟩
+    rw [mem_support_bind_iff]; refine ⟨(0 : Fin 16), by simp, ?_⟩
     rw [mem_support_bind_iff]
     exact ⟨(0 : Fin 32), by simp, by simp [MonadAttach.support_pure]⟩
 
@@ -2184,13 +2385,13 @@ private def replayFixtureStore : ReceiverPrekeyStore bakeToyTypes where
 `(kyber_id, signed_id, base_key)` triple with a changed payload/ciphertext is rejected by both
 `canAccept` and `markAccepted`. -/
 theorem bakeToy_replay_i_dupTriple_changedPayload_rejected :
-    let w₁ : Wire bakeToyTypes := bakeToyWire 0 1 2 none
+    let w₁ : Wire bakeToyTypes := bakeToyWire 0 0 1 2 none
     let w₂ : Wire bakeToyTypes := { w₁ with identity := 5 }
     ∃ st', replayFixtureStore.markAccepted w₁ = some st' ∧
       st'.canAccept w₂ = false ∧
       st'.markAccepted w₂ = none := by
   refine ⟨{ replayFixtureStore with usedReplays := [(1, 0, 2)] }, ?_, ?_, ?_⟩
-  · have hcan : replayFixtureStore.canAccept (bakeToyWire 0 1 2 none) = true := by
+  · have hcan : replayFixtureStore.canAccept (bakeToyWire 0 0 1 2 none) = true := by
       simp [replayFixtureStore, ReceiverPrekeyStore.canAccept, wireReplayTriple, bakeToyWire,
         ReceiverPrekeyStore.lookupSigned, ReceiverPrekeyStore.lookupLiveKyber]
     unfold ReceiverPrekeyStore.markAccepted
@@ -2204,8 +2405,8 @@ theorem bakeToy_replay_i_dupTriple_changedPayload_rejected :
 the same last-resort Kyber prekey with a fresh `base_key = 3` is accepted by `canAccept` and
 `markAccepted`. -/
 theorem bakeToy_replay_ii_lastResort_freshBase_accepted :
-    let w₁ := bakeToyWire 0 1 2 none
-    let w₂ := bakeToyWire 0 1 3 none
+    let w₁ := bakeToyWire 0 0 1 2 none
+    let w₂ := bakeToyWire 0 0 1 3 none
     ∃ st₁ st₂,
       replayFixtureStore.markAccepted w₁ = some st₁ ∧
       st₁.canAccept w₂ = true ∧
@@ -2213,7 +2414,7 @@ theorem bakeToy_replay_ii_lastResort_freshBase_accepted :
       st₂.usedReplays = [(1, 0, 3), (1, 0, 2)] := by
   refine ⟨{ replayFixtureStore with usedReplays := [(1, 0, 2)] },
     { replayFixtureStore with usedReplays := [(1, 0, 3), (1, 0, 2)] }, ?_, ?_, ?_, rfl⟩
-  · have hcan : replayFixtureStore.canAccept (bakeToyWire 0 1 2 none) = true := by
+  · have hcan : replayFixtureStore.canAccept (bakeToyWire 0 0 1 2 none) = true := by
       simp [replayFixtureStore, ReceiverPrekeyStore.canAccept, wireReplayTriple, bakeToyWire,
         ReceiverPrekeyStore.lookupSigned, ReceiverPrekeyStore.lookupLiveKyber]
     unfold ReceiverPrekeyStore.markAccepted
@@ -2222,7 +2423,7 @@ theorem bakeToy_replay_ii_lastResort_freshBase_accepted :
   · simp [replayFixtureStore, ReceiverPrekeyStore.canAccept, wireReplayTriple, bakeToyWire,
       ReceiverPrekeyStore.lookupSigned, ReceiverPrekeyStore.lookupLiveKyber]
   · have hcan : ({ replayFixtureStore with usedReplays := [(1, 0, 2)] }).canAccept
-        (bakeToyWire 0 1 3 none) = true := by
+        (bakeToyWire 0 0 1 3 none) = true := by
       simp [replayFixtureStore, ReceiverPrekeyStore.canAccept, wireReplayTriple, bakeToyWire,
         ReceiverPrekeyStore.lookupSigned, ReceiverPrekeyStore.lookupLiveKyber]
     unfold ReceiverPrekeyStore.markAccepted
@@ -2232,8 +2433,8 @@ theorem bakeToy_replay_ii_lastResort_freshBase_accepted :
 /-- **Group 4(iii):** Consuming a `.oneTime` Kyber prekey (`kid = 0`) blocks a later wire on the
 same `kid = 0` even with a fresh `base_key = 3`. -/
 theorem bakeToy_replay_iii_oneTime_consumed_blocks_freshBase :
-    let w₁ := bakeToyWire 0 0 2 none
-    let w₂ := bakeToyWire 0 0 3 none
+    let w₁ := bakeToyWire 0 0 0 2 none
+    let w₂ := bakeToyWire 0 0 0 3 none
     ∃ st₁,
       replayFixtureStore.markAccepted w₁ = some st₁ ∧
       st₁.lookupLiveKyber 0 = none ∧
@@ -2244,7 +2445,7 @@ theorem bakeToy_replay_iii_oneTime_consumed_blocks_freshBase :
         [⟨0, .oneTime 0 0, (0, 0), .ok (), true⟩,
          ⟨1, .lastResort 0, (1, 1), .ok (), false⟩]
       usedReplays := [(0, 0, 2)] }, ?_, ?_, ?_, ?_⟩
-  · have hcan : replayFixtureStore.canAccept (bakeToyWire 0 0 2 none) = true := by
+  · have hcan : replayFixtureStore.canAccept (bakeToyWire 0 0 0 2 none) = true := by
       simp [replayFixtureStore, ReceiverPrekeyStore.canAccept, wireReplayTriple, bakeToyWire,
         ReceiverPrekeyStore.lookupSigned, ReceiverPrekeyStore.lookupLiveKyber]
     unfold ReceiverPrekeyStore.markAccepted
@@ -2260,43 +2461,43 @@ theorem bakeToy_replay_iii_oneTime_consumed_blocks_freshBase :
 preserves `replayFixtureStore` untouched, so retrying the same wire with a valid ciphertext
 `(true, true)` immediately succeeds. -/
 theorem bakeToy_replay_iv_rejectedMAC_preserves_store_and_retry_succeeds :
-    let w := bakeToyWire 0 1 2 none
+    let w := bakeToyWire 0 0 1 2 none
     bakeToyScheme.stepT (BakeBobState.awaiting bakeToyIK ()) (UMsg.initial w (false, false))
         replayFixtureStore =
       pure (.reject, replayFixtureStore) ∧
     bakeToyScheme.stepT (BakeBobState.awaiting bakeToyIK ()) (UMsg.initial w (true, true))
         replayFixtureStore =
-      pure (.acceptAndSend (BakeBobState.done bakeToyIK () (bakeToyBV 2 1 none) ())
+      pure (.acceptAndSend (BakeBobState.done bakeToyIK () (bakeToyBV 0 0 0 2 1 none) ())
         (UMsg.confirmation (true, true)) true,
         { replayFixtureStore with usedReplays := [(1, 0, 2)] }) := by
-  have hcan : replayFixtureStore.canAccept (bakeToyWire 0 1 2 none) = true := by
+  have hcan : replayFixtureStore.canAccept (bakeToyWire 0 0 1 2 none) = true := by
     simp [replayFixtureStore, ReceiverPrekeyStore.canAccept, wireReplayTriple, bakeToyWire,
       ReceiverPrekeyStore.lookupSigned, ReceiverPrekeyStore.lookupLiveKyber]
-  have htry := bakeToy_bobTry_of_lookup replayFixtureStore 0 1 1 2
-    (by simp [replayFixtureStore, ReceiverPrekeyStore.lookupSigned])
+  have htry := bakeToy_bobTry_of_lookup replayFixtureStore 0 0 0 0 1 1 2
+    (by simp [replayFixtureStore, ReceiverPrekeyStore.lookupSigned, bakeToyIK])
     (by simp [replayFixtureStore, ReceiverPrekeyStore.lookupLiveKyber]) hcan
-  have hmark : replayFixtureStore.markAccepted (bakeToyWire 0 1 2 none) =
+  have hmark : replayFixtureStore.markAccepted (bakeToyWire 0 0 1 2 none) =
       some { replayFixtureStore with usedReplays := [(1, 0, 2)] } := by
     unfold ReceiverPrekeyStore.markAccepted
     rw [hcan]
     rfl
   constructor
-  · simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeToyAE, htry]
-  · simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeToyAE, htry, hmark]
+  · simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeToyAE, bakeToyIK, htry]
+  · simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeToyAE, bakeToyIK, htry, hmark]
 
 /-- **Group 4(v):** Stepping an already-completed responder session a second time (even with a
 fresh `base_key`) is rejected by `bakeOpImpl` without modifying the store or session list. -/
 theorem bakeToy_replay_v_doubleCompletion_rejected :
     let stDone := { replayFixtureStore with usedReplays := [(1, 0, 2)] }
     let sDone : BakeTSession bakeToyScheme :=
-      ⟨BakeBobState.done bakeToyIK () (bakeToyBV 2 1 none) (),
-       ⟨[(UMsg.initial (bakeToyWire 0 1 2 none) (true, true), 0)]⟩,
+      ⟨BakeBobState.done bakeToyIK () (bakeToyBV 0 0 0 2 1 none) (),
+       ⟨[(UMsg.initial (bakeToyWire 0 0 1 2 none) (true, true), 0)]⟩,
        some (some ⟨0⟩), false⟩
     let env0 : BakeEnv bakeToyScheme :=
-      ⟨1, ⟨Protocols.Models.PQXDHGen.UAKE.AliceState.start bakeToyUK, ⟨[]⟩⟩, false,
+      ⟨1, ⟨Protocols.Models.PQXDHGen.UAKE.AliceState.start (bakeToyUK 0 0), ⟨[]⟩⟩, false,
        [sDone], stDone⟩
     (bakeOpImpl bakeToyScheme bakeToyIK
-        (.stepT 0 (UMsg.initial (bakeToyWire 0 1 5 none) (true, true)))).run env0 =
+        (.stepT 0 (UMsg.initial (bakeToyWire 0 0 1 5 none) (true, true)))).run env0 =
       pure (.inr (), env0) := by
   rfl
 
@@ -2311,7 +2512,7 @@ def crossPhaseReplayA : BakeAdversary bakeToyScheme where
         (Sum.inr (.openT .lastResort false))
     let _ ←
       query (spec := unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool)))
-        (Sum.inr (.stepT sid0 (UMsg.initial (bakeToyWire 0 0 2 none) (true, true))))
+        (Sum.inr (.stepT sid0 (UMsg.initial (bakeToyWire 0 0 0 2 none) (true, true))))
     pure ()
   post _ _ := do
     let (sid1, _) ←
@@ -2319,7 +2520,7 @@ def crossPhaseReplayA : BakeAdversary bakeToyScheme where
         (Sum.inr (.openT .lastResort false))
     let _ ←
       query (spec := unifSpec + bakeOracleSpec BakeToyKey (UMsg bakeToyTypes (Bool × Bool)))
-        (Sum.inr (.stepT sid1 (UMsg.initial (bakeToyWire 0 0 2 none) (true, true))))
+        (Sum.inr (.stepT sid1 (UMsg.initial (bakeToyWire 0 0 0 2 none) (true, true))))
     pure false
 
 /-- **Group 4(vi):** Cross-phase replay is blocked: the challenge-stage completion installs
@@ -2333,158 +2534,167 @@ theorem bakeToy_replay_vi_crossPhase_replay_blocked :
       (z.2.tSessions[1]?.bind (·.key)) = none ∧
       completedSessionTriples z.2 = [(0, 0, 2)] ∧
       (completedSessionTriples z.2).Nodup := by
-  have hopen0 :
-      bakeToyScheme.initT bakeToyIK .lastResort false bakeToyStore0 =
+  have hopen0 : ∀ (ikB spk0 : Fin 16),
+      bakeToyScheme.initT (ikB, ikB) .lastResort false (bakeToyStore0 spk0) =
       (fun pk0 : Fin 32 =>
-        (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting bakeToyIK ())
-          (UMsg.bundle (bakeToyBundle 0 0 pk0 none)),
+        (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting (ikB, ikB) ())
+          (UMsg.bundle (bakeToyBundle ikB spk0 0 0 pk0 none)),
          { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 1, nextOpkIdx := 0,
-           signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+           signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
            kyberKeys := [⟨0, .lastResort 0, (pk0, pk0), .ok (), false⟩],
            oneTimeECKeys := [],
-           epochs := [⟨0, 0, bakeToyIK, .ok (), some (some (0, (pk0, pk0), .ok ())), 1⟩],
+           epochs := [⟨0, 0, (spk0, spk0), .ok (), some (some (0, (pk0, pk0), .ok ())), 1⟩],
            usedReplays := [] })) <$> $[0..31] := by
+    intro ikB spk0
     simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeOpen, drawOptionalOPK,
-      bakeToyStore0, bakeToyAlloc, bakeToyOps, bakeToyIK, IdAlloc.allocKyber,
+      bakeToyStore0, bakeToyAlloc, bakeToyOps, IdAlloc.allocKyber,
       ReceiverPrekeyStore.currentEpochRecord, updateEpochRecord, bakeBundle, bakeToyBundle,
       bind_map_left, Functor.map_map]
     rfl
-  have hstep0 : ∀ pk0 : Fin 32,
-      bakeToyScheme.stepT (BakeBobState.awaiting bakeToyIK ())
-        (UMsg.initial (bakeToyWire 0 0 2 none) (true, true))
+  have hstep0 : ∀ (ikB spk0 : Fin 16) (pk0 : Fin 32),
+      bakeToyScheme.stepT (BakeBobState.awaiting (ikB, ikB) ())
+        (UMsg.initial (bakeToyWire 0 0 0 2 none) (true, true))
         { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 1, nextOpkIdx := 0,
-          signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+          signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
           kyberKeys := [⟨0, .lastResort 0, (pk0, pk0), .ok (), false⟩],
           oneTimeECKeys := [],
-          epochs := [⟨0, 0, bakeToyIK, .ok (), some (some (0, (pk0, pk0), .ok ())), 1⟩],
+          epochs := [⟨0, 0, (spk0, spk0), .ok (), some (some (0, (pk0, pk0), .ok ())), 1⟩],
           usedReplays := [] } =
-      pure (.acceptAndSend (BakeBobState.done bakeToyIK () (bakeToyBV 2 pk0 none) ())
+      pure (.acceptAndSend
+        (BakeBobState.done (ikB, ikB) () (bakeToyBV 0 ikB spk0 2 pk0 none) ())
         (UMsg.confirmation (true, true)) true,
         { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 1, nextOpkIdx := 0,
-          signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+          signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
           kyberKeys := [⟨0, .lastResort 0, (pk0, pk0), .ok (), false⟩],
           oneTimeECKeys := [],
-          epochs := [⟨0, 0, bakeToyIK, .ok (), some (some (0, (pk0, pk0), .ok ())), 1⟩],
+          epochs := [⟨0, 0, (spk0, spk0), .ok (), some (some (0, (pk0, pk0), .ok ())), 1⟩],
           usedReplays := [(0, 0, 2)] }) := by
-    intro pk0
+    intro ikB spk0 pk0
     let st : ReceiverPrekeyStore bakeToyTypes :=
       { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 1, nextOpkIdx := 0,
-        signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+        signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
         kyberKeys := [⟨0, .lastResort 0, (pk0, pk0), .ok (), false⟩],
         oneTimeECKeys := [],
-        epochs := [⟨0, 0, bakeToyIK, .ok (), some (some (0, (pk0, pk0), .ok ())), 1⟩],
+        epochs := [⟨0, 0, (spk0, spk0), .ok (), some (some (0, (pk0, pk0), .ok ())), 1⟩],
         usedReplays := [] }
-    have hcan : st.canAccept (bakeToyWire 0 0 2 none) = true := by
+    have hcan : st.canAccept (bakeToyWire 0 0 0 2 none) = true := by
       simp [st, ReceiverPrekeyStore.canAccept, wireReplayTriple, bakeToyWire,
         ReceiverPrekeyStore.lookupSigned, ReceiverPrekeyStore.lookupLiveKyber]
-    have htry := bakeToy_bobTry_of_lookup st 0 0 pk0 2
+    have htry := bakeToy_bobTry_of_lookup st 0 ikB spk0 0 0 pk0 2
       (by simp [st, ReceiverPrekeyStore.lookupSigned])
       (by simp [st, ReceiverPrekeyStore.lookupLiveKyber]) hcan
-    have hmark : st.markAccepted (bakeToyWire 0 0 2 none) =
+    have hmark : st.markAccepted (bakeToyWire 0 0 0 2 none) =
         some { st with usedReplays := [(0, 0, 2)] } := by
       unfold ReceiverPrekeyStore.markAccepted
       rw [hcan]
       rfl
     simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeToyAE, htry, hmark, st]
-  have hopen1 : ∀ pk0 : Fin 32,
-      bakeToyScheme.initT bakeToyIK .lastResort false
+  have hopen1 : ∀ (ikB spk0 : Fin 16) (pk0 : Fin 32),
+      bakeToyScheme.initT (ikB, ikB) .lastResort false
         { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 1, nextOpkIdx := 0,
-          signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+          signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
           kyberKeys := [⟨0, .lastResort 0, (pk0, pk0), .ok (), false⟩],
           oneTimeECKeys := [],
-          epochs := [⟨0, 0, bakeToyIK, .ok (), some (some (0, (pk0, pk0), .ok ())), 1⟩],
+          epochs := [⟨0, 0, (spk0, spk0), .ok (), some (some (0, (pk0, pk0), .ok ())), 1⟩],
           usedReplays := [(0, 0, 2)] } =
-      pure (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting bakeToyIK ())
-        (UMsg.bundle (bakeToyBundle 0 0 pk0 none)),
+      pure (AKE.UAKE.Party.InitResult.speakFirst (BakeBobState.awaiting (ikB, ikB) ())
+        (UMsg.bundle (bakeToyBundle ikB spk0 0 0 pk0 none)),
         { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 1, nextOpkIdx := 0,
-          signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+          signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
           kyberKeys := [⟨0, .lastResort 0, (pk0, pk0), .ok (), false⟩],
           oneTimeECKeys := [],
-          epochs := [⟨0, 0, bakeToyIK, .ok (), some (some (0, (pk0, pk0), .ok ())), 2⟩],
+          epochs := [⟨0, 0, (spk0, spk0), .ok (), some (some (0, (pk0, pk0), .ok ())), 2⟩],
           usedReplays := [(0, 0, 2)] }) := by
-    intro pk0
+    intro ikB spk0 pk0
     simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeOpen, drawOptionalOPK,
-      bakeToyIK, ReceiverPrekeyStore.currentEpochRecord, updateEpochRecord, bakeBundle,
-      bakeToyBundle]
-  have hstep1 : ∀ pk0 : Fin 32,
-      bakeToyScheme.stepT (BakeBobState.awaiting bakeToyIK ())
-        (UMsg.initial (bakeToyWire 0 0 2 none) (true, true))
+      ReceiverPrekeyStore.currentEpochRecord, updateEpochRecord, bakeBundle, bakeToyBundle]
+  have hstep1 : ∀ (ikB spk0 : Fin 16) (pk0 : Fin 32),
+      bakeToyScheme.stepT (BakeBobState.awaiting (ikB, ikB) ())
+        (UMsg.initial (bakeToyWire 0 0 0 2 none) (true, true))
         { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 1, nextOpkIdx := 0,
-          signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+          signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
           kyberKeys := [⟨0, .lastResort 0, (pk0, pk0), .ok (), false⟩],
           oneTimeECKeys := [],
-          epochs := [⟨0, 0, bakeToyIK, .ok (), some (some (0, (pk0, pk0), .ok ())), 2⟩],
+          epochs := [⟨0, 0, (spk0, spk0), .ok (), some (some (0, (pk0, pk0), .ok ())), 2⟩],
           usedReplays := [(0, 0, 2)] } =
       pure (.reject,
         { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 1, nextOpkIdx := 0,
-          signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+          signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
           kyberKeys := [⟨0, .lastResort 0, (pk0, pk0), .ok (), false⟩],
           oneTimeECKeys := [],
-          epochs := [⟨0, 0, bakeToyIK, .ok (), some (some (0, (pk0, pk0), .ok ())), 2⟩],
+          epochs := [⟨0, 0, (spk0, spk0), .ok (), some (some (0, (pk0, pk0), .ok ())), 2⟩],
           usedReplays := [(0, 0, 2)] }) := by
-    intro pk0
+    intro ikB spk0 pk0
     simp [bakeToyScheme, bakeInitiator, bakeSim, bakeRealHooks, bakeBobTry,
       ReceiverPrekeyStore.canAccept, wireReplayTriple, bakeToyWire]
   intro z hz
-  have hUinit : bakeToyScheme.U.init bakeToyUK =
-      pure (.waitForMsg (Protocols.Models.PQXDHGen.UAKE.AliceState.start bakeToyUK)) := rfl
-  have hUo : bakeToyScheme.U.output (Protocols.Models.PQXDHGen.UAKE.AliceState.start bakeToyUK) =
-      pure none := rfl
-  have hTo : ∀ pk0 : Fin 32,
-      bakeToyScheme.outputT (BakeBobState.done bakeToyIK () (bakeToyBV 2 pk0 none) ()) =
-      pure (some (some ⟨0⟩)) := fun _ => rfl
+  have hUo : ∀ (ikA ikB : Fin 16),
+      bakeToyScheme.U.output
+        (Protocols.Models.PQXDHGen.UAKE.AliceState.start (bakeToyUK ikA ikB)) =
+      pure none := fun _ _ => rfl
+  have hTo : ∀ (ikB spk0 : Fin 16) (pk0 : Fin 32),
+      bakeToyScheme.outputT
+        (BakeBobState.done (ikB, ikB) () (bakeToyBV 0 ikB spk0 2 pk0 none) ()) =
+      pure (some (some ⟨0⟩)) := fun _ _ _ => rfl
   have hStep :
       bakeExpWithEnv ProbCompRuntime.probComp.toProbCompLift bakeToyPartnering crossPhaseReplayA =
       (do
+        let ikA ← ($[0..15] : ProbComp (Fin 16))
+        let ikB ← ($[0..15] : ProbComp (Fin 16))
+        let spk0 ← ($[0..15] : ProbComp (Fin 16))
         let b ← ($ᵗ Bool : ProbComp Bool)
         let pk0 ← ($[0..31] : ProbComp (Fin 32))
-        let b0 := bakeToyBundle 0 0 pk0 none
-        let w := bakeToyWire 0 0 2 none
+        let b0 := bakeToyBundle ikB spk0 0 0 pk0 none
+        let w := bakeToyWire 0 0 0 2 none
         let s0 : BakeTSession bakeToyScheme :=
-          ⟨BakeBobState.done bakeToyIK () (bakeToyBV 2 pk0 none) (),
+          ⟨BakeBobState.done (ikB, ikB) () (bakeToyBV 0 ikB spk0 2 pk0 none) (),
            ⟨[(UMsg.bundle b0, 0), (UMsg.initial w (true, true), 1),
              (UMsg.confirmation (true, true), 2)]⟩,
            some (some ⟨0⟩), false⟩
         let s1 : BakeTSession bakeToyScheme :=
-          ⟨BakeBobState.awaiting bakeToyIK (), ⟨[(UMsg.bundle b0, 3)]⟩, none, false⟩
+          ⟨BakeBobState.awaiting (ikB, ikB) (), ⟨[(UMsg.bundle b0, 3)]⟩, none, false⟩
         let stFin : ReceiverPrekeyStore bakeToyTypes :=
           { currentEpoch := 0, nextSpkIdx := 1, nextKyberIdx := 1, nextOpkIdx := 0,
-            signedKeys := [⟨0, 0, bakeToyIK, .ok ()⟩],
+            signedKeys := [⟨0, 0, (spk0, spk0), .ok ()⟩],
             kyberKeys := [⟨0, .lastResort 0, (pk0, pk0), .ok (), false⟩],
             oneTimeECKeys := [],
-            epochs := [⟨0, 0, bakeToyIK, .ok (), some (some (0, (pk0, pk0), .ok ())), 2⟩],
+            epochs := [⟨0, 0, (spk0, spk0), .ok (), some (some (0, (pk0, pk0), .ok ())), 2⟩],
             usedReplays := [(0, 0, 2)] }
         let envFin : BakeEnv bakeToyScheme :=
-          ⟨4, ⟨Protocols.Models.PQXDHGen.UAKE.AliceState.start bakeToyUK, ⟨[]⟩⟩, true,
+          ⟨4, ⟨Protocols.Models.PQXDHGen.UAKE.AliceState.start (bakeToyUK ikA ikB), ⟨[]⟩⟩, true,
            [s0, s1], stFin⟩
         pure (decide (false = b), envFin)) := by
     unfold bakeExpWithEnv bakeChallengeSession bakeFinalizePartneredWithEnv
-    rw [bakeExp_setup_bind bakeToyScheme _ bakeToy_setup]
+    rw [bakeToy_setup_bind]
     simp only [crossPhaseReplayA, ProbCompRuntime.probComp, ProbCompLift.id,
       MonadHom.id_apply, pure_bind, bind_assoc]
+    refine bind_congr fun ikA => ?_
+    refine bind_congr fun ikB => ?_
+    refine bind_congr fun spk0 => ?_
     refine bind_congr fun b => ?_
     rw [bakeToy_U_init_bind]
     dsimp only [AKE.UAKE.Party.InitResult.opening, AKE.UAKE.Party.InitResult.state]
-    rw [bakeExp_openT_bind_map _ _ _ _ _ hopen0, bind_assoc]
+    rw [bakeExp_openT_bind_map _ _ _ _ _ _ (hopen0 ikB spk0), bind_assoc]
     refine bind_congr fun pk0 => ?_
     dsimp only [AKE.UAKE.Party.InitResult.opening, AKE.UAKE.Party.InitResult.state,
       List.length_nil, List.nil_append]
-    rw [bakeExp_stepT_bind_acceptDone _ _ _ _ _ rfl rfl _ _ _ _ (hstep0 pk0) (hTo pk0)]
+    rw [bakeExp_stepT_bind_acceptDone _ _ _ _ _ _ rfl rfl _ _ _ _
+      (hstep0 ikB spk0 pk0) (hTo ikB spk0 pk0)]
     simp only [List.set_cons_zero, simulateQ_pure, StateT.run_pure, pure_bind, hUo,
       Option.join_none, Option.isNone_none, ↓reduceIte]
-    rw [bakeExp_openT_bind_pure _ _ _ _ _ (hopen1 pk0)]
+    rw [bakeExp_openT_bind_pure _ _ _ _ _ _ (hopen1 ikB spk0 pk0)]
     dsimp only [AKE.UAKE.Party.InitResult.opening, AKE.UAKE.Party.InitResult.state,
       List.length_cons, List.length_nil, List.cons_append, List.nil_append]
-    rw [bakeExp_stepT_bind_reject _ _ _ _ _ rfl rfl _ (hstep1 pk0)]
+    rw [bakeExp_stepT_bind_reject _ _ _ _ _ _ rfl rfl _ (hstep1 ikB spk0 pk0)]
     simp only [simulateQ_pure, StateT.run_pure, pure_bind, bakeRevealedPartnered,
       bakeToyPartnering, bakePartnering, Protocols.Models.PQXDHGen.UAKE.aliceSid,
       reduceCtorEq, false_and, exists_false]
     cases b <;> rfl
   rw [hStep] at hz
   simp only [mem_support_bind_iff, MonadAttach.support_pure, Set.mem_singleton_iff] at hz
-  obtain ⟨_, -, _, -, rfl⟩ := hz
+  obtain ⟨_, -, _, -, _, -, _, -, _, -, rfl⟩ := hz
   refine ⟨rfl, rfl, rfl, rfl, ?_⟩
-  change ([(0, 0, 2)] : List (ℕ × ℕ × Fin 8)).Nodup
+  change ([(0, 0, 2)] : List (ℕ × ℕ × Fin 16)).Nodup
   simp
 
 /-- Tiny finite-capacity allocator (`spkCap = 1`, `keyCap = 1`) for exhaustion testing. -/
@@ -2503,7 +2713,7 @@ def tinyAlloc : IdAlloc bakeToyTypes where
    `lastResort := some none` and fails closed on both the first and any subsequent call. -/
 theorem bakeToy_replay_vii_idCapacity_exhaustion_failsClosed :
     let stFull : ReceiverPrekeyStore bakeToyTypes :=
-      { bakeToyStore0 with
+      { bakeToyStore0 0 with
         nextKyberIdx := 1
         kyberKeys := [⟨0, .oneTime 0 0, (0, 0), .ok (), false⟩]
         epochs := [⟨0, 0, bakeToyIK, .ok (), none, 1⟩] }
@@ -2521,7 +2731,7 @@ theorem bakeToy_replay_vii_idCapacity_exhaustion_failsClosed :
       updateEpochRecord, bakeToyStore0]
   · simp [bakeOpen, ReceiverPrekeyStore.currentEpochRecord, bakeToyStore0]
 
-/-! ## Group 5: Fixed-kind embedding, recovery coefficients, and code-side total/fault joint-sat -/
+/-! ## Group 5: Fixed-kind embedding, recovery coefficients, and conditional code-side joint-sat -/
 
 /-- **Group 5a (Direct 0-`sorryAx` fixed-kind embedding check):** on `UAKE.toyScheme` and
 `UAKE.idleA`, `bakeAdvantage` on `BakeScheme.ofScheme` and `embedFixed` equals
@@ -2614,9 +2824,10 @@ theorem bakeToy_embedFixed_idle_eq (kind : PrekeyKind) (opk : Bool) :
   rw [hL, hR]
 
 /-- **Group 5b (Fixed-kind budget embedding & coefficient recovery):** exercises proved 0-`sorry`
-`embedFixed_within` on `UAKE.honestA` and verifies all three fixed-kind coefficient identities. -/
+`embedFixed_within` on `UAKE.honestA` and verifies all four fixed-kind coefficient identities
+(including `bakeSpkCollTerm (BakeBudget.ofUAKE β) εecpk = 0`). -/
 theorem bakeToy_embedFixed_within_and_coeffs (kind : PrekeyKind) (opk : Bool)
-    (β : AKE.UAKE.Budget) (εpk : ℝ) :
+    (β : AKE.UAKE.Budget) (εpk εecpk : ℝ) :
     (embedFixed (old := Protocols.Models.PQXDHGen.UAKE.toyScheme)
       (bproto := BakeScheme.ofScheme Protocols.Models.PQXDHGen.UAKE.toyScheme) kind opk
       (Protocols.Models.PQXDHGen.UAKE.honestA (UMsg.confirmation ()))).Within
@@ -2625,6 +2836,7 @@ theorem bakeToy_embedFixed_within_and_coeffs (kind : PrekeyKind) (opk : Bool)
       (bproto := BakeScheme.ofScheme Protocols.Models.PQXDHGen.UAKE.toyScheme) kind opk
       (Protocols.Models.PQXDHGen.UAKE.honestA (UMsg.confirmation ()))).FixedKind kind ∧
     bakeEpochMult (BakeBudget.ofUAKE β) = 1 ∧
+    bakeSpkCollTerm (BakeBudget.ofUAKE β) εecpk = 0 ∧
     bakeMult (BakeBudget.ofUAKE β) = Protocols.Models.PQXDHGen.UAKE.mult .oneTime β ∧
     bakeCollTerm (BakeBudget.ofUAKE β) εpk =
       Protocols.Models.PQXDHGen.UAKE.collTerm .oneTime β εpk := by
@@ -2634,7 +2846,7 @@ theorem bakeToy_embedFixed_within_and_coeffs (kind : PrekeyKind) (opk : Bool)
     (Protocols.Models.PQXDHGen.UAKE.honestA (UMsg.confirmation ()))
     Protocols.Models.PQXDHGen.UAKE.honestBudget
     (Protocols.Models.PQXDHGen.UAKE.honestA_within _)
-  exact ⟨hw.1, hw.2, rfl, rfl, rfl⟩
+  exact ⟨hw.1, hw.2, rfl, bakeSpkCollTerm_ofUAKE β εecpk, rfl, rfl⟩
 
 /-- Zero-query code-side BAKE adversary sends only fitting messages. -/
 theorem bakeIdleA_fitting {m : Type → Type} {K UK TK C : Type}
@@ -2756,9 +2968,14 @@ private theorem lt_two_pow_of_lt_16 {n k : ℕ} (h : n < 16) (hk : 4 ≤ k) : n 
   have h2 : 2 ^ 4 ≤ 2 ^ k := Nat.pow_le_pow_right (by decide) hk
   exact lt_of_lt_of_le h (le_trans h1 h2)
 
-/-- **Group 5c (Code-side total / `_extracted` joint satisfiability):** builds every premise of
+/-- **Group 5c (Conditional code-side total / `_extracted` joint satisfiability):** given the
+opaque outside-crate contracts taken as arguments (`X25519SecretContract`,
+`X25519AgreementContract`, the seven `Libcrux*` contracts, `Sha512PartsTotal`,
+`HkdfSha256Contract H`, and `UuidTryParseTotal`), builds every remaining premise of
 `pqxdh_bake_secure_dh_extracted` and `pqxdh_bake_secure_kem_extracted` simultaneously at both
-`(toyP, bakeIdleA, BakeBudget.zero)` and `(toyP320, guardedBakeMixedA, guardedBakeMixedBudget)`. -/
+`(toyP, bakeIdleA, BakeBudget.zero)` and `(toyP320, guardedBakeMixedA, guardedBakeMixedBudget)`.
+Because the extracted foreign axioms carry no Lean bodies, code-side assembly is conditional on
+those hypotheses (distinguished from the unconditional model-side witness in Group 1). -/
 theorem bakeCode_jointSat_total (d : libsignal_core.address.DeviceId)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
@@ -2810,10 +3027,13 @@ theorem bakeCode_jointSat_total (d : libsignal_core.address.DeviceId)
     codeIdAlloc_hasRoom_of_le _ (by decide) (by decide),
     lt_two_pow_of_lt_16 (by decide) (by decide)⟩⟩
 
-/-- **Group 5d (Code-side unbundled `_fault` joint satisfiability):** constructs every unbundled
-non-external premise of `pqxdh_bake_secure_dh_fault` and `pqxdh_bake_secure_kem_fault` directly
-(without `SendsFittingBakeCodeMessages`, `UuidTryParseTotal`, or `AddressFitsInMemory`) for
-`guardedBakeMixedA` at `guardedBakeMixedBudget`. -/
+/-- **Group 5d (Conditional code-side unbundled `_fault` joint satisfiability):** given
+`LibcruxCiphertextRoundTrip` (the opaque KEM ciphertext round-trip contract; the remaining
+external contracts are passed directly as arguments to the `_fault` theorems), constructs every
+unbundled non-external premise of `pqxdh_bake_secure_dh_fault` and
+`pqxdh_bake_secure_kem_fault` directly (without `SendsFittingBakeCodeMessages`,
+`UuidTryParseTotal`, or `AddressFitsInMemory`) for `guardedBakeMixedA` at
+`guardedBakeMixedBudget`. -/
 theorem bakeCode_jointSat_fault (d : libsignal_core.address.DeviceId)
     (hCtRT : LibcruxCiphertextRoundTrip) :
     let prm := Protocols.PQXDH.Fixtures.toyPrm d

@@ -12,7 +12,7 @@ import ProtocolsTest.PQXDH.BAKEFixtures
 
 This file freezes the axiom closures of the proved BAKE store/embedding lemmas (zero `sorryAx`),
 all eight model-level BAKE headline theorems, all nine extracted code-side BAKE headline
-theorems, and all 36 named fixture theorems in `ProtocolsTest/PQXDH/BAKEFixtures.lean` (zero
+theorems, and all 37 named fixture theorems in `ProtocolsTest/PQXDH/BAKEFixtures.lean` (zero
 `sorryAx` on every fixture theorem).
 -/
 
@@ -614,6 +614,14 @@ info: 'ProtocolsTest.PQXDH.BAKEFixtures.bakeToy_dhReqs' depends on axioms: [prop
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms ProtocolsTest.PQXDH.BAKEFixtures.bakeToy_dhReqs
+
+/--
+info: 'ProtocolsTest.PQXDH.BAKEFixtures.bakeToy_ecSpkUnpredictable' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms ProtocolsTest.PQXDH.BAKEFixtures.bakeToy_ecSpkUnpredictable
 
 /--
 info: 'ProtocolsTest.PQXDH.BAKEFixtures.bakeToy_kemReqs' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -36,8 +36,12 @@ persistent store `BakeCodeStore`):
 * **Classical adversaries only.** Every bound retains the classical joint signature reduction
   `bakeSigRed` and models no quantum adversaries or quantum oracles.
 * **No corruption and no randomness reveal.** Long-term and semi-static corruption queries and
-  `RevealRand` are excluded; only non-partnered responder session keys may be revealed via
-  `revealT`, and `AliceLT` is given to the adversary.
+  `RevealRand` are excluded, and `AliceLT` is given to the adversary. The `revealT` oracle returns
+  the key of any completed responder session (including partners of the challenge) and marks it
+  revealed; if a revealed session partners the challenge (under the local partnering predicate
+  rather than BAKE's `safe` predicate), the key-distinguishing stage replaces the guess with a
+  fresh random bit, whereas an early authentication win (no accepted partner) is scored before,
+  and independently of, that check.
 * **Three-message synthetic confirmation wrapper and initiator direction.** Alice accepts on
   Bob's confirmation rather than on send, and the wrapper supplies `(IK_A, IK_B, PK_B)` as
   associated data to `P.aead`.
@@ -61,8 +65,8 @@ open Protocols.Realization
 open Protocols.Models.PQXDHGen (Types Ops EC PQ Ans Keys Bundle Wire AView BView)
 open Protocols.Models.PQXDHGen.UAKE (UParams UMsg PrekeyKind AliceLT)
 open Protocols.Models.PQXDHGen.BAKE (IdAlloc ReceiverPrekeyStore BakeBudget BakeAdversary
-  bakeInitiator bakeEpochMult bakeMult bakeCollTerm bakeSigRed bakeOdhRed₅ bakeOdhRed₆
-  bakeCcaRed₅ bakeCcaRed₆ bakePrfRed₅ bakePrfRed₆ bakePrfHitRed bakeAeRed₅ bakeAeRed₆
+  bakeInitiator bakeEpochMult bakeSpkCollTerm bakeMult bakeCollTerm bakeSigRed bakeOdhRed₅
+  bakeOdhRed₆ bakeCcaRed₅ bakeCcaRed₆ bakePrfRed₅ bakePrfRed₆ bakePrfHitRed bakeAeRed₅ bakeAeRed₆
   completedSessionTriples completedOneTimeKyberIds completedOneTimeECIds)
 
 namespace Protocols.PQXDH.BAKE
@@ -88,7 +92,8 @@ theorem bakeCodeExp_noLostMass [DecidableEq Msg]
 /-- **Code-side BAKE advantage bound with fault term: Diffie-Hellman route, classical adversaries
 only.**
 
-  `Adv(A) ≤ ε_sig + q_B / 2^250 + (1 + r_ch) · ε_odh,5 + (1 + r_ch) · ε_odh,6`
+  `Adv(A) ≤ ε_sig + q_B / 2^250 + ((1 + r_ch) · r_ch + r_po) / 2^250`
+          `+ (1 + r_ch) · ε_odh,5 + (1 + r_ch) · ε_odh,6`
           `+ ε_ae,5 + ε_ae,6 + Pr[⊥]`.
 
 Covers mixed one-time/last-resort prekeys, optional one-time EC prekeys, and signed-prekey epoch
@@ -113,6 +118,7 @@ theorem pqxdh_bake_secure_dh_fault [DecidableEq Msg] [DecidableEq C]
     let A' := A.reindex (proto' := bakeInitiator o P.aead prm codeIdAlloc msg)
     bakeCodeAdvantage P prm msg cc A ≤
       (bakeSigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
+      + bakeSpkCollTerm β (1 / 2 ^ 250)
       + (bakeEpochMult β : ℝ) *
           Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood
             (bakeOdhRed₅ A' (bakeEpochMult β))
@@ -189,6 +195,7 @@ theorem pqxdh_bake_secure_dh_extracted [DecidableEq Msg] [DecidableEq C]
     let A' := A.reindex (proto' := bakeInitiator o P.aead prm codeIdAlloc msg)
     bakeCodeAdvantage P prm msg cc A ≤
       (bakeSigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
+      + bakeSpkCollTerm β (1 / 2 ^ 250)
       + (bakeEpochMult β : ℝ) *
           Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood
             (bakeOdhRed₅ A' (bakeEpochMult β))
@@ -287,7 +294,7 @@ theorem pqxdh_bake_recovers_fixed_dh_extracted [DecidableEq Msg] [DecidableEq C]
       + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .dh A')
       + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .dh A') := by
   have hmain := pqxdh_bake_secure_dh_extracted P prm msg cc A hA (BakeBudget.ofUAKE β) hβ hId hC
-  simpa [bakeEpochMult, BakeBudget.ofUAKE] using hmain
+  simpa [bakeEpochMult, bakeSpkCollTerm, BakeBudget.ofUAKE] using hmain
 
 /-- **Code-side fixed-kind recovery (KEM route, `.oneTime`, zero rotations):** specializes
 `pqxdh_bake_secure_kem_extracted` at `BakeBudget.ofUAKE β`, recovering

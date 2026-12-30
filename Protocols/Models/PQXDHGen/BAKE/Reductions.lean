@@ -16,9 +16,12 @@ and `Protocols/PQXDH/BAKE/Security.lean`, with zero elided definitions:
   tracking every signed serialized SPK and Kyber public key across all epochs and stopping as
   soon as Alice accepts a valid, previously unsigned encoding.
 * `bakeOdhRed₅`, `bakeOdhRed₆`: `GenODH` reductions parameterized by an explicit epoch guess
-  bound `epochs : ℕ`. They route responder derivations by public-key equality with the game's
-  public key `bpub`, passing non-target SPKs through `GTemplate` literal slots so every
-  derivation participates in the shared challenge refusal and prior-query log.
+  bound `epochs : ℕ`. They plant `bpub` at `targetEp`, route responder derivations by epoch index
+  (`entry.epoch = targetEp` uses `.agreeB` slots and other epochs use `.lit` slots from their own
+  private keys, so every derivation participates in the shared challenge refusal and prior-query
+  log), gate Alice's challenge trigger on `epPub` (ensuring `targetEp` is published with `bpub`
+  absent from earlier epochs), and mask signed-prekey public-key collisions (`bakeSpkCollCh` /
+  `bakeSpkColl`).
 * `bakeCcaRed₅`, `bakeCcaRed₆`: `GenINDCCA` reductions parameterized by an explicit Kyber slot
   guess bound `slots : ℕ`, counting fresh Kyber generation events (reusing a cached per-epoch
   last-resort key does not consume a generation slot) and routing decapsulation by resolved
@@ -140,8 +143,14 @@ structure BakeRedState (t : Types) where
   signedMsgs : List t.Bytes
   /-- First valid forged `(msg, sig)` observed by immediate-stop `bakeSigRed`. -/
   forged : Option (t.Bytes × Ans t t.Sig)
-  /-- All signed EC public keys installed across epochs (used by `bakeAeRed`). -/
+  /-- All signed EC public keys installed across epochs (used by `bakeOdhRed` and `bakeAeRed`). -/
   signedSpks : List t.Pub
+  /-- Signed EC public key accepted by Alice (used to detect post-Alice SPK collisions). -/
+  aliceSpk : Option t.Pub
+  /-- Whether an epoch rotation after Alice's step generated her accepted SPK public key. -/
+  spkCollAfterAlice : Bool
+  /-- Whether `targetEp` was installed with `bpub` absent from earlier epochs. -/
+  epPub : Bool
   /-- Number of fresh Kyber key generation events so far (excludes cached LR reuse). -/
   kyberGens : ℕ
   /-- Public keys of fresh Kyber key generations in chronological order. -/
@@ -167,7 +176,43 @@ structure BakeRedState (t : Types) where
 
 /-- Initial reduction state. -/
 def BakeRedState.init : BakeRedState t :=
-  ⟨⟨none, []⟩, [], none, [], 0, [], false, none, none, none, none, [], [], [], false⟩
+  ⟨⟨none, []⟩, [], none, [], none, false, false, 0, [], false, none, none, none, none, [], [], [],
+    false⟩
+
+/-- Initial reduction state for `bakeOdhRed₅` and `bakeOdhRed₆` after epoch `0` is installed in
+`st0`. -/
+def BakeRedState.initOdh [DecidableEq t.Pub] (targetEp : ℕ) (bpub : t.Pub)
+    (st0 : ReceiverPrekeyStore t) : BakeRedState t :=
+  { BakeRedState.init with
+    signedSpks := bakeSignedPubs st0
+    epPub := decide (targetEp = 0) && decide (bpub ∈ bakeSignedPubs st0) }
+
+/-- Update reduction state after installing epoch `ep` with signed EC prekey public key
+`spkPub`. -/
+def BakeRedState.afterSpkGen [DecidableEq t.Pub] (st : BakeRedState t)
+    (targetEp : ℕ) (bpub : t.Pub) (ep : ℕ) (spkPub : t.Pub) : BakeRedState t :=
+  let hitAlice := match st.aliceSpk with
+    | some spkA => decide (spkPub = spkA)
+    | none => false
+  { st with
+    signedSpks := st.signedSpks ++ [spkPub]
+    spkCollAfterAlice := st.spkCollAfterAlice || hitAlice
+    epPub := st.epPub ||
+      (decide (ep = targetEp) && decide (spkPub = bpub) && decide (bpub ∉ st.signedSpks)) }
+
+/-- Challenge-stage signed EC prekey public-key collision event: either two challenge-stage epochs
+share a signed EC public key, or an epoch rotation after Alice's step hits her accepted signed
+prekey public key. -/
+def bakeSpkCollCh {η τ : Type} {n : Type → Type} [Monad n] [DecidableEq t.Pub] [DecidableEq Msg]
+    {prm : UAKE.UParams t} {H : BakeHooks t Msg C (ReceiverPrekeyStore t) η τ n}
+    (envCh : BakeEnv (bakeSim prm H)) (st : BakeRedState t) : Bool :=
+  !decide (bakeSignedPubs envCh.store).Nodup || st.spkCollAfterAlice
+
+/-- Two-stage signed EC prekey public-key collision event. -/
+def bakeSpkColl {η τ : Type} {n : Type → Type} [Monad n] [DecidableEq t.Pub] [DecidableEq Msg]
+    {prm : UAKE.UParams t} {H : BakeHooks t Msg C (ReceiverPrekeyStore t) η τ n}
+    (envCh : BakeEnv (bakeSim prm H)) (st : BakeRedState t) : Bool :=
+  !decide (bakeSignedPubs envCh.store).Nodup || st.spkCollAfterAlice
 
 /-- Update reduction state after a fresh Kyber key generation event producing `pk`. -/
 def BakeRedState.afterKyberGen [DecidableEq t.PK] (st : BakeRedState t)
@@ -540,12 +585,14 @@ def bakeSigRed [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [Decida
         A.reindex).run { BakeRedState.init with signedMsgs := [enc0] }
     pure (rst.forged.getD (enc0, σspk0))
 
-/-! ### 2–3. Public-key-routed `GenODH` reductions `bakeOdhRed₅` and `bakeOdhRed₆` -/
+/-! ### 2–3. Epoch-indexed `GenODH` reductions `bakeOdhRed₅` and `bakeOdhRed₆` -/
 
 /-- Hooks for `bakeOdhRed₅` and `bakeOdhRed₆`. The game's public key `bpub` is planted at epoch
-index `targetEp`. Responder derivations route by public-key equality (`p.signed.1 = bpub` uses
-`.agreeB` slots; other known SPKs pass explicit `.lit` slots to `odhDeriveQ`), keeping every
-derivation in the common challenge refusal and prior-query log. -/
+index `targetEp`. Responder derivations route by epoch index (`entry.epoch = targetEp` uses
+`.agreeB` slots; other epochs use `.lit` slots computed with their own private keys), keeping every
+derivation in the common challenge refusal and prior-query log. Alice's challenge trigger requires
+`B.signed = bpub` and `rst.epPub` (the target epoch was published without an earlier SPK collision
+on `bpub`), and every accepted SPK is logged in `aliceSpk` for post-Alice collision detection. -/
 def bakeOdhHooks [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key]
     (o : Ops t) (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C)
@@ -563,6 +610,7 @@ def bakeOdhHooks [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [Deci
           if newEp = targetEp then pure (bpub, dummyPriv)
           else liftM (o.ecKeys : ProbComp (EC t))
         let σspk ← liftM (o.sign ik.2 (o.encodeEC spk.1) : ProbComp (Ans t t.Sig))
+        modify fun s => s.afterSpkGen targetEp bpub newEp spk.1
         let epRec : EpochRecord t := ⟨newEp, spkId, spk, σspk, none, 0⟩
         let entry : SignedPreKeyEntry t := ⟨newEp, spkId, spk, σspk⟩
         pure (newEp,
@@ -581,7 +629,10 @@ def bakeOdhHooks [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [Deci
           match o.agree p.identity.2 p.base, p.one.mapM (fun k => o.agree k.2 p.base),
               o.decaps p.kyber.2 p.ct with
           | .ok d₂, .ok d₄, .ok ss =>
-              if p.signed.1 = bpub then do
+              let isTargetEp := match store.lookupSigned w.signedId with
+                | some e => decide (e.epoch = targetEp)
+                | none => false
+              if isTargetEp then do
                 match ← bOdhDeriveQ ⟨.agreeB p.remote, .lit d₂, .agreeB p.base, d₄.map .lit, ss⟩
                 with
                 | .err => pure none
@@ -614,19 +665,22 @@ def bakeOdhHooks [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [Deci
         let c' ← liftM (ae.encrypt k.pqr ad m : ProbComp C)
         pure (some (c', store'))
   alice uk' B := do
+    let rst ← get
     let real : StateT (BakeRedState t) (OracleComp (UAKE.GODHSpec t))
         (Option (AView t × Ans t (t.Bytes × t.CT) × Bool)) := do
       let (key, enc) ← liftM (o.aliceDraw B.kyber : ProbComp _)
       match UAKE.aliceTry o prm uk' B key enc with
-      | .ok av => pure (some (av, enc, true))
+      | .ok av => do
+          modify fun s => { s with aliceSpk := some av.params.signed }
+          pure (some (av, enc, true))
       | .error _ => pure none
-    if UAKE.aliceEligible o prm uk' B && decide (B.signed = bpub) then
+    if UAKE.aliceEligible o prm uk' B && decide (B.signed = bpub) && rst.epPub then
       match o.agree uk'.ik.2 B.signed with
       | .ok d₁ => do
           match ← bOdhChalQ ⟨B.kyber, d₁, B.identity, B.one⟩ with
           | none => pure none
           | some r => do
-              modify fun s => { s with chalKeys := some r.keys }
+              modify fun s => { s with chalKeys := some r.keys, aliceSpk := some B.signed }
               match UAKE.aliceTry { o with derive := fun _ _ _ _ _ => .ok r.keys } prm uk' B
                   (.ok (r.apub, uk'.ik.2)) (.ok (r.ss, r.ct)) with
               | .ok av => pure (some (av, .ok (r.ss, r.ct), true))
@@ -660,7 +714,9 @@ private def bakeOdhInit (o : Ops t) (alloc : IdAlloc t) (msg : Msg)
           usedReplays := [] }
   pure (⟨ikA, ikB.1, msg⟩, ikB, dummy.2, st0)
 
-/-- Challenge-stage `GenODH` reduction `bakeOdhRed₅`, guessing uniformly over `0 .. epochs - 1`. -/
+/-- Challenge-stage `GenODH` reduction `bakeOdhRed₅`, guessing uniformly over `0 .. epochs - 1`.
+Outputs a forgery only on gated runs (`rst.chalKeys.isSome`) with no signature bad event and no
+challenge-stage signed-prekey collision. -/
 def bakeOdhRed₅ [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key]
     {o : Ops t} {ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C}
@@ -672,15 +728,19 @@ def bakeOdhRed₅ [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [Dec
     let targetEp ← ((fun i => i.val) <$> $[0..epochs - 1] : ProbComp ℕ)
     let (uk, ikB, dummyPriv, st0) ← (bakeOdhInit o alloc msg bpub targetEp : ProbComp _)
     let H := bakeOdhHooks o ae prm alloc bpub dummyPriv targetEp uk ikB st0
-    let ((cr, envCh, _), _) ←
+    let ((cr, envCh, _), rst) ←
       (bakeSimChallenge (proto := bakeSim prm H)
         (letI : MonadLiftT ProbComp (StateT (BakeRedState t) (OracleComp (UAKE.GODHSpec t))) :=
           instMonadLiftTOfMonadLift ProbComp (OracleComp (UAKE.GODHSpec t)) _
         ProbCompLift.ofMonadLift (StateT (BakeRedState t) (OracleComp (UAKE.GODHSpec t))))
-        A.reindex).run BakeRedState.init
-    pure (bakeSimForge (bakeTagPartnering prm H) cr envCh && !bakeSigBad envCh)
+        A.reindex).run (BakeRedState.initOdh targetEp bpub st0)
+    let G := rst.chalKeys.isSome
+    pure (G && bakeSimForge (bakeTagPartnering prm H) cr envCh &&
+      !(bakeSigBad envCh || bakeSpkCollCh envCh rst))
 
-/-- Two-stage `GenODH` reduction `bakeOdhRed₆`, guessing uniformly over `0 .. epochs - 1`. -/
+/-- Two-stage `GenODH` reduction `bakeOdhRed₆`, guessing uniformly over `0 .. epochs - 1`.
+Outputs `false` when the target epoch gate did not fire, a fair coin on `bakeSigBad` or
+`bakeSpkColl`, and the distinguishing outcome otherwise. -/
 def bakeOdhRed₆ [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key]
     {o : Ops t} {ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C}
@@ -692,14 +752,17 @@ def bakeOdhRed₆ [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [Dec
     let targetEp ← ((fun i => i.val) <$> $[0..epochs - 1] : ProbComp ℕ)
     let (uk, ikB, dummyPriv, st0) ← (bakeOdhInit o alloc msg bpub targetEp : ProbComp _)
     let H := bakeOdhHooks o ae prm alloc bpub dummyPriv targetEp uk ikB st0
-    let (r, _) ←
+    let (r, rst) ←
       (bakeSimRun (proto := bakeSim prm H)
         (letI : MonadLiftT ProbComp (StateT (BakeRedState t) (OracleComp (UAKE.GODHSpec t))) :=
           instMonadLiftTOfMonadLift ProbComp (OracleComp (UAKE.GODHSpec t)) _
         ProbCompLift.ofMonadLift (StateT (BakeRedState t) (OracleComp (UAKE.GODHSpec t))))
-        A.reindex).run BakeRedState.init
+        A.reindex).run (BakeRedState.initOdh targetEp bpub st0)
+    let G := rst.chalKeys.isSome
     let coin ← ($ᵗ Bool : ProbComp Bool)
-    pure (if bakeSigBad r.envCh then coin else bakeSimOutcome (bakeTagPartnering prm H) r true coin)
+    pure (if !G then false
+      else if bakeSigBad r.envCh || bakeSpkColl r.envCh rst then coin
+      else bakeSimOutcome (bakeTagPartnering prm H) r true coin)
 
 /-! ### 4–5. `GenINDCCA` reductions `bakeCcaRed₅` and `bakeCcaRed₆` -/
 

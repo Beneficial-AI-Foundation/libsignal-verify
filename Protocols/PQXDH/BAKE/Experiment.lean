@@ -37,12 +37,14 @@ prekey records built at generation time:
 ## Production Rust differences
 
 The persistent store models the atomic check-and-mark policy rather than extracting the
-asynchronous orchestration of `message_decrypt_prekey` (`rust/protocol/src/session_cipher.rs`).
-The main gaps between `bakeCodeScheme` and production Rust are:
+asynchronous orchestration of `message_decrypt_prekey`
+(`rust/protocol/src/session_management.rs:207-291`). The main gaps between `bakeCodeScheme` and
+production Rust are:
 
-* **Non-transactional storage writes.** Production performs four sequential async store updates
-  (identity save, session save, optional one-time prekey removal, Kyber prekey mark-used) rather
-  than one atomic state transition.
+* **Non-transactional storage writes.** After decryption succeeds, production performs up to four
+  sequential async store updates — `save_identity`, then (conditionally) `mark_kyber_pre_key_used`,
+  then (conditionally) `remove_pre_key`, then `store_session` — rather than one atomic state
+  transition.
 * **Storage-backend concurrency.** Production exposes async trait methods without a global lock
   serializing concurrent `process_prekey` calls against one store.
 * **In-memory test store non-deletion.** `InMemKyberPreKeyStore::mark_kyber_pre_key_used` records
