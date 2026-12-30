@@ -35,25 +35,37 @@ info: 'libsignal_protocol.state.session.SessionRecord.VecPopContract' depends on
 #print axioms libsignal_protocol.state.session.SessionRecord.VecPopContract
 
 /--
-info: 'libsignal_protocol.state.session.SessionRecord.ProstSessionEncodeToVecContract'
- depends on axioms:
- [propext,
+info: 'libsignal_protocol.state.session.SessionRecord.ProstSessionEncodeToVecContract' depends on axioms: [propext,
  Quot.sound,
- prost.message.Message.encode_to_vec.external]
+ prost.message.Message.encode_to_vec.external,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.state.session.SessionRecord.ProstSessionEncodeToVecContract
 
 /--
-info: 'libsignal_protocol.state.session.SessionRecord.ProstSessionDecodeContract'
- depends on axioms:
- [propext,
+info: 'libsignal_protocol.state.session.SessionRecord.ProstSessionDecodeContract' depends on axioms: [propext,
  Quot.sound,
  prost.error.DecodeError,
  prost.message.Message.decode.external]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.state.session.SessionRecord.ProstSessionDecodeContract
+
+/--
+info: 'libsignal_protocol.state.session.SessionRecord.clearedSession' depends on axioms: [propext]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.state.session.SessionRecord.clearedSession
+
+/--
+info: 'libsignal_protocol.state.session.SessionRecord.PromotedArchive' depends on axioms:
+ [propext,
+ Quot.sound,
+ prost.message.Message.encode_to_vec.external]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.state.session.SessionRecord.PromotedArchive
 
 /--
 info: 'libsignal_protocol.state.session.SessionRecord.effectiveVersion' depends on axioms:
@@ -81,6 +93,7 @@ recall libsignal_protocol.state.session.SessionRecord.find_previous_session_spec
     (alice_base_key : Slice Std.U8)
     (decodePrev : Slice Std.U8 →
       core.result.Result proto.storage.SessionStructure prost.error.DecodeError)
+    (hDecBound : ∀ b ∈ self.previous_sessions.val, 1024 * (b.length : ℤ) ≤ Isize.max)
     (hDec : ProstSessionDecodeContract decodePrev) :
     state.session.SessionRecord.find_previous_session self version alice_base_key ⦃ res =>
       (∃ (i : Std.Usize) (st : state.session.SessionState)
@@ -134,10 +147,16 @@ recall libsignal_protocol.state.session.SessionRecord.promote_old_session_spec
     (self : state.session.SessionRecord) (old_session : Std.Usize)
     (updated_session : state.session.SessionState)
     (hlt : old_session.val < self.previous_sessions.length)
+    (hCurEnc : ∀ cur, self.current_session = some cur →
+      ∃ n : Std.Usize,
+        proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len
+          (clearedSession cur) = .ok n ∧
+        (n.val : ℤ) ≤ Isize.max)
     (hRem : VecRemoveContract) (hPop : VecPopContract)
     (hEnc : ProstSessionEncodeToVecContract) :
     state.session.SessionRecord.promote_old_session self old_session updated_session ⦃ self' =>
       self'.current_session = some updated_session ∧
+      PromotedArchive self old_session.val self' ∧
       self'.previous_sessions.length ≤ self.previous_sessions.length ∧
       (self.previous_sessions.length ≤ 40 → self'.previous_sessions.length ≤ 40) ⦄
 
@@ -173,6 +192,12 @@ recall libsignal_protocol.state.session.SessionRecord.promote_matching_session_s
     (alice_base_key : Slice Std.U8)
     (decodePrev : Slice Std.U8 →
       core.result.Result proto.storage.SessionStructure prost.error.DecodeError)
+    (hCurEnc : ∀ cur, self.current_session = some cur →
+      ∃ n : Std.Usize,
+        proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len
+          (clearedSession cur) = .ok n ∧
+        (n.val : ℤ) ≤ Isize.max)
+    (hDecBound : ∀ b ∈ self.previous_sessions.val, 1024 * (b.length : ℤ) ≤ Isize.max)
     (hRem : VecRemoveContract) (hPop : VecPopContract)
     (hEnc : ProstSessionEncodeToVecContract)
     (hDec : ProstSessionDecodeContract decodePrev) :
@@ -194,7 +219,8 @@ recall libsignal_protocol.state.session.SessionRecord.promote_matching_session_s
                     .Ok s ∧
                   ¬ SessionMatches ⟨s⟩ version alice_base_key) ∧
               state.session.SessionRecord.promote_old_session self i st = .ok self' ∧
-              self'.current_session = some st) ∨
+              self'.current_session = some st ∧
+              PromotedArchive self i.val self') ∨
           ((∀ cur, self.current_session = some cur →
               ¬ SessionMatches cur version alice_base_key) ∧
             res = .Ok false ∧ self' = self ∧

@@ -28,9 +28,9 @@ import Protocols.ToVCVio.CryptoFoundations.AEAD
    counters, `pq_ratchet`, and `addresses`). Consequently this definition does **not** establish
    wire-format correspondence to production protobuf `SignalMessage` byte layouts.
 3. Message key expansion (`32/32/16` split into `(cipher_key, mac_key, iv)` from 80 bytes of HKDF
-   output under `"WhisperMessageKeys"`) is transcribed in Lean directly over the extracted
-   outside-crate primitive `crypto.hkdf_sha256` (avoiding any assumption on unextracted
-   `MessageKeys::derive_keys`).
+   output under `"WhisperMessageKeys"`) is transcribed in Lean directly over the opaque
+   translation-patch adapter `crypto.hkdf_sha256` (left opaque due to Charon
+   generic-associated-type limits; avoiding any contract on unextracted `MessageKeys::derive_keys`).
 4. `libsignalMessageCipher_perfectlyCorrect` establishes **round-trip correctness only**
    (`AEAD.PerfectlyCorrect`). Do **not** instantiate `P.aead` with `libsignalMessageCipher` in
    `INT-CTXT`, `IND-CPA`, UAKE, or key-indistinguishability bounds or fixtures.
@@ -159,8 +159,9 @@ extracted `_root_.crypto.hkdf_sha256` with no salt, `"WhisperMessageKeys"`, and 
 buffer, then splitting the resulting 80 bytes in Lean (`32 / 32 / 16`).
 
 Any fault, HKDF error, or unexpected buffer length maps to `none`. This transcribes the array split
-of `MessageKeys::derive_keys` (`rust/protocol/src/ratchet/keys.rs:97-115`) over the outside-crate
-HKDF primitive without assuming any hypothesis on unextracted own code. -/
+of `MessageKeys::derive_keys` (`rust/protocol/src/ratchet/keys.rs:97-115`) over the opaque
+translation-patch adapter `crypto.hkdf_sha256` (left opaque due to Charon generic-associated-type
+limits) without assuming any contract on unextracted `MessageKeys::derive_keys`. -/
 noncomputable def deriveMessageKeys (k : Key) : Option (Slice U8 × Slice U8 × Slice U8) := do
   let (res, out80) ← resultToOption
     (_root_.crypto.hkdf_sha256 none (Array.to_slice k) whisperMessageKeysInfo hkdfOutBuf80)
@@ -281,10 +282,13 @@ noncomputable def libsignalMessageCipher (md : CipherMeta) (maxLen : ℕ) :
 
 /-- **Round-trip correctness of the scoped libsignal message cipher.**
 
-Under `CipherDomain md maxLen` (`md.messageVersion ∈ {3, 4}` and `maxLen ≤ 2^30`) and strictly the
-three outside-crate cryptographic contracts `HkdfSha256RfcContract H`, `Aes256CbcContract`, and
-`HmacSha256PartsContract H` (zero own-code hypotheses), `libsignalMessageCipher md maxLen`
-satisfies `AEAD.PerfectlyCorrect`.
+Under `CipherDomain md maxLen` (`md.messageVersion ∈ {3, 4}` and `maxLen ≤ 2^30`) and the three
+extraction-boundary contracts `HkdfSha256RfcContract H` (opaque translation-patch adapter
+`crypto::hkdf_sha256`), `Aes256CbcContract` (libsignal's opaque `signal_crypto::aes_cbc` wrappers,
+left opaque because Aeneas cannot translate `cbc::Decryptor`), and `HmacSha256PartsContract H`
+(opaque translation-patch adapter `crypto::hmac_sha256_parts`; HMAC and HKDF remain opaque due to
+Charon generic-associated-type limits), with no contract on `MessageKeys::derive_keys` or
+`SignalMessage::new`, `libsignalMessageCipher md maxLen` satisfies `AEAD.PerfectlyCorrect`.
 
 **Scope disclosure:**
 - Establishes round-trip correctness only (no confidentiality, `IND-CPA`, or `INT-CTXT` claim).

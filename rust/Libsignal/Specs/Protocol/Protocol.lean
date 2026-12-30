@@ -10,11 +10,13 @@ import Libsignal.Proofs.Protocol.Protocol.SignalMessage
 
 This file freezes the specifications of `SignalMessage::compute_mac`,
 `SignalMessage::verify_mac`, and `SignalMessage::verify_mac_with_addresses` together with the
-outside-crate multipart HMAC-SHA256 contract `HmacSha256PartsContract`. Each theorem is restated
-with `recall` and has a `#guard_msgs` check on the axioms it depends on.
+extraction-boundary contract `HmacSha256PartsContract` on the opaque translation-patch adapter
+`crypto::hmac_sha256_parts` (over `hmac` and `sha2`, left opaque due to Charon
+generic-associated-type limits). Each theorem is restated with `recall` and has a `#guard_msgs`
+check on the axioms it depends on.
 -/
 
-/-! ## Outside-crate HMAC contract -/
+/-! ## Extraction-boundary HMAC adapter contract -/
 
 /--
 info: 'libsignal_protocol.protocol.SignalMessage.HmacSha256PartsContract' depends on axioms:

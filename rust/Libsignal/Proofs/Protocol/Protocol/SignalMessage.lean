@@ -9,10 +9,11 @@ import Libsignal.Translated.Protocol.Funs
 /-!
 # Functional specifications for `protocol::SignalMessage` MAC operations
 
-This file states the outside-crate contract `HmacSha256PartsContract` on the multipart HMAC-SHA256
-helper `crypto::hmac_sha256_parts` (`hmac` 0.13.0 and `sha2` 0.11.0) together with own-code
-specifications for libsignal's extracted MAC computation and checking functions in
-`rust/protocol/src/protocol.rs`:
+This file states the extraction-boundary contract `HmacSha256PartsContract` on the opaque
+in-crate translation-patch adapter `crypto::hmac_sha256_parts` (an `update` loop and `finalize`
+over `hmac` 0.13.0 and `sha2` 0.11.0, left opaque due to Charon generic-associated-type limits)
+together with own-code specifications for libsignal's extracted MAC computation and checking
+functions in `rust/protocol/src/protocol.rs`:
 
 * `HmacSha256PartsContract H`: on keys shorter than `2^61` bytes and slice lists whose combined
   byte length plus the 64-byte inner HMAC block stays below `2^61` bytes, `crypto.hmac_sha256_parts`
@@ -47,9 +48,11 @@ open libsignal_protocol
 
 namespace libsignal_protocol.protocol.SignalMessage
 
-/-- Outside-crate contract for the multipart HMAC-SHA256 helper `crypto::hmac_sha256_parts`
-(`rust/protocol/src/crypto.rs:69-76` in the patched copy, calling `hmac` 0.13.0 over `sha2`
-0.11.0).
+/-- Extraction-boundary contract on the opaque in-crate translation-patch adapter
+`crypto::hmac_sha256_parts` (`rust/protocol/src/crypto.rs:69-76` in the patched copy, running an
+`update` loop and `finalize` over `hmac` 0.13.0 and `sha2` 0.11.0; left opaque in
+`rust/Libsignal/Translated/Protocol/FunsExternal.lean` due to Charon generic-associated-type
+limits).
 
 For every key shorter than `2^61` bytes and every slice list whose total length plus the 64-byte
 HMAC inner pad block is below `2^61` bytes (the SHA-256 bit-counter limit of `sha2`), the call

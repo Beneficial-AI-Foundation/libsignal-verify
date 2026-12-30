@@ -666,9 +666,13 @@ end Uuid
 
 section Sha512
 
-/-- Totality of the external multipart SHA-512 helper (`rust/core/src/curve/curve25519.rs`,
-translation patch `core-curve_curve25519-sha512_parts`; `sha2` crate). On every triple of
-byte-slice arrays `(p1, p2, p3)`, the helper terminates without panicking and returns a 64-byte
+/-- Totality of the opaque in-crate multipart SHA-512 translation-patch adapter
+(`rust/core/src/curve/curve25519.rs`, translation patch `core-curve_curve25519-sha512_parts`),
+which initializes `Sha512`, loops `update` across the three slice arrays `(p1, p2, p3)`, and calls
+`finalize` over the `sha2` crate. The adapter stays opaque in
+`rust/Libsignal/Translated/Core/FunsExternal.lean` because of Charon generic-associated-type
+limits on `sha2`, so the adapter's loop and ordering over `sha2` are trusted through this
+contract. On every triple `(p1, p2, p3)`, it terminates without panicking and returns a 64-byte
 digest.
 
 XEdDSA signing (`calculate_signature`) calls `sha512_parts` twice and verification

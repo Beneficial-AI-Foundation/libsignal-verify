@@ -82,11 +82,12 @@ theorem reuse_matching_session_new_fresh (m : protocol.PreKeySignalMessage)
   simp [lift]
 
 /-- **Spec theorem for `session_core.reuse_matching_session`**, arbitrary session record:
-under the four outside-crate leaf contracts (`Vec::remove`, `Vec::pop`,
-`prost::Message::encode_to_vec`, and `prost::Message::decode`), searching `record` for a session
-matching `(m.message_version, m.base_key)` terminates without panicking, preserves the 40-state
-archive cap conditionally, and falls into one of five exact branches specifying both the returned
-result and the returned `SessionRecord`:
+under the encode/decode capacity bounds (`hCurEnc`, `hDecBound`) and the four outside-crate leaf
+contracts (`Vec::remove`, `Vec::pop`, `prost::Message::encode_to_vec`, and
+`prost::Message::decode`), searching `record` for a session matching
+`(m.message_version, m.base_key)` terminates without panicking, preserves the 40-state archive cap
+conditionally, and falls into one of five exact branches specifying both the returned result and
+the returned `SessionRecord`:
 1. No matching session: returns `(Ok false, record)`.
 2. Promoted matching session in `record'` with stored remote identity key equal to
    `m.identity_key`: returns `(Ok true, record')`.
@@ -99,6 +100,12 @@ theorem reuse_matching_session_spec (m : protocol.PreKeySignalMessage)
     (record : state.session.SessionRecord)
     (decodePrev : Slice Std.U8 →
       core.result.Result proto.storage.SessionStructure prost.error.DecodeError)
+    (hCurEnc : ∀ cur, record.current_session = some cur →
+      ∃ n : Std.Usize,
+        proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len
+          (state.session.SessionRecord.clearedSession cur) = .ok n ∧
+        (n.val : ℤ) ≤ Isize.max)
+    (hDecBound : ∀ b ∈ record.previous_sessions.val, 1024 * (b.length : ℤ) ≤ Isize.max)
     (hRem : state.session.SessionRecord.VecRemoveContract)
     (hPop : state.session.SessionRecord.VecPopContract)
     (hEnc : state.session.SessionRecord.ProstSessionEncodeToVecContract)

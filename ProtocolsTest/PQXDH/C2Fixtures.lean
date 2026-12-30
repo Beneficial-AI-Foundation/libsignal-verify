@@ -7,6 +7,7 @@ import Libsignal.Proofs.Protocol.SessionCore.ReuseMatchingSession
 import Libsignal.Proofs.Protocol.State.Session.SessionRecord.PromoteMatchingSession
 import Libsignal.Proofs.Subtle.ConstantTimeEq
 import Protocols.PQXDH.KemKeyGen
+import Protocols.PQXDH.MessageCipher
 import Protocols.PQXDH.Security
 import Protocols.PQXDH.Security.Full
 import Protocols.PQXDH.Security.Premises
@@ -24,14 +25,23 @@ Every named fixture theorem in this file is proved with zero `sorry` and zero `s
   and verbatim type-level legacy derivation implications for both DH and KEM `_total` and
   `_extracted` bounds (including derivations from the untouched fault forms and
   `fullExp_noLostMass`).
-* Joint satisfiability of the reduced headline premises at `toyP` / `toyP320` for `idleA` and
-  `guardedHonestA`, honest completion via untouched `codeCompletes_pos` (and an abstract-bridge
-  companion), and concrete `< 1 / 2` non-triviality witnesses.
+* Conditional joint satisfiability of the reduced headline premises given the extraction-boundary
+  contracts taken as arguments: shape-only `toyP` / `toyP320` assembly for `idleA` and
+  `guardedHonestA`, concrete `toyPQDist16` witnessing simultaneous `PQKeyPairShape` and
+  `pkMaxProb ≤ 1 / 16` (`0 sorryAx`), and a **single unified KEM witness**
+  (`c2_unified_kem_witness`) over one abstract KEM key-generation distribution `pqDist` and one
+  shared `(εpk, δ)` with `εpk ≤ 1 / 8`, `δ ≤ 1 / 8` where `ExtractedContracts`,
+  `ExtractedKEMContracts`, adversary bounds, `RHS < 1 / 2` (for both `.oneTime` and `.lastResort`),
+  and strictly positive honest completion (`codeCompletes_pos` via
+  `kyberDeltaAfterGenerate_of_libcrux`) all hold simultaneously.
 * Clamping audit witness on the unclamped all-zero 32-byte key (`c2_outer_clamps_unclamped`).
 * Conditional Kyber packaging witness (`c2_kemKeyPairGenerate_shape`) invoking the assumption-free
   theorem `kemKeyPairGenerate_shape_of_params`.
-* Seven concrete `SessionRecord` promotion and `reuse_matching_session` fixtures proved directly by
-  unfolding the extracted definitions without invoking any deferred specification theorem.
+* Prost capacity-bound inhabitance witness (`c2_prost_capacity_bounds_inhabited`) and eight
+  concrete `SessionRecord` promotion and `reuse_matching_session` fixtures (including an
+  interior-match fixture with distinct surviving neighbors and pending-prekey clearing verifying
+  `PromotedArchive`) proved directly by unfolding without invoking any deferred specification
+  theorem.
 
 Live type-ascribed unification checks connecting `NewTotalDHType`, `NewTotalKEMType`,
 `NewExtractedDHType`, and `NewExtractedKEMType` to the live restated theorems reside in
@@ -141,8 +151,9 @@ theorem ExtractedContracts.toLegacy {Rand Msg C IdC IdK : Type}
   pqKeyShape := h.pqKeyShape
   addrFits := h.addrFits
 
-/-- Non-vacuity witness: `LegacyExtractedContracts` is inhabited at `toyP` from the outside-crate
-contracts and `SignatureContracts`. -/
+/-- Conditional inhabitance witness: given the extraction-boundary contracts (`X25519*`,
+`Libcrux*`, `HkdfSha256Contract H`, `UuidTryParseTotal`) and `SignatureContracts` taken as
+arguments, every remaining field of `LegacyExtractedContracts` holds at `toyP`. -/
 theorem c2_legacyExtractedContracts_inhabited (d : libsignal_core.address.DeviceId)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
@@ -252,7 +263,7 @@ abbrev NewTotalKEMType {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableE
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
       dropReplays kind A
     fullAdvantage P prm msg hasOPK kind cc A ≤
-      (sigRed .pq A').advantage.toReal + collTerm kind β εpk
+      (sigRed .kem A').advantage.toReal + collTerm kind β εpk
       + (mult kind β : ℝ) *
           ((δ : ℝ)
           + genCCAAdvantage keyToSlice (ccaRed₅ A' β) + genCCAAdvantage keyToSlice (ccaRed₆ A' β)
@@ -260,7 +271,7 @@ abbrev NewTotalKEMType {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableE
           + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
           + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
           + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A')
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .kem A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .kem A')
 
 /-- Verbatim legacy statement type of `uakeInitiator_secure_kem_total` (taking
 `SignatureContracts`). -/
@@ -291,7 +302,7 @@ abbrev OldTotalKEMType {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableE
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
       dropReplays kind A
     fullAdvantage P prm msg hasOPK kind cc A ≤
-      (sigRed .pq A').advantage.toReal + collTerm kind β εpk
+      (sigRed .kem A').advantage.toReal + collTerm kind β εpk
       + (mult kind β : ℝ) *
           ((δ : ℝ)
           + genCCAAdvantage keyToSlice (ccaRed₅ A' β) + genCCAAdvantage keyToSlice (ccaRed₆ A' β)
@@ -299,7 +310,7 @@ abbrev OldTotalKEMType {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableE
           + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
           + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
           + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A')
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .kem A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .kem A')
 
 /-- Verbatim statement type of the restated `pqxdh_secure_dh_extracted`. -/
 abbrev NewExtractedDHType {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
@@ -344,7 +355,7 @@ abbrev NewExtractedKEMType {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [Decida
     let A' : AKE.UAKE.Adversary (Protocols.Models.PQXDHGen.UAKE.uakeInitiator
         (codeOps P.withCodeKeygen) P.aead prm msg hasOPK kind) := dropReplays kind A
     fullAdvantage P prm msg hasOPK kind cc A ≤
-      (sigRed .pq A').advantage.toReal + collTerm kind β εpk
+      (sigRed .kem A').advantage.toReal + collTerm kind β εpk
       + (mult kind β : ℝ) *
           ((δ : ℝ)
           + genCCAAdvantage keyToSlice (ccaRed₅ A' β) + genCCAAdvantage keyToSlice (ccaRed₆ A' β)
@@ -352,7 +363,7 @@ abbrev NewExtractedKEMType {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [Decida
           + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
           + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
           + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A')
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .kem A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .kem A')
 
 /-- Verbatim legacy statement type of `pqxdh_secure_kem_extracted` (taking frozen 15-field
 `LegacyExtractedContracts`). -/
@@ -367,7 +378,7 @@ abbrev OldExtractedKEMType {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [Decida
     let A' : AKE.UAKE.Adversary (Protocols.Models.PQXDHGen.UAKE.uakeInitiator
         (codeOps P.withCodeKeygen) P.aead prm msg hasOPK kind) := dropReplays kind A
     fullAdvantage P prm msg hasOPK kind cc A ≤
-      (sigRed .pq A').advantage.toReal + collTerm kind β εpk
+      (sigRed .kem A').advantage.toReal + collTerm kind β εpk
       + (mult kind β : ℝ) *
           ((δ : ℝ)
           + genCCAAdvantage keyToSlice (ccaRed₅ A' β) + genCCAAdvantage keyToSlice (ccaRed₆ A' β)
@@ -375,7 +386,7 @@ abbrev OldExtractedKEMType {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [Decida
           + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
           + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
           + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A')
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .kem A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .kem A')
 
 /-- Verbatim statement type of frozen `uakeInitiator_secure_dh`. -/
 abbrev FaultDHType {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
@@ -426,7 +437,7 @@ abbrev FaultKEMType {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C
         (Protocols.Models.PQXDHGen.UAKE.uakeInitiator o P.aead prm msg hasOPK kind) :=
       dropReplays kind A
     fullAdvantage P prm msg hasOPK kind cc A ≤
-      (sigRed .pq A').advantage.toReal + collTerm kind β εpk
+      (sigRed .kem A').advantage.toReal + collTerm kind β εpk
       + (mult kind β : ℝ) *
           ((δ : ℝ)
           + genCCAAdvantage keyToSlice (ccaRed₅ A' β) + genCCAAdvantage keyToSlice (ccaRed₆ A' β)
@@ -434,7 +445,7 @@ abbrev FaultKEMType {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C
           + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
           + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
           + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A')
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .kem A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .kem A')
       + (rustRuntime.prFail (fullExp P prm msg hasOPK kind cc A)).toReal
 
 /-- Verbatim statement type of frozen `fullExp_noLostMass`. -/
@@ -553,10 +564,12 @@ theorem c2_signatureContracts_of_abstract_xeddsa
     SignatureContracts :=
   ⟨hST, hSV, hVT⟩
 
-/-! ## Joint satisfiability, honest completion, and non-triviality (`< 1 / 2`) -/
+/-! ## Conditional joint satisfiability, unified KEM witness, honest completion, and `< 1 / 2` -/
 
-/-- Joint satisfiability of the reduced DH headline premises (`Sha512PartsTotal`, no
-`SignatureContracts`) at `toyP` (`idleA`, `Budget.zero`) and `toyP320` (`guardedHonestA`,
+/-- Conditional joint satisfiability: from the extraction-boundary contracts taken as arguments
+(`X25519SecretContract`, `X25519AgreementContract`, the six `Libcrux*` contracts,
+`Sha512PartsTotal`, `HkdfSha256Contract H`, `UuidTryParseTotal`), every remaining premise of the
+reduced DH headline holds at `toyP` (`idleA`, `Budget.zero`) and `toyP320` (`guardedHonestA`,
 `honestBudget`). -/
 theorem c2_jointSat_dh (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
@@ -579,9 +592,13 @@ theorem c2_jointSat_dh (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (ki
         honestBudget) :=
   jointSat_dh d hasOPK kind hX hXA hPkFrom hSkFrom hCtFrom hCtRef hEncL hDecL hSha H hH hUuid
 
-/-- Joint satisfiability of the reduced KEM headline premises (`Sha512PartsTotal`,
-`ExtractedKEMContracts`, and `hβF`) at `toyP` (`idleA`, `Budget.zero`) and `toyP320`
-(`guardedHonestA`, `honestBudget`). -/
+/-- Conditional joint satisfiability (shape-only point-mass `pure fixturePQ` with trivial `εpk = 1`,
+`δ = 1`): from the extraction-boundary contracts taken as arguments (`X25519*`, the seven
+`Libcrux*` contracts, `Sha512PartsTotal`, `HkdfSha256Contract H`, `UuidTryParseTotal`), every
+remaining premise of the reduced KEM headline holds at `toyP` and `toyP320`. Because
+`pure fixturePQ` forces `1 ≤ εpk` and `δ = 1` does not give `RHS < 1 / 2`, see
+`c2_unified_kem_witness` below for a single unified KEM distribution where joint satisfiability,
+`RHS < 1 / 2`, and positive honest completion hold simultaneously. -/
 theorem c2_jointSat_kem (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
@@ -609,39 +626,92 @@ theorem c2_jointSat_kem (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (k
   jointSat_kem d hasOPK kind hX hXA hPkFrom hSkFrom hCtFrom hCtRef hCtRT hEncL hDecL
     hSha H hH hUuid
 
-/-- Honest completion with strictly positive probability at `compP okAE (pure fixturePQ)`
-(`δ = 1/4`), directly invoking untouched `codeCompletes_pos` with explicit `hS` and `hδ`
-(zero `sorryAx`). -/
-theorem c2_honest_completes (d : libsignal_core.address.DeviceId)
-    (hasOPK : Bool) (kind : PrekeyKind)
-    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
-    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
-    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
-    (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
-    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
-    (hUuid : UuidTryParseTotal)
-    (hδ : KyberDeltaCorrectAfterGenerate (compP okAE (pure fixturePQ)).withCodeKeygen
-      (1 / 4 : ℝ≥0)) :
-    0 < (rustRuntime.evalDist
-      (completionExp (compP okAE (pure fixturePQ)) (toyPrm d) () hasOPK kind (toyCC d))
-      {true}).toReal := by
-  have hpq : ∀ kp ∈ support (pure fixturePQ : ProbComp PQKeyPair), PQKeyPairShape kp := by
-    intro kp hkp
-    simp only [MonadAttach.support_pure, Set.mem_singleton_iff] at hkp
-    subst hkp
-    exact fixturePQ_shape
-  have hver : (toyPrm d).version ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION := by
-    intro h
-    have hv := congrArg UScalar.val h
-    simp [toyPrm, protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION] at hv
-  exact codeCompletes_pos (pure fixturePQ) (toyPrm d) hasOPK kind (toyCC d)
-    hX hXA hPkFrom hSkFrom hCtFrom hCtRef hEncL hDecL hS H hH hUuid (toyPrm_addrFits d)
-    hver hpq (1 / 4 : ℝ≥0) hδ (by norm_num)
+/-- Synthetic shaped Kyber1024 key pair tagged in byte `0` by `i : Fin 16`. Used only to witness
+unconditionally that `PQKeyPairShape` and `pkMaxProb ≤ 1 / 16` are simultaneously satisfiable
+without a point-mass distribution (not a generated `libcrux-ml-kem` key pair). -/
+def toyPQKeyOf (i : Fin 16) : PQKeyPair :=
+  ⟨⟨.Kyber1024, ⟨Slice.from (⟨BitVec.ofNat 8 i.val⟩ :: List.replicate 1567 0#u8)
+      (by simp only [List.length_cons, List.length_replicate]; scalar_tac), ⟨⟩⟩⟩,
+   fixturePQ.secret_key⟩
 
-/-- Honest completion parameterized by abstract signature and Kyber-correctness bridge hypotheses
-over `Sha512PartsTotal` and outside-crate `LibcruxKyberDeltaCorrect` (zero `sorryAx`). -/
-theorem c2_honest_completes_of_abstract_bridges (d : libsignal_core.address.DeviceId)
+/-- Uniform distribution over 16 distinct shaped `PQKeyPair` values. -/
+noncomputable def toyPQDist16 : ProbComp PQKeyPair :=
+  toyPQKeyOf <$> ($[0..15] : ProbComp (Fin 16))
+
+/-- Unconditional shape witness for `toyPQDist16` (`0 sorryAx`). -/
+theorem toyPQDist16_shape : ∀ kp ∈ support toyPQDist16, PQKeyPairShape kp := by
+  intro kp hkp
+  simp only [toyPQDist16, support_map, Set.mem_image] at hkp
+  obtain ⟨i, _, rfl⟩ := hkp
+  refine ⟨rfl, rfl, ?_, fixturePQ_shape.2.2.2⟩
+  simp only [toyPQKeyOf, Slice.length, Slice.from_val, List.length_cons, List.length_replicate]
+
+/-- Unconditional non-degenerate public-key unpredictability witness (`εpk = 1 / 16 ≤ 1 / 8`) for
+`toyPQDist16` (`0 sorryAx`): `PQKeyPairShape` and `pkMaxProb ≤ 1 / 16` hold simultaneously on an
+explicit distribution, unlike the point mass `pure fixturePQ` which forces `1 ≤ εpk`. -/
+theorem toyPQDist16_pkMaxProb :
+    ∀ pk : PQPub,
+      (Pr{let y ← (·.public_key) <$> toyPQDist16}[y = pk]).toReal ≤ 1 / 16 := by
+  intro pk
+  let f : Fin 16 → PQPub := fun i => (toyPQKeyOf i).public_key
+  have hf_inj : Function.Injective f := by
+    intro i j hij
+    have hdata : (toyPQKeyOf i).public_key.key_data.data.val =
+        (toyPQKeyOf j).public_key.key_data.data.val := by
+      simpa [f] using congrArg (fun k => k.key_data.data.val) hij
+    simp only [toyPQKeyOf, Slice.from_val, List.cons.injEq] at hdata
+    have hval : (⟨BitVec.ofNat 8 i.val⟩ : U8).val = (⟨BitVec.ofNat 8 j.val⟩ : U8).val :=
+      congrArg UScalar.val hdata.1
+    have hi : i.val < 256 := Nat.lt_trans i.isLt (by decide)
+    have hj : j.val < 256 := Nat.lt_trans j.isLt (by decide)
+    have hmod : i.val % 256 = j.val % 256 := by
+      simpa [UScalar.val, BitVec.toNat_ofNat] using hval
+    rw [Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt hj] at hmod
+    exact Fin.ext hmod
+  have heq : ((·.public_key) <$> toyPQDist16) = (f <$> ($[0..15] : ProbComp (Fin 16))) := by
+    simp [toyPQDist16, f, Functor.map_map]
+  have h16 : ((15 : ℕ) : ℝ≥0∞) + 1 = 16 := by norm_num
+  rw [heq, prEvent_map, ProbComp.prEvent_uniformFin, h16]
+  have hcard : (Finset.univ.filter fun x : Fin 16 => f x = pk).card ≤ 1 :=
+    Finset.card_le_one.mpr fun a ha b hb =>
+      hf_inj ((Finset.mem_filter.mp ha).2.trans (Finset.mem_filter.mp hb).2.symm)
+  have hle : ((Finset.univ.filter fun x : Fin 16 => f x = pk).card : ℝ≥0∞) / 16 ≤
+      (1 : ℝ≥0∞) / 16 :=
+    ENNReal.div_le_div_right (by exact_mod_cast hcard) 16
+  have hne : (1 : ℝ≥0∞) / 16 ≠ ⊤ := by simp
+  calc (((Finset.univ.filter fun x : Fin 16 => f x = pk).card : ℝ≥0∞) / 16).toReal
+      ≤ ((1 : ℝ≥0∞) / 16).toReal := ENNReal.toReal_mono hne hle
+    _ = 1 / 16 := by norm_num
+
+private theorem libcruxKyberDeltaCorrect_of_pqKeygen_eq
+    {Rand₁ Msg₁ C₁ IdC₁ IdK₁ Rand₂ Msg₂ C₂ IdC₂ IdK₂ : Type}
+    {P₁ : Params Rand₁ Msg₁ C₁ IdC₁ IdK₁} (P₂ : Params Rand₂ Msg₂ C₂ IdC₂ IdK₂)
+    {δ : ℝ≥0} (hδ : LibcruxKyberDeltaCorrect P₁ δ) (h : P₁.pqKeygen = P₂.pqKeygen) :
+    LibcruxKyberDeltaCorrect P₂ δ := by
+  unfold LibcruxKyberDeltaCorrect libcruxKyberOK at hδ ⊢
+  rwa [← h]
+
+/-- **Single unified KEM witness (`0 sorryAx`, conditional on extraction-boundary contracts):**
+on ONE shared KEM key-generation distribution `pqDist : ProbComp PQKeyPair` (kept distinct from
+the shape-only all-zero `fixturePQ`) and ONE shared parameter pair `(εpk, δ)` with
+`εpk ≤ 1 / 8` and `(δ : ℝ) ≤ 1 / 8`, proves simultaneously for every `hasOPK` and every
+`kind : PrekeyKind` (both `.oneTime`, where `collTerm = εpk` is non-zero, and `.lastResort`):
+1. `ExtractedContracts (bufParams 320 nullCodeAE pqDist) (toyPrm d)` at
+   `max 1 honestBudget.ch.challenges`;
+2. `ExtractedKEMContracts (bufParams 320 nullCodeAE pqDist) εpk δ` at the **exact same**
+   distribution and `(εpk, δ)`;
+3. `guardedHonestA` fitting, budget adherence (`honestBudget`), and `hβF`;
+4. **Non-triviality `RHS < 1 / 2`** at the **exact same `(εpk, δ)`** and `honestBudget`;
+5. **Strictly positive honest completion** at the **exact same `pqDist` and `δ`** via
+   `codeCompletes_pos` and the proved `0 sorryAx`
+   `MessageCipher.kyberDeltaAfterGenerate_of_libcrux`. -/
+theorem c2_unified_kem_witness (d : libsignal_core.address.DeviceId)
     (hasOPK : Bool) (kind : PrekeyKind)
+    (pqDist : ProbComp PQKeyPair) (hPQ : ∀ kp ∈ support pqDist, PQKeyPairShape kp)
+    (εpk : ℝ) (hε_le : εpk ≤ 1 / 8)
+    (hpk : ∀ pk : PQPub, (Pr{let y ← (·.public_key) <$> pqDist}[y = pk]).toReal ≤ εpk)
+    (δ : ℝ≥0) (hδ_le : (δ : ℝ) ≤ 1 / 8)
+    (hδ : LibcruxKyberDeltaCorrect (bufParams 320 nullCodeAE pqDist) δ)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
@@ -649,19 +719,127 @@ theorem c2_honest_completes_of_abstract_bridges (d : libsignal_core.address.Devi
     (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
     (hSha : Sha512PartsTotal) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hUuid : UuidTryParseTotal)
-    (hδL : LibcruxKyberDeltaCorrect (compP okAE (pure fixturePQ)) (1 / 4 : ℝ≥0))
-    (hSignBridge : X25519SecretContract → Sha512PartsTotal → SignatureContracts)
-    (hKemBridge : LibcruxCiphertextRoundTrip →
-      CoinsDrawsUniform (compP okAE (pure fixturePQ)) →
-      LibcruxKyberDeltaCorrect (compP okAE (pure fixturePQ)) (1 / 4 : ℝ≥0) →
-      KyberDeltaCorrectAfterGenerate (compP okAE (pure fixturePQ)).withCodeKeygen (1 / 4 : ℝ≥0)) :
+    (hSignBridge : X25519SecretContract → Sha512PartsTotal → SignatureContracts) :
+    let P320 := bufParams 320 nullCodeAE pqDist
+    let prm := toyPrm d
+    let cc := toyCC d
+    let w₀ : UMsg codeTypes Unit := .confirmation ()
+    ExtractedContracts P320 prm (max 1 honestBudget.ch.challenges) ∧
+    ExtractedKEMContracts P320 εpk δ ∧
+    (guardedHonestA (proto := uakeCode P320 prm () hasOPK kind cc) w₀).SendsFittingCodeMessages ∧
+    (guardedHonestA (proto := uakeCode P320 prm () hasOPK kind cc) w₀).Within honestBudget ∧
+    honestBudget.ch.steps + honestBudget.po.steps + 1 < 2 ^ 768 ∧
+    ((0 : ℝ) + collTerm kind honestBudget εpk
+      + (mult kind honestBudget : ℝ) *
+          ((δ : ℝ) + 0 + 0 + 0 + 0 + 0
+          + (honestBudget.ch.steps + honestBudget.po.steps : ℝ) / 2 ^ 768)
+      + 0 + 0 < 1 / 2) ∧
     0 < (rustRuntime.evalDist
-      (completionExp (compP okAE (pure fixturePQ)) (toyPrm d) () hasOPK kind (toyCC d))
+      (completionExp (compP okAE pqDist) prm () hasOPK kind cc) {true}).toReal := by
+  intro P320 prm cc w₀
+  have hExt : ExtractedContracts P320 prm (max 1 honestBudget.ch.challenges) :=
+    extractedContracts_buf 320 _ (by decide) nullCodeAE pqDist hPQ prm (toyPrm_addrFits d)
+      hX hXA hPkFrom hSkFrom hCtFrom hCtRef hEncL hDecL hSha H hH hUuid
+  have hKem : ExtractedKEMContracts P320 εpk δ :=
+    ⟨hCtRT, hpk, hδ⟩
+  have hβF : honestBudget.ch.steps + honestBudget.po.steps + 1 < 2 ^ 768 := by
+    have h1 : honestBudget.ch.steps + honestBudget.po.steps + 1 < 16 := by
+      simp [honestBudget, AKE.UAKE.PhaseBudget.zero]
+    have h2 : (16 : ℕ) = 2 ^ 4 := by decide
+    have h4 : (4 : ℕ) < 768 := by decide
+    have hpow : ∀ k, 4 < k → (2 : ℕ) ^ 4 < (2 : ℕ) ^ k :=
+      fun _ hk => Nat.pow_lt_pow_right (Nat.lt_succ_self 1) hk
+    exact lt_trans h1 (by rw [h2]; exact hpow 768 h4)
+  have hRhs : (0 : ℝ) + collTerm kind honestBudget εpk
+      + (mult kind honestBudget : ℝ) *
+          ((δ : ℝ) + 0 + 0 + 0 + 0 + 0
+          + (honestBudget.ch.steps + honestBudget.po.steps : ℝ) / 2 ^ 768)
+      + 0 + 0 < 1 / 2 := by
+    have hpow : (8 : ℝ) < (2 : ℝ) ^ 768 := by
+      have h1 : (8 : ℝ) = (2 : ℝ) ^ 3 := by norm_num
+      rw [h1]
+      exact pow_lt_pow_right₀ (by norm_num) (by decide)
+    have h1 : (1 : ℝ) / (2 : ℝ) ^ 768 < 1 / 8 := by
+      rw [one_div_lt_one_div (pow_pos (by norm_num) 768) (by norm_num)]
+      exact hpow
+    cases kind <;>
+      simp only [collTerm, mult, honestBudget, AKE.UAKE.PhaseBudget.zero,
+        Nat.cast_one, Nat.cast_zero, add_zero, one_mul, zero_add, one_pow]
+    · generalize (1 : ℝ) / (2 : ℝ) ^ 768 = t at h1 ⊢
+      linarith
+    · generalize (1 : ℝ) / (2 : ℝ) ^ 768 = t at h1 ⊢
+      linarith
+  have hver : prm.version ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION := by
+    intro h
+    have hv := congrArg UScalar.val h
+    simp [prm, toyPrm, protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION] at hv
+  have hUnif : CoinsDrawsUniform (compP okAE pqDist).withCodeKeygen :=
+    coinsDrawsUniform_of_fresh (le_refl 1) (coinsDrawsFresh_buf 1 160 (by decide) okAE pqDist)
+  have hδComp : LibcruxKyberDeltaCorrect (compP okAE pqDist).withCodeKeygen δ :=
+    libcruxKyberDeltaCorrect_of_pqKeygen_eq (compP okAE pqDist).withCodeKeygen hδ rfl
+  have hδAfter : KyberDeltaCorrectAfterGenerate (compP okAE pqDist).withCodeKeygen (δ : ℝ≥0∞) :=
+    MessageCipher.kyberDeltaAfterGenerate_of_libcrux (compP okAE pqDist).withCodeKeygen
+      hX hEncL hCtRef hCtRT (fun _ => True) rngTotal_buf (fun _ _ => trivial) hUnif δ hδComp
+  have hComp : 0 < (rustRuntime.evalDist
+      (completionExp (compP okAE pqDist) prm () hasOPK kind cc) {true}).toReal :=
+    codeCompletes_pos pqDist prm hasOPK kind cc hX hXA hPkFrom hSkFrom hCtFrom hCtRef
+      hEncL hDecL (hSignBridge hX hSha) H hH hUuid (toyPrm_addrFits d) hver hPQ δ hδAfter
+      (lt_of_le_of_lt hδ_le (by norm_num))
+  exact ⟨hExt, hKem, guardedHonestA_fitting trivial, guardedHonestA_within _, hβF, hRhs, hComp⟩
+
+/-- Honest completion with strictly positive probability at `compP okAE pqDist` over an abstract
+shaped KEM key-generation distribution `pqDist` (`δ = 1 / 8`), directly invoking untouched
+`codeCompletes_pos` with explicit `hS` and `hδ` (zero `sorryAx`). -/
+theorem c2_honest_completes (d : libsignal_core.address.DeviceId)
+    (hasOPK : Bool) (kind : PrekeyKind)
+    (pqDist : ProbComp PQKeyPair) (hpq : ∀ kp ∈ support pqDist, PQKeyPairShape kp)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
+    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hUuid : UuidTryParseTotal)
+    (hδ : KyberDeltaCorrectAfterGenerate (compP okAE pqDist).withCodeKeygen (1 / 8 : ℝ≥0)) :
+    0 < (rustRuntime.evalDist
+      (completionExp (compP okAE pqDist) (toyPrm d) () hasOPK kind (toyCC d))
       {true}).toReal := by
-  have hUnif : CoinsDrawsUniform (compP okAE (pure fixturePQ)) :=
-    coinsDrawsUniform_of_fresh (le_refl 1) (coinsDrawsFresh_buf 1 160 (by decide) _ _)
-  exact c2_honest_completes d hasOPK kind hX hXA hPkFrom hSkFrom hCtFrom hCtRef
-    hEncL hDecL (hSignBridge hX hSha) H hH hUuid (hKemBridge hCtRT hUnif hδL)
+  have hver : (toyPrm d).version ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION := by
+    intro h
+    have hv := congrArg UScalar.val h
+    simp [toyPrm, protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION] at hv
+  exact codeCompletes_pos pqDist (toyPrm d) hasOPK kind (toyCC d)
+    hX hXA hPkFrom hSkFrom hCtFrom hCtRef hEncL hDecL hS H hH hUuid (toyPrm_addrFits d)
+    hver hpq (1 / 8 : ℝ≥0) hδ (by norm_num)
+
+/-- Honest completion over an abstract shaped KEM key-generation distribution `pqDist`,
+parameterized by an abstract signature bridge over `Sha512PartsTotal` and discharging
+`KyberDeltaCorrectAfterGenerate` directly via proved
+`MessageCipher.kyberDeltaAfterGenerate_of_libcrux` from `LibcruxKyberDeltaCorrect` at `δ = 1 / 8`
+(zero `sorryAx`). -/
+theorem c2_honest_completes_of_abstract_bridges (d : libsignal_core.address.DeviceId)
+    (hasOPK : Bool) (kind : PrekeyKind)
+    (pqDist : ProbComp PQKeyPair) (hpq : ∀ kp ∈ support pqDist, PQKeyPairShape kp)
+    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
+    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
+    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hCtRT : LibcruxCiphertextRoundTrip)
+    (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
+    (hSha : Sha512PartsTotal) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hUuid : UuidTryParseTotal)
+    (hδL : LibcruxKyberDeltaCorrect (compP okAE pqDist) (1 / 8 : ℝ≥0))
+    (hSignBridge : X25519SecretContract → Sha512PartsTotal → SignatureContracts) :
+    0 < (rustRuntime.evalDist
+      (completionExp (compP okAE pqDist) (toyPrm d) () hasOPK kind (toyCC d))
+      {true}).toReal := by
+  have hUnif : CoinsDrawsUniform (compP okAE pqDist).withCodeKeygen :=
+    coinsDrawsUniform_of_fresh (le_refl 1) (coinsDrawsFresh_buf 1 160 (by decide) okAE pqDist)
+  have hδAfter : KyberDeltaCorrectAfterGenerate (compP okAE pqDist).withCodeKeygen
+      ((1 / 8 : ℝ≥0) : ℝ≥0∞) :=
+    MessageCipher.kyberDeltaAfterGenerate_of_libcrux (compP okAE pqDist).withCodeKeygen
+      hX hEncL hCtRef hCtRT (fun _ => True) rngTotal_buf (fun _ _ => trivial) hUnif
+      (1 / 8 : ℝ≥0) hδL
+  exact c2_honest_completes d hasOPK kind pqDist hpq hX hXA hPkFrom hSkFrom hCtFrom hCtRef
+    hEncL hDecL (hSignBridge hX hSha) H hH hUuid hδAfter
 
 /-- Non-triviality arithmetic witness for the DH-route right-hand side at `Budget.zero` and
 zero computational advantages: `RHS < 1 / 2`. -/
@@ -670,15 +848,15 @@ theorem c2_rhs_lt_half_dh :
   norm_num [AKE.UAKE.Budget.zero, AKE.UAKE.PhaseBudget.zero]
 
 /-- Non-triviality arithmetic witness for the KEM-route right-hand side at `honestBudget`,
-`PrekeyKind.lastResort`, `εpk = 0`, `δ = 1 / 8`, and zero computational advantages:
-`RHS < 1 / 2`. -/
-theorem c2_rhs_lt_half_kem :
-    (0 : ℝ) + collTerm .lastResort honestBudget 0
-    + (mult .lastResort honestBudget : ℝ) *
+for any `kind : PrekeyKind` (both `.oneTime`, where `collTerm = 1 / 8`, and `.lastResort`),
+matching the unified witness parameters `εpk = 1 / 8`, `δ = 1 / 8`, and zero computational
+advantages: `RHS < 1 / 2`. -/
+theorem c2_rhs_lt_half_kem (kind : PrekeyKind) :
+    (0 : ℝ) + collTerm kind honestBudget (1 / 8)
+    + (mult kind honestBudget : ℝ) *
         (((1 / 8 : ℝ≥0) : ℝ) + 0 + 0 + 0 + 0 + 0
         + (honestBudget.ch.steps + honestBudget.po.steps : ℝ) / 2 ^ 768)
     + 0 + 0 < 1 / 2 := by
-  simp only [collTerm, mult, honestBudget, AKE.UAKE.PhaseBudget.zero]
   have hpow : (8 : ℝ) < (2 : ℝ) ^ 768 := by
     have h1 : (8 : ℝ) = (2 : ℝ) ^ 3 := by norm_num
     rw [h1]
@@ -688,10 +866,15 @@ theorem c2_rhs_lt_half_kem :
     exact hpow
   have hnn : (((1 / 8 : ℝ≥0) : ℝ)) = 1 / 8 := by
     norm_num
-  simp only [Nat.cast_one, Nat.cast_zero, add_zero, one_mul, zero_add]
-  rw [hnn]
-  generalize (1 : ℝ) / (2 : ℝ) ^ 768 = t at h1 ⊢
-  linarith
+  cases kind <;>
+    simp only [collTerm, mult, honestBudget, AKE.UAKE.PhaseBudget.zero,
+      Nat.cast_one, Nat.cast_zero, add_zero, one_mul, zero_add, one_pow]
+  · rw [hnn]
+    generalize (1 : ℝ) / (2 : ℝ) ^ 768 = t at h1 ⊢
+    linarith
+  · rw [hnn]
+    generalize (1 : ℝ) / (2 : ℝ) ^ 768 = t at h1 ⊢
+    linarith
 
 /-! ## Clamping audit witness on an unclamped all-zero 32-byte key -/
 
@@ -751,7 +934,17 @@ theorem c2_kemKeyPairGenerate_shape {R : Type}
       kem.KeyPair.generate rng crng .Kyber1024 r = .ok (kp, r') ∧ PQKeyPairShape kp :=
   kemKeyPairGenerate_shape_of_params rng crng r r' pk sk hParam.1 hParam.2.1 hParam.2.2
 
-/-! ## Seven concrete direct-unfolding `SessionRecord` promotion and reuse fixtures -/
+/-! ## Prost capacity-bound witness and eight concrete `SessionRecord` promotion fixtures -/
+
+/-- Capacity-bound inhabitance witness (`0 sorryAx`): any serialized session up to `2^20` bytes
+(1 MiB) satisfies both the decode expansion bound `1024 * (n : ℤ) ≤ Isize.max` and the encode
+capacity bound `(n : ℤ) ≤ Isize.max` on both 32-bit and 64-bit targets. -/
+theorem c2_prost_capacity_bounds_inhabited (n : ℕ) (hn : n ≤ 2 ^ 20) :
+    1024 * (n : ℤ) ≤ Isize.max ∧ (n : ℤ) ≤ Isize.max := by
+  have hI : (2 ^ 31 - 1 : ℤ) ≤ Isize.max := by
+    rcases Isize.bounds_eq with ⟨_, hi⟩ | ⟨_, hi⟩ <;>
+      rw [hi] <;> simp only [I32.max_eq, I64.max_eq] <;> omega
+  omega
 
 private def mkSessionStruct (ver : U32) (baseKey : alloc.vec.Vec U8)
     (remoteId : alloc.vec.Vec U8 := alloc.vec.Vec.new U8) : proto.storage.SessionStructure where
@@ -1207,6 +1400,185 @@ theorem c2_promote_legacy_v3 :
     dsimp only [sr0]
     simp only [hsv0, bind_ok, core.result.Result.Insts.CoreOpsTry.branch, ↓reduceIte, hbk0,
       ct_eq_self_ok, into_from_choice_one]
+
+/-- Fixture 8 (`c2_promote_archive_interior_match`): interior archive match at index `1` of a
+3-entry archive `[b0, b1, b2]` with distinct surviving neighbors `b0` and `b2`, proved directly by
+unfolding (zero `sorryAx`). Covers both cases of `PromotedArchive`:
+1. `current_session = none`: `promote_matching_session` promotes `b1` and keeps exact surviving
+   archive `[b0, b2]` in order (`PromotedArchive srNone 1 srNone'`).
+2. `current_session = some cur` with both `pending_pre_key` and `pending_kyber_pre_key` populated:
+   `promote_matching_session` promotes `b1`, clears both pending fields before calling
+   `encode_to_vec` (`clearedSession cur`), and produces exact surviving archive `[encCur, b0, b2]`
+   in order (`PromotedArchive srSome 1 srSome'`). -/
+theorem c2_promote_archive_interior_match
+    (b0 b1 b2 encCur : alloc.vec.Vec U8)
+    (ppk : proto.storage.session_structure.PendingPreKey)
+    (pkpk : proto.storage.session_structure.PendingKyberPreKey)
+    (hDec0 : _root_.prost.message.Message.decode.external
+      (Self := proto.storage.SessionStructure) b0.slice =
+      .ok (.Ok (mkSessionStruct 3#u32 mkOtherKeyVec)))
+    (hDec1 : _root_.prost.message.Message.decode.external
+      (Self := proto.storage.SessionStructure) b1.slice =
+      .ok (.Ok (mkSessionStruct 4#u32 mkBaseKeyVec)))
+    (hRem : _root_.alloc.vec.Vec.remove alloc.alloc.Global
+      ({ slice := Slice.from [b0, b1, b2] (by scalar_tac) } :
+        alloc.vec.Vec (alloc.vec.Vec U8)) 1#usize =
+      .ok (b1, { slice := Slice.from [b0, b2] (by scalar_tac) }))
+    (hEnc : _root_.prost.message.Message.encode_to_vec.external
+      (mkSessionStruct 3#u32 mkOtherKeyVec) = .ok encCur) :
+    let cur : state.session.SessionState :=
+      ⟨{ mkSessionStruct 3#u32 mkOtherKeyVec with
+          pending_pre_key := some ppk
+          pending_kyber_pre_key := some pkpk }⟩
+    let prev : alloc.vec.Vec (alloc.vec.Vec U8) :=
+      { slice := Slice.from [b0, b1, b2] (by scalar_tac) }
+    let srNone : state.session.SessionRecord := ⟨none, prev⟩
+    let srSome : state.session.SessionRecord := ⟨some cur, prev⟩
+    (∃ srNone' : state.session.SessionRecord,
+      state.session.SessionRecord.promote_matching_session srNone 4#u32 mkBaseKeySlice =
+        .ok (.Ok true, srNone') ∧
+      srNone'.current_session = some ⟨mkSessionStruct 4#u32 mkBaseKeyVec⟩ ∧
+      srNone'.previous_sessions.val = [b0, b2] ∧
+      state.session.SessionRecord.PromotedArchive srNone 1 srNone') ∧
+    (∃ srSome' : state.session.SessionRecord,
+      state.session.SessionRecord.promote_matching_session srSome 4#u32 mkBaseKeySlice =
+        .ok (.Ok true, srSome') ∧
+      srSome'.current_session = some ⟨mkSessionStruct 4#u32 mkBaseKeyVec⟩ ∧
+      srSome'.previous_sessions.val = [encCur, b0, b2] ∧
+      state.session.SessionRecord.PromotedArchive srSome 1 srSome') := by
+  intro cur prev srNone srSome
+  have hprevVal : prev.val = [b0, b1, b2] := by
+    simp [prev, alloc.vec.Vec.val, Slice.from_val]
+  let remVec : alloc.vec.Vec (alloc.vec.Vec U8) :=
+    { slice := Slice.from [b0, b2] (by scalar_tac) }
+  have hremVal : remVec.val = [b0, b2] := by
+    simp [remVec, alloc.vec.Vec.val, Slice.from_val]
+  have hlt0 : 0#usize < alloc.vec.Vec.len prev := by
+    rw [UScalar.lt_equiv]
+    simp only [alloc.vec.Vec.len, Usize.ofNatCore_val_eq]
+    change 0 < prev.val.length
+    simp [hprevVal]
+  have hlt1 : 1#usize < alloc.vec.Vec.len prev := by
+    rw [UScalar.lt_equiv]
+    simp only [alloc.vec.Vec.len, Usize.ofNatCore_val_eq]
+    change 1 < prev.val.length
+    simp [hprevVal]
+  have hidx0 : alloc.vec.Vec.index
+      (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec U8))
+      prev 0#usize = .ok b0 := by
+    obtain ⟨x, hx, hxe⟩ := exists_ok_of_spec
+      (alloc.vec.Vec.index_usize_spec prev 0#usize (by
+        change 0 < prev.val.length
+        simp [hprevVal]))
+    have hx' : x = b0 := by simpa [hprevVal] using hxe
+    subst hx'
+    exact hx
+  have hidx1 : alloc.vec.Vec.index
+      (core.slice.index.SliceIndexUsizeSlice (alloc.vec.Vec U8))
+      prev 1#usize = .ok b1 := by
+    obtain ⟨x, hx, hxe⟩ := exists_ok_of_spec
+      (alloc.vec.Vec.index_usize_spec prev 1#usize (by
+        change 1 < prev.val.length
+        simp [hprevVal]))
+    have hx' : x = b1 := by simpa [hprevVal] using hxe
+    subst hx'
+    exact hx
+  have hadd01 : (0#usize + 1#usize : Result Usize) = .ok 1#usize := by
+    obtain ⟨z, hz, hzv⟩ := exists_ok_of_spec
+      (UScalar.add_spec (x := 0#usize) (y := 1#usize) (by scalar_tac))
+    have hz1 : z = 1#usize := UScalar.eq_of_val_eq (by simpa using hzv)
+    subst hz1
+    exact hz
+  have hfull0 : alloc.vec.Vec.index
+      (core.slice.index.SliceIndexRangeFullSlice U8) b0 () = .ok b0.slice := rfl
+  have hfull1 : alloc.vec.Vec.index
+      (core.slice.index.SliceIndexRangeFullSlice U8) b1 () = .ok b1.slice := rfl
+  have hsv3 : state.session.SessionState.session_version
+      ⟨mkSessionStruct 3#u32 mkOtherKeyVec⟩ = .ok (.Ok 3#u32) := rfl
+  have hsv4 : state.session.SessionState.session_version
+      ⟨mkSessionStruct 4#u32 mkBaseKeyVec⟩ = .ok (.Ok 4#u32) := rfl
+  have hbk4 : state.session.SessionState.alice_base_key
+      ⟨mkSessionStruct 4#u32 mkBaseKeyVec⟩ = .ok mkBaseKeySlice := rfl
+  have hne34 : ¬ ((3#u32 : U32) = 4#u32) := by
+    intro h
+    have hv := congrArg UScalar.val h
+    simp at hv
+  have hfind : ∀ cs : Option state.session.SessionState,
+      state.session.SessionRecord.find_previous_session ⟨cs, prev⟩ 4#u32 mkBaseKeySlice =
+        .ok (.Ok (some (1#usize, ⟨mkSessionStruct 4#u32 mkBaseKeyVec⟩))) := by
+    intro cs
+    unfold state.session.SessionRecord.find_previous_session
+      state.session.SessionRecord.find_previous_session_loop
+    rw [loop]
+    unfold state.session.SessionRecord.find_previous_session_loop.body
+    simp only [hlt0, ↓reduceIte, hidx0, hfull0, bind_ok,
+      prost.message.Message.decode.default, hDec0,
+      core.convert.IntoFrom.into,
+      state.session.SessionState.Insts.CoreConvertFromSessionStructure.from,
+      state.session.SessionState.from_session_structure,
+      hsv3, core.result.Result.Insts.CoreOpsTry.branch, hne34, hadd01]
+    rw [loop]
+    simp only [hlt1, ↓reduceIte, hidx1, hfull1, bind_ok, hDec1, hsv4, hbk4,
+      ct_eq_self_ok, from_choice_one]
+  constructor
+  · refine ⟨⟨some ⟨mkSessionStruct 4#u32 mkBaseKeyVec⟩, remVec⟩, ?_, rfl, hremVal, ?_⟩
+    · have hpromNone : state.session.SessionRecord.promote_old_session srNone 1#usize
+          ⟨mkSessionStruct 4#u32 mkBaseKeyVec⟩ =
+          .ok ⟨some ⟨mkSessionStruct 4#u32 mkBaseKeyVec⟩, remVec⟩ := by
+        rw [promote_old_session_eq srNone 1#usize _ b1 remVec hRem]
+        exact promote_state_eq ⟨none, remVec⟩ ⟨none, remVec⟩ false _ rfl
+      unfold state.session.SessionRecord.promote_matching_session
+      dsimp only [srNone]
+      simp only [hfind none, bind_ok, core.result.Result.Insts.CoreOpsTry.branch]
+      change Std.bind (state.session.SessionRecord.promote_old_session srNone 1#usize
+          ⟨mkSessionStruct 4#u32 mkBaseKeyVec⟩)
+        (fun self1 => ok (core.result.Result.Ok true, self1)) = _
+      rw [hpromNone, bind_ok]
+    · simp [state.session.SessionRecord.PromotedArchive, srNone, hprevVal, hremVal]
+  · obtain ⟨insVec, hins, hinsVal⟩ := exists_ok_of_spec
+      (alloc.vec.Vec.insert_spec remVec 0#usize encCur
+        (by change 0 < remVec.val.length; simp [hremVal])
+        (by change remVec.val.length + 1 ≤ Usize.max; rw [hremVal]; scalar_tac))
+    have hinsList : insVec.val = [encCur, b0, b2] := by
+      simpa [hremVal, List.insertIdx] using hinsVal
+    have hge : ¬ (alloc.vec.Vec.len remVec ≥ consts.ARCHIVED_STATES_MAX_LENGTH) := by
+      rw [ge_iff_le, UScalar.le_equiv]
+      simp only [alloc.vec.Vec.len, consts.ARCHIVED_STATES_MAX_LENGTH, Usize.ofNatCore_val_eq]
+      change ¬ (40 ≤ remVec.val.length)
+      simp [hremVal]
+    have hnz : alloc.vec.Vec.len remVec ≠ 0#usize := by
+      intro h
+      have hv := congrArg UScalar.val h
+      simp only [alloc.vec.Vec.len, Usize.ofNatCore_val_eq] at hv
+      change remVec.val.length = 0 at hv
+      simp [hremVal] at hv
+    have hclear : state.session.SessionRecord.clearedSession cur =
+        mkSessionStruct 3#u32 mkOtherKeyVec := rfl
+    have harch : state.session.SessionRecord.archive_current_state_inner ⟨some cur, remVec⟩ =
+        .ok (true, ⟨none, insVec⟩) := by
+      rw [archive_current_state_inner_some]
+      simp only [hge, ↓reduceIte, bind_ok,
+        state.session.SessionState.clear_unacknowledged_pre_key_message,
+        prost.message.Message.encode_to_vec.default]
+      have hEncCur : _root_.prost.message.Message.encode_to_vec.external
+          { cur.session with pending_pre_key := none, pending_kyber_pre_key := none } =
+          .ok encCur := hEnc
+      rw [hEncCur, bind_ok]
+      simp only [hnz, ↓reduceIte, hins, bind_ok]
+    have hpromSome : state.session.SessionRecord.promote_old_session srSome 1#usize
+        ⟨mkSessionStruct 4#u32 mkBaseKeyVec⟩ =
+        .ok ⟨some ⟨mkSessionStruct 4#u32 mkBaseKeyVec⟩, insVec⟩ := by
+      rw [promote_old_session_eq srSome 1#usize _ b1 remVec hRem]
+      exact promote_state_eq ⟨some cur, remVec⟩ ⟨none, insVec⟩ true _ harch
+    have hsvCur : state.session.SessionState.session_version cur = .ok (.Ok 3#u32) := rfl
+    refine ⟨⟨some ⟨mkSessionStruct 4#u32 mkBaseKeyVec⟩, insVec⟩, ?_, rfl, hinsList, ?_⟩
+    · exact promote_matching_from_archive_eq cur ⟨mkSessionStruct 4#u32 mkBaseKeyVec⟩ prev
+        3#u32 4#u32 mkBaseKeySlice 1#usize _ hsvCur hne34 (hfind (some cur)) hpromSome
+    · simp only [state.session.SessionRecord.PromotedArchive, srSome, hprevVal, List.eraseIdx,
+        List.length_cons, List.length_nil]
+      refine ⟨encCur, ?_, ?_⟩
+      · simpa [hclear] using hEnc
+      · simp [hinsList]
 
 end
 
@@ -1737,6 +2109,74 @@ info: 'Protocols.PQXDH.C2Fixtures.c2_jointSat_kem' depends on axioms: [propext,
 #print axioms Protocols.PQXDH.C2Fixtures.c2_jointSat_kem
 
 /--
+info: 'Protocols.PQXDH.C2Fixtures.toyPQDist16_shape' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.C2Fixtures.toyPQDist16_shape
+
+/--
+info: 'Protocols.PQXDH.C2Fixtures.toyPQDist16_pkMaxProb' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.C2Fixtures.toyPQDist16_pkMaxProb
+
+/--
+info: 'Protocols.PQXDH.C2Fixtures.c2_unified_kem_witness' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ RustAx.subtle,
+ crypto.hkdf_sha256,
+ curve.curve25519.sha512_parts,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Shared0T.Insts.CoreConvertAsRef.as_ref,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ state.signed_prekey.GenericSignedPreKey.deserialize.external,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.C2Fixtures.c2_unified_kem_witness
+
+/--
 info: 'Protocols.PQXDH.C2Fixtures.c2_honest_completes' depends on axioms: [propext,
  Classical.choice,
  Quot.sound,
@@ -2037,3 +2477,36 @@ info: 'Protocols.PQXDH.C2Fixtures.c2_promote_legacy_v3' depends on axioms: [prop
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.C2Fixtures.c2_promote_legacy_v3
+
+/--
+info: 'Protocols.PQXDH.C2Fixtures.c2_prost_capacity_bounds_inhabited' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.C2Fixtures.c2_prost_capacity_bounds_inhabited
+
+/--
+info: 'Protocols.PQXDH.C2Fixtures.c2_promote_archive_interior_match' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ RustAx.subtle,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.C2Fixtures.c2_promote_archive_interior_match

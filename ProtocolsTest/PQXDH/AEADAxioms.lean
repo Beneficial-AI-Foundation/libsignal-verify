@@ -11,19 +11,20 @@ import ProtocolsTest.PQXDH.AEADFixtures
 /-!
 # Axiom checks for the scoped libsignal message cipher and fixtures
 
-This file freezes the axiom closures of the outside-crate message-cipher contracts and
-operation-parameterized specifications (`Protocols/PQXDH/MessageCipher/Contracts.lean`), the
-executable message cipher and its round-trip correctness theorem
-(`Protocols/PQXDH/MessageCipher.lean`), the proved `kyberDeltaAfterGenerate_of_libcrux`
-helper (`0 sorryAx`), and every named fixture theorem in `ProtocolsTest/PQXDH/AEADFixtures.lean`
-(`0 sorryAx`).
+This file freezes the axiom closures of the extraction-boundary message-cipher contracts
+(covering libsignal's opaque `signal_crypto` CBC wrappers and the translation-patch HMAC/HKDF
+adapters) and operation-parameterized specifications
+(`Protocols/PQXDH/MessageCipher/Contracts.lean`), the executable message cipher and its
+round-trip correctness theorem (`Protocols/PQXDH/MessageCipher.lean`), the proved
+`kyberDeltaAfterGenerate_of_libcrux` helper (`0 sorryAx`), and every named fixture theorem in
+`ProtocolsTest/PQXDH/AEADFixtures.lean` (`0 sorryAx`).
 
 Notably, every closure confirms that neither unextracted `MessageKeys.derive_keys` nor
 build-generated `proto.wire.SignalMessage.Insts.ProstMessageMessage.encoded_len` appears in any
 AEAD declaration or in `pqxdh_correct_extracted`.
 -/
 
-/-! ## Outside-crate contracts and parameterized specifications (zero `sorryAx`) -/
+/-! ## Extraction-boundary contracts and parameterized specifications (zero `sorryAx`) -/
 
 /--
 info: 'Protocols.PQXDH.MessageCipher.Aes256CbcSpec' depends on axioms: [propext,
@@ -592,3 +593,58 @@ info: 'Protocols.PQXDH.AEADFixtures.aead_specialized_of_abstract_cipher' depends
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.AEADFixtures.aead_specialized_of_abstract_cipher
+
+/--
+info: 'Protocols.PQXDH.AEADFixtures.aead_specialized_applies_at_bufParams' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ aes_cbc.aes_256_cbc_decrypt,
+ aes_cbc.aes_256_cbc_encrypt,
+ crypto.hkdf_sha256,
+ crypto.hmac_sha256_parts,
+ curve.curve25519.sha512_parts,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Shared0T.Insts.CoreConvertAsRef.as_ref,
+ U8.Insts.CoreConvertFromDeviceId.from,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ state.signed_prekey.GenericSignedPreKey.deserialize.external,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.AEADFixtures.aead_specialized_applies_at_bufParams

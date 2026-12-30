@@ -102,8 +102,9 @@ theorem bobStep_promoted_short_circuit
   sorry
 
 /-- Stored-session reuse dispatch of `Protocols.PQXDH.bobStep` on an arbitrary `SessionRecord`
-under trusted identity (`trusted = .Ok true`) and the four outside-crate leaf contracts for
-`Vec::remove`, `Vec::pop`, `prost::Message::encode_to_vec`, and `prost::Message::decode`.
+under trusted identity (`trusted = .Ok true`), the encode/decode capacity bounds (`hCurEnc`,
+`hDecBound`), and the four outside-crate leaf contracts for `Vec::remove`, `Vec::pop`,
+`prost::Message::encode_to_vec`, and `prost::Message::decode`.
 `session_core.reuse_matching_session m record` terminates with `(res, record')` preserving the
 40-state archive cap conditionally, and:
 * when `res = .Ok true`, `bobStep` short-circuits with `.ok (.ok none, record')`, skipping
@@ -119,6 +120,12 @@ theorem bobStep_stored_session_reuse
     (record : state.session.SessionRecord)
     (decodePrev : Slice U8 →
       core.result.Result proto.storage.SessionStructure prost.error.DecodeError)
+    (hCurEnc : ∀ cur, record.current_session = some cur →
+      ∃ n : Std.Usize,
+        proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len
+          (state.session.SessionRecord.clearedSession cur) = .ok n ∧
+        (n.val : ℤ) ≤ Isize.max)
+    (hDecBound : ∀ b ∈ record.previous_sessions.val, 1024 * (b.length : ℤ) ≤ Isize.max)
     (hRem : state.session.SessionRecord.VecRemoveContract)
     (hPop : state.session.SessionRecord.VecPopContract)
     (hEnc : state.session.SessionRecord.ProstSessionEncodeToVecContract)
