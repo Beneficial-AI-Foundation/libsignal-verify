@@ -2001,11 +2001,16 @@ randomness revelation, clock behavior, and zeroization are outside scope.
   extraction-boundary axioms. Uses finite-capacity injective ID allocation `IdAlloc` (`codeIdAlloc` on
   `Fin (2^32)` via `U32.ofNatCore`) with explicit capacity premise `alloc.HasRoom β`, lazy per-epoch
   last-resort allocation, `EcSpkUnpredictable` / `bakeSpkCollTerm` for cross-epoch signed-prekey
-  collisions, and classical query-bounded reductions. `revealT` reveals any completed responder
-  session key and marks it revealed (final scoring neutralizes key-distinguishing when a partner is
-  revealed, while early authentication wins precede that check). Key differences from production
-  Rust (`rust/protocol/src/session_management.rs:207-291`): single global last-resort key vs
-  per-epoch lazy keys; in-memory `ReceiverPrekeyStore` reusing unmodified `aliceStep`/`bobStep` on
+  collisions, and classical reductions (`A.Within β` bounds the BAKE adversary; no `IsQueryBoundP`
+  query bounds or running-time bounds are stated for the ten reductions). `revealT` reveals any
+  completed responder session key and marks it revealed (final scoring neutralizes
+  key-distinguishing when a partner is revealed, while early authentication wins precede that
+  check). Key differences from production Rust (`rust/protocol/src/session_management.rs:207-291`):
+  production leaves key kind, count, and retention to the `KyberPreKeyStore` backend implementation
+  (`storage/traits.rs:114-140`, which does not distinguish one-time from last-resort keys; e.g.,
+  `InMemKyberPreKeyStore` replaces entries on save via `HashMap::insert`) and leaves prekey ID
+  allocation to the client, whereas the model chooses lazy per-epoch last-resort keys with
+  injective ID allocation; in-memory `ReceiverPrekeyStore` reusing unmodified `aliceStep`/`bobStep` on
   fresh `SessionRecord` per step rather than in-place sequential async updates (`save_identity` →
   `mark_kyber_pre_key_used` → `remove_pre_key` → `store_session`) and `SessionRecord` promotion;
   explicit `(kyber_id, signed_id, base_key)` replay table; 3-message confirmation wrapper; no key
