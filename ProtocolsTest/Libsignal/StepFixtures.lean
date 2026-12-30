@@ -26,6 +26,10 @@ import Libsignal.Proofs.Protocol.State.Session.SessionState.New
 import Libsignal.Proofs.Protocol.State.Session.SessionState.SetKyberCiphertext
 import Libsignal.Proofs.Protocol.State.Session.SessionState.SetSenderChain
 import Libsignal.Proofs.Protocol.State.Session.SessionState.SetUnacknowledgedKyberPreKeyId
+import Libsignal.Proofs.Protocol.SessionCore.RejectPreKyberVersion
+import Libsignal.Proofs.Protocol.SessionCore.RequiredKyberCiphertext
+import Libsignal.Proofs.Protocol.SessionCore.RequiredKyberPreKeyId
+import Libsignal.Proofs.Protocol.SessionCore.VerifyBundleSignatures
 
 /-!
 # Fixtures for `@[step]` weakest-precondition specifications in `Libsignal`
@@ -52,7 +56,7 @@ private theorem exists_ok_of_spec {α : Type} {m : Result α} {p : α → Prop}
     (h : WP.spec m p) : ∃ v, m = .ok v ∧ p v := by
   cases m <;> simp_all
 
-/-! ## 1. Non-circular old-from-new derivations (Batches 1–3, all 28 migrated theorems) -/
+/-! ## 1. Non-circular old-from-new derivations (Batches 1–4, all 32 migrated theorems) -/
 
 -- Batch 1 (10 theorems)
 
@@ -314,7 +318,72 @@ example (st : libsignal_protocol.state.session.SessionState)
       st p kid h)
   exact hst'
 
-/-! ## 2. Automatic `step*` dispatch across all 28 migrated theorems and concrete consumers -/
+-- Batch 4 (4 theorems, covering all 6 original branch theorems)
+
+example (m : libsignal_protocol.protocol.PreKeySignalMessage) (s : String)
+    (h : m.message_version = libsignal_protocol.protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
+    (hs : Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "X3DH no longer supported") = .ok s) :
+    libsignal_protocol.session_core.reject_pre_kyber_version m =
+      .ok (.Err (libsignal_protocol.error.SignalProtocolError.InvalidMessage
+        libsignal_protocol.protocol.CiphertextMessageType.PreKey s)) := by
+  obtain ⟨r, hr, hrej, _⟩ := exists_ok_of_spec
+    (libsignal_protocol.session_core.reject_pre_kyber_version_spec m s hs)
+  rw [hr, hrej h]
+
+example (m : libsignal_protocol.protocol.PreKeySignalMessage)
+    (h : m.message_version ≠ libsignal_protocol.protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION) :
+    libsignal_protocol.session_core.reject_pre_kyber_version m = .ok (.Ok ()) := by
+  have hs : Str.Insts.AllocBorrowToOwnedString.to_owned
+      (toStr "X3DH no longer supported") = .ok "X3DH no longer supported" :=
+    Str.Insts.AllocBorrowToOwnedString.to_owned_toStr _ _
+  obtain ⟨r, hr, _, hok⟩ := exists_ok_of_spec
+    (libsignal_protocol.session_core.reject_pre_kyber_version_spec m _ hs)
+  rw [hr, hok h]
+
+example (m : libsignal_protocol.protocol.PreKeySignalMessage)
+    (p : libsignal_protocol.protocol.KyberPayload) (h : m.kyber_payload = some p) (s : String)
+    (hs : Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq ciphertext") = .ok s) :
+    libsignal_protocol.session_core.required_kyber_ciphertext m = .ok (.Ok p.ciphertext) := by
+  obtain ⟨r, hr, rfl⟩ := exists_ok_of_spec
+    (libsignal_protocol.session_core.required_kyber_ciphertext_spec m p h s hs)
+  exact hr
+
+example (m : libsignal_protocol.protocol.PreKeySignalMessage)
+    (p : libsignal_protocol.protocol.KyberPayload) (h : m.kyber_payload = some p) :
+    libsignal_protocol.session_core.required_kyber_pre_key_id m = .ok (.Ok p.pre_key_id) := by
+  have hs : Str.Insts.AllocBorrowToOwnedString.to_owned
+      (toStr "missing pq pre-key ID") = .ok "missing pq pre-key ID" :=
+    Str.Insts.AllocBorrowToOwnedString.to_owned_toStr _ _
+  obtain ⟨r, hr, hsome, _⟩ := exists_ok_of_spec
+    (libsignal_protocol.session_core.required_kyber_pre_key_id_spec m _ hs)
+  rw [hr, hsome p h]
+
+example (m : libsignal_protocol.protocol.PreKeySignalMessage) (s : String)
+    (h : m.kyber_payload = none)
+    (hs : Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq pre-key ID") = .ok s) :
+    libsignal_protocol.session_core.required_kyber_pre_key_id m =
+      .ok (.Err (libsignal_protocol.error.SignalProtocolError.InvalidMessage
+        libsignal_protocol.protocol.CiphertextMessageType.PreKey s)) := by
+  obtain ⟨r, hr, _, hnone⟩ := exists_ok_of_spec
+    (libsignal_protocol.session_core.required_kyber_pre_key_id_spec m s hs)
+  rw [hr, hnone h]
+
+example (ik : libsignal_protocol.identity_key.IdentityKey)
+    (B : libsignal_protocol.state.bundle.PreKeyBundle) (s₁ s₂ : Slice U8)
+    (h₁ : libsignal_core.curve.PublicKey.serialize B.ec_signed_pre_key.public_key = .ok s₁)
+    (hv₁ : libsignal_core.curve.PublicKey.verify_signature ik.public_key s₁
+      (alloc.vec.Vec.deref B.ec_signed_pre_key.signature) = .ok true)
+    (h₂ : libsignal_protocol.kem.Key.serialize
+      libsignal_protocol.kem.Public.Insts.Libsignal_protocolKemKeyKind
+      B.kyber_pre_key.public_key = .ok s₂)
+    (hv₂ : libsignal_core.curve.PublicKey.verify_signature ik.public_key s₂
+      (alloc.vec.Vec.deref B.kyber_pre_key.signature) = .ok true) :
+    libsignal_protocol.session_core.verify_bundle_signatures ik B = .ok (.Ok ()) := by
+  obtain ⟨r, hr, rfl⟩ := exists_ok_of_spec
+    (libsignal_protocol.session_core.verify_bundle_signatures_spec ik B s₁ s₂ h₁ hv₁ h₂ hv₂)
+  exact hr
+
+/-! ## 2. Automatic `step*` dispatch across all 32 migrated theorems and concrete consumers -/
 
 /-- Batch 1 concrete consumer: `Box::<[u8]>::clone`, `to_owned`, `String::deref`, `str::as_bytes`,
 and `str::len` compose automatically under `step*` on `""` and `"é"`. -/
@@ -354,7 +423,8 @@ theorem step_batch1_split_at :
   have hb2 : core.str.Str.isCharBoundary (toStr "é") 2#usize = true := by decide +kernel
   have hb4 : core.str.Str.isCharBoundary (toStr "PNI:é") 4#usize = true := by decide +kernel
   step*
-  simp_all [toStr]
+  simp only [a0_post, a0_post1, a2_post, a2_post1, p_post, p_post1, toStr,
+    Slice.from_val, List.length_take, List.length_drop, List.length_map]
   decide +kernel
 
 /-- Batch 1 concrete consumer: `Option` `Try::branch` / `FromResidual::from_residual`,
@@ -493,6 +563,78 @@ theorem step_batch3_session_state_pipeline
   · simp [st3_post]
   · rw [st4_post]
     exact ⟨_, rfl, rfl⟩
+
+-- Batch 4 `step*` firing checks (all 4 theorems, including concrete versions `3#u8` and `4#u8`)
+
+/-- Batch 4 concrete consumer: `reject_pre_kyber_version` rejects version `3#u8` and accepts
+version `4#u8` under `step*`. -/
+theorem step_batch4_reject_pre_kyber_versions
+    (m : libsignal_protocol.protocol.PreKeySignalMessage) :
+    (do
+      let r3 ← libsignal_protocol.session_core.reject_pre_kyber_version
+        { m with message_version := 3#u8 }
+      let r4 ← libsignal_protocol.session_core.reject_pre_kyber_version
+        { m with message_version := 4#u8 }
+      ok (r3, r4)) ⦃ res =>
+        res = (.Err (libsignal_protocol.error.SignalProtocolError.InvalidMessage
+          libsignal_protocol.protocol.CiphertextMessageType.PreKey "X3DH no longer supported"),
+          .Ok ()) ⦄ := by
+  have hs : Str.Insts.AllocBorrowToOwnedString.to_owned
+      (toStr "X3DH no longer supported") = .ok "X3DH no longer supported" :=
+    Str.Insts.AllocBorrowToOwnedString.to_owned_toStr _ _
+  step*
+  have h3 : r3 = .Err (libsignal_protocol.error.SignalProtocolError.InvalidMessage
+      libsignal_protocol.protocol.CiphertextMessageType.PreKey "X3DH no longer supported") :=
+    r3_post (by simp [libsignal_protocol.protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION])
+  have h4 : r4 = .Ok () := r4_post1 (by
+    simp [libsignal_protocol.protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION])
+  simp [h3, h4]
+
+/-- Batch 4 consumer: `required_kyber_pre_key_id` and `required_kyber_ciphertext` compose under
+`step*` when a Kyber payload is present. -/
+theorem step_batch4_required_kyber_present
+    (m : libsignal_protocol.protocol.PreKeySignalMessage)
+    (p : libsignal_protocol.protocol.KyberPayload)
+    (h : m.kyber_payload = some p) :
+    (do
+      let kid ← libsignal_protocol.session_core.required_kyber_pre_key_id m
+      let ct ← libsignal_protocol.session_core.required_kyber_ciphertext m
+      ok (kid, ct)) ⦃ res => res = (.Ok p.pre_key_id, .Ok p.ciphertext) ⦄ := by
+  have hsId : Str.Insts.AllocBorrowToOwnedString.to_owned
+      (toStr "missing pq pre-key ID") = .ok "missing pq pre-key ID" :=
+    Str.Insts.AllocBorrowToOwnedString.to_owned_toStr _ _
+  have hsCt : Str.Insts.AllocBorrowToOwnedString.to_owned
+      (toStr "missing pq ciphertext") = .ok "missing pq ciphertext" :=
+    Str.Insts.AllocBorrowToOwnedString.to_owned_toStr _ _
+  step*
+
+/-- Batch 4 consumer: `required_kyber_pre_key_id` rejects a message with `kyber_payload = none`
+under `step*`. -/
+theorem step_batch4_required_kyber_absent
+    (m : libsignal_protocol.protocol.PreKeySignalMessage) :
+    libsignal_protocol.session_core.required_kyber_pre_key_id
+        { m with kyber_payload := none } ⦃ r =>
+      r = .Err (libsignal_protocol.error.SignalProtocolError.InvalidMessage
+        libsignal_protocol.protocol.CiphertextMessageType.PreKey "missing pq pre-key ID") ⦄ := by
+  have hsId : Str.Insts.AllocBorrowToOwnedString.to_owned
+      (toStr "missing pq pre-key ID") = .ok "missing pq pre-key ID" :=
+    Str.Insts.AllocBorrowToOwnedString.to_owned_toStr _ _
+  step*
+
+/-- Batch 4 consumer: `verify_bundle_signatures` fires automatically under `step*`. -/
+theorem step_batch4_verify_bundle_signatures
+    (ik : libsignal_protocol.identity_key.IdentityKey)
+    (B : libsignal_protocol.state.bundle.PreKeyBundle) (s₁ s₂ : Slice U8)
+    (h₁ : libsignal_core.curve.PublicKey.serialize B.ec_signed_pre_key.public_key = .ok s₁)
+    (hv₁ : libsignal_core.curve.PublicKey.verify_signature ik.public_key s₁
+      (alloc.vec.Vec.deref B.ec_signed_pre_key.signature) = .ok true)
+    (h₂ : libsignal_protocol.kem.Key.serialize
+      libsignal_protocol.kem.Public.Insts.Libsignal_protocolKemKeyKind
+      B.kyber_pre_key.public_key = .ok s₂)
+    (hv₂ : libsignal_core.curve.PublicKey.verify_signature ik.public_key s₂
+      (alloc.vec.Vec.deref B.kyber_pre_key.signature) = .ok true) :
+    libsignal_protocol.session_core.verify_bundle_signatures ik B ⦃ r => r = .Ok () ⦄ := by
+  step*
 
 /-! ## 3. Negative controls: panics and divergence fail total `WP.spec` -/
 
@@ -706,5 +848,50 @@ info: 'ProtocolsTest.Libsignal.StepFixtures.neg_panic_not_wp' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms neg_panic_not_wp
+
+/--
+info: 'ProtocolsTest.Libsignal.StepFixtures.step_batch4_reject_pre_kyber_versions' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms step_batch4_reject_pre_kyber_versions
+
+/--
+info: 'ProtocolsTest.Libsignal.StepFixtures.step_batch4_required_kyber_present' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms step_batch4_required_kyber_present
+
+/--
+info: 'ProtocolsTest.Libsignal.StepFixtures.step_batch4_required_kyber_absent' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms step_batch4_required_kyber_absent
+
+/--
+info: 'ProtocolsTest.Libsignal.StepFixtures.step_batch4_verify_bundle_signatures' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ curve.curve25519.sha512_parts,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms step_batch4_verify_bundle_signatures
 
 end ProtocolsTest.Libsignal.StepFixtures

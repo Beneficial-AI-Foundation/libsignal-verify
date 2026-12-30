@@ -61,4 +61,20 @@ theorem reject_pre_kyber_version_ok (m : protocol.PreKeySignalMessage)
     reject_pre_kyber_version m = .ok (.Ok ()) := by
   simp [reject_pre_kyber_version, protocol.PreKeySignalMessage.impl.message_version, h]
 
+/-- Weakest-precondition specification for `session_core.reject_pre_kyber_version`: rejects
+pre-Kyber version messages with `InvalidMessage PreKey s` and accepts all other versions. -/
+@[step]
+theorem reject_pre_kyber_version_spec (m : protocol.PreKeySignalMessage) (s : String)
+    (hs : Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "X3DH no longer supported") = .ok s) :
+    reject_pre_kyber_version m ⦃ r =>
+      (m.message_version = protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION →
+        r = .Err (error.SignalProtocolError.InvalidMessage
+          protocol.CiphertextMessageType.PreKey s)) ∧
+      (m.message_version ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION → r = .Ok ()) ⦄ := by
+  by_cases h : m.message_version = protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION
+  · rw [reject_pre_kyber_version_x3dh m s h hs, WP.spec_ok]
+    exact ⟨fun _ => rfl, fun hne => absurd h hne⟩
+  · rw [reject_pre_kyber_version_ok m h, WP.spec_ok]
+    exact ⟨fun heq => absurd heq h, fun _ => rfl⟩
+
 end libsignal_protocol.session_core

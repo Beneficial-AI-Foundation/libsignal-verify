@@ -53,4 +53,13 @@ theorem required_kyber_ciphertext_some (m : protocol.PreKeySignalMessage)
   simp [required_kyber_ciphertext, protocol.PreKeySignalMessage.kyber_ciphertext, h, hs,
     core.option.Option.ok_or, core.result.Result.Insts.CoreOpsTry.branch]
 
+/-- Weakest-precondition specification for `session_core.required_kyber_ciphertext`: when a
+Kyber payload `p` is present and `to_owned` succeeds, returns `Ok p.ciphertext`. -/
+@[step]
+theorem required_kyber_ciphertext_spec (m : protocol.PreKeySignalMessage)
+    (p : protocol.KyberPayload) (h : m.kyber_payload = some p) (s : String)
+    (hs : Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq ciphertext") = .ok s) :
+    required_kyber_ciphertext m ⦃ r => r = .Ok p.ciphertext ⦄ := by
+  rw [required_kyber_ciphertext_some m p h s hs, WP.spec_ok]
+
 end libsignal_protocol.session_core
