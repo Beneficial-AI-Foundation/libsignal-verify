@@ -10,14 +10,17 @@ import Protocols.Models.PQXDHGen.FG.Reductions
 
 This file states the two abstract-model key-indistinguishability theorems for PQXDH
 following Fiedler and Günther (*Security Analysis of Signal's PQXDH Handshake*, PKC 2025,
-Theorems 5.2 and 5.1), together with zero-`sorry` corollaries upgrading the binding term
+the Theorem 5.2 shape and a standard-model analogue of the Theorem 5.1 shape), together with
+zero-`sorry` corollaries upgrading the binding term
 from `LEAK-BIND-SS-{CT,PK}` to `LEAK+r-BIND-SS-{CT,PK}` whenever `o.pqKeys` is factored
 through explicit key-generation randomness:
 
 * `pqxdh_fg_secure_kem` (Theorem 5.2 shape): authentic-KEM key indistinguishability under
-  `cleanPQXDHQ`, with no signature unforgeability term and no Diffie–Hellman hardness term.
-* `pqxdh_fg_secure_classic` (Theorem 5.1 shape): classical key indistinguishability under
-  `cleanPQXDH`, case-by-case over all six Fig. 9 cases (A–F) with hybrid `min` terms on
+  `cleanPQXDHQ`, partitioned into `cleanQCaseESS` and `cleanQCaseEE`, with no signature
+  unforgeability term and no Diffie–Hellman hardness term.
+* `pqxdh_fg_secure_classic` (standard-model analogue of Theorem 5.1): classical key
+  indistinguishability under `cleanPQXDH`, decomposed across the pairwise-disjoint six-case
+  partition (`cleanCaseA`–`cleanCaseF`) of the Fig. 9 cases with hybrid `min` terms on
   Cases D and E.
 * `pqxdh_fg_secure_kem_leakPlusR` and `pqxdh_fg_secure_classic_leakPlusR`: zero-`sorry`
   corollaries rewriting `genLeakBindAdvantage` to `KEMBinding.leakPlusRBindAdvantage` via
@@ -36,12 +39,16 @@ through explicit key-generation randomness:
   `RevealSessKey`, and single-shot `Test` (`β.tests ≤ 1`), and omits `RevealRand`.
   Compromise of ephemeral session randomness or of the production one-time prekey store is
   not modelled.
-* **Standard-model ODH on the real KDF.** Theorem 5.1 uses interactive standard-model ODH
-  games (`GenODH2`, `GenSlotODH`, `UAKE.GenODH`), `JointAdversary` signatures, `GenINDCCA`,
-  and `GenPRF` directly on `o.derive` rather than GapDH and a programmable random oracle.
-* **Single identity key reuse.** Each user reuses one Curve25519 long-term key pair for
-  both X25519 agreement and XEdDSA signing, reflected in `JointAdversary`,
-  `GenSlotODH .dh2 true`, and `GenODH2 true`.
+* **Standard-model analogue of Fiedler–Günther v2.1 Theorem 5.1.** Fiedler–Günther v2.1
+  Theorem 5.1 assumes GapDH, a programmable random-oracle KDF, OW-CCA and
+  `LEAK+r-BIND-SS-{CT,PK}` for the KEM, EUF-CMA signatures, and disjoint DH/KEM key
+  representations, leaving joint Curve25519 signing/agreement key reuse to future work
+  (footnote 12). By contrast, `pqxdh_fg_secure_classic` is a standard-model analogue directly
+  on `o.derive`: interactive one-sided and two-sided ODH games (`GenODH2`, `GenSlotODH`,
+  `UAKE.GenODH`), `GenINDCCA`, and `GenPRF` replace GapDH, the programmable random oracle,
+  and OW-CCA; the base theorem uses `LEAK-BIND` (with `LEAK+r` via `*_leakPlusR`); and
+  single identity key reuse (one Curve25519 pair for X25519 agreement and XEdDSA signing) is
+  modelled explicitly via `JointAdversary`, `GenSlotODH .dh2 true`, and `GenODH2 true`.
 * **Binding term and normalisation.** The headlines state `n`-user `LEAK-BIND-SS-{CT,PK}`
   (padded to arity `max 2 N_KEM`) directly on `o.pqKeys`, matching the absence of
   `RevealRand`, with `*_leakPlusR` upgrades below. Partnering identifiers normalise
@@ -105,13 +112,16 @@ theorem pqxdh_fg_secure_kem
            + ssHit) := by
   sorry
 
-/-- **FG Model Theorem 5.1 shape (classical hybrid key indistinguishability, classical
+/-- **FG Model Theorem 5.1 analogue (classical hybrid key indistinguishability, classical
 adversaries only).**
 
 Under `FGThm51Reqs` (extending `FGThm52Reqs` with `AliceAgreeUnpredictable o valid ε_dh`),
 for every classical adversary `A` within budget `β` satisfying `β.tests ≤ 1`, its
-initiator-side `cleanPQXDH` key-indistinguishability advantage is bounded case-by-case
-over all six Fig. 9 cases (A–F), with hybrid `min` terms on Cases D and E. -/
+initiator-side `cleanPQXDH` key-indistinguishability advantage is bounded across the
+pairwise-disjoint six-case partition (`cleanCaseA`–`cleanCaseF`) of the Fig. 9 clean
+predicates, with hybrid `min` terms on Cases D and E, using standard-model ODH,
+`GenINDCCA`, `GenPRF`, and joint-signing-key assumptions rather than GapDH, a programmable
+random oracle, and OW-CCA. -/
 theorem pqxdh_fg_secure_classic
     {t : Types} {DHNorm κ : Type}
     [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]

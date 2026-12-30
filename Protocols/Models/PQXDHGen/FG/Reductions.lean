@@ -14,25 +14,28 @@ oracle-querying reductions:
 
 * Multi-user KEM binding (2 reductions in `ProbComp`, padded to arity `max 2 N_KEM`):
   `fgBindRed52`, `fgBindRed51`.
-* Theorem 5.2 shape (4 reductions in `GenINDCCA` and `GenPRF`):
+* Theorem 5.2 shape (4 reductions in `GenINDCCA` and `GenPRF`, partitioned by
+  `cleanQCaseESS` and `cleanQCaseEE`):
   `fgCcaRed52_ESS`, `fgPrfRed52_ESS`, `fgCcaRed52_EE`, `fgPrfRed52_EE`.
-* Theorem 5.1 shape (15 reductions across Fig. 9 Cases A–F):
-  - Case A (`cleanLTSS`): `fgSigRed_LTSS`, `fgOdh2Red_LTSS` (`GenODH2`).
-  - Case B (`cleanELT`): `fgOdhRed_ELT` (`GenSlotODH .dh2 true`).
-  - Case C (`cleanESS ∧ full`): `fgSigRed_ESS_full`, `fgOdhRed_ESS_full` (`UAKE.GenODH`).
-  - Case D (`cleanESS ∧ reduced`): `fgSigRed_ESS_red`, `fgOdhRed_ESS_red`,
+* Theorem 5.1 analogue (15 reductions across the pairwise-disjoint six-case partition
+  `cleanCaseA`–`cleanCaseF` of `cleanPQXDH`):
+  - Case A (`cleanCaseA`): `fgSigRed_LTSS`, `fgOdh2Red_LTSS` (`GenODH2`).
+  - Case B (`cleanCaseB`): `fgOdhRed_ELT` (`GenSlotODH .dh2 true`).
+  - Case C (`cleanCaseC`): `fgSigRed_ESS_full`, `fgOdhRed_ESS_full` (`UAKE.GenODH`).
+  - Case D (`cleanCaseD`): `fgSigRed_ESS_red`, `fgOdhRed_ESS_red`,
     `fgCcaRed_ESS_red`, `fgPrfRed_ESS_red`.
-  - Case E (`cleanEE ∧ cleanpeerE ∧ full`): `fgOdhRed_EE_peer` (`GenSlotODH .dh4 false`),
+  - Case E (`cleanCaseE`): `fgOdhRed_EE_peer` (`GenSlotODH .dh4 false`),
     `fgCcaRed_EE_peer`, `fgPrfRed_EE_peer`.
-  - Case F (`cleanEE ∧ cleansigE ∧ full`): `fgSigRed_EE_sig`, `fgCcaRed_EE_sig`,
-    `fgPrfRed_EE_sig`.
+  - Case F (`cleanCaseF`): `fgSigRed_EE_sig`, `fgCcaRed_EE_sig`, `fgPrfRed_EE_sig`.
 
 Every distinguishing reduction runs the FG adversary against a shared simulator `runFGSim`,
 activates its challenge oracle only when the target case's pre-conditions hold (matching
-mode, target key, and uncorrupted status), sets `nonPartnerRefused` if a non-partnered
-responder hits a `.refused` derivation/decapsulation query, and outputs `hitCase && b'`.
-Every signature reduction uses a pre-signed fallback message so runs without a forgery
-have advantage zero. None of these declarations claims a running-time bound.
+mode, target key, and uncorrupted status), and outputs `hitCase && b'` gated by its
+disjoint case predicate. ODH reductions set `nonPartnerRefused` if a non-partnered responder
+hits a `.refused` derivation query; CCA reductions answer `.refused` on the challenge
+ciphertext with `chalSS`, matching `fgPrfRed*` and the UAKE CCA hooks. Every signature
+reduction uses a pre-signed fallback message so runs without a forgery have advantage zero.
+None of these declarations claims a running-time bound.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -708,7 +711,8 @@ def fgDistOutput [DecidableEq t.Key] [DecidableEq t.PK] [DecidableEq t.CT] [Deci
 
 /-- Shared `GenINDCCA` reduction for semi-static KEM (`reduced` mode): guesses
 `(v*, s*, i*)`, embeds the challenge KEM public key `pk` into `sss v* s*`, delegates
-decapsulation on `pk` to `fgCcaDecQ` (detecting partner vs non-partner `.refused`), and
+decapsulation on `pk` to `fgCcaDecQ` (returning `chalSS` on `.refused` for every session
+receiving the challenge ciphertext, matching `fgPrfRedSSCore` and UAKE `ccaHooks`), and
 invokes `fgCcaChalQ` on initiator step `i*` when the bundle is reduced, targets `pk`, and
 `(v*, s*, .kem)` is uncorrupted. -/
 def fgCcaRedSSCore [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
@@ -775,21 +779,16 @@ def fgCcaRedSSCore [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
             match fgAliceTry o prm u msg.peer (lts' u) (lts' msg.peer).1 B key enc with
             | .ok av => pure (some av)
             | .error _ => pure none
-        bobRun := fun lts' sss' π ssidDH htype s isTarget msg => do
+        bobRun := fun lts' sss' π ssidDH _ s isTarget msg => do
           match fgBobPrefix o prm π.oid msg.sender (lts' msg.sender).1
               (lts' π.oid) (sss' π.oid ssidDH).spk s msg.wire with
           | .ok (some p) =>
               let ss? : Ans t t.Bytes ← if isTarget then do
                   match ← liftM (fgCcaDecQ p.ct) with
                   | .ans r => pure r
-                  | .refused =>
+                  | .refused => do
                       let st ← get
-                      let candSid := fgCandidateRespSid dhNorm π.oid msg.sender htype s p
-                      if st.chalSid = some candSid then
-                        pure (match st.chalSS with | some k => .ok k | none => .error o.badBase)
-                      else do
-                        modify fun st' => { st' with nonPartnerRefused := true }
-                        pure (.error o.badBase)
+                      pure (match st.chalSS with | some k => .ok k | none => .error o.badBase)
                 else pure (o.decaps p.kyber.2 p.ct)
               match bobCore { o with decaps := fun _ _ => ss? } p with
               | .ok (keys, _) => pure (some ⟨p, keys⟩)
@@ -806,8 +805,9 @@ def fgCcaRedSSCore [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
 
 /-- Shared `GenINDCCA` reduction for full-mode ephemeral KEM (`EE`): guesses `(r*, i*)`,
 embeds the challenge KEM public key `pk` into responder creation `r*`, delegates
-decapsulation on that responder to `fgCcaDecQ`, and invokes `fgCcaChalQ` on initiator step
-`i*` when the bundle is full and targets `pk`. -/
+decapsulation on that responder to `fgCcaDecQ` (returning `chalSS` on `.refused` for every
+session receiving the challenge ciphertext, matching `fgPrfRedEECore` and UAKE `ccaHooks`),
+and invokes `fgCcaChalQ` on initiator step `i*` when the bundle is full and targets `pk`. -/
 def fgCcaRedEECore [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
@@ -867,21 +867,16 @@ def fgCcaRedEECore [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
             match fgAliceTry o prm u msg.peer (lts' u) (lts' msg.peer).1 B key enc with
             | .ok av => pure (some av)
             | .error _ => pure none
-        bobRun := fun lts' sss' π ssidDH htype s isTarget msg => do
+        bobRun := fun lts' sss' π ssidDH _ s isTarget msg => do
           match fgBobPrefix o prm π.oid msg.sender (lts' msg.sender).1
               (lts' π.oid) (sss' π.oid ssidDH).spk s msg.wire with
           | .ok (some p) =>
               let ss? : Ans t t.Bytes ← if isTarget then do
                   match ← liftM (fgCcaDecQ p.ct) with
                   | .ans r => pure r
-                  | .refused =>
+                  | .refused => do
                       let st ← get
-                      let candSid := fgCandidateRespSid dhNorm π.oid msg.sender htype s p
-                      if st.chalSid = some candSid then
-                        pure (match st.chalSS with | some k => .ok k | none => .error o.badBase)
-                      else do
-                        modify fun st' => { st' with nonPartnerRefused := true }
-                        pure (.error o.badBase)
+                      pure (match st.chalSS with | some k => .ok k | none => .error o.badBase)
                 else pure (o.decaps p.kyber.2 p.ct)
               match bobCore { o with decaps := fun _ _ => ss? } p with
               | .ok (keys, _) => pure (some ⟨p, keys⟩)
@@ -1085,41 +1080,41 @@ def fgPrfRedEECore [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
 
 /-! ### Named Theorem 5.2 reductions -/
 
-/-- Theorem 5.2 `cleanQ_ESS` `GenINDCCA` reduction. -/
+/-- Theorem 5.2 `cleanQCaseESS` `GenINDCCA` reduction. -/
 def fgCcaRed52_ESS [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
     (o : Ops t) (prm : FGModelParams t n_p) (dhNorm : t.Pub → DHNorm)
     (A : FGAdversary t n_p n_ss) (β : AKE.FG.Budget) :
     UAKE.GenCCAAdversary o :=
-  fgCcaRedSSCore o prm dhNorm cleanPQXDHQ cleanQ_ESS A β
+  fgCcaRedSSCore o prm dhNorm cleanPQXDHQ cleanQCaseESS A β
 
-/-- Theorem 5.2 `cleanQ_ESS` `GenPRF` reduction. -/
+/-- Theorem 5.2 `cleanQCaseESS` `GenPRF` reduction. -/
 def fgPrfRed52_ESS [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
     (o : Ops t) (prm : FGModelParams t n_p) (dhNorm : t.Pub → DHNorm)
     (A : FGAdversary t n_p n_ss) (β : AKE.FG.Budget) :
     UAKE.GenPRFAdversary o :=
-  fgPrfRedSSCore o prm dhNorm cleanPQXDHQ cleanQ_ESS A β
+  fgPrfRedSSCore o prm dhNorm cleanPQXDHQ cleanQCaseESS A β
 
-/-- Theorem 5.2 `cleanQ_EE` `GenINDCCA` reduction. -/
+/-- Theorem 5.2 `cleanQCaseEE` `GenINDCCA` reduction. -/
 def fgCcaRed52_EE [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
     (o : Ops t) (prm : FGModelParams t n_p) (dhNorm : t.Pub → DHNorm)
     (A : FGAdversary t n_p n_ss) (β : AKE.FG.Budget) :
     UAKE.GenCCAAdversary o :=
-  fgCcaRedEECore o prm dhNorm cleanPQXDHQ cleanQ_EE A β
+  fgCcaRedEECore o prm dhNorm cleanPQXDHQ cleanQCaseEE A β
 
-/-- Theorem 5.2 `cleanQ_EE` `GenPRF` reduction. -/
+/-- Theorem 5.2 `cleanQCaseEE` `GenPRF` reduction. -/
 def fgPrfRed52_EE [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
     (o : Ops t) (prm : FGModelParams t n_p) (dhNorm : t.Pub → DHNorm)
     (A : FGAdversary t n_p n_ss) (β : AKE.FG.Budget) :
     UAKE.GenPRFAdversary o :=
-  fgPrfRedEECore o prm dhNorm cleanPQXDHQ cleanQ_EE A β
+  fgPrfRedEECore o prm dhNorm cleanPQXDHQ cleanQCaseEE A β
 
 /-! ### Named Theorem 5.1 ODH / CCA / PRF reductions (Cases A–F) -/
 
@@ -1274,13 +1269,13 @@ def fgOdh2Red_LTSS [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
           pure ((sss' u s).priv slot)
       }
       let (b', st) ← runFGSim liftProbToSpec prm dhNorm hooks lts sss false A
-      pure (fgDistOutput cleanPQXDH (fun env _ π => cleanLTSS env π) b' st)
+      pure (fgDistOutput cleanPQXDH cleanCaseA b' st)
 
-/-- Case B (`cleanELT`) one-sided `GenSlotODH .dh2 true` reduction: embeds `b` as responder
-`v*`'s long-term identity key (using the signing oracle for `v*`'s prekey signatures),
-invokes `fgSlotChalQ (.dh2 ...)` on initiator step `i*` when `peer = v*` and `v*` is
-uncorrupted, and sets `nonPartnerRefused` whenever a non-`sid`-partner responder hits
-`.refused`. -/
+/-- Case B (`cleanCaseB`: `cleanELT ∧ ¬ cleanLTSS`) one-sided `GenSlotODH .dh2 true`
+reduction: embeds `b` as responder `v*`'s long-term identity key (using the signing oracle
+for `v*`'s prekey signatures), invokes `fgSlotChalQ (.dh2 ...)` on initiator step `i*` when
+`peer = v*` and `v*` is uncorrupted, and sets `nonPartnerRefused` whenever a non-`sid`-partner
+responder hits `.refused`. -/
 def fgOdhRed_ELT [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
@@ -1412,12 +1407,12 @@ def fgOdhRed_ELT [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
         onCorrSS := fun sss' u s slot => pure ((sss' u s).priv slot)
       }
       let (b', st) ← runFGSim liftProbToSpec prm dhNorm hooks lts sss false A
-      pure (fgDistOutput cleanPQXDH cleanELT b' st)
+      pure (fgDistOutput cleanPQXDH cleanCaseB b' st)
 
-/-- Shared `UAKE.GenODH` reduction for Cases C (`cleanESS ∧ full`) and D (`cleanESS ∧
-reduced`): embeds `b` as `spk` at `(v*, s*)`, delegates responder derivations using that
-`spk` to `fgOdhDeriveQ`, and invokes `fgOdhChalQ` on initiator step `i*` when the bundle
-matches `reqMode`, targets `(v*, s*)`, and `(v*, s*, .dh)` is uncorrupted. -/
+/-- Shared `UAKE.GenODH` reduction for Cases C (`cleanCaseC`) and D (`cleanCaseD`): embeds `b`
+as `spk` at `(v*, s*)`, delegates responder derivations using that `spk` to `fgOdhDeriveQ`,
+and invokes `fgOdhChalQ` on initiator step `i*` when the bundle matches `reqMode`, targets
+`(v*, s*)`, and `(v*, s*, .dh)` is uncorrupted. -/
 def fgOdhRedESSCore [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
@@ -1516,9 +1511,9 @@ def fgOdhRedESSCore [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
       }
       let (b', st) ← runFGSim liftProbToSpec prm dhNorm hooks lts sss false A
       pure (fgDistOutput cleanPQXDH
-        (fun env id π => cleanESS env id π ∧ π.type = reqMode) b' st)
+        (match reqMode with | .full => cleanCaseC | .reduced => cleanCaseD) b' st)
 
-/-- Case C (`cleanESS ∧ full`) `UAKE.GenODH` reduction. -/
+/-- Case C (`cleanCaseC`) `UAKE.GenODH` reduction. -/
 def fgOdhRed_ESS_full [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
@@ -1527,7 +1522,7 @@ def fgOdhRed_ESS_full [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     UAKE.GenODHAdversary o :=
   fgOdhRedESSCore o prm dhNorm .full A β
 
-/-- Case D (`cleanESS ∧ reduced`) `UAKE.GenODH` reduction. -/
+/-- Case D (`cleanCaseD`) `UAKE.GenODH` reduction. -/
 def fgOdhRed_ESS_red [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
@@ -1536,27 +1531,25 @@ def fgOdhRed_ESS_red [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     UAKE.GenODHAdversary o :=
   fgOdhRedESSCore o prm dhNorm .reduced A β
 
-/-- Case D (`cleanESS ∧ reduced`) `GenINDCCA` reduction. -/
+/-- Case D (`cleanCaseD`) `GenINDCCA` reduction. -/
 def fgCcaRed_ESS_red [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
     (o : Ops t) (prm : FGModelParams t n_p) (dhNorm : t.Pub → DHNorm)
     (A : FGAdversary t n_p n_ss) (β : AKE.FG.Budget) :
     UAKE.GenCCAAdversary o :=
-  fgCcaRedSSCore o prm dhNorm cleanPQXDH
-    (fun env id π => cleanESS env id π ∧ π.type = .reduced) A β
+  fgCcaRedSSCore o prm dhNorm cleanPQXDH cleanCaseD A β
 
-/-- Case D (`cleanESS ∧ reduced`) `GenPRF` reduction. -/
+/-- Case D (`cleanCaseD`) `GenPRF` reduction. -/
 def fgPrfRed_ESS_red [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
     (o : Ops t) (prm : FGModelParams t n_p) (dhNorm : t.Pub → DHNorm)
     (A : FGAdversary t n_p n_ss) (β : AKE.FG.Budget) :
     UAKE.GenPRFAdversary o :=
-  fgPrfRedSSCore o prm dhNorm cleanPQXDH
-    (fun env id π => cleanESS env id π ∧ π.type = .reduced) A β
+  fgPrfRedSSCore o prm dhNorm cleanPQXDH cleanCaseD A β
 
-/-- Case E (`cleanEE ∧ cleanpeerE ∧ full`) `GenSlotODH .dh4 false` reduction: embeds `b` as
+/-- Case E (`cleanCaseE`) `GenSlotODH .dh4 false` reduction: embeds `b` as
 the ephemeral one-time DH key `opk` of responder creation `r*`, invokes `fgSlotChalQ (.dh4
 ...)` on initiator step `i*` when the bundle is full and `B.one = some bpub`, and delegates
 responder `r*`'s derivation to `fgSlotDeriveQ`. -/
@@ -1649,48 +1642,43 @@ def fgOdhRed_EE_peer [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
         onCorrSS := fun sss' u s slot => pure ((sss' u s).priv slot)
       }
       let (b', st) ← runFGSim liftProbToSpec prm dhNorm hooks lts sss false A
-      pure (fgDistOutput cleanPQXDH
-        (fun env id π => cleanpeerE env id π ∧ π.type = .full) b' st)
+      pure (fgDistOutput cleanPQXDH cleanCaseE b' st)
 
-/-- Case E (`cleanEE ∧ cleanpeerE ∧ full`) `GenINDCCA` reduction. -/
+/-- Case E (`cleanCaseE`) `GenINDCCA` reduction. -/
 def fgCcaRed_EE_peer [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
     (o : Ops t) (prm : FGModelParams t n_p) (dhNorm : t.Pub → DHNorm)
     (A : FGAdversary t n_p n_ss) (β : AKE.FG.Budget) :
     UAKE.GenCCAAdversary o :=
-  fgCcaRedEECore o prm dhNorm cleanPQXDH
-    (fun env id π => cleanpeerE env id π ∧ π.type = .full) A β
+  fgCcaRedEECore o prm dhNorm cleanPQXDH cleanCaseE A β
 
-/-- Case E (`cleanEE ∧ cleanpeerE ∧ full`) `GenPRF` reduction. -/
+/-- Case E (`cleanCaseE`) `GenPRF` reduction. -/
 def fgPrfRed_EE_peer [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
     (o : Ops t) (prm : FGModelParams t n_p) (dhNorm : t.Pub → DHNorm)
     (A : FGAdversary t n_p n_ss) (β : AKE.FG.Budget) :
     UAKE.GenPRFAdversary o :=
-  fgPrfRedEECore o prm dhNorm cleanPQXDH
-    (fun env id π => cleanpeerE env id π ∧ π.type = .full) A β
+  fgPrfRedEECore o prm dhNorm cleanPQXDH cleanCaseE A β
 
-/-- Case F (`cleanEE ∧ cleansigE ∧ full`) `GenINDCCA` reduction. -/
+/-- Case F (`cleanCaseF`) `GenINDCCA` reduction. -/
 def fgCcaRed_EE_sig [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
     (o : Ops t) (prm : FGModelParams t n_p) (dhNorm : t.Pub → DHNorm)
     (A : FGAdversary t n_p n_ss) (β : AKE.FG.Budget) :
     UAKE.GenCCAAdversary o :=
-  fgCcaRedEECore o prm dhNorm cleanPQXDH
-    (fun env _ π => cleansigE env π ∧ π.type = .full) A β
+  fgCcaRedEECore o prm dhNorm cleanPQXDH cleanCaseF A β
 
-/-- Case F (`cleanEE ∧ cleansigE ∧ full`) `GenPRF` reduction. -/
+/-- Case F (`cleanCaseF`) `GenPRF` reduction. -/
 def fgPrfRed_EE_sig [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     [DecidableEq t.Bytes] [DecidableEq t.Key] [DecidableEq DHNorm] [SampleableType t.Key]
     {n_p n_ss : ℕ}
     (o : Ops t) (prm : FGModelParams t n_p) (dhNorm : t.Pub → DHNorm)
     (A : FGAdversary t n_p n_ss) (β : AKE.FG.Budget) :
     UAKE.GenPRFAdversary o :=
-  fgPrfRedEECore o prm dhNorm cleanPQXDH
-    (fun env _ π => cleansigE env π ∧ π.type = .full) A β
+  fgPrfRedEECore o prm dhNorm cleanPQXDH cleanCaseF A β
 
 /-! ### Query bounds for all 19 oracle-querying reductions (proofs deferred) -/
 

@@ -7,6 +7,7 @@ import Protocols.Models.PQXDHGen.FG.Construction
 import Protocols.PQXDH.Correctness.AccountCheck
 import Protocols.PQXDH.Security.Contracts
 import Protocols.PQXDH.Security.Experiment
+import Protocols.PQXDH.Security.Premises
 
 /-!
 # Premise records and parameters for the code-side FG key-indistinguishability bounds
@@ -24,8 +25,9 @@ corollaries:
   fault-freedom (`Pr[⊥] = 0`) is handled separately.
 * `FGExtractedContracts P prm q`: extends `FGFaultContracts P q` with `UuidTryParseTotal` and
   `AddressFitsInMemory (prm.addr u)` for every user `u : Fin n_p`.
-* `FGExtractedKEMContracts P ε_pk δ`: `LibcruxCiphertextRoundTrip`, public-key unpredictability
-  `ε_pk`, and `LibcruxKyberDeltaCorrect` with error `δ`.
+* `FGExtractedKEMContracts P ε_pk δ`: abbreviation for
+  `ExtractedKEMContracts P.toParams ε_pk δ` (`LibcruxCiphertextRoundTrip`, public-key
+  unpredictability `ε_pk`, and `LibcruxKyberDeltaCorrect` with error `δ`).
 -/
 
 open OracleSpec OracleComp NNReal ENNReal
@@ -150,17 +152,12 @@ structure FGExtractedContracts {Rand : Type} (P : FGParams Rand) {n_p : ℕ}
   /-- Every user's protocol address fits in memory (`AddressFitsInMemory`). -/
   addrFits : ∀ u : Fin n_p, AddressFitsInMemory (prm.addr u)
 
-/-- KEM-specific premises for both code-side FG routes (Theorem 5.2 and Theorem 5.1 shapes):
-ciphertext round trip, public-key unpredictability `ε_pk`, and average-case `δ`-correctness. -/
-structure FGExtractedKEMContracts {Rand : Type} (P : FGParams Rand) (ε_pk : ℝ) (δ : ℝ≥0) :
-    Prop where
-  /-- See `LibcruxCiphertextRoundTrip`. -/
-  ctRoundTrip : LibcruxCiphertextRoundTrip
-  /-- `P.pqKeygen` outputs any fixed public key with probability at most `ε_pk`. -/
-  pkMaxProb : ∀ pk : PQPub,
-    (Pr{let y ← (·.public_key) <$> P.pqKeygen}[y = pk]).toReal ≤ ε_pk
-  /-- See `LibcruxKyberDeltaCorrect`. -/
-  deltaCorrect : LibcruxKyberDeltaCorrect P.toParams δ
+/-- KEM-specific premises for both code-side FG routes (Theorem 5.2 and Theorem 5.1 shapes),
+reusing `Protocols.PQXDH.ExtractedKEMContracts` at `P.toParams`: ciphertext round trip,
+public-key unpredictability `ε_pk`, and average-case `δ`-correctness. -/
+abbrev FGExtractedKEMContracts {Rand : Type} (P : FGParams Rand) (ε_pk : ℝ) (δ : ℝ≥0) :
+    Prop :=
+  ExtractedKEMContracts P.toParams ε_pk δ
 
 end
 

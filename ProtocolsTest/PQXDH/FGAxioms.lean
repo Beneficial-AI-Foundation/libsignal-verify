@@ -71,6 +71,33 @@ info: 'KEMBinding.leakPlusRBindAdvantage_le_sq_two' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms KEMBinding.leakPlusRBindAdvantage_le_sq_two
 
+/-! ## Disjoint FG case-partition lemmas (`Clean.lean`, zero `sorryAx`) -/
+
+/--
+info: 'Protocols.Models.PQXDHGen.FG.cleanCase_disjoint' does not depend on any axioms
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Models.PQXDHGen.FG.cleanCase_disjoint
+
+/--
+info: 'Protocols.Models.PQXDHGen.FG.cleanPQXDH_iff_cases' depends on axioms:
+ [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Models.PQXDHGen.FG.cleanPQXDH_iff_cases
+
+/--
+info: 'Protocols.Models.PQXDHGen.FG.cleanQCase_disjoint' does not depend on any axioms
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Models.PQXDHGen.FG.cleanQCase_disjoint
+
+/--
+info: 'Protocols.Models.PQXDHGen.FG.cleanPQXDHQ_iff_cases' depends on axioms: [propext]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.Models.PQXDHGen.FG.cleanPQXDHQ_iff_cases
+
 /-! ## Proved code-side lemmas (`Protocols/PQXDH/FG/Requirements.lean`, zero `sorryAx`) -/
 
 /--
@@ -288,6 +315,24 @@ info: 'Protocols.PQXDH.FGFixtures.fg_divergence_requires_fault_term' depends on 
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.FGFixtures.fg_divergence_requires_fault_term
+
+/--
+info: 'Protocols.PQXDH.FGFixtures.fg_kemContracts_eq_shared' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.FGFixtures.fg_kemContracts_eq_shared
 
 /-! ## Abstract-model headlines (`Protocols/Models/PQXDHGen/FG/Security.lean`) -/
 

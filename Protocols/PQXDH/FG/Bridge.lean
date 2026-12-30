@@ -77,9 +77,10 @@ structure FGHooksRefine {Rand : Type} (P : FGParams Rand) {n_p : ℕ}
   setup : RefinesS Eq (fgCodeHooks P prm n_ss cc).setup
     (fun p q => p = q ∧ FGKeysOk p.1 p.2) (fgStoreHooks P prm n_ss).setup
   openResp : ∀ (u : Fin n_p) (ik : EC codeTypes) (spkBatch kemBatch : SSBatch codeTypes)
-      (htype : AKE.FG.HandshakeType),
+      (htype : AKE.FG.HandshakeType) (σS : Slice U8),
     state.ECKeyPairClamped ⟨spkBatch.spk.1, spkBatch.spk.2⟩ →
     PQKeyPairShape ⟨kemBatch.pqspk.1, kemBatch.pqspk.2⟩ →
+    spkBatch.spkSig = .ok σS →
     RefinesS Eq ((fgCodeHooks P prm n_ss cc).openResp u ik spkBatch kemBatch htype)
       (fun a b => Option.Rel (fun x y => x.1 = y.1 ∧ FGRecordsOk P prm ik spkBatch.spk x.1 x.2) a b)
       ((fgStoreHooks P prm n_ss).openResp u ik spkBatch kemBatch htype)
