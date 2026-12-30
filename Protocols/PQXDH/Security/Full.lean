@@ -9,6 +9,7 @@ Protocols/ATTRIBUTION.md.
 import Protocols.PQXDH.Security.Defs
 import Protocols.PQXDH.Security.Bridge
 import Protocols.PQXDH.Security.GenFreshZero
+import Protocols.PQXDH.XEdDSA
 import Protocols.Models.PQXDHGen.Security
 
 /-!
@@ -31,9 +32,10 @@ that back the two headline theorems of `Protocols/PQXDH/Security.lean`:
   `UuidTryParseTotal`, the address-length premise `AddressFitsInMemory`, and the input-size
   premise `A.SendsFittingCodeMessages`. Its proof is deferred.
 * `uakeInitiator_secure_dh_total` and `uakeInitiator_secure_kem_total` combine the fault forms with
-  `fullExp_noLostMass` to drop the `Pr[⊥]` term. `pqxdh_secure_dh_extracted` and
-  `pqxdh_secure_kem_extracted` in `Protocols/PQXDH/Security.lean` restate them with their premises
-  bundled in `ExtractedContracts` and `ExtractedKEMContracts`.
+  `fullExp_noLostMass` (discharging `SignatureContracts` from `X25519SecretContract` and
+  `Sha512PartsTotal` via `signatureContracts_of_contracts`) to drop the `Pr[⊥]` term.
+  `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted` in `Protocols/PQXDH/Security.lean`
+  restate them with their premises bundled in `ExtractedContracts` and `ExtractedKEMContracts`.
 
 Here `Pr[⊥]` is the probability that the experiment, run against the adversary, panics or does not
 terminate, from any cause. Both fault forms cover `PrekeyKind.oneTime` and `PrekeyKind.lastResort`
@@ -58,10 +60,12 @@ outside-crate contracts:
   it takes `LibcruxCiphertextRoundTrip` and `LibcruxKyberDeltaCorrect`, together with `hpk` (a
   bound `εpk` on the probability of any single public key from `P.pqKeygen`) and the budget bound
   `hβF`.
-* `fullExp_noLostMass`, the `_total` corollaries, and the `_extracted` headlines also take
-  `SignatureContracts` (supplying `SignTotal` and `VerifyTotal`), `UuidTryParseTotal`,
-  `AddressFitsInMemory` for both addresses, and `A.SendsFittingCodeMessages`. The KEM-based
-  headline adds the three decapsulation contracts omitted by its fault form.
+* `fullExp_noLostMass` also takes `SignatureContracts` (supplying `SignTotal` and `VerifyTotal`),
+  `UuidTryParseTotal`, `AddressFitsInMemory` for both addresses, and `A.SendsFittingCodeMessages`.
+  The `_total` corollaries and `_extracted` headlines replace `SignatureContracts` with the
+  outside-crate contract `Sha512PartsTotal`, discharging `SignatureContracts` via the own-code
+  theorems of `Protocols/PQXDH/XEdDSA.lean`. The KEM-based headline adds the three decapsulation
+  contracts omitted by its fault form.
 * The restated fault forms do not use `PartialContracts`. The frozen model theorems require total
   HKDF and total key-generation operations, so the restated forms cannot weaken those premises to
   fault-or-value forms.
@@ -331,9 +335,10 @@ adversaries only.**
 
   `Adv(A) ≤ ε_sig + q_B / 2^250 + ε_odh,5 + ε_odh,6 + ε_ae,5 + ε_ae,6`.
 
-Combines `uakeInitiator_secure_dh` with `fullExp_noLostMass` (using `hS.signTotal` for `SignTotal`)
-to drop the `Pr[⊥]` term. `pqxdh_secure_dh_extracted` in `Protocols/PQXDH/Security.lean` restates
-this corollary with its premises bundled in `ExtractedContracts`. -/
+Combines `uakeInitiator_secure_dh` with `fullExp_noLostMass` (discharging `SignatureContracts`
+from `hX` and `hSha` via `signatureContracts_of_contracts`) to drop the `Pr[⊥]` term.
+`pqxdh_secure_dh_extracted` in `Protocols/PQXDH/Security.lean` restates this corollary with its
+premises bundled in `ExtractedContracts`. -/
 theorem uakeInitiator_secure_dh_total [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
     (kind : PrekeyKind) (cc : CodeConsts)
@@ -341,7 +346,7 @@ theorem uakeInitiator_secure_dh_total [DecidableEq Msg] [DecidableEq C]
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
     (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
-    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hSha : Sha512PartsTotal) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hUuid : UuidTryParseTotal)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
     (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
@@ -360,6 +365,7 @@ theorem uakeInitiator_secure_dh_total [DecidableEq Msg] [DecidableEq C]
       (sigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
       + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')
       + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') := by
+  let hS := signatureContracts_of_contracts hX hSha
   have h := uakeInitiator_secure_dh P prm msg hasOPK kind cc
     hX hXA hPkFrom hSkFrom hCtFrom hCtRef hEncL hDecL hS.signTotal H hH
     Dom hRng hSigRng hCoins hPQ A β hβ hFresh
@@ -377,11 +383,11 @@ only.**
           `+ N · (δ + ε_cca,5 + ε_cca,6 + ε_prf,5 + ε_prf,6 + ε_hit + s / 2^768)`
           `+ ε_ae,5 + ε_ae,6`.
 
-Combines `uakeInitiator_secure_kem` with `fullExp_noLostMass` (using `hS.signTotal` for `SignTotal`
-and taking the three `libcrux` decapsulation totality contracts alongside
-`LibcruxCiphertextRoundTrip`) to drop the `Pr[⊥]` term. `pqxdh_secure_kem_extracted` in
-`Protocols/PQXDH/Security.lean` restates this corollary with its premises bundled in
-`ExtractedContracts` and `ExtractedKEMContracts`. -/
+Combines `uakeInitiator_secure_kem` with `fullExp_noLostMass` (discharging `SignatureContracts`
+from `hX` and `hSha` via `signatureContracts_of_contracts`, and taking the three `libcrux`
+decapsulation totality contracts alongside `LibcruxCiphertextRoundTrip`) to drop the `Pr[⊥]` term.
+`pqxdh_secure_kem_extracted` in `Protocols/PQXDH/Security.lean` restates this corollary with its
+premises bundled in `ExtractedContracts` and `ExtractedKEMContracts`. -/
 theorem uakeInitiator_secure_kem_total [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
     (kind : PrekeyKind) (cc : CodeConsts)
@@ -390,7 +396,7 @@ theorem uakeInitiator_secure_kem_total [DecidableEq Msg] [DecidableEq C]
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
     (hCtRT : LibcruxCiphertextRoundTrip)
     (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
-    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hSha : Sha512PartsTotal) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hUuid : UuidTryParseTotal)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
     (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
@@ -418,6 +424,7 @@ theorem uakeInitiator_secure_kem_total [DecidableEq Msg] [DecidableEq C]
           + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
           + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
       + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') := by
+  let hS := signatureContracts_of_contracts hX hSha
   have h := uakeInitiator_secure_kem P prm msg hasOPK kind cc
     hX hXA hPkFrom hCtRef hCtRT hEncL hS.signTotal H hH
     Dom hRng hSigRng hCoins hPQ εpk hpk δ hδ A β hβ hβF hFresh
