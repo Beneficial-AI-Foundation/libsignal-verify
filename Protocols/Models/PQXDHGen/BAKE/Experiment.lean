@@ -540,9 +540,10 @@ theorem embedFixed_within {m' : Type → Type} {TK' : Type}
   exact ⟨⟨fun uk w => hPhase _ _ (hβ.1 uk w), fun st ck => hPhase _ _ (hβ.2 st ck)⟩,
     ⟨fun uk w => hFix _, fun st ck => hFix _⟩⟩
 
-/-- Generic exact equivalence: running `embedFixed` against `BakeScheme.ofScheme proto` gives
-the exact same advantage as running `A` directly in `AKE.UAKE.PartneredExp` on `proto`. -/
-theorem bakeExp_ofScheme_embedFixed [SampleableType K] [Monad m]
+/-- Generic exact equivalence: for any lawful monad `m`, running `embedFixed` against
+`BakeScheme.ofScheme proto` gives the exact same advantage as running `A` directly in
+`AKE.UAKE.PartneredExp` on `proto`. -/
+theorem bakeExp_ofScheme_embedFixed [SampleableType K] [Monad m] [LawfulMonad m]
     (runtime : ProbCompRuntime m) {proto : AKE.UAKE.Scheme m K UK TK W}
     (π : AKE.UAKE.Partnering proto) (kind : UAKE.PrekeyKind) (opk : Bool)
     (A : AKE.UAKE.Adversary proto) :

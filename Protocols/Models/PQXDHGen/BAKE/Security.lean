@@ -13,7 +13,9 @@ This file states the model-level mixed-prekey and epoch-rotation security bounds
 replay and store-validity invariants:
 
 * `pqxdh_bake_secure_dh`: Diffie-Hellman bound with epoch guessing factor
-  `bakeEpochMult β = 1 + β.ch.rotates` and unified query budget `β`.
+  `bakeEpochMult β = 1 + β.ch.rotates`, cross-epoch signed-prekey collision term
+  `bakeSpkCollTerm β εecpk = ((1 + β.ch.rotates) * β.ch.rotates + β.po.rotates) * εecpk`
+  under `EcSpkUnpredictable o εecpk`, and unified query budget `β`.
 * `pqxdh_bake_secure_kem`: KEM-route bound with unified Kyber guessing factor
   `bakeMult β = β.ch.opens` and collision term
   `bakeCollTerm β εpk = (β.ch.opens ^ 2 + β.po.opens) * εpk` (lazy per-epoch last-resort
@@ -35,8 +37,12 @@ replay and store-validity invariants:
 * **Classical adversaries only.** Both bounds keep the classical joint signature reduction
   `bakeSigRed` on the right-hand side and model no quantum adversaries or quantum oracles.
 * **No corruption and no randomness reveal.** Long-term and semi-static corruption queries are
-  excluded from this model; only non-partnered responder session keys may be revealed via
-  `revealT`, and `AliceLT` is handed to the adversary as in the UAKE experiment.
+  excluded from this model, and `AliceLT` is handed to the adversary as in the UAKE experiment.
+  The `revealT` oracle returns the key of any completed responder session (including partners of
+  the challenge) and marks it revealed; if a revealed session partners the challenge (under the
+  local `π.partner` predicate rather than BAKE's `safe` predicate), the key-distinguishing stage
+  replaces the guess with a fresh random bit, whereas an early authentication win (no accepted
+  partner) is scored before, and independently of, that check.
 * **Three-message synthetic confirmation wrapper.** Alice accepts on Bob's confirmation rather
   than asynchronously on send, and the wrapper passes `(IK_A, IK_B, PK_B)` as associated data.
 * **Query budgets only.** Lean states query-bounded reductions with no running-time claim.
@@ -52,8 +58,19 @@ namespace Protocols.Models.PQXDHGen.BAKE
 
 noncomputable section
 
+/-- Point-mass bound on signed EC prekey public keys drawn by `o.ecKeys`. -/
+def EcSpkUnpredictable {t : Types} (o : Ops t) (εecpk : ℝ) : Prop :=
+  ∀ Y : t.Pub, (Pr{let y ← (Prod.fst <$> o.ecKeys)}[y = Y]).toReal ≤ εecpk
+
 /-- Epoch guessing factor for the BAKE Diffie-Hellman route (`1` when `rotates = 0`). -/
 def bakeEpochMult (β : BakeBudget) : ℕ := 1 + β.ch.rotates
+
+/-- Cross-epoch signed EC prekey public-key collision term for the BAKE Diffie-Hellman route:
+bounds distinct-epoch SPK public-key collisions across challenge-stage rotations and post-challenge
+rotations hitting Alice's accepted SPK. Equals `0` whenever `β.ch.rotates = 0` and
+`β.po.rotates = 0`. -/
+def bakeSpkCollTerm (β : BakeBudget) (εecpk : ℝ) : ℝ :=
+  ((bakeEpochMult β : ℝ) * (β.ch.rotates : ℝ) + (β.po.rotates : ℝ)) * εecpk
 
 /-- Unified Kyber guessing factor for the BAKE KEM route: under lazy per-epoch last-resort
 allocation, each `openT` generates at most one new Kyber key, so total challenge-stage Kyber
@@ -67,6 +84,10 @@ def bakeCollTerm (β : BakeBudget) (εpk : ℝ) : ℝ :=
 @[simp] theorem bakeEpochMult_ofUAKE (β : AKE.UAKE.Budget) :
     bakeEpochMult (BakeBudget.ofUAKE β) = 1 := rfl
 
+@[simp] theorem bakeSpkCollTerm_ofUAKE (β : AKE.UAKE.Budget) (εecpk : ℝ) :
+    bakeSpkCollTerm (BakeBudget.ofUAKE β) εecpk = 0 := by
+  simp [bakeSpkCollTerm, BakeBudget.ofUAKE]
+
 @[simp] theorem bakeMult_ofUAKE (β : AKE.UAKE.Budget) :
     bakeMult (BakeBudget.ofUAKE β) = UAKE.mult .oneTime β := rfl
 
@@ -76,7 +97,8 @@ def bakeCollTerm (β : BakeBudget) (εpk : ℝ) : ℝ :=
 /-- **BAKE model advantage bound: Diffie-Hellman route (mixed prekeys and rotation epochs,
 unified budget, classical adversaries only).**
 
-  `Adv(A) ≤ ε_sig + q_B · ε_dh + (1 + r_ch) · ε_odh,5 + ε_ae,5 + (1 + r_ch) · ε_odh,6 + ε_ae,6`.
+  `Adv(A) ≤ ε_sig + q_B · ε_dh + ((1 + r_ch) · r_ch + r_po) · ε_ecpk`
+          `+ (1 + r_ch) · ε_odh,5 + ε_ae,5 + (1 + r_ch) · ε_odh,6 + ε_ae,6`.
 
 No corruption, no `RevealRand`, synthetic three-message confirmation wrapper, and query-bounded
 reductions only (no running-time claim). -/
@@ -86,11 +108,13 @@ theorem pqxdh_bake_secure_dh {t : Types} {Msg C : Type}
     (o : Ops t) (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C)
     (prm : UAKE.UParams t) (alloc : IdAlloc t) (msg : Msg)
     (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (εdh : ℝ) (h : UAKE.DHReqs o valid shape good cipher εdh)
+    (εdh εecpk : ℝ) (h : UAKE.DHReqs o valid shape good cipher εdh)
+    (hEcpk : EcSpkUnpredictable o εecpk)
     (A : BakeAdversary (bakeInitiator o ae prm alloc msg))
     (β : BakeBudget) (hβ : A.Within β) (hId : alloc.HasRoom β) :
     bakeAdvantage ProbCompRuntime.probComp (bakePartnering o ae prm alloc msg) A ≤
       (bakeSigRed .dh A).advantage.toReal + (β.ch.steps : ℝ) * εdh
+      + bakeSpkCollTerm β εecpk
       + (bakeEpochMult β : ℝ) * UAKE.genODHAdvantage good (bakeOdhRed₅ A (bakeEpochMult β))
       + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .dh A)
       + (bakeEpochMult β : ℝ) * UAKE.genODHAdvantage good (bakeOdhRed₆ A (bakeEpochMult β))
@@ -148,9 +172,11 @@ theorem pqxdh_bake_recovers_fixed_dh {t : Types} {Msg C : Type}
       + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .dh A)
       + UAKE.genODHAdvantage good (bakeOdhRed₆ A 1)
       + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .dh A) := by
-  have hmain := pqxdh_bake_secure_dh o ae prm alloc msg valid shape good cipher εdh h A
+  have h1 : EcSpkUnpredictable o 1 := fun Y =>
+    (ENNReal.toReal_mono ENNReal.one_ne_top (prEvent_le_one _)).trans_eq ENNReal.toReal_one
+  have hmain := pqxdh_bake_secure_dh o ae prm alloc msg valid shape good cipher εdh 1 h h1 A
     (BakeBudget.ofUAKE β) hβ hId
-  simpa [bakeEpochMult, BakeBudget.ofUAKE] using hmain
+  simpa [bakeEpochMult, bakeSpkCollTerm, BakeBudget.ofUAKE] using hmain
 
 /-- **Fixed-kind recovery (KEM route, `.oneTime`, zero rotations):** specializes
 `pqxdh_bake_secure_kem` at `BakeBudget.ofUAKE β`, recovering `UAKE.mult .oneTime β` and
