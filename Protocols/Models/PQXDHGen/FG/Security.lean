@@ -10,12 +10,11 @@ import Protocols.Models.PQXDHGen.FG.Reductions
 
 This file states the two abstract-model key-indistinguishability theorems for PQXDH
 following Fiedler and Günther (*Security Analysis of Signal's PQXDH Handshake*, PKC 2025,
-the Theorem 5.2 shape and a standard-model analogue of the Theorem 5.1 shape), together with
-corollaries (proof bodies without `sorry`; they inherit `sorryAx` from `pqxdh_fg_secure_kem` /
-`pqxdh_fg_secure_classic`) upgrading the binding term
-from the indexed `n`-user `LEAK-BIND-SS-{CT,PK}` game (a local generalization; see
-`KEMBinding.leakBindExp`) to `LEAK+r-BIND-SS-{CT,PK}` whenever `o.pqKeys` is factored
-through explicit key-generation randomness:
+the Theorem 5.2 shape and a standard-model analogue of the Theorem 5.1 shape). It also states
+two corollaries that upgrade the binding term from the indexed `n`-user `LEAK-BIND-SS-{CT,PK}`
+game (a local generalization; see `KEMBinding.leakBindExp`) to `LEAK+r-BIND-SS-{CT,PK}` whenever
+`o.pqKeys` factors through explicit key-generation randomness (their proof bodies contain no
+`sorry`, and they inherit `sorryAx` from the two model theorems):
 
 * `pqxdh_fg_secure_kem` (Theorem 5.2 shape): authentic-KEM key indistinguishability under
   `cleanPQXDHQ`, partitioned into `cleanQCaseESS` and `cleanQCaseEE`, with no signature
@@ -24,10 +23,10 @@ through explicit key-generation randomness:
   indistinguishability under `cleanPQXDH`, decomposed across the pairwise-disjoint six-case
   partition (`cleanCaseA`–`cleanCaseF`) of the Fig. 9 cases with hybrid `min` terms on
   Cases D and E.
-* `pqxdh_fg_secure_kem_leakPlusR` and `pqxdh_fg_secure_classic_leakPlusR`: corollaries (proof
-  bodies without `sorry`; they inherit `sorryAx` from `pqxdh_fg_secure_kem` /
-  `pqxdh_fg_secure_classic`) rewriting `genLeakBindAdvantage` to
-  `KEMBinding.leakPlusRBindAdvantage` via `KEMBinding.leakBindAdvantage_eq_leakPlusR`.
+* `pqxdh_fg_secure_kem_leakPlusR` and `pqxdh_fg_secure_classic_leakPlusR`: corollaries that
+  rewrite `genLeakBindAdvantage` to `KEMBinding.leakPlusRBindAdvantage` via
+  `KEMBinding.leakBindAdvantage_eq_leakPlusR` (no `sorry` in their proof bodies; they inherit
+  `sorryAx` from `pqxdh_fg_secure_kem` and `pqxdh_fg_secure_classic`).
 
 **Stated scope and limits of both model theorems:**
 * **Classical adversaries only.** Both bounds quantify over classical oracle computations
@@ -35,39 +34,66 @@ through explicit key-generation randomness:
   match the standard-model Theorem 5.2 shape for future quantum lifting, but makes no claim
   against quantum adversaries.
 * **Initiator-only `Test`.** Both headlines specialise `AKE.FG.Exp` to
-  `TestScope.initiatorOnly` (testing the full 96-byte `(root, chain, pqr)` key triple as
-  soon as Alice sends, with no synthetic confirmation wrapper). Responder-side key
+  `TestScope.initiatorOnly`, testing the full 96-byte `(root, chain, pqr)` key triple as
+  soon as Alice sends, with no synthetic confirmation wrapper. Responder-side key
   indistinguishability and Bob's assurance about Alice are out of scope.
-* **No `RevealRand`.** The experiment provides `Send`, `CorruptLTKey`, `CorruptSSKey`,
-  `RevealSessKey`, and single-shot `Test` (`β.tests ≤ 1`), and omits `RevealRand`.
-  Compromise of ephemeral session randomness or of the production one-time prekey store is
-  not modelled.
+* **No `RevealRand`, and the one-time prekey deletion precondition.** The experiment provides
+  `Send`, `CorruptLTKey`, `CorruptSSKey`, `RevealSessKey`, and single-shot `Test`
+  (`β.tests ≤ 1`), and omits `RevealRand`. Compromise of ephemeral session randomness or of the
+  production one-time prekey store is not modelled. A responder's one-time EC and one-time Kyber
+  prekeys are fresh per session and no query returns them. Therefore `cleanQ_EE`, and Case F of
+  the classical bound (which rests on the signed one-time Kyber prekey), give one-time
+  post-quantum forward secrecy only on the premise that a used one-time Kyber prekey cannot be
+  recovered. In production, this premise holds only if the application's `KyberPreKeyStore`
+  deletes a used one-time Kyber prekey in `mark_kyber_pre_key_used`. The trait asks for that
+  deletion but does not enforce it (`rust/protocol/src/storage/traits.rs:128-139`), and the
+  reference backend `InMemKyberPreKeyStore` deletes no Kyber prekey
+  (`rust/protocol/src/storage/inmem.rs:196-199, 247-264`). Used one-time EC prekeys are removed
+  through `remove_pre_key` (`rust/protocol/src/session_management.rs:280-282`).
+* **Signed-prekey versus identity-key compromise.** `CorruptSSKey` on Bob's signed EC prekey
+  and `CorruptLTKey` on Bob's identity key are separate queries. The responder branch of
+  `cleanLTSS` requires only the peer's identity key and Bob's signed prekey to stay uncorrupted.
+  Compromise of Bob's identity key alone leaves `DH1 = DH(IK_A, SPK_B)` protected, while
+  compromise of his signed prekey alone does not. Both headlines test initiator sessions only,
+  so neither states or refutes a key-compromise impersonation property for Bob. In production,
+  Bob's signed EC prekey is also his first Double Ratchet key
+  (`rust/protocol/src/session.rs:182-183`), so compromise of that key alone lets an active
+  adversary impersonate any sender to Bob through the handshake and the first ratchet step. The
+  tested key is the 96-byte handshake output before the `WhisperRatchet` step, so that reuse is
+  outside these statements.
+* **Logical erasure only.** Corruption queries return only stored long-term and semi-static
+  keys. Ephemeral keys, used one-time prekeys, and intermediate secrets (Diffie–Hellman outputs,
+  the KDF input, and the KEM shared secret) count as erased once used. The Rust code does not
+  zeroize these buffers (`rust/protocol/src/pqxdh.rs`, `rust/protocol/src/ratchet/keys.rs`,
+  `rust/protocol/src/kem.rs`), so compromise of a running device's memory is outside these
+  statements.
 * **Standard-model analogue of Fiedler–Günther v2.1 Theorem 5.1.** Fiedler–Günther v2.1
   Theorem 5.1 assumes GapDH, a programmable random-oracle KDF, OW-CCA and
   `LEAK+r-BIND-SS-{CT,PK}` for the KEM, EUF-CMA signatures, and disjoint DH/KEM key
   representations, leaving joint Curve25519 signing/agreement key reuse to future work
   (footnote 12). By contrast, `pqxdh_fg_secure_classic` is a standard-model analogue directly
-  on `o.derive`: interactive one-sided and two-sided ODH games (`GenODH2`, `GenSlotODH`,
+  on `o.derive`. Interactive one-sided and two-sided ODH games (`GenODH2`, `GenSlotODH`,
   `UAKE.GenODH`), `GenINDCCA`, and `GenPRF` replace GapDH, the programmable random oracle,
-  and OW-CCA; the base theorems use the local indexed `n`-user `LEAK-BIND` game (with the
-  paper's `LEAK+r` assumption via `*_leakPlusR`); and
-  single identity key reuse (one Curve25519 pair for X25519 agreement and XEdDSA signing) is
-  modelled explicitly via `JointAdversary`, `GenSlotODH .dh2 true`, and `GenODH2 true`.
+  and OW-CCA. The base theorems use the local indexed `n`-user `LEAK-BIND` game (with the
+  paper's `LEAK+r` assumption recovered through `*_leakPlusR`). Single identity-key reuse
+  (one Curve25519 pair for X25519 agreement and XEdDSA signing) is modelled explicitly through
+  `JointAdversary`, `GenSlotODH .dh2 true`, and `GenODH2 true`.
 * **Binding term and normalisation.** The headlines state the indexed `n`-user
   `LEAK-BIND-SS-{CT,PK}` advantage `genLeakBindAdvantage` (padded to arity `max 2 N_KEM`)
   directly on `o.pqKeys`, matching the absence of `RevealRand`. This indexed game is a local
   generalization, not the fixed-two-key `LEAK` game of Fiedler–Günther Fig. 5: the reduction
   chooses both key indices among the honest KEM keys and may use one index twice with distinct
-  ciphertexts, and no result here derives this term from a bound on the fixed-two-key game.
+  ciphertexts. No result here derives this term from a bound on the fixed-two-key game.
   The `*_leakPlusR` corollaries below replace it, by exact equality, with the `n`-user
-  `LEAK+r-BIND-SS-{CT,PK}` game of Fig. 5 (left), the binding assumption of Fiedler–Günther
-  Theorems 5.1 and 5.2. Partnering identifiers normalise Diffie–Hellman public keys modulo
-  `dhNorm` while keeping raw KEM public keys and ciphertexts.
+  `LEAK+r-BIND-SS-{CT,PK}` game of Fig. 5 (left), which is the binding assumption of
+  Fiedler–Günther Theorems 5.1 and 5.2. Partnering identifiers normalise Diffie–Hellman public
+  keys modulo `dhNorm` while keeping raw KEM public keys and ciphertexts.
 * **Average-case KEM correctness and coupled modes.** Under average-case `KemDeltaCorrect`,
   adaptive choice among `N_KEM` honest keys yields the factor `β.initSends * N_KEM * δ`.
   The experiment models coupled `full`/`reduced` modes with the responder delivery guard
-  `w.oneId.isSome = s.opk.isSome` (an experiment restriction rather than a Rust check);
-  decoupled four-mode prekey pools are handled in BAKE.
+  `w.oneId.isSome = s.opk.isSome` (an experiment restriction rather than a Rust check).
+  Decoupled four-mode prekey pools appear in the BAKE model, which has no corruption query, so
+  no statement gives the separate forward-secrecy guarantees of the four modes.
 * **Collapsed rejections and query-only reductions.** Step failures are observable as
   `ExecStatus.rejected`, collapsing distinct error variants. The statements give
   query-bounded reduction inequalities with no running-time guarantee, and do not cover

@@ -41,31 +41,38 @@ persistent store `BakeCodeStore`):
 * **No corruption and no randomness reveal.** Long-term and semi-static corruption queries and
   `RevealRand` are excluded, and `AliceLT` is given to the adversary. The `revealT` oracle returns
   the key of any completed responder session (including partners of the challenge) and marks it
-  revealed; if a revealed session partners the challenge (under the local partnering predicate
+  revealed. If a revealed session partners the challenge (under the local partnering predicate
   rather than BAKE's `safe` predicate), the key-distinguishing stage replaces the guess with a
-  fresh random bit, whereas an early authentication win (no accepted partner) is scored before,
-  and independently of, that check.
+  fresh random bit. An early authentication win (no accepted partner) is scored before, and
+  independently of, that check.
 * **Three-message synthetic confirmation wrapper and initiator direction.** Alice accepts on
   Bob's confirmation rather than on send, and the wrapper supplies `(IK_A, IK_B, PK_B)` as
-  associated data to `P.aead`.
-* **Adversary query budget only.** The advantage inequalities are stated under the adversary
-  budget `A.Within β` only (the proofs of the fault forms and `bakeCodeExp_noLostMass` are
-  deferred); Lean states no `IsQueryBoundP` query bounds or running-time bounds on the ten
-  reductions.
+  associated data to `P.aead`. Production puts no public key, prekey ID, or Kyber ciphertext
+  into the handshake KDF input or the message MAC, so this wrapper adds context that production
+  lacks. The KEM-route bound has no KEM binding term. With no corruption query this matches the
+  model, but the bound does not extend to KEM key corruption, where production relies on the
+  binding of the KEM shared secret to its public key and ciphertext.
+* **Adversary query budget only.** The advantage inequalities assume `A.Within β` on the
+  adversary (the proofs of the fault forms and `bakeCodeExp_noLostMass` are deferred). Lean
+  states no `IsQueryBoundP` query bounds or running-time bounds on the ten reductions.
+* **Single tested session.** The experiment has one challenge initiator session and tests one
+  key. No bound for several tested sessions is stated; a hybrid argument would multiply each
+  bound by the number of tested sessions.
 * **Atomic check-and-mark policy vs. production Rust.** The persistent store models one atomic
   check-and-mark step rather than extracting `message_decrypt_prekey`'s sequential async writes
   (`save_identity`, then conditionally `mark_kyber_pre_key_used` and `remove_pre_key`, then
   `store_session`) or concurrent storage backends. The `KyberPreKeyStore` trait does not
-  distinguish one-time from last-resort keys and enforces no policy; its
+  distinguish one-time from last-resort keys and enforces no policy. Its
   `mark_kyber_pre_key_used` doc comment asks backends to delete a used one-time prekey and to
   keep a last-resort prekey while rejecting a repeated `(kyber_id, signed_id, base_key)` triple.
-  The in-memory backend `InMemKyberPreKeyStore` deletes no Kyber records, rejects repeated
-  triples for every Kyber ID, and overwrites entries on a duplicate ID via `HashMap::insert`;
-  prekey IDs are allocated by the client, not by libsignal. The model instead marks used
-  one-time keys consumed, logs accepted triples for both kinds, and allocates IDs injectively
-  with finite capacity. It also omits 40-state `SessionRecord` archive promotion,
-  post-`save_identity` replay checking, and independent last-resort rotation outside
-  signed-prekey epochs.
+  When a key is marked used, the in-memory backend `InMemKyberPreKeyStore` deletes no Kyber
+  record and rejects a repeated triple for every Kyber ID. A later save under the same ID
+  replaces the record via `HashMap::insert` without clearing `base_keys_seen`
+  (`Protocols/CONTRACTS.md`, section 25). Prekey IDs are allocated by the client, not by
+  libsignal. The model instead marks used one-time keys consumed, logs accepted triples for both
+  kinds, and allocates IDs injectively with finite capacity. It also omits 40-state
+  `SessionRecord` archive promotion, post-`save_identity` replay checking, and independent
+  last-resort rotation outside signed-prekey epochs.
 * **Paper differences.** Unlike BAKE's `PreKeyBundleGen` (which resets `D_prek` and `D_{ρ⊥}` per
   epoch and tracks full incoming messages in `D_{ρ⊥}`), `BakeCodeStore` retains prior epochs live,
   allocates per-epoch last-resort keys lazily, and tracks `(kyber_id, signed_id, base_key)`

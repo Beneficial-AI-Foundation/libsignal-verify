@@ -85,10 +85,15 @@ and `GenerateTotal`, the total form for Core's key generator `KeyPair::generate`
 `fullExp_noLostMass` (`Protocols/PQXDH/Security/Full.lean`), take neither `CoreContracts` nor
 `PartialContracts`. Each takes narrow outside-crate contracts as separate hypotheses
 (`X25519SecretContract`, `X25519AgreementContract`, the `libcrux-ml-kem` contracts, total HKDF
-`HkdfSha256Contract`, `RngTotal` for both generator views, and on the no-fault forms
-`SignatureContracts` and `UuidTryParseTotal`). The four bounds also take `CoinsDrawsFresh`;
-`fullExp_noLostMass` does not. Only the headline theorems `pqxdh_secure_dh_extracted` and
-`pqxdh_secure_kem_extracted` (`Protocols/PQXDH/Security.lean`) bundle these premises, in
+`HkdfSha256Contract`, `RngTotal` for both generator views, and `UuidTryParseTotal` on the
+no-fault forms). On signing, the two fault forms take `SignTotal`, `fullExp_noLostMass` takes
+`SignatureContracts`, and the two `_total` corollaries take `Sha512PartsTotal` in place of
+`SignatureContracts`, from which `signatureContracts_of_contracts` derives it. The four bounds
+also take `CoinsDrawsFresh`;
+`fullExp_noLostMass` does not. Among the UAKE statements, only the two headline theorems and
+their two ε-form corollaries (`Protocols/PQXDH/Security.lean`) bundle these premises; the
+code-side BAKE statements (`Protocols/PQXDH/BAKE/Security.lean`) and the FG KEM record
+(`FGExtractedKEMContracts` in `Protocols/PQXDH/FG/Premises.lean`) also use the same records,
 `ExtractedContracts` and `ExtractedKEMContracts` (`Protocols/PQXDH/Security/Premises.lean`); the
 adversary conditions stay explicit hypotheses there.
 
@@ -106,6 +111,11 @@ From these and upstream `dalek-cryptography/curve25519-dalek`, their proofs deri
 `DerivedCanonical` (`derivedCanonical_of_contracts`, `Protocols/PQXDH/Torsion.lean`) and
 `GenerateTotal`. These three theorems also replace
 `KyberEncapsBackend` and `KyberDecaps` with the six contracts on `libcrux-ml-kem` below.
+In addition, the specialized `pqxdh_correct_extracted` takes `LibcruxCiphertextRoundTrip`,
+`CoinsDrawsUniform`, and `LibcruxKyberDeltaCorrect` and derives `KyberDeltaCorrectAfterGenerate`
+from them via `kyberDeltaAfterGenerate_of_libcrux` (`Protocols/PQXDH/MessageCipher.lean`), whereas
+`pqxdh_keyAgreement_correct_extracted` and `sessionSetup_returnsSessions` do not take
+`LibcruxCiphertextRoundTrip`.
 `Protocols/PQXDH/Correctness/KyberWrappers.lean` proves the two wrapper statements from those six
 contracts. `callerFirstMessageSent_extracted` (`Protocols/PQXDH/Correctness/Refinement.lean`)
 takes `X25519SecretContract` and `X25519AgreementContract` in place of `AgreementDerived` and

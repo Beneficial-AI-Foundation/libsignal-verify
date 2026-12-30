@@ -464,23 +464,25 @@ scoped libsignal message cipher at the extraction boundary.**
 - `MessageCipher.libsignalMessageCipher` does **not** run `SignalMessage.new`; its MAC input is
   `version || raw_ciphertext` (excluding ratchet key, counters, `pq_ratchet`, and addresses) while
   protobuf `SignalMessage` framing stays parked behind opaque build-generated `encoded_len`.
-- Message key splitting (`32 / 32 / 16`) is transcribed in Lean over `crypto.hkdf_sha256`.
+- Message key splitting (`32 / 32 / 16`) is transcribed in Lean over `crypto.hkdf_sha256` with no
+  salt on the cipher key (whereas production passes `HMAC-SHA256(chain_key, 0x01)` after
+  `RootKey::create_chain` and uses the SPQR message key as salt).
 - This theorem establishes **round-trip correctness only** (never use `libsignalMessageCipher` to
   instantiate `P.aead` in `INT-CTXT`, `IND-CPA`, UAKE, or key-indistinguishability bounds).
 
-The own-code premises `SignTotal`, `SignVerify`, `AEAD.PerfectlyCorrect`, and
-`KyberDeltaCorrectAfterGenerate` are replaced by own-code theorems
-(`kyberDeltaAfterGenerate_of_libcrux` is proved; proofs of `signTotal_of_contracts`,
-`signVerify_of_contracts`, and `libsignalMessageCipher_perfectlyCorrect` remain deferred). The
+Own-code theorems replace the former own-code premises `SignTotal`, `SignVerify`,
+`AEAD.PerfectlyCorrect`, and `KyberDeltaCorrectAfterGenerate`. Here
+`kyberDeltaAfterGenerate_of_libcrux` is proved, while the proofs of `signTotal_of_contracts`,
+`signVerify_of_contracts`, and `libsignalMessageCipher_perfectlyCorrect` remain deferred. The
 remaining cryptographic premises are contracts on opaque functions at the extraction boundary:
-upstream `x25519-dalek`, `libcrux-ml-kem`, and `uuid`; libsignal's own opaque
-`signal_crypto::aes_cbc` wrappers (`rust/crypto/src/aes_cbc.rs:26-53`, choosing CBC mode, PKCS#7
-padding, length validation, and error mapping over `aes`/`cbc`, left opaque because Aeneas does
-not translate `cbc::Decryptor`); the opaque translation-patch adapters `curve25519::sha512_parts`
-(an `update` loop and `finalize` over `sha2`), `crypto::hmac_sha256_parts` (an `update` loop and
-`finalize` over `hmac`/`sha2`), and `crypto::hkdf_sha256` (over `hkdf`), which stay opaque due to
-Charon generic-associated-type limits; and caller RNG uniformity. The generic theorem is preserved
-verbatim as `pqxdh_correct_extracted_of_aead`. -/
+upstream `x25519-dalek`, `libcrux-ml-kem`, and `uuid`; libsignal's opaque
+`signal_crypto::aes_cbc` wrappers (`rust/crypto/src/aes_cbc.rs:26-53`, which choose CBC mode,
+PKCS#7 padding, length validation, and error mapping over `aes`/`cbc`, left opaque because Aeneas
+does not translate `cbc::Decryptor`); the opaque translation-patch adapters
+`curve25519::sha512_parts` (over `sha2`), `crypto::hmac_sha256_parts` (over `hmac`/`sha2`), and
+`crypto::hkdf_sha256` (over `hkdf`), left opaque due to Charon generic-associated-type limits;
+and caller RNG uniformity (`CoinsDrawsUniform`). The generic theorem is preserved verbatim as
+`pqxdh_correct_extracted_of_aead`. -/
 theorem pqxdh_correct_extracted
     (md : MessageCipher.CipherMeta) (maxLen : ℕ)
     (P₀ : Params Rand (MessageCipher.CipherMsg maxLen) (Option protocol.SignalMessage) IdC IdK)

@@ -40,14 +40,19 @@ replay and store-validity invariants:
 * **No corruption and no randomness reveal.** Long-term and semi-static corruption queries are
   excluded from this model, and `AliceLT` is handed to the adversary as in the UAKE experiment.
   The `revealT` oracle returns the key of any completed responder session (including partners of
-  the challenge) and marks it revealed; if a revealed session partners the challenge (under the
+  the challenge) and marks it revealed. If a revealed session partners the challenge (under the
   local `π.partner` predicate rather than BAKE's `safe` predicate), the key-distinguishing stage
-  replaces the guess with a fresh random bit, whereas an early authentication win (no accepted
-  partner) is scored before, and independently of, that check.
+  replaces the guess with a fresh random bit. An early authentication win (no accepted partner)
+  is scored before, and independently of, that check.
 * **Three-message synthetic confirmation wrapper.** Alice accepts on Bob's confirmation rather
   than asynchronously on send, and the wrapper passes `(IK_A, IK_B, PK_B)` as associated data.
-* **Adversary query budget only.** The bounds assume `A.Within β` on the BAKE adversary; Lean
+  Production binds none of these keys or the Kyber ciphertext into its KDF input or message MAC.
+  The KEM-route bound has no KEM binding term and does not extend to KEM key corruption.
+* **Adversary query budget only.** The bounds assume `A.Within β` on the BAKE adversary. Lean
   states no `IsQueryBoundP` query bounds or running-time bounds for the ten named reductions.
+* **Single tested session.** The experiment has one challenge initiator session and tests one
+  key. No bound for several tested sessions is stated; a hybrid argument would multiply each
+  bound by the number of tested sessions.
 * **Paper differences.** Unlike BAKE's `PreKeyBundleGen` (which resets `D_prek` and `D_{ρ⊥}` per
   epoch and tracks full incoming messages in `D_{ρ⊥}`), this store retains prior epochs live,
   generates per-epoch last-resort keys lazily, and tracks libsignal's `(kyber_id, signed_id,

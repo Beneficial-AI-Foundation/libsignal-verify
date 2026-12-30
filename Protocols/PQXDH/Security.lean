@@ -162,10 +162,14 @@ Three external input-domain premises remain explicit rather than derived from ex
   `pqr`), which production derives with the hardcoded Kyber-1024 HKDF info label
   `WhisperText_X25519_SHA-256_CRYSTALS-KYBER-1024`. The immediate Double Ratchet step (Alice's
   sending ratchet DH against Bob's signed prekey and Bob's receive-side ratchet step that discards
-  `chain_key`), SPQR V1 initialisation, and the initial message layer (AES-256-CBC with an 8-byte
-  truncated HMAC-SHA256) are not modelled.
+  `chain_key`), SPQR V1 initialisation, the receive-side `spqr::recv` call on unauthenticated
+  `pq_ratchet` bytes before the MAC check, and the initial message layer (AES-256-CBC with an
+  8-byte truncated HMAC-SHA256, whose forgery floor is `q_dec / 2^64`) are not modelled.
 * **No efficiency claim.** Lean proves the advantage inequalities and query bounds only. It makes
   no claim about the runtime efficiency of the named reductions.
+* **Single tested session.** `fullExp` tests one key of one initiator session. No bound for
+  several tested sessions is stated; a hybrid argument would multiply each bound by the number of
+  tested sessions.
 * **Typed messages; parser outside.** Messages are typed Lean records (`UMsg codeTypes C`,
   converted via `bundleFrom` and `wireFrom`). Wire parsing and protobuf deserialisation are outside
   the statements.

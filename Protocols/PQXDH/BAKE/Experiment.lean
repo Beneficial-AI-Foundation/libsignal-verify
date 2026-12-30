@@ -42,8 +42,8 @@ asynchronous orchestration of `message_decrypt_prekey`
 production Rust are:
 
 * **Non-transactional storage writes.** After decryption succeeds, production performs up to four
-  sequential async store updates — `save_identity`, then (conditionally) `mark_kyber_pre_key_used`,
-  then (conditionally) `remove_pre_key`, then `store_session` — rather than one atomic state
+  sequential async store updates (`save_identity`, then conditionally `mark_kyber_pre_key_used`,
+  then conditionally `remove_pre_key`, then `store_session`), rather than one atomic state
   transition.
 * **Storage-backend concurrency.** Production exposes async trait methods without a global lock
   serializing concurrent `process_prekey` calls against one store.
@@ -53,11 +53,12 @@ production Rust are:
   intended policy: delete a one-time prekey once used, and keep a last-resort prekey but reject
   a repeated `(kyber_id, signed_id, base_key)` combination. Production calls
   `mark_kyber_pre_key_used` only when the processed message names a Kyber prekey, after
-  `save_identity`. The in-memory backend `InMemKyberPreKeyStore` keeps every record in
-  `kyber_pre_keys` and rejects repeated triples for every Kyber ID through `base_keys_seen`, so
-  it treats all Kyber prekeys as last-resort. `bakeCodeScheme` tracks key kinds explicitly and,
-  in one atomic step on acceptance, marks a used one-time Kyber prekey consumed (later lookups
-  fail, as after deletion) and logs the accepted triple for both kinds.
+  `save_identity`. In the in-memory backend `InMemKyberPreKeyStore`, marking a key used removes
+  no record from `kyber_pre_keys` and rejects a repeated triple for every Kyber ID through
+  `base_keys_seen`, so on use it treats every Kyber prekey as last-resort. Replacement under a
+  reused ID is covered below and in `Protocols/CONTRACTS.md`, section 25. `bakeCodeScheme` tracks
+  key kinds explicitly and, in one atomic step on acceptance, marks a used one-time Kyber prekey
+  consumed (later lookups fail, as after deletion) and logs the accepted triple for both kinds.
 * **Client-side prekey-ID allocation.** libsignal allocates no prekey IDs; the store traits
   specify `save_*` as setting the entry for an ID (in-memory backends such as
   `InMemKyberPreKeyStore` overwrite existing entries on duplicate IDs via `HashMap::insert`),

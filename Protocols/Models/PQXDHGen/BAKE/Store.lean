@@ -43,9 +43,11 @@ PQXDH model (`Protocols.Models.PQXDHGen.BAKE`).
 * The `KyberPreKeyStore` trait does not distinguish one-time from last-resort keys and enforces
   no policy. Its `mark_kyber_pre_key_used` doc comment asks backends to delete a used one-time
   prekey and to keep a last-resort prekey while rejecting a repeated
-  `(kyber_id, signed_id, base_key)` triple. The in-memory backend `InMemKyberPreKeyStore` keeps
-  every record in `kyber_pre_keys` and rejects repeated triples for every Kyber ID through
-  `base_keys_seen`. The model follows the documented policy by key kind, marking a used one-time
+  `(kyber_id, signed_id, base_key)` triple. In the in-memory backend `InMemKyberPreKeyStore`,
+  marking a key used removes no record from `kyber_pre_keys` and rejects a repeated triple for
+  every Kyber ID through `base_keys_seen`. A later `save_kyber_pre_key` under the same ID
+  replaces the record and leaves `base_keys_seen` unchanged (`Protocols/CONTRACTS.md`,
+  section 25). The model follows the documented policy by key kind, marking a used one-time
   entry consumed (lookups then fail, as after deletion), and in addition logs the accepted
   triple for both kinds.
 * Prior epochs remain live indefinitely on rotation; expiry policies and timestamps are not

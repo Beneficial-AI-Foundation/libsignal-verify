@@ -41,13 +41,18 @@ witness; total adversaries lift faithfully via `some`.
 Every relation in this file is proved with zero `sorry`:
 * Theorem 3.6 (`leakPlusRBindAdvantage_eq_mal`): `LEAK+r-BIND` equals `MAL-BIND` via the
   explicit reduction `malOfLeakPlusR`.
-* Theorem 3.7 (`leak₂BindAdvantage_eq_leakPlusR`): whenever `keygen = kgen <$> rDist`, the
-  fixed-two-key `LEAK` game of Fig. 5 equals the `2`-user `LEAK+r-BIND` game; composing with
-  `leakPlusRBindAdvantage_two_eq_n` gives the paper's statement for every `n ≥ 2`.
-* Indexed analogue (`leakBindAdvantage_eq_leakPlusR`): whenever `keygen = kgen <$> rDist`, the
-  local indexed `n`-user `LEAK-BIND` game equals `n`-user `LEAK+r-BIND` on the adversary that
-  drops the coins. This applies the argument of the proof of Theorem 3.7 to the local game; the
-  paper does not state it.
+* Theorem 3.7 (`leak₂BindAdvantage_eq_leakPlusR`): whenever `keygen = kgen <$> rDist`, every
+  fixed-two-key `LEAK` adversary `A` of Fig. 5 has the same advantage as its adapter
+  `leakPlusROfLeak 2 (leakOfLeak₂ A)` in the `2`-user `LEAK+r-BIND` game, which ignores the
+  coins and uses slots `0` and `1`. A `LEAK+r-BIND` bound therefore gives a `LEAK` bound; the
+  converse is not stated, and neither is the paper's running-time comparison. Composing with
+  `leakPlusRBindAdvantage_two_eq_n`, which embeds the adapter into the first two of `n` slots,
+  gives the same comparison for every `n ≥ 2`.
+* Indexed analogue (`leakBindAdvantage_eq_leakPlusR`): whenever `keygen = kgen <$> rDist`, every
+  adversary `A` of the local indexed `n`-user `LEAK-BIND` game has the same advantage as its
+  coin-dropping adapter `leakPlusROfLeak n A` in `n`-user `LEAK+r-BIND`. This transfers a
+  `LEAK+r-BIND` bound to the indexed game, not conversely. It applies the argument of the proof
+  of Theorem 3.7 to the local game; the paper does not state it.
 * Theorem 3.8 (`leakPlusRBindAdvantage_two_eq_n` and `leakPlusRBindAdvantage_le_sq_two`):
   for `2 ≤ n`, the `2`-user and `n`-user `LEAK+r-BIND` games are equivalent up to the
   exact `n ^ 2` guessing loss.
@@ -416,8 +421,9 @@ def leakOfLeak₂ {PK SK CT : Type} (A : Leak₂Adversary PK SK CT) :
     | some (ct₀, ct₁) => pure (some (0, ct₀, 1, ct₁))
 
 /-- Indexed analogue of Fiedler–Günther Theorem 3.7 for the local `n`-user game: whenever
-`keygen = kgen <$> rDist`, indexed `n`-user `LEAK-BIND` equals `n`-user `LEAK+r-BIND` via
-`leakPlusROfLeak`. The paper states Theorem 3.7 only for the fixed-two-key game; see
+`keygen = kgen <$> rDist`, every indexed `n`-user `LEAK-BIND` adversary `A` has the same advantage
+as its coin-dropping adapter `leakPlusROfLeak n A` in `n`-user `LEAK+r-BIND` (a one-way transfer).
+The paper states Theorem 3.7 only for the fixed-two-key game; see
 `leak₂BindAdvantage_eq_leakPlusR`. -/
 theorem leakBindAdvantage_eq_leakPlusR {PK SK R CT SS : Type}
     [DecidableEq PK] [DecidableEq CT] [DecidableEq SS]
@@ -453,10 +459,13 @@ theorem leak₂BindAdvantage_eq_leak {PK SK CT SS : Type}
   unfold leak₂BindAdvantage leakBindAdvantage
   rw [hexp]
 
-/-- **Fiedler–Günther Theorem 3.7 (exact equality at `n = 2`):** whenever
-`keygen = kgen <$> rDist`, the fixed-two-key `LEAK` game of Fig. 5 equals `2`-user
-`LEAK+r-BIND`. For any `n ≥ 2`, compose with `leakPlusRBindAdvantage_two_eq_n`, which runs the
-`2`-user adversary on the first two of `n` key pairs, as in the paper's proof. -/
+/-- **Fiedler–Günther Theorem 3.7 (advantage equality at `n = 2`):** whenever
+`keygen = kgen <$> rDist`, a fixed-two-key `LEAK` adversary `A` of Fig. 5 and its adapter
+`leakPlusROfLeak 2 (leakOfLeak₂ A)`, which ignores the coins and uses slots `0` and `1`, have the
+same advantage. A `2`-user `LEAK+r-BIND` bound therefore gives a `LEAK` bound (not conversely; the
+paper's running-time comparison is not stated). For any `n ≥ 2`, compose with
+`leakPlusRBindAdvantage_two_eq_n`, which runs the `2`-user adversary on the first two of `n` key
+pairs, as in the paper's proof. -/
 theorem leak₂BindAdvantage_eq_leakPlusR {PK SK R CT SS : Type}
     [DecidableEq PK] [DecidableEq CT] [DecidableEq SS]
     (rDist : ProbComp R) (kgen : R → PK × SK) (dec : SK → CT → Option SS)

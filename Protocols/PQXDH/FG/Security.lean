@@ -10,10 +10,11 @@ import Protocols.PQXDH.FG.GenFresh
 /-!
 # Code-side Fiedler–Günther key-indistinguishability corollaries for extracted PQXDH
 
-This file assembles (with proof bodies without `sorry` in this file; they inherit `sorryAx` from
-the deferred model-side FG theorems and code-side bridge/no-lost-mass lemmas) the four code-side
-Fiedler–Günther key-indistinguishability corollaries for the extracted PQXDH caller steps
-`Protocols.PQXDH.aliceStep` and `Protocols.PQXDH.bobStep` at `EntryPoints.extracted`:
+This file assembles the four code-side Fiedler–Günther key-indistinguishability corollaries
+for the extracted PQXDH caller steps `Protocols.PQXDH.aliceStep` and `Protocols.PQXDH.bobStep`
+at `EntryPoints.extracted`. The proof bodies in this file contain no `sorry`; they inherit
+`sorryAx` from the deferred model-side FG theorems and the code-side bridge and no-lost-mass
+lemmas:
 
 * `pqxdh_fg_secure_kem_code` (Theorem 5.2 shape, fault form): bounds `fgCodeAdvantage` under
   `cleanPQXDHQ` with an additive fault probability `(rustRuntime.prFail (fgCodeExp ...)).toReal`,
@@ -37,12 +38,24 @@ Fiedler–Günther key-indistinguishability corollaries for the extracted PQXDH 
 * **Initiator-only `Test` and no AEAD wrapper.** The experiment tests the full 96-byte
   handshake triple `(root, chain, pqr)` upon Alice's send (`TestScope.initiatorOnly`) with no
   synthetic confirmation wrapper. Responder-side key indistinguishability is out of scope.
-* **No `RevealRand`.** The oracle interface provides `Send`, `CorruptLTKey`, `CorruptSSKey`,
-  `RevealSessKey`, and single-shot `Test` (`β.tests ≤ 1`), omitting `RevealRand` and compromise
-  of ephemeral randomness or the production one-time prekey store.
+* **No `RevealRand`, and the one-time prekey deletion precondition.** The oracle interface
+  provides `Send`, `CorruptLTKey`, `CorruptSSKey`, `RevealSessKey`, and single-shot `Test`
+  (`β.tests ≤ 1`), omitting `RevealRand` and compromise of ephemeral randomness or the
+  production one-time prekey store. The one-time post-quantum guarantee of `cleanQ_EE` applies
+  to production only when the application's `KyberPreKeyStore` deletes a used one-time Kyber
+  prekey in `mark_kyber_pre_key_used`. The trait does not enforce this, and
+  `InMemKyberPreKeyStore` deletes no Kyber prekey.
+* **Signed-prekey versus identity-key compromise.** `CorruptSSKey` on Bob's signed EC prekey
+  and `CorruptLTKey` on his identity key are separate queries, and `cleanLTSS` treats them
+  differently (see `Protocols/Models/PQXDHGen/FG/Security.lean`). No corollary states a
+  key-compromise impersonation property for Bob: tests are initiator-only, and production's
+  reuse of Bob's signed EC prekey as his first Double Ratchet key
+  (`rust/protocol/src/session.rs:182-183`) occurs after the tested handshake output.
 * **Coupled modes and experiment guard.** `fgSim` enforces `w.oneId.isSome = s.opk.isSome` on
   responder delivery (an experiment restriction rather than a Rust check) so `full` and
-  `reduced` modes stay coupled; decoupled four-mode prekey pools are handled separately.
+  `reduced` modes stay coupled. Decoupled four-mode prekey pools appear in the BAKE model,
+  which has no corruption query, so no statement gives the separate forward-secrecy guarantees
+  of the four modes.
 * **Extraction-boundary contracts and idealised generator.** The corollaries rely on
   extraction-boundary contracts: on outside crates (`x25519-dalek`, `libcrux-ml-kem`, and on
   `_extracted`, `UuidTryParseTotal`) and on the opaque libsignal adapters (`Sha512PartsTotal` on
@@ -60,7 +73,7 @@ Fiedler–Günther key-indistinguishability corollaries for the extracted PQXDH 
   generalization of the fixed-two-key `LEAK` game of Fiedler–Günther Fig. 5 in which the
   adversary chooses both key indices, possibly equal; see `KEMBinding.leakBindExp`.
 * **No running-time claims or outer protocol coverage.** The bounds are query-bounded
-  reduction inequalities whose computational advantage terms are unquantified; Double Ratchet,
+  reduction inequalities whose computational advantage terms are unquantified. Double Ratchet,
   SPQR, wire parsing, timing side channels, error distinctions beyond `.accepted`/`.rejected`,
   and deniability are out of scope.
 -/

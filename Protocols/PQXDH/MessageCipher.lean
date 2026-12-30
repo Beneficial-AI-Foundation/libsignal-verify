@@ -44,7 +44,9 @@ cryptographic and authentication pipeline directly:
   `_root_.aes_cbc.aes_256_cbc_decrypt` (`Aes256CbcContract`);
 - Encrypt-then-MAC authentication via extracted `protocol.SignalMessage.compute_mac`,
   `protocol.SignalMessage.verify_mac_with_addresses` (passing both `ProtocolAddress`es on
-  `addresses = none`), and `protocol.SignalMessage.body` (`HmacSha256PartsContract H`).
+  `addresses = none`; production accepts `addresses = None` without comparing addresses, for
+  backward compatibility, `rust/protocol/src/protocol.rs:187-191`), and
+  `protocol.SignalMessage.body` (`HmacSha256PartsContract H`).
 
 ## Additional Limits
 
@@ -52,11 +54,31 @@ cryptographic and authentication pipeline directly:
   only; the third component `ad.2.2` (`PQPK_B`) and outer `PreKeySignalMessage` headers are not
   authenticated by `SignalMessage`.
 - **Deterministic IV and MAC truncation:** the IV is deterministically derived from `k` by HKDF,
-  so this scheme cannot satisfy multi-query `IND-CPA`; HMAC-SHA256 tags are truncated to 8 bytes
+  so this scheme cannot satisfy multi-query `IND-CPA`. HMAC-SHA256 tags are truncated to 8 bytes
   (`MAC_LENGTH = 8`), which is preserved verbatim and bounds correctness only.
+- **Message-key schedule differs from production:** `deriveMessageKeys` calls HKDF with no salt
+  on the 32-byte key `k` handed to the cipher. Production derives message keys from the chain
+  key of the first Double Ratchet step: it runs `RootKey::create_chain` (`"WhisperRatchet"`) on
+  the handshake root key, takes `HMAC-SHA256(chain_key, 0x01)` as input key material, and uses
+  the SPQR message key as the HKDF salt (`rust/protocol/src/ratchet/keys.rs:32-35, 100-118,
+  148, 172-174, 199-207`). Only the `32 / 32 / 16` split, the cipher calls, and the MAC calls
+  follow production. The key separation of production's message keys from the handshake output
+  is not modelled.
+- **Not covered by the round-trip statement:** reuse of a `(cipher_key, iv)` pair after a sender
+  state rollback or a copied session state repeats ciphertext blocks; the block padding hides
+  plaintext length only up to a multiple of 16 bytes; and no AES-256-CBC block-collision term
+  appears. A ciphertext-integrity statement for this cipher would need a forgery term of at
+  least `q_dec / 2^64` for its 8-byte tag.
 - **No wire parser or ratchet state:** typed `protocol.SignalMessage` records are exchanged
   (`SignalMessage::try_from` parsing, `addresses = some _`, Double Ratchet stepping, and SPQR
-  payload processing remain outside scope).
+  payload processing remain outside scope). On receipt, production runs
+  `ensure_receiver_chain`, `consume_message_key`, and `spqr::recv` on the untrusted `pq_ratchet`
+  bytes before `verify_mac_with_addresses`, because the SPQR output is the HKDF salt of the MAC
+  key (`rust/protocol/src/triple_ratchet.rs:226-269`). It discards the state changes on failure,
+  and collapses every non-duplicate decryption error of a `PreKey` message into one
+  `InvalidMessage` error (`rust/protocol/src/session_management.rs:432-455`). SPQR is treated as
+  an external component, and its parsing of unauthenticated input before the MAC check is
+  outside these statements.
 - **Deferred proof:** `libsignalMessageCipher_perfectlyCorrect` is stated here with its proof
   deferred.
 -/
@@ -158,10 +180,13 @@ def hkdfOutBuf80 : Slice U8 :=
 extracted `_root_.crypto.hkdf_sha256` with no salt, `"WhisperMessageKeys"`, and an 80-byte output
 buffer, then splitting the resulting 80 bytes in Lean (`32 / 32 / 16`).
 
-Any fault, HKDF error, or unexpected buffer length maps to `none`. This transcribes the array split
-of `MessageKeys::derive_keys` (`rust/protocol/src/ratchet/keys.rs:97-115`) over the opaque
-translation-patch adapter `crypto.hkdf_sha256` (left opaque due to Charon generic-associated-type
-limits) without assuming any contract on unextracted `MessageKeys::derive_keys`. -/
+Any fault, HKDF error, or unexpected buffer length maps to `none`. This transcribes the
+`32 / 32 / 16` array split of `MessageKeys::derive_keys`
+(`rust/protocol/src/ratchet/keys.rs:100-118`) over the opaque translation-patch adapter
+`crypto.hkdf_sha256` (left opaque due to Charon generic-associated-type limits) without assuming
+any contract on unextracted `MessageKeys::derive_keys`. Unlike production, it takes `k` directly
+as input key material with no salt; production passes `HMAC-SHA256(chain_key, 0x01)` and the
+SPQR message key as salt. -/
 noncomputable def deriveMessageKeys (k : Key) : Option (Slice U8 × Slice U8 × Slice U8) := do
   let (res, out80) ← resultToOption
     (_root_.crypto.hkdf_sha256 none (Array.to_slice k) whisperMessageKeysInfo hkdfOutBuf80)
@@ -282,13 +307,14 @@ noncomputable def libsignalMessageCipher (md : CipherMeta) (maxLen : ℕ) :
 
 /-- **Round-trip correctness of the scoped libsignal message cipher.**
 
-Under `CipherDomain md maxLen` (`md.messageVersion ∈ {3, 4}` and `maxLen ≤ 2^30`) and the three
-extraction-boundary contracts `HkdfSha256RfcContract H` (opaque translation-patch adapter
-`crypto::hkdf_sha256`), `Aes256CbcContract` (libsignal's opaque `signal_crypto::aes_cbc` wrappers,
-left opaque because Aeneas cannot translate `cbc::Decryptor`), and `HmacSha256PartsContract H`
-(opaque translation-patch adapter `crypto::hmac_sha256_parts`; HMAC and HKDF remain opaque due to
-Charon generic-associated-type limits), with no contract on `MessageKeys::derive_keys` or
-`SignalMessage::new`, `libsignalMessageCipher md maxLen` satisfies `AEAD.PerfectlyCorrect`.
+Assume `CipherDomain md maxLen` (`md.messageVersion ∈ {3, 4}` and `maxLen ≤ 2^30`) and the three
+extraction-boundary contracts: `HkdfSha256RfcContract H` on the opaque translation-patch adapter
+`crypto::hkdf_sha256`, `Aes256CbcContract` on libsignal's opaque `signal_crypto::aes_cbc`
+wrappers (left opaque because Aeneas cannot translate `cbc::Decryptor`), and
+`HmacSha256PartsContract H` on the opaque translation-patch adapter `crypto::hmac_sha256_parts`
+(HMAC and HKDF remain opaque due to Charon generic-associated-type limits). Then
+`libsignalMessageCipher md maxLen` satisfies `AEAD.PerfectlyCorrect`, with no contract on
+`MessageKeys::derive_keys` or `SignalMessage::new`.
 
 **Scope disclosure:**
 - Establishes round-trip correctness only (no confidentiality, `IND-CPA`, or `INT-CTXT` claim).
