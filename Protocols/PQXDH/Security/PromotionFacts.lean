@@ -102,9 +102,11 @@ theorem bobStep_promoted_short_circuit
   sorry
 
 /-- Stored-session reuse dispatch of `Protocols.PQXDH.bobStep` on an arbitrary `SessionRecord`
-under trusted identity (`trusted = .Ok true`), the encode/decode capacity bounds (`hCurEnc`,
-`hDecBound`), and the four outside-crate leaf contracts for `Vec::remove`, `Vec::pop`,
-`prost::Message::encode_to_vec`, and `prost::Message::decode`.
+under trusted identity (`trusted = .Ok true`), the two Rust `alloc` outside-crate leaf contracts
+(`Vec::remove`, `Vec::pop`), and path-guarded per-input factual trace premises (`hDec`, `hEnc`)
+on only the `prost` decode/encode calls actually executed along the taken branch (zero `prost`
+premises when `current_session` matches; zero encode premise when `current_session = none` or no
+archive entry matches; not contracts on `prost` or generated `SessionStructure` methods).
 `session_core.reuse_matching_session m record` terminates with `(res, record')` preserving the
 40-state archive cap conditionally, and:
 * when `res = .Ok true`, `bobStep` short-circuits with `.ok (.ok none, record')`, skipping
@@ -113,23 +115,34 @@ under trusted identity (`trusted = .Ok true`), the encode/decode capacity bounds
 * when `res = .Err e` (identity mismatch or session-structure error), `bobStep` rejects
   immediately with `.ok (.error e, record')`;
 * when `res = .Ok false`, `record` is unchanged and `bobStep` executes the exact same fresh-PQXDH
-  computation as on `SessionRecord.new_fresh` while returning `record`. -/
+  computation as on `SessionRecord.new_fresh` while returning `record`.
+
+If an executed `prost` call returns `.fail e` or `.div` in Aeneas `Result`, this success
+statement does not apply, and its outcome depends on opaque generated methods about which nothing
+is proved or assumed. -/
 theorem bobStep_stored_session_reuse
     (E : EntryPoints Rand) (addrA addrB : libsignal_core.address.ProtocolAddress)
     (S : BobStores) (m : protocol.PreKeySignalMessage)
     (record : state.session.SessionRecord)
     (decodePrev : Slice U8 →
       core.result.Result proto.storage.SessionStructure prost.error.DecodeError)
-    (hCurEnc : ∀ cur, record.current_session = some cur →
-      ∃ n : Std.Usize,
-        proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len
-          (state.session.SessionRecord.clearedSession cur) = .ok n ∧
-        (n.val : ℤ) ≤ Isize.max)
-    (hDecBound : ∀ b ∈ record.previous_sessions.val, 1024 * (b.length : ℤ) ≤ Isize.max)
     (hRem : state.session.SessionRecord.VecRemoveContract)
     (hPop : state.session.SessionRecord.VecPopContract)
-    (hEnc : state.session.SessionRecord.ProstSessionEncodeToVecContract)
-    (hDec : state.session.SessionRecord.ProstSessionDecodeContract decodePrev) :
+    (hDec : ∀ s : Slice U8,
+      libsignal_core.curve.PublicKey.serialize m.base_key = .ok s →
+      (∀ cur, record.current_session = some cur →
+        ¬ state.session.SessionRecord.SessionMatches cur
+            (UScalar.cast .U32 m.message_version) s) →
+      state.session.SessionRecord.FindPreviousDecodeTrace record
+        (UScalar.cast .U32 m.message_version) s decodePrev)
+    (hEnc : ∀ s : Slice U8,
+      libsignal_core.curve.PublicKey.serialize m.base_key = .ok s →
+      (∀ cur, record.current_session = some cur →
+        ¬ state.session.SessionRecord.SessionMatches cur
+            (UScalar.cast .U32 m.message_version) s) →
+      state.session.SessionRecord.HasFirstArchiveMatch record
+        (UScalar.cast .U32 m.message_version) s decodePrev →
+      state.session.SessionRecord.PromoteOldEncodeTrace record) :
     ∃ (res : core.result.Result Bool error.SignalProtocolError)
       (record' : state.session.SessionRecord),
       session_core.reuse_matching_session m record = .ok (res, record') ∧

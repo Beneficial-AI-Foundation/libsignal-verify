@@ -15,7 +15,8 @@ This file exercises the BAKE model and code-side definitions, premises, non-triv
 honest mixed-rotation and cross-epoch completion, adaptive branching across asymmetric prekey
 modes, the full seven-case atomic check-and-mark replay suite, fixed-kind embedding, and
 conditional code-side total/fault premise joint satisfiability (parameterized over the opaque
-outside-crate contracts). Every named fixture theorem is proved with zero `sorry` and zero
+extraction-boundary contracts on outside crates and opaque libsignal adapters). Every named
+fixture theorem is proved with zero `sorry` and zero
 `sorryAx` (checked in `ProtocolsTest/PQXDH/BAKEAxioms.lean`).
 
 * **Group 1 (Finite-capacity accepting toy instance & non-trivial RHS < 1/2):** builds
@@ -43,9 +44,9 @@ outside-crate contracts). Every named fixture theorem is proved with zero `sorry
   proves direct embedding equality on `UAKE.toyScheme` and `UAKE.idleA` without calling any
   deferred theorem, checks `embedFixed_within` and fixed-kind multiplier/collision identities,
   and builds separate conditional joint-satisfiability witnesses for both total (`_extracted`)
-  and unbundled (`_fault`) code-side BAKE statements, parameterized over the opaque outside-crate
-  contracts supplied as hypotheses (distinguished from the unconditional toy model witness in
-  Group 1).
+  and unbundled (`_fault`) code-side BAKE statements, parameterized over the opaque
+  extraction-boundary contracts (on outside crates and opaque libsignal adapters) supplied as
+  hypotheses (distinguished from the unconditional toy model witness in Group 1).
 -/
 
 open OracleSpec OracleComp ENNReal NNReal
@@ -2969,11 +2970,12 @@ private theorem lt_two_pow_of_lt_16 {n k : ℕ} (h : n < 16) (hk : 4 ≤ k) : n 
   exact lt_of_lt_of_le h (le_trans h1 h2)
 
 /-- **Group 5c (Conditional code-side total / `_extracted` joint satisfiability):** given the
-opaque outside-crate contracts taken as arguments (`X25519SecretContract`,
-`X25519AgreementContract`, the seven `Libcrux*` contracts, `Sha512PartsTotal`,
-`HkdfSha256Contract H`, and `UuidTryParseTotal`), builds every remaining premise of
-`pqxdh_bake_secure_dh_extracted` and `pqxdh_bake_secure_kem_extracted` simultaneously at both
-`(toyP, bakeIdleA, BakeBudget.zero)` and `(toyP320, guardedBakeMixedA, guardedBakeMixedBudget)`.
+extraction-boundary contracts taken as arguments (outside-crate contracts `X25519SecretContract`,
+`X25519AgreementContract`, the seven `Libcrux*` contracts, and `UuidTryParseTotal`, plus opaque
+libsignal adapter contracts `Sha512PartsTotal` and `HkdfSha256Contract H`), builds every remaining
+premise of `pqxdh_bake_secure_dh_extracted` and `pqxdh_bake_secure_kem_extracted` simultaneously at
+both `(toyP, bakeIdleA, BakeBudget.zero)` and
+`(toyP320, guardedBakeMixedA, guardedBakeMixedBudget)`.
 Because the extracted foreign axioms carry no Lean bodies, code-side assembly is conditional on
 those hypotheses (distinguished from the unconditional model-side witness in Group 1). -/
 theorem bakeCode_jointSat_total (d : libsignal_core.address.DeviceId)

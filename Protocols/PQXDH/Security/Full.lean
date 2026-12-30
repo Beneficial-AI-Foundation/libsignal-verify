@@ -46,7 +46,9 @@ scope limits and input-domain premises.
 `PartialContracts` (with partial HKDF and no generator totality on the fault bounds) and
 `Adversary.SendsFittingMessages`, the restated bounds `uakeInitiator_secure_dh`,
 `uakeInitiator_secure_kem`, `fullExp_noLostMass`, and the two `_total` corollaries take narrow
-outside-crate contracts:
+extraction-boundary contracts (on crates outside libsignal — `x25519-dalek`, `libcrux-ml-kem`,
+and on `_total`/`_extracted` `uuid` — and on the opaque libsignal adapters
+`curve25519::sha512_parts` over `sha2` and `crypto::hkdf_sha256` over `hkdf`):
 
 * Both fault forms take total HKDF (`HkdfSha256Contract`), both generator totality views
   (`RngTotal` on `P.cryptoRngInst.RngCoreInst` and on `P.rngInst.rand_core_1RngCoreInst`),
@@ -63,7 +65,8 @@ outside-crate contracts:
 * `fullExp_noLostMass` also takes `SignatureContracts` (supplying `SignTotal` and `VerifyTotal`),
   `UuidTryParseTotal`, `AddressFitsInMemory` for both addresses, and `A.SendsFittingCodeMessages`.
   The `_total` corollaries and `_extracted` headlines replace `SignatureContracts` with the
-  outside-crate contract `Sha512PartsTotal`, discharging `SignatureContracts` via the own-code
+  extraction-boundary contract `Sha512PartsTotal` on the opaque libsignal-core adapter
+  `curve25519::sha512_parts` (over `sha2`), discharging `SignatureContracts` via the own-code
   theorems of `Protocols/PQXDH/XEdDSA.lean`. The KEM-based headline adds the three decapsulation
   contracts omitted by its fault form.
 * The restated fault forms do not use `PartialContracts`. The frozen model theorems require total

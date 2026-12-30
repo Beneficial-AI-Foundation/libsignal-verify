@@ -17,15 +17,16 @@ closure (checked individually in `ProtocolsTest/PQXDH/FGAxioms.lean`):
 * **Group 1 (Joint satisfiability, honest completion, and non-triviality):**
   - `fg_jointSat_model`: satisfies `FGThm51Reqs` (and `FGThm52Reqs`), `A.Within β`, and
     `β.tests ≤ 1` on the parametric toy instance `fgToyOps M Key`.
-  - `fg_jointSat_code`: conditional joint satisfiability — given the outside-crate contracts
-    taken as arguments (`X25519SecretContract`, `X25519AgreementContract`, the seven
-    `Libcrux*` contracts, `Sha512PartsTotal`, `HkdfSha256Contract H`, and
-    `UuidTryParseTotal`), every remaining premise of all four code-side FG corollaries
-    (`FGFaultContracts`, `FGExtractedContracts`, `FGExtractedKEMContracts P 1 1`,
-    `A.Within β`, `β.tests ≤ 1`, and `A.SendsFittingFGMessages`) holds simultaneously for
-    both `idleFGA` and a one-send adversary `oneInitFGA` (it does not unconditionally
-    discharge the opaque outside-crate axioms; unconditional joint satisfiability of the
-    abstract model premises is witnessed separately by `fg_jointSat_model`).
+  - `fg_jointSat_code`: conditional joint satisfiability — given the extraction-boundary contracts
+    taken as arguments (outside-crate contracts `X25519SecretContract`, `X25519AgreementContract`,
+    the seven `Libcrux*` contracts, and `UuidTryParseTotal`, plus opaque libsignal adapter
+    contracts `Sha512PartsTotal` and `HkdfSha256Contract H`), every remaining premise of all four
+    code-side FG corollaries (`FGFaultContracts`, `FGExtractedContracts`,
+    `FGExtractedKEMContracts P 1 1`, `A.Within β`, `β.tests ≤ 1`, and
+    `A.SendsFittingFGMessages`) holds simultaneously for both `idleFGA` and a one-send adversary
+    `oneInitFGA` (it does not unconditionally discharge the opaque extraction-boundary axioms;
+    unconditional joint satisfiability of the abstract model premises is witnessed separately by
+    `fg_jointSat_model`).
   - `fg_honest_completes_full` and `fg_honest_completes_reduced`: honest full and reduced
     exchanges both complete with `.accepted`, matching `sid`, `cid`, and 96-byte `TripleKey`,
     and advantage `0`.
@@ -669,15 +670,15 @@ theorem oneInitFGA_fitting : oneInitFGA.SendsFittingFGMessages := by
   simp [isQueryBoundP_query_bind_iff, toyFittingBundle_fits]
 
 /-- **Fixture 1b (`fg_jointSat_code`):** Conditional joint satisfiability of the code-side FG
-corollary premises: given the outside-crate contracts taken as arguments
-(`X25519SecretContract`, `X25519AgreementContract`, the seven `Libcrux*` contracts,
-`Sha512PartsTotal`, `HkdfSha256Contract H`, and `UuidTryParseTotal`), every remaining
-premise of all four code-side FG corollaries (`FGFaultContracts`, `FGExtractedContracts`
-with `Sha512PartsTotal` and no `SignatureContracts`, `FGExtractedKEMContracts P 1 1`,
-`A.Within β`, `β.tests ≤ 1`, and `A.SendsFittingFGMessages`) holds simultaneously at
-`toyFGP 160` / `toyFGPrm d` for both `idleFGA` (`Budget.zero`) and `oneInitFGA`
-(`oneInitBudget`). The opaque outside-crate axioms themselves are assumed as parameters
-rather than discharged unconditionally; unconditional inhabitation of the model-side
+corollary premises: given the extraction-boundary contracts taken as arguments (outside-crate
+contracts `X25519SecretContract`, `X25519AgreementContract`, the seven `Libcrux*` contracts, and
+`UuidTryParseTotal`, plus opaque libsignal adapter contracts `Sha512PartsTotal` and
+`HkdfSha256Contract H`), every remaining premise of all four code-side FG corollaries
+(`FGFaultContracts`, `FGExtractedContracts` with `Sha512PartsTotal` and no `SignatureContracts`,
+`FGExtractedKEMContracts P 1 1`, `A.Within β`, `β.tests ≤ 1`, and `A.SendsFittingFGMessages`)
+holds simultaneously at `toyFGP 160` / `toyFGPrm d` for both `idleFGA` (`Budget.zero`) and
+`oneInitFGA` (`oneInitBudget`). The opaque extraction-boundary axioms themselves are assumed as
+parameters rather than discharged unconditionally; unconditional inhabitation of the model-side
 premises is proved separately by `fg_jointSat_model`. -/
 theorem fg_jointSat_code (d : libsignal_core.address.DeviceId)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)

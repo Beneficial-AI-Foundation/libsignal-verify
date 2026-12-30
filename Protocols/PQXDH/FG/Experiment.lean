@@ -227,7 +227,9 @@ abbrev fgCodeAdvantage {Rand : Type} (P : FGParams Rand) {n_p n_ss : ℕ}
   fgCodeAdvantageWithEntry EntryPoints.extracted P prm cc scope clean A
 
 /-- An FG initiator message fits in memory when its submitted Kyber public-key data has length
-strictly below `Usize.max` (leaving room for the 1-byte tag added by `serialize`). -/
+strictly below `Usize.max` (leaving room for the 1-byte tag added by `serialize`). Scope note:
+this models `< Usize.max` rather than Rust's stricter `isize::MAX` allocation limit (production
+Kyber decoding enforces fixed key lengths). -/
 def FitsInMemoryFG {n_p : ℕ} (m : InitMsg codeTypes n_p) : Prop :=
   m.bundle.kyber.key_data.data.length < Usize.max
 
