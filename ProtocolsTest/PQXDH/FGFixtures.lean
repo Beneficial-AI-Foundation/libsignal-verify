@@ -17,10 +17,15 @@ closure (checked individually in `ProtocolsTest/PQXDH/FGAxioms.lean`):
 * **Group 1 (Joint satisfiability, honest completion, and non-triviality):**
   - `fg_jointSat_model`: satisfies `FGThm51Reqs` (and `FGThm52Reqs`), `A.Within β`, and
     `β.tests ≤ 1` on the parametric toy instance `fgToyOps M Key`.
-  - `fg_jointSat_code`: jointly satisfies every premise of all four code-side FG corollaries
-    (`FGFaultContracts`, `FGExtractedContracts` with `Sha512PartsTotal`,
-    `FGExtractedKEMContracts P 1 1`, `A.Within β`, `β.tests ≤ 1`, and
-    `A.SendsFittingFGMessages`) for both `idleFGA` and a one-send adversary `oneInitFGA`.
+  - `fg_jointSat_code`: conditional joint satisfiability — given the outside-crate contracts
+    taken as arguments (`X25519SecretContract`, `X25519AgreementContract`, the seven
+    `Libcrux*` contracts, `Sha512PartsTotal`, `HkdfSha256Contract H`, and
+    `UuidTryParseTotal`), every remaining premise of all four code-side FG corollaries
+    (`FGFaultContracts`, `FGExtractedContracts`, `FGExtractedKEMContracts P 1 1`,
+    `A.Within β`, `β.tests ≤ 1`, and `A.SendsFittingFGMessages`) holds simultaneously for
+    both `idleFGA` and a one-send adversary `oneInitFGA` (it does not unconditionally
+    discharge the opaque outside-crate axioms; unconditional joint satisfiability of the
+    abstract model premises is witnessed separately by `fg_jointSat_model`).
   - `fg_honest_completes_full` and `fg_honest_completes_reduced`: honest full and reduced
     exchanges both complete with `.accepted`, matching `sid`, `cid`, and 96-byte `TripleKey`,
     and advantage `0`.
@@ -663,11 +668,17 @@ theorem oneInitFGA_fitting : oneInitFGA.SendsFittingFGMessages := by
   simp only [oneInitFGA]
   simp [isQueryBoundP_query_bind_iff, toyFittingBundle_fits]
 
-/-- **Fixture 1b (`fg_jointSat_code`):** Joint satisfiability of every premise of all four
-code-side FG corollaries (`FGFaultContracts`, `FGExtractedContracts` with `Sha512PartsTotal`
-and no `SignatureContracts`, `FGExtractedKEMContracts P 1 1`, `A.Within β`, `β.tests ≤ 1`,
-and `A.SendsFittingFGMessages`) for both `idleFGA` (`Budget.zero`) and `oneInitFGA`
-(`oneInitBudget`). -/
+/-- **Fixture 1b (`fg_jointSat_code`):** Conditional joint satisfiability of the code-side FG
+corollary premises: given the outside-crate contracts taken as arguments
+(`X25519SecretContract`, `X25519AgreementContract`, the seven `Libcrux*` contracts,
+`Sha512PartsTotal`, `HkdfSha256Contract H`, and `UuidTryParseTotal`), every remaining
+premise of all four code-side FG corollaries (`FGFaultContracts`, `FGExtractedContracts`
+with `Sha512PartsTotal` and no `SignatureContracts`, `FGExtractedKEMContracts P 1 1`,
+`A.Within β`, `β.tests ≤ 1`, and `A.SendsFittingFGMessages`) holds simultaneously at
+`toyFGP 160` / `toyFGPrm d` for both `idleFGA` (`Budget.zero`) and `oneInitFGA`
+(`oneInitBudget`). The opaque outside-crate axioms themselves are assumed as parameters
+rather than discharged unconditionally; unconditional inhabitation of the model-side
+premises is proved separately by `fg_jointSat_model`. -/
 theorem fg_jointSat_code (d : libsignal_core.address.DeviceId)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
@@ -5216,9 +5227,10 @@ private theorem reencapA_odhESS_zero (reqMode : AKE.FG.HandshakeType) :
               refine fgDistOutput_false_of_casePred_false cleanPQXDH _ b' st
                 fun id π hts hlu => ?_
               obtain ⟨-, -, hrole, -, -, spk, hspk, hcorr⟩ := hEnv id π hts hlu
-              rintro ⟨(⟨-, ⟨spk', hspk', hnc⟩, -⟩ | ⟨hr, -⟩), -⟩
-              · rw [hspk, Option.some.injEq] at hspk'; subst hspk'; exact hnc hcorr
-              · rw [hrole] at hr; cases hr
+              cases reqMode <;>
+                · rintro ⟨(⟨-, ⟨spk', hspk', hnc⟩, -⟩ | ⟨hr, -⟩), -⟩
+                  · rw [hspk, Option.some.injEq] at hspk'; subst hspk'; exact hnc hcorr
+                  · rw [hrole] at hr; cases hr
 
 private theorem reencapA_ccaSS_zero :
     let o := fgToyOps 1024 (false : Bool)
@@ -5329,16 +5341,16 @@ private theorem reencapA_odhEE_zero :
           refine fgDistOutput_false_of_casePred_false cleanPQXDH _ b' st
             fun id π hts hlu => ?_
           obtain ⟨-, -, -, htype, -⟩ := hEnv id π hts hlu
-          intro h; rw [htype] at h; cases h.2
+          intro h; have hf := h.2.1; rw [htype] at hf; cases hf
 
 private theorem reencapA_ccaEE_zero
-    (P : FGEnv (fgToyTypes 1024 Bool) (Fin 1024) 2 2 Bool → Fin 2 × ℕ →
-      FGSession (fgToyTypes 1024 Bool) (Fin 1024) 2 2 Bool → Prop) :
+    (casePred : FGEnv (fgToyTypes 1024 Bool) (Fin 1024) 2 2 Bool → Fin 2 × ℕ →
+      FGSession (fgToyTypes 1024 Bool) (Fin 1024) 2 2 Bool → Prop)
+    (hFull : ∀ env id π, casePred env id π → π.type = .full) :
     let o := fgToyOps 1024 (false : Bool)
     let prm := fgToyPrm 1024 (Key := Bool) 2
     Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage (fgToyEnc 1024)
-      (fgCcaRedEECore o prm id cleanPQXDH (fun env id π => P env id π ∧ π.type = .full)
-        reencapA reencapBudget) = 0 := by
+      (fgCcaRedEECore o prm id cleanPQXDH casePred reencapA reencapBudget) = 0 := by
   intro o prm
   apply genCCAAdvantage_zero_of_false
   intro pk sk real x hx
@@ -5367,16 +5379,16 @@ private theorem reencapA_ccaEE_zero
           refine fgDistOutput_false_of_casePred_false cleanPQXDH _ b' st
             fun id π hts hlu => ?_
           obtain ⟨-, -, -, htype, -⟩ := hEnv id π hts hlu
-          intro h; rw [htype] at h; cases h.2
+          intro h; have hf := hFull _ _ _ h; rw [htype] at hf; cases hf
 
 private theorem reencapA_prfEE_zero
-    (P : FGEnv (fgToyTypes 1024 Bool) (Fin 1024) 2 2 (Option (Fin 1024)) → Fin 2 × ℕ →
-      FGSession (fgToyTypes 1024 Bool) (Fin 1024) 2 2 (Option (Fin 1024)) → Prop) :
+    (casePred : FGEnv (fgToyTypes 1024 Bool) (Fin 1024) 2 2 (Option (Fin 1024)) → Fin 2 × ℕ →
+      FGSession (fgToyTypes 1024 Bool) (Fin 1024) 2 2 (Option (Fin 1024)) → Prop)
+    (hFull : ∀ env id π, casePred env id π → π.type = .full) :
     let o := fgToyOps 1024 (false : Bool)
     let prm := fgToyPrm 1024 (Key := Bool) 2
     Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage fgToyGood (fgToyEnc 1024)
-      (fgPrfRedEECore o prm id cleanPQXDH (fun env id π => P env id π ∧ π.type = .full)
-        reencapA reencapBudget) = 0 := by
+      (fgPrfRedEECore o prm id cleanPQXDH casePred reencapA reencapBudget) = 0 := by
   intro o prm
   apply genPRFAdvantage_zero_of_false
   intro ss real x hx
@@ -5404,7 +5416,7 @@ private theorem reencapA_prfEE_zero
         refine fgDistOutput_false_of_casePred_false cleanPQXDH _ b' st
           fun id π hts hlu => ?_
         obtain ⟨-, -, -, htype, -⟩ := hEnv id π hts hlu
-        intro h; rw [htype] at h; cases h.2
+        intro h; have hf := hFull _ _ _ h; rw [htype] at hf; cases hf
 
 /-- Support-aware `genSlotODHAdvantage` zero lemma (retains `b ∈ support o.ecKeys`). -/
 private theorem genSlotODHAdvantage_zero_of_support_false {t : Types}
@@ -5959,9 +5971,11 @@ theorem fg_binding_term_necessary :
       fgCcaRed_EE_sig, fgPrfRed_EE_sig]
     rw [hSig, reencapA_odh2_zero, reencapA_odhELT_zero, reencapA_odhESS_zero .full,
       reencapA_odhESS_zero .reduced, reencapA_ccaSS_zero, reencapA_prfSS_zero,
-      reencapA_odhEE_zero, reencapA_ccaEE_zero cleanpeerE, reencapA_prfEE_zero cleanpeerE,
-      reencapA_ccaEE_zero (fun env _ π => cleansigE env π),
-      reencapA_prfEE_zero (fun env _ π => cleansigE env π)]
+      reencapA_odhEE_zero,
+      reencapA_ccaEE_zero cleanCaseE (fun _ _ _ h => h.2.1),
+      reencapA_prfEE_zero cleanCaseE (fun _ _ _ h => h.2.1),
+      reencapA_ccaEE_zero cleanCaseF (fun _ _ _ h => h.2.1),
+      reencapA_prfEE_zero cleanCaseF (fun _ _ _ h => h.2.1)]
     dsimp only [N_DH, N_KEM, fgNumDH, fgNumKEM, ε_ecpk, ε_pk, ε_dh, δ, dhHit, ssHit, β,
       reencapBudget]
     simp only [Fintype.card_fin, ENNReal.toReal_zero]
@@ -6132,6 +6146,12 @@ theorem fg_divergence_requires_fault_term (d : libsignal_core.address.DeviceId) 
     have hhalf : ((1 / 2 : ℝ≥0∞)).toReal = (1 / 2 : ℝ) := by simp
     rw [hhalf, sub_self, abs_zero]
   exact ⟨hFail, hAdvHalf, hModelZero⟩
+
+/-- Witness that `FGExtractedKEMContracts` is definitionally equal to the shared
+`ExtractedKEMContracts` record at `P.toParams`. -/
+theorem fg_kemContracts_eq_shared {Rand : Type} (P : FGParams Rand) (ε : ℝ) (δ : ℝ≥0) :
+    FGExtractedKEMContracts P ε δ = ExtractedKEMContracts P.toParams ε δ :=
+  rfl
 
 end
 

@@ -19,6 +19,9 @@ Signal's PQXDH Handshake*, PKC 2025, Fig. 9), specialised to the absence of `Rev
 * Global public-key corruption predicates (`corrSSDH`, `corrSSKEM`) over raw semi-static
   public keys stored in `π.sspks`, matching `corrssk_{sspk}` in Fiedler–Günther.
 * Peer-specific honest semi-static KEM membership in `cleanQ_ESS`.
+* Sequential pairwise-disjoint case partitions `cleanCaseA`–`cleanCaseF` (partitioning
+  `cleanPQXDH`) and `cleanQCaseESS`/`cleanQCaseEE` (partitioning `cleanPQXDHQ`), so signed
+  distinguishing advantages decompose additively without overlap cancellation.
 
 Every predicate is polymorphic in the hook handle type `η`, so the exact same `cleanPQXDH`
 and `cleanPQXDHQ` definitions apply to the abstract model, threaded intermediate models, and
@@ -122,6 +125,115 @@ def cleanPQXDH : AKE.FG.Clean (Fin n_p) (FGEnv t DHNorm n_p n_ss η)
     | .full => cleanFull env id π
     | .reduced => cleanReduced env id π
 
+/-- Case A of the pairwise-disjoint classical partition (`cleanLTSS`). -/
+def cleanCaseA (env : FGEnv t DHNorm n_p n_ss η) (_id : Fin n_p × ℕ)
+    (π : FGSession t DHNorm n_p n_ss η) : Prop :=
+  cleanLTSS env π
+
+/-- Case B of the pairwise-disjoint classical partition (`cleanELT ∧ ¬ cleanLTSS`). -/
+def cleanCaseB (env : FGEnv t DHNorm n_p n_ss η) (id : Fin n_p × ℕ)
+    (π : FGSession t DHNorm n_p n_ss η) : Prop :=
+  cleanELT env id π ∧ ¬ cleanLTSS env π
+
+/-- Case C of the pairwise-disjoint classical partition (`cleanESS ∧ full`, excluding A–B). -/
+def cleanCaseC (env : FGEnv t DHNorm n_p n_ss η) (id : Fin n_p × ℕ)
+    (π : FGSession t DHNorm n_p n_ss η) : Prop :=
+  cleanESS env id π ∧ π.type = .full ∧ ¬ cleanLTSS env π ∧ ¬ cleanELT env id π
+
+/-- Case D of the pairwise-disjoint classical partition (`cleanESS ∧ reduced`, excluding A–B). -/
+def cleanCaseD (env : FGEnv t DHNorm n_p n_ss η) (id : Fin n_p × ℕ)
+    (π : FGSession t DHNorm n_p n_ss η) : Prop :=
+  cleanESS env id π ∧ π.type = .reduced ∧ ¬ cleanLTSS env π ∧ ¬ cleanELT env id π
+
+/-- Case E of the pairwise-disjoint classical partition (`cleanpeerE ∧ full`, excluding A–D). -/
+def cleanCaseE (env : FGEnv t DHNorm n_p n_ss η) (id : Fin n_p × ℕ)
+    (π : FGSession t DHNorm n_p n_ss η) : Prop :=
+  cleanpeerE env id π ∧ π.type = .full ∧
+    ¬ cleanLTSS env π ∧ ¬ cleanELT env id π ∧ ¬ cleanESS env id π
+
+/-- Case F of the pairwise-disjoint classical partition (`cleansigE ∧ full`, excluding A–E). -/
+def cleanCaseF (env : FGEnv t DHNorm n_p n_ss η) (id : Fin n_p × ℕ)
+    (π : FGSession t DHNorm n_p n_ss η) : Prop :=
+  cleansigE env π ∧ π.type = .full ∧
+    ¬ cleanLTSS env π ∧ ¬ cleanELT env id π ∧ ¬ cleanESS env id π ∧ ¬ cleanpeerE env id π
+
+/-- The six classical cases `cleanCaseA`–`cleanCaseF` are pairwise disjoint. -/
+theorem cleanCase_disjoint (env : FGEnv t DHNorm n_p n_ss η) (id : Fin n_p × ℕ)
+    (π : FGSession t DHNorm n_p n_ss η) :
+    ¬ (cleanCaseA env id π ∧ cleanCaseB env id π) ∧
+    ¬ (cleanCaseA env id π ∧ cleanCaseC env id π) ∧
+    ¬ (cleanCaseA env id π ∧ cleanCaseD env id π) ∧
+    ¬ (cleanCaseA env id π ∧ cleanCaseE env id π) ∧
+    ¬ (cleanCaseA env id π ∧ cleanCaseF env id π) ∧
+    ¬ (cleanCaseB env id π ∧ cleanCaseC env id π) ∧
+    ¬ (cleanCaseB env id π ∧ cleanCaseD env id π) ∧
+    ¬ (cleanCaseB env id π ∧ cleanCaseE env id π) ∧
+    ¬ (cleanCaseB env id π ∧ cleanCaseF env id π) ∧
+    ¬ (cleanCaseC env id π ∧ cleanCaseD env id π) ∧
+    ¬ (cleanCaseC env id π ∧ cleanCaseE env id π) ∧
+    ¬ (cleanCaseC env id π ∧ cleanCaseF env id π) ∧
+    ¬ (cleanCaseD env id π ∧ cleanCaseE env id π) ∧
+    ¬ (cleanCaseD env id π ∧ cleanCaseF env id π) ∧
+    ¬ (cleanCaseE env id π ∧ cleanCaseF env id π) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rintro ⟨hA, _, hnA⟩; exact hnA hA
+  · rintro ⟨hA, _, _, hnA, _⟩; exact hnA hA
+  · rintro ⟨hA, _, _, hnA, _⟩; exact hnA hA
+  · rintro ⟨hA, _, _, hnA, _⟩; exact hnA hA
+  · rintro ⟨hA, _, _, hnA, _⟩; exact hnA hA
+  · rintro ⟨⟨hB, _⟩, _, _, _, hnB⟩; exact hnB hB
+  · rintro ⟨⟨hB, _⟩, _, _, _, hnB⟩; exact hnB hB
+  · rintro ⟨⟨hB, _⟩, _, _, _, hnB, _⟩; exact hnB hB
+  · rintro ⟨⟨hB, _⟩, _, _, _, hnB, _⟩; exact hnB hB
+  · rintro ⟨⟨_, hf, _⟩, ⟨_, hr, _⟩⟩; rw [hf] at hr; cases hr
+  · rintro ⟨⟨hC, _⟩, _, _, _, _, hnC⟩; exact hnC hC
+  · rintro ⟨⟨hC, _⟩, _, _, _, _, hnC, _⟩; exact hnC hC
+  · rintro ⟨⟨hD, _⟩, _, _, _, _, hnD⟩; exact hnD hD
+  · rintro ⟨⟨hD, _⟩, _, _, _, _, hnD, _⟩; exact hnD hD
+  · rintro ⟨⟨hE, _⟩, _, _, _, _, _, hnE⟩; exact hnE hE
+
+/-- The union of the six pairwise-disjoint cases `cleanCaseA`–`cleanCaseF` equals `cleanPQXDH`. -/
+theorem cleanPQXDH_iff_cases (env : FGEnv t DHNorm n_p n_ss η) (id : Fin n_p × ℕ)
+    (π : FGSession t DHNorm n_p n_ss η) :
+    cleanPQXDH env id π ↔
+      cleanCaseA env id π ∨ cleanCaseB env id π ∨ cleanCaseC env id π ∨
+      cleanCaseD env id π ∨ cleanCaseE env id π ∨ cleanCaseF env id π := by
+  constructor
+  · intro h
+    by_cases hA : cleanLTSS env π
+    · exact Or.inl hA
+    · by_cases hB : cleanELT env id π
+      · exact Or.inr (Or.inl ⟨hB, hA⟩)
+      · by_cases hS : cleanESS env id π
+        · cases ht : π.type
+          · exact Or.inr (Or.inr (Or.inl ⟨hS, ht, hA, hB⟩))
+          · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨hS, ht, hA, hB⟩)))
+        · cases ht : π.type with
+          | reduced =>
+              simp only [cleanPQXDH, ht, cleanReduced] at h
+              rcases h with h1 | h2 | h3
+              · exact absurd h1 hA
+              · exact absurd h2 hB
+              · exact absurd h3 hS
+          | full =>
+              simp only [cleanPQXDH, ht, cleanFull, cleanReduced, cleanEE] at h
+              rcases h with (h1 | h2 | h3) | (h4 | h5)
+              · exact absurd h1 hA
+              · exact absurd h2 hB
+              · exact absurd h3 hS
+              · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h4, ht, hA, hB, hS⟩))))
+              · by_cases hP : cleanpeerE env id π
+                · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨hP, ht, hA, hB, hS⟩))))
+                · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨h5, ht, hA, hB, hS, hP⟩))))
+  · rintro (hA | ⟨hB, _⟩ | ⟨hC, hf, _⟩ | ⟨hD, hr, _⟩ | ⟨hE, hf, _⟩ | ⟨hF, hf, _⟩)
+    · have hA' : cleanLTSS env π := hA
+      cases ht : π.type <;> simp [cleanPQXDH, ht, cleanFull, cleanReduced, hA']
+    · cases ht : π.type <;> simp [cleanPQXDH, ht, cleanFull, cleanReduced, hB]
+    · simp [cleanPQXDH, hf, cleanFull, cleanReduced, hC]
+    · simp [cleanPQXDH, hr, cleanReduced, hD]
+    · simp [cleanPQXDH, hf, cleanFull, cleanEE, hE]
+    · simp [cleanPQXDH, hf, cleanFull, cleanEE, hF]
+
 /-- Authentic-KEM clean predicate for full-mode sessions (`cleanQ_EE`). -/
 def cleanQ_EE (env : FGEnv t DHNorm n_p n_ss η) (id : Fin n_p × ℕ)
     (π : FGSession t DHNorm n_p n_ss η) : Prop :=
@@ -145,5 +257,29 @@ def cleanPQXDHQ : AKE.FG.Clean (Fin n_p) (FGEnv t DHNorm n_p n_ss η)
     match π.type with
     | .full => cleanQ_EE env id π
     | .reduced => cleanQ_ESS env id π
+
+/-- Reduced-mode half of the disjoint authentic-KEM partition (`cleanQ_ESS ∧ reduced`). -/
+def cleanQCaseESS (env : FGEnv t DHNorm n_p n_ss η) (id : Fin n_p × ℕ)
+    (π : FGSession t DHNorm n_p n_ss η) : Prop :=
+  cleanQ_ESS env id π ∧ π.type = .reduced
+
+/-- Full-mode half of the disjoint authentic-KEM partition (`cleanQ_EE ∧ full`). -/
+def cleanQCaseEE (env : FGEnv t DHNorm n_p n_ss η) (id : Fin n_p × ℕ)
+    (π : FGSession t DHNorm n_p n_ss η) : Prop :=
+  cleanQ_EE env id π ∧ π.type = .full
+
+/-- The two authentic-KEM cases `cleanQCaseESS` and `cleanQCaseEE` are disjoint. -/
+theorem cleanQCase_disjoint (env : FGEnv t DHNorm n_p n_ss η) (id : Fin n_p × ℕ)
+    (π : FGSession t DHNorm n_p n_ss η) :
+    ¬ (cleanQCaseESS env id π ∧ cleanQCaseEE env id π) := by
+  rintro ⟨⟨_, hr⟩, ⟨_, hf⟩⟩
+  rw [hr] at hf
+  cases hf
+
+/-- The union of `cleanQCaseESS` and `cleanQCaseEE` equals `cleanPQXDHQ`. -/
+theorem cleanPQXDHQ_iff_cases (env : FGEnv t DHNorm n_p n_ss η) (id : Fin n_p × ℕ)
+    (π : FGSession t DHNorm n_p n_ss η) :
+    cleanPQXDHQ env id π ↔ cleanQCaseESS env id π ∨ cleanQCaseEE env id π := by
+  cases ht : π.type <;> simp [cleanPQXDHQ, cleanQCaseESS, cleanQCaseEE, ht]
 
 end Protocols.Models.PQXDHGen.FG
