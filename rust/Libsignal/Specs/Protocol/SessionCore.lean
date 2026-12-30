@@ -409,6 +409,12 @@ recall libsignal_protocol.session_core.reuse_matching_session_spec
     (record : state.session.SessionRecord)
     (decodePrev : Slice Std.U8 →
       core.result.Result proto.storage.SessionStructure prost.error.DecodeError)
+    (hCurEnc : ∀ cur, record.current_session = some cur →
+      ∃ n : Std.Usize,
+        proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len
+          (state.session.SessionRecord.clearedSession cur) = .ok n ∧
+        (n.val : ℤ) ≤ Isize.max)
+    (hDecBound : ∀ b ∈ record.previous_sessions.val, 1024 * (b.length : ℤ) ≤ Isize.max)
     (hRem : state.session.SessionRecord.VecRemoveContract)
     (hPop : state.session.SessionRecord.VecPopContract)
     (hEnc : state.session.SessionRecord.ProstSessionEncodeToVecContract)

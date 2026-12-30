@@ -8,28 +8,36 @@ import Libsignal.Proofs.Protocol.Protocol.SignalMessage
 import Libsignal.Translated.Crypto.FunsExternal
 
 /-!
-# Outside-crate cryptographic contracts for the message cipher
+# Extraction-boundary cryptographic contracts for the message cipher
 
-This file collects the three outside-crate cryptographic contracts used by
+This file collects the three extraction-boundary cryptographic contracts used by
 `Protocols/PQXDH/MessageCipher.lean`, together with their operation-parameterized specifications
 used for simultaneous consistency witnesses:
 
 1. `Aes256CbcContract` (parameterized form `Aes256CbcSpec`): round-trip correctness and PKCS#7
-   length bounds for `signal_crypto::aes_cbc::{aes_256_cbc_encrypt, aes_256_cbc_decrypt}`
-   (`rust/crypto/src/aes_cbc.rs:26-53`, wrapping the external `aes` and `cbc` crates). Plaintext
+   length bounds for libsignal's own opaque `signal_crypto::aes_cbc` wrappers
+   (`aes_256_cbc_encrypt` and `aes_256_cbc_decrypt`, `rust/crypto/src/aes_cbc.rs:26-53`, which
+   choose CBC mode, PKCS#7 padding, non-empty/multiple-of-16 length checks, and error mapping
+   over `aes` and `cbc`). These wrappers stay opaque in
+   `rust/Libsignal/Translated/Crypto/FunsExternal.lean` because Aeneas cannot translate
+   `cbc::Decryptor`, so the wrapper logic itself is trusted through this contract. Plaintext
    lengths are bounded by `(ptext.length : ℤ) + 16 ≤ Isize.max` matching Rust's `Vec` allocation
    limit.
 2. `HmacSha256PartsContract H` (re-exported from `libsignal_protocol.protocol.SignalMessage`,
    parameterized form `HmacSha256PartsSpec H`): totality and byte-level agreement with `H.mac` for
-   `crypto::hmac_sha256_parts` (`hmac` 0.13.0 and `sha2` 0.11.0) on keys below `2^61` bytes and
-   slice lists whose combined length plus 64 stays below `2^61` bytes.
+   the opaque in-crate translation-patch adapter `crypto::hmac_sha256_parts` (an `update` loop and
+   `finalize` over `hmac` 0.13.0 and `sha2` 0.11.0, left opaque due to Charon
+   generic-associated-type limits) on keys below `2^61` bytes and slice lists whose combined length
+   plus 64 stays below `2^61` bytes.
 3. `libsignal_protocol.crypto.HkdfSha256RfcContract H` (already defined in
    `Libsignal.Proofs.Protocol.Crypto.HkdfSha256`, parameterized form `HkdfSha256RfcSpec H`):
-   RFC 5869 output agreement for `crypto::hkdf_sha256` (`hkdf` 0.13.0 over `Hmac<Sha256>`) for
-   buffers up to `255 * 32 = 8160` bytes on `HkdfSha256Domain`.
+   RFC 5869 output agreement for the opaque in-crate translation-patch adapter
+   `crypto::hkdf_sha256` (wrapping `hkdf` 0.13.0 over `Hmac<Sha256>`, left opaque due to Charon
+   generic-associated-type limits) for buffers up to `255 * 32 = 8160` bytes on `HkdfSha256Domain`.
 
-No own-code hypothesis is stated here: neither `MessageKeys::derive_keys` nor `prost-build`
-protobuf encoding (`proto::wire::SignalMessage::encoded_len`) is assumed.
+No contract is stated here on `MessageKeys::derive_keys` or `prost-build` protobuf encoding
+(`proto::wire::SignalMessage::encoded_len`); the three contracts above sit at the opaque wrapper
+and translation-patch adapter boundary of the extraction.
 -/
 
 open Aeneas Aeneas.Std Result
@@ -58,12 +66,15 @@ def Aes256CbcSpec
         decFn (alloc.vec.Vec.deref ctext) key iv = .ok (.Ok ptext') ∧
         ptext'.val = ptext.val
 
-/-- Outside-crate contract for `signal_crypto::aes_cbc::aes_256_cbc_encrypt` and
-`aes_256_cbc_decrypt` (`rust/crypto/src/aes_cbc.rs:26-53`, wrapping the `aes` and `cbc` crates).
+/-- Extraction-boundary contract for libsignal's opaque `signal_crypto::aes_cbc` wrappers
+(`aes_256_cbc_encrypt` and `aes_256_cbc_decrypt`, `rust/crypto/src/aes_cbc.rs:26-53`, which select
+CBC mode, PKCS#7 padding, non-empty/multiple-of-16 length checks, and error mapping over `aes` and
+`cbc`).
 
-These wrappers stay opaque in `rust/Libsignal/Translated/Crypto/FunsExternal.lean` because
-extraction does not translate `cbc::Decryptor`. The contract states round-trip correctness and
-PKCS#7 ciphertext length bounds only; it asserts no confidentiality or indistinguishability. -/
+These `signal-crypto` wrappers stay opaque in `rust/Libsignal/Translated/Crypto/FunsExternal.lean`
+because Aeneas cannot translate `cbc::Decryptor`, so the wrapper behavior is trusted through this
+contract. The contract states round-trip correctness and PKCS#7 ciphertext length bounds only; it
+asserts no confidentiality or indistinguishability. -/
 def Aes256CbcContract : Prop :=
   Aes256CbcSpec _root_.aes_cbc.aes_256_cbc_encrypt _root_.aes_cbc.aes_256_cbc_decrypt
 
@@ -83,8 +94,8 @@ def HmacSha256PartsSpec (H : crypto.HmacSha256)
       hmacFn key parts = .ok tag ∧
       tag.val = H.mac key.val (parts.val.flatMap (·.val))
 
-/-- Re-export of the outside-crate multipart HMAC-SHA256 contract from
-`Libsignal.Proofs.Protocol.Protocol.SignalMessage`. -/
+/-- Re-export of the extraction-boundary contract on the opaque translation-patch adapter
+`crypto::hmac_sha256_parts` from `Libsignal.Proofs.Protocol.Protocol.SignalMessage`. -/
 abbrev HmacSha256PartsContract (H : crypto.HmacSha256) : Prop :=
   libsignal_protocol.protocol.SignalMessage.HmacSha256PartsContract H
 

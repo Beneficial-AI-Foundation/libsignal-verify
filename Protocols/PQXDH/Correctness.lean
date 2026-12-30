@@ -24,9 +24,14 @@ least `1 - δ`, where `δ` bounds the correctness error of the extracted Kyber o
 `pqxdh_correct_extracted_of_aead` says that, with any perfectly correct `P.aead`, Bob decrypts
 Alice's first message to the plaintext, the two joint key records agree and the chain index is `0`,
 with probability at least `1 - δ`. `pqxdh_correct_extracted` specializes this statement to the
-scoped message cipher `MessageCipher.libsignalMessageCipher` using only outside-crate contracts
-(discharging signing, signature checking, Kyber error after key generation, and message-cipher
-correctness via own-code theorems); `libsignalMessageCipher` authenticates
+scoped message cipher `MessageCipher.libsignalMessageCipher` under contracts at the extraction
+boundary — upstream `x25519-dalek`, `libcrux-ml-kem`, and `uuid`, libsignal's opaque
+`signal_crypto::aes_cbc` wrappers (Aeneas does not translate `cbc::Decryptor`), and the opaque
+translation-patch adapters `curve25519::sha512_parts`, `crypto::hmac_sha256_parts`, and
+`crypto::hkdf_sha256` (left opaque due to Charon generic-associated-type limits) — replacing
+signing, signature checking, Kyber error after key generation, and message-cipher correctness via
+own-code theorems (with proofs of `signTotal_of_contracts`, `signVerify_of_contracts`, and
+`libsignalMessageCipher_perfectlyCorrect` deferred); `libsignalMessageCipher` authenticates
 `version || raw_ciphertext` for round-trip correctness only while `SignalMessage.new` protobuf
 encoding remains parked. `sessionSetup_returnsSessions` says that, under the contracts of the
 extracted code, honest inputs with clamped signed and one-time prekeys, and `InitialStateContract`,
@@ -453,7 +458,7 @@ theorem pqxdh_correct_extracted_of_aead [DecidableEq Msg] (P : Params Rand Msg C
 
 open libsignal_protocol.state in
 /-- **Correctness of the first message of PQXDH on the extracted callers' steps, specialized to the
-scoped libsignal message cipher with outside-crate contracts only.**
+scoped libsignal message cipher at the extraction boundary.**
 
 **Scope disclosure:**
 - `MessageCipher.libsignalMessageCipher` does **not** run `SignalMessage.new`; its MAC input is
@@ -463,11 +468,19 @@ scoped libsignal message cipher with outside-crate contracts only.**
 - This theorem establishes **round-trip correctness only** (never use `libsignalMessageCipher` to
   instantiate `P.aead` in `INT-CTXT`, `IND-CPA`, UAKE, or key-indistinguishability bounds).
 
-All own-code hypotheses (`SignTotal`, `SignVerify`, `AEAD.PerfectlyCorrect`, and
-`KyberDeltaCorrectAfterGenerate`) are discharged by own-code theorems from strictly outside-crate
-contracts (`x25519-dalek`, `sha2`, `hkdf`, `aes`/`cbc`, `hmac`, `libcrux-ml-kem`, `uuid`, and
-caller RNG uniformity). The generic theorem is preserved verbatim as
-`pqxdh_correct_extracted_of_aead`. -/
+The own-code premises `SignTotal`, `SignVerify`, `AEAD.PerfectlyCorrect`, and
+`KyberDeltaCorrectAfterGenerate` are replaced by own-code theorems
+(`kyberDeltaAfterGenerate_of_libcrux` is proved; proofs of `signTotal_of_contracts`,
+`signVerify_of_contracts`, and `libsignalMessageCipher_perfectlyCorrect` remain deferred). The
+remaining cryptographic premises are contracts on opaque functions at the extraction boundary:
+upstream `x25519-dalek`, `libcrux-ml-kem`, and `uuid`; libsignal's own opaque
+`signal_crypto::aes_cbc` wrappers (`rust/crypto/src/aes_cbc.rs:26-53`, choosing CBC mode, PKCS#7
+padding, length validation, and error mapping over `aes`/`cbc`, left opaque because Aeneas does
+not translate `cbc::Decryptor`); the opaque translation-patch adapters `curve25519::sha512_parts`
+(an `update` loop and `finalize` over `sha2`), `crypto::hmac_sha256_parts` (an `update` loop and
+`finalize` over `hmac`/`sha2`), and `crypto::hkdf_sha256` (over `hkdf`), which stay opaque due to
+Charon generic-associated-type limits; and caller RNG uniformity. The generic theorem is preserved
+verbatim as `pqxdh_correct_extracted_of_aead`. -/
 theorem pqxdh_correct_extracted
     (md : MessageCipher.CipherMeta) (maxLen : ℕ)
     (P₀ : Params Rand (MessageCipher.CipherMsg maxLen) (Option protocol.SignalMessage) IdC IdK)

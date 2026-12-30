@@ -12,16 +12,29 @@ import ProtocolsTest.ToVCVio.CryptoFoundations.AKE.UAKE.ScoreFixtures
 # Axiom checks for UAKE scores, honest relay, legacy signature hop, and KEM rename
 
 This file locks the axiom closures of every new headline theorem and every fixture theorem in the
-UAKE family:
+UAKE family, separating closed zero-`sorryAx` results from deferred lemmas and proved corollaries
+that transitively inherit `sorryAx`:
 
-1. Every proved headline across `AKE/UAKE/Scores.lean`, `AEAD/Scores.lean`,
-   `AKE/UAKE/HonestRelay.lean`, `PQXDHGen/Security/HonestRelay.lean`,
-   `PQXDH/UAKE/SecurityLemmas/SharedHops.lean`, and the renamed `PQXDHGen` theorems depends on
-   standard axioms only (no `sorryAx`).
-2. Deferred headline theorems record `sorryAx` explicitly so that closing them is tracked by
-   `#guard_msgs`.
-3. Every fixture theorem in `ScoreFixtures`, `HonestRelayFixtures`, `SharedHopsFixtures`, and
-   `KemRenameFixtures` depends on standard axioms only (zero `sorryAx`).
+1. **Closed zero-`sorryAx` headlines** (standard axioms only): the 12 UAKE score/bias identities
+   in `AKE/UAKE/Scores.lean`, all 11 AEAD score/monadic-game theorems in `AEAD/Scores.lean`,
+   `AKE.UAKE.honestRelay_within`, the 4 structural honest-relay lemmas in
+   `PQXDHGen/Security/HonestRelay.lean`, `Protocols.Models.PQXDH.sigForgeProb_le_sig`, and all 6
+   renamed `PQXDHGen` KEM theorems.
+2. **Deferred lemmas and proved corollaries transitively inheriting deferred `sorryAx`** (tracked
+   explicitly via `#guard_msgs`):
+   - `AKE.UAKE.sessionAdvantage_le_max_signed_flip` (deferred) and its proved corollaries
+     `advantage_le_max_signed_flip` and `partneredAdvantage_le_max_signed_flip` (which have proof
+     bodies over it and therefore inherit `sorryAx`);
+   - `challengeSession_honestRelay_eq_runHonest`, `honestRelay_isPingPong`,
+     `honestRelay_advantage_eq_zero`, and `uakeInitiator_honestRelay_partneredAdvantage_eq_zero`
+     (deferred), together with the proved corollaries
+     `honestRelay_reproduces_{agreementExp,honestCompletionExp,correctExp}` and
+     `uakeInitiator_honestRelay_eq_runHonest` (inheriting `sorryAx` from
+     `challengeSession_honestRelay_eq_runHonest`);
+   - `Protocols.Models.PQXDH.sigAdversary_within` (deferred) and its proved corollary
+     `sigForgeProb_le_sig_within` (inheriting `sorryAx` from `sigAdversary_within`).
+3. **Fixture theorems**: every fixture theorem in `ScoreFixtures`, `HonestRelayFixtures`,
+   `SharedHopsFixtures`, and `KemRenameFixtures` depends on standard axioms only (zero `sorryAx`).
 -/
 
 open ProtocolsTest.ToVCVio.CryptoFoundations.AKE.UAKE
@@ -111,6 +124,8 @@ info: 'AKE.UAKE.distAdvantage_eq_boolBiasAdvantage' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms AKE.UAKE.distAdvantage_eq_boolBiasAdvantage
 
+/-! ### Signed-flip reduction (deferred lemma and proved corollaries inheriting its `sorryAx`) -/
+
 /--
 info: 'AKE.UAKE.sessionAdvantage_le_max_signed_flip' depends on axioms:
  [propext, sorryAx, Classical.choice, Quot.sound]
@@ -118,6 +133,8 @@ info: 'AKE.UAKE.sessionAdvantage_le_max_signed_flip' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms AKE.UAKE.sessionAdvantage_le_max_signed_flip
 
+-- Proved corollaries in `Scores.lean` whose proof bodies call `sessionAdvantage_le_max_signed_flip`
+-- and therefore transitively inherit `sorryAx`.
 /--
 info: 'AKE.UAKE.advantage_le_max_signed_flip' depends on axioms:
  [propext, sorryAx, Classical.choice, Quot.sound]
@@ -220,6 +237,11 @@ info: 'AKE.UAKE.honestRelay_within' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms AKE.UAKE.honestRelay_within
 
+/-! ### Generic honest-relay deferred lemmas and proved corollaries inheriting `sorryAx` -/
+
+-- Directly deferred: `challengeSession_honestRelay_eq_runHonest`, `honestRelay_isPingPong`,
+-- `honestRelay_advantage_eq_zero`. Proved corollaries transitively inheriting `sorryAx` from
+-- `challengeSession_honestRelay_eq_runHonest`: the three `honestRelay_reproduces_*` theorems.
 /--
 info: 'AKE.UAKE.challengeSession_honestRelay_eq_runHonest' depends on axioms:
  [propext, sorryAx]
@@ -289,6 +311,9 @@ info: 'Protocols.Models.PQXDHGen.UAKE.uakeInitiator_tSpeaksLastHonest' depends o
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.Models.PQXDHGen.UAKE.uakeInitiator_tSpeaksLastHonest
 
+-- `uakeInitiator_honestRelay_eq_runHonest` is a proved corollary inheriting `sorryAx` from
+-- `challengeSession_honestRelay_eq_runHonest`;
+-- `uakeInitiator_honestRelay_partneredAdvantage_eq_zero` is directly deferred.
 /--
 info: 'Protocols.Models.PQXDHGen.UAKE.uakeInitiator_honestRelay_eq_runHonest' depends on axioms:
  [propext, sorryAx, Classical.choice, Quot.sound]
@@ -312,6 +337,8 @@ info: 'Protocols.Models.PQXDH.sigForgeProb_le_sig' depends on axioms:
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.Models.PQXDH.sigForgeProb_le_sig
 
+-- `sigAdversary_within` is directly deferred; `sigForgeProb_le_sig_within` is a proved corollary
+-- transitively inheriting `sorryAx` from `sigAdversary_within`.
 /--
 info: 'Protocols.Models.PQXDH.sigAdversary_within' depends on axioms:
  [propext, sorryAx, Classical.choice, Quot.sound]

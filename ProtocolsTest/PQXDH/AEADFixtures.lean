@@ -11,8 +11,10 @@ import ProtocolsTest.PQXDH.CodeSecurityFixtures
 /-!
 # Fixtures for the scoped libsignal message cipher and `pqxdh_correct_extracted`
 
-Every named theorem in this file has zero `sorry` and zero `sorryAx` (individually checked below
-via `#guard_msgs in #print axioms`):
+Every theorem and check in this file has zero `sorry` and zero `sorryAx` (every named fixture
+theorem is individually checked below via `#guard_msgs in #print axioms`, and live type
+compatibility with `pqxdh_correct_extracted` is checked via `#check` rather than an `example`
+inheriting deferred `sorryAx`):
 
 1. **Simultaneous primitive consistency model:** proves that the three operation-parameterized
    primitive specifications (`Aes256CbcSpec`, `HmacSha256PartsSpec H`, `HkdfSha256RfcSpec H`)
@@ -28,18 +30,21 @@ via `#guard_msgs in #print axioms`):
    explicit `CipherMsg 1024` messages of lengths `0, 1, 15, 16, 17, 1024`, exact
    `"WhisperMessageKeys"` ASCII bytes, all `2^30` slice/allocation/SHA-256 arithmetic
    inequalities, and `Params` backed by `bufParams` carrying `libsignalMessageCipher`.
-4. **Positive completion on `callerFirstMessageExp` (`δ = 1 / 4 < 1`):** connects
-   `libsignalMessageCipher` to `callerFirstMessageExp` through the `sorry`-free
-   `pqxdh_correct_extracted_of_aead` parameterized by abstract `hC : AEAD.PerfectlyCorrect ...`,
-   proving strictly positive delivery probability (`0 < 1 - 1 / 4 ≤ Pr[true]`).
+4. **Positive completion on `callerFirstMessageExp` (`δ ≤ 1 / 8 < 1`):** over an abstract shaped
+   KEM key-generation distribution `pqDist` (kept separate from the all-zero shape witness
+   `fixturePQ`), connects `libsignalMessageCipher` to `callerFirstMessageExp` through the
+   `sorry`-free `pqxdh_correct_extracted_of_aead` and `kyberDeltaAfterGenerate_of_libcrux` under
+   abstract `hC : AEAD.PerfectlyCorrect ...` and `LibcruxKyberDeltaCorrect`, proving strictly
+   positive delivery probability (`0 < 1 - δ ≤ Pr[true]`).
 5. **Associated-data scope and negative controls on `libsignalMessageCipher`:** witnesses that
    `ad.2.2` (`PQPK_B`) is ignored (`rfl`), that an all-`none` cipher fails `AEAD.PerfectlyCorrect`,
    and that MAC rejection, MAC faults, AES errors, prefix capacity overflow, and plaintext length
    overflow (`> maxLen`) all fail closed to `none`.
 6. **Replace-list compatibility:** restates the original generic `pqxdh_correct_extracted` type
    verbatim and proves it from `pqxdh_correct_extracted_of_aead`, proves conditional specialization
-   from abstract hypotheses (`0 sorryAx`), and includes a clearly labeled unnamed `example`
-   invoking the live restated `pqxdh_correct_extracted`.
+   from abstract hypotheses (`0 sorryAx`), defines `SpecializedCorrectnessType` and proves its
+   application at `bufParams 160` with zero `sorryAx`, and verifies live type unification against
+   `pqxdh_correct_extracted` via `#check`.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -593,28 +598,34 @@ theorem aead_nonempty_domain (d : libsignal_core.address.DeviceId) :
     ⟨zeroMsg 17 1024 (by decide) (by decide), by simp [zeroMsg, Slice.length]⟩,
     ⟨zeroMsg 1024 1024 (by decide) (by decide), by simp [zeroMsg, Slice.length]⟩⟩
 
-/-- **Inhabited `Params` witness (`0 sorryAx`):** `bufParams` constructs a `Params` record whose
-`aead` field is `libsignalMessageCipher (toyCipherMeta d) 1024`. -/
+/-- **Inhabited `Params` witness (`0 sorryAx`, shape-only):** `bufParams` constructs a `Params`
+record whose `aead` field is `libsignalMessageCipher (toyCipherMeta d) 1024`. Uses all-zero
+`pure fixturePQ` solely for type inhabitance (not for KEM correctness). -/
 theorem aead_params_inhabited (d : libsignal_core.address.DeviceId) :
     ∃ P : Params (List U8) (CipherMsg 1024) (Option protocol.SignalMessage) Unit Unit,
       P.aead = libsignalMessageCipher (toyCipherMeta d) 1024 :=
   ⟨Fixtures.bufParams 160 (libsignalMessageCipher (toyCipherMeta d) 1024) (pure fixturePQ), rfl⟩
 
-/-! ## 4. Positive completion on `callerFirstMessageExp` (`δ = 1 / 4 < 1`, `0 sorryAx`) -/
+/-! ## 4. Positive completion on `callerFirstMessageExp` (`δ ≤ 1 / 8 < 1`, `0 sorryAx`) -/
 
 open libsignal_protocol.state in
-/-- **Positive first-message delivery with `δ = 1 / 4 < 1` (`0 sorryAx`):** parameterized by
-abstract `hC : AEAD.PerfectlyCorrect (libsignalMessageCipher md 1024)` and the legacy contracts,
-invokes `sorry`-free `pqxdh_correct_extracted_of_aead` directly on `bufParams` to prove
-strictly positive delivery probability in `callerFirstMessageExp`. -/
+/-- **Positive first-message delivery with `δ ≤ 1 / 8 < 1` (`0 sorryAx`):** parameterized by an
+abstract shaped KEM key-generation distribution `pqDist` (separate from the shape-only all-zero
+`fixturePQ`), abstract `hC : AEAD.PerfectlyCorrect (libsignalMessageCipher md 1024)`, and
+extraction-boundary contracts including `LibcruxKyberDeltaCorrect` at `δ ≤ 1 / 8`. Invokes
+`sorry`-free `kyberDeltaAfterGenerate_of_libcrux` and `pqxdh_correct_extracted_of_aead` directly
+on `bufParams` to prove strictly positive delivery probability in `callerFirstMessageExp`. -/
 theorem aead_pqxdh_correct_pos
-    (md : CipherMeta) (c : CallerInputs) (tsS tsK : timestamp.Timestamp)
+    (md : CipherMeta) (pqDist : ProbComp PQKeyPair)
+    (hPQ : ∀ kp ∈ support pqDist, PQKeyPairShape kp)
+    (c : CallerInputs) (tsS tsK : timestamp.Timestamp)
     (m : CipherMsg 1024)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
     (hST : SignTotal) (hSV : SignVerify)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256RfcContract H)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
+    (hCtRT : LibcruxCiphertextRoundTrip)
     (hEnc : LibcruxKyberEncapsTotal) (hDec : LibcruxKyberDecapsTotal)
     (hUuid : UuidTryParseTotal)
     (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
@@ -623,27 +634,31 @@ theorem aead_pqxdh_correct_pos
     (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
     (hAddrA : AddressFitsInMemory c.addrA) (hAddrB : AddressFitsInMemory c.addrB)
     (hC : AEAD.PerfectlyCorrect (libsignalMessageCipher md 1024))
-    (hδ : KyberDeltaCorrectAfterGenerate
-      (Fixtures.bufParams 160 (libsignalMessageCipher md 1024) (pure fixturePQ)) (1 / 4 : ℝ≥0∞)) :
-    let P := Fixtures.bufParams 160 (libsignalMessageCipher md 1024) (pure fixturePQ)
+    (δ : NNReal) (hδle : (δ : ℝ) ≤ 1 / 8)
+    (hδ : LibcruxKyberDeltaCorrect
+      (Fixtures.bufParams 160 (libsignalMessageCipher md 1024) pqDist) δ) :
+    let P := Fixtures.bufParams 160 (libsignalMessageCipher md 1024) pqDist
     0 < rustRuntime.evalDist
       (callerFirstMessageExp { P with aead := libsignalMessageCipher md 1024 }
         EntryPoints.extracted c tsS tsK m) {true} := by
   intro P
-  have hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp := by
-    intro kp hkp
-    simp only [P, Fixtures.bufParams, MonadAttach.support_pure, Set.mem_singleton_iff] at hkp
-    subst hkp
-    exact Fixtures.fixturePQ_shape
+  have hDraws : CoinsDrawsUniform P :=
+    coinsDrawsUniform_of_fresh (le_refl 1)
+      (Fixtures.coinsDrawsFresh_buf 1 160 (by decide) (libsignalMessageCipher md 1024) pqDist)
+  have hδGen : KyberDeltaCorrectAfterGenerate
+      { P with aead := libsignalMessageCipher md 1024 } (δ : ℝ≥0∞) :=
+    kyberDeltaAfterGenerate_with_aead P _ (δ : ℝ≥0∞)
+      (kyberDeltaAfterGenerate_of_libcrux P hX hEnc hCtRef hCtRT
+        (fun _ => True) Fixtures.rngTotal_buf (fun _ _ => trivial) hDraws δ hδ)
   have hBound := pqxdh_correct_extracted_of_aead
     { P with aead := libsignalMessageCipher md 1024 } c tsS tsK m
     hX hXA hST hSV H (crypto.hkdfSha256Contract_of_rfc hH)
     hPkFrom hSkFrom hCtFrom hCtRef hEnc hDec hUuid hPQ
     (fun _ => True) Fixtures.rngTotal_buf Fixtures.rngTotal_buf (fun _ _ => trivial)
-    hikA hikB hspkB hopkB hspkC hopkC hv hAddrA hAddrB hC (1 / 4 : ℝ≥0∞) hδ
-  have hPos : (0 : ℝ≥0∞) < 1 - (1 / 4 : ℝ≥0∞) := by
-    rw [tsub_pos_iff_lt]
-    norm_num
+    hikA hikB hspkB hopkB hspkC hopkC hv hAddrA hAddrB hC (δ : ℝ≥0∞) hδGen
+  have hδlt : (δ : ℝ≥0∞) < 1 := by
+    exact_mod_cast (lt_of_le_of_lt hδle (by norm_num : (1 / 8 : ℝ) < 1))
+  have hPos : (0 : ℝ≥0∞) < 1 - (δ : ℝ≥0∞) := tsub_pos_iff_lt.mpr hδlt
   exact lt_of_lt_of_le hPos hBound
 
 /-! ## 5. Associated-data scope & negative controls on `libsignalMessageCipher` (`0 sorryAx`) -/
@@ -824,11 +839,46 @@ theorem aead_specialized_of_abstract_cipher {Rand IdC IdK : Type}
     hAead (δ : ℝ≥0∞) (kyberDeltaAfterGenerate_with_aead P₀ _ (δ : ℝ≥0∞) hδGen)
 
 open libsignal_protocol.state in
-/-- Live invocation `example` checking that the restated `pqxdh_correct_extracted` applies cleanly
-at `bufParams 160` and `toyCipherMeta d` with strictly outside-crate contracts (unnamed example;
-inherits deferred `sorryAx` only from `pqxdh_correct_extracted` itself). -/
-example (d : libsignal_core.address.DeviceId)
+/-- Verbatim statement type of the restated `pqxdh_correct_extracted` at extraction-boundary
+contracts (including `signal_crypto::aes_cbc` wrappers and translation-patch adapters
+`sha512_parts`, `hmac_sha256_parts`, and `hkdf_sha256`). -/
+abbrev SpecializedCorrectnessType {Rand IdC IdK : Type}
+    (md : CipherMeta) (maxLen : ℕ)
+    (P₀ : Params Rand (CipherMsg maxLen) (Option protocol.SignalMessage) IdC IdK)
+    (c : CallerInputs) (tsS tsK : timestamp.Timestamp)
+    (m : CipherMsg maxLen) : Prop :=
+  X25519SecretContract → X25519AgreementContract → Sha512PartsTotal →
+    ∀ (H : crypto.HmacSha256), crypto.HkdfSha256RfcContract H →
+    Aes256CbcContract → HmacSha256PartsContract H → CipherDomain md maxLen →
+    LibcruxPublicKeyTryFrom → LibcruxPrivateKeyTryFrom →
+    LibcruxCiphertextTryFrom → LibcruxCiphertextAsRef → LibcruxCiphertextRoundTrip →
+    LibcruxKyberEncapsTotal → LibcruxKyberDecapsTotal → UuidTryParseTotal →
+    (∀ kp ∈ support P₀.pqKeygen, PQKeyPairShape kp) →
+    ∀ (Dom : Rand → Prop), RngTotal P₀.cryptoRngInst.RngCoreInst Dom →
+    RngTotal P₀.rngInst.rand_core_1RngCoreInst Dom →
+    (∀ r ∈ support P₀.coins, Dom r) → CoinsDrawsUniform P₀ →
+    ECKeyPairValid c.ikA → ECKeyPairValid c.ikB →
+    ECKeyPairValid c.spkB → (∀ kp ∈ c.opkB, ECKeyPairValid kp) →
+    ECKeyPairClamped c.spkB → (∀ kp ∈ c.opkB, ECKeyPairClamped kp) →
+    c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION →
+    AddressFitsInMemory c.addrA → AddressFitsInMemory c.addrB →
+    ∀ (δ : NNReal), LibcruxKyberDeltaCorrect P₀ δ →
+    1 - (δ : ℝ≥0∞) ≤ rustRuntime.evalDist
+      (callerFirstMessageExp { P₀ with aead := libsignalMessageCipher md maxLen }
+        EntryPoints.extracted c tsS tsK m) {true}
+
+open libsignal_protocol.state in
+/-- **Parameterized specialization witness (`0 sorryAx`):** given any witness of
+`SpecializedCorrectnessType` and the extraction-boundary contracts (covering upstream crates,
+opaque `signal_crypto` CBC wrappers, and translation-patch hash/HMAC/HKDF adapters), applies
+cleanly at `bufParams 160`, `toyCipherMeta d`, and an abstract shaped KEM distribution `pqDist`
+with `CoinsDrawsUniform` discharged automatically from `coinsDrawsFresh_buf`. -/
+theorem aead_specialized_applies_at_bufParams (d : libsignal_core.address.DeviceId)
+    (pqDist : ProbComp PQKeyPair) (hPQ : ∀ kp ∈ support pqDist, PQKeyPairShape kp)
     (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : CipherMsg 1024)
+    (hCorr : SpecializedCorrectnessType (toyCipherMeta d) 1024
+      (Fixtures.bufParams 160 (libsignalMessageCipher (toyCipherMeta d) 1024) pqDist)
+      c tsS tsK m)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
     (hSha : Sha512PartsTotal)
     (H : crypto.HmacSha256) (hH : crypto.HkdfSha256RfcContract H)
@@ -838,8 +888,6 @@ example (d : libsignal_core.address.DeviceId)
     (hCtRT : LibcruxCiphertextRoundTrip)
     (hEnc : LibcruxKyberEncapsTotal) (hDec : LibcruxKyberDecapsTotal)
     (hUuid : UuidTryParseTotal)
-    (hDraws : CoinsDrawsUniform
-      (Fixtures.bufParams 160 (libsignalMessageCipher (toyCipherMeta d) 1024) (pure fixturePQ)))
     (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
     (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
     (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
@@ -847,24 +895,31 @@ example (d : libsignal_core.address.DeviceId)
     (hAddrA : AddressFitsInMemory c.addrA) (hAddrB : AddressFitsInMemory c.addrB)
     (δ : NNReal)
     (hδ : LibcruxKyberDeltaCorrect
-      (Fixtures.bufParams 160 (libsignalMessageCipher (toyCipherMeta d) 1024) (pure fixturePQ))
-      δ) :
-    let P₀ := Fixtures.bufParams 160 (libsignalMessageCipher (toyCipherMeta d) 1024)
-      (pure fixturePQ)
+      (Fixtures.bufParams 160 (libsignalMessageCipher (toyCipherMeta d) 1024) pqDist) δ) :
+    let P₀ := Fixtures.bufParams 160 (libsignalMessageCipher (toyCipherMeta d) 1024) pqDist
     1 - (δ : ℝ≥0∞) ≤ rustRuntime.evalDist
       (callerFirstMessageExp { P₀ with aead := libsignalMessageCipher (toyCipherMeta d) 1024 }
         EntryPoints.extracted c tsS tsK m) {true} := by
   intro P₀
-  have hPQ : ∀ kp ∈ support P₀.pqKeygen, PQKeyPairShape kp := by
-    intro kp hkp
-    simp only [P₀, Fixtures.bufParams, MonadAttach.support_pure, Set.mem_singleton_iff] at hkp
-    subst hkp
-    exact Fixtures.fixturePQ_shape
-  exact pqxdh_correct_extracted (toyCipherMeta d) 1024 P₀ c tsS tsK m
-    hX hXA hSha H hH hAes hHmac ⟨Or.inr rfl, by decide⟩
+  have hDraws : CoinsDrawsUniform P₀ :=
+    coinsDrawsUniform_of_fresh (le_refl 1)
+      (Fixtures.coinsDrawsFresh_buf 1 160 (by decide)
+        (libsignalMessageCipher (toyCipherMeta d) 1024) pqDist)
+  exact hCorr hX hXA hSha H hH hAes hHmac ⟨Or.inr rfl, by decide⟩
     hPkFrom hSkFrom hCtFrom hCtRef hCtRT hEnc hDec hUuid hPQ
     (fun _ => True) Fixtures.rngTotal_buf Fixtures.rngTotal_buf (fun _ _ => trivial) hDraws
     hikA hikB hspkB hopkB hspkC hopkC hv hAddrA hAddrB δ hδ
+
+-- Live type-ascription check: verifies `pqxdh_correct_extracted` unifies verbatim with
+-- `SpecializedCorrectnessType` without introducing any `example` proof inheriting `sorryAx`.
+open libsignal_protocol.state in
+#guard_msgs (drop info) in
+#check (fun {Rand IdC IdK : Type} (md : CipherMeta) (maxLen : ℕ)
+    (P₀ : Params Rand (CipherMsg maxLen) (Option protocol.SignalMessage) IdC IdK)
+    (c : CallerInputs) (tsS tsK : timestamp.Timestamp)
+    (m : CipherMsg maxLen) =>
+    (pqxdh_correct_extracted md maxLen P₀ c tsS tsK m :
+      SpecializedCorrectnessType md maxLen P₀ c tsS tsK m))
 
 /-! ## 7. Per-fixture axiom guards confirming `0 sorryAx` on every named fixture -/
 
@@ -1260,5 +1315,60 @@ info: 'Protocols.PQXDH.AEADFixtures.aead_specialized_of_abstract_cipher' depends
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Protocols.PQXDH.AEADFixtures.aead_specialized_of_abstract_cipher
+
+/--
+info: 'Protocols.PQXDH.AEADFixtures.aead_specialized_applies_at_bufParams' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound,
+ aes_cbc.aes_256_cbc_decrypt,
+ aes_cbc.aes_256_cbc_encrypt,
+ crypto.hkdf_sha256,
+ crypto.hmac_sha256_parts,
+ curve.curve25519.sha512_parts,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Shared0T.Insts.CoreConvertAsRef.as_ref,
+ U8.Insts.CoreConvertFromDeviceId.from,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ state.signed_prekey.GenericSignedPreKey.deserialize.external,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.AEADFixtures.aead_specialized_applies_at_bufParams
 
 end Protocols.PQXDH.AEADFixtures

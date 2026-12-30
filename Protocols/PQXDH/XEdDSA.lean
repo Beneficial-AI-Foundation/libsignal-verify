@@ -14,8 +14,9 @@ Core's XEdDSA signer and verifier (`curve::PrivateKey::calculate_signature`,
 and their inner `curve25519::PrivateKey` helpers) have extracted Lean bodies in
 `rust/Libsignal/Translated/Core/Funs.lean`. Their `curve25519-dalek` operations are bound to
 upstream `dalek-cryptography/curve25519-dalek` (`«64bit-tables»` serial configuration), leaving
-only `x25519-dalek` (`X25519SecretContract`) and the multipart SHA-512 helper
-(`Sha512PartsTotal`, calling `sha2`) as outside-crate contracts.
+only `x25519-dalek` (`X25519SecretContract`) and the opaque in-crate multipart SHA-512
+translation-patch adapter (`Sha512PartsTotal`, running an `update` loop and `finalize` over `sha2`,
+left opaque due to Charon generic-associated-type limits) at the extraction boundary.
 
 This file states the own-code signature theorems discharging `SignatureContracts`:
 
@@ -39,8 +40,9 @@ This file states the own-code signature theorems discharging `SignatureContracts
 
 ## Limits
 
-* `sha512_parts` (`sha2`) and `x25519-dalek` (`StaticSecret`, `PublicKey`) remain outside-crate
-  contracts.
+* The opaque translation-patch adapter `sha512_parts` (an `update` loop and `finalize` over `sha2`,
+  left opaque due to Charon generic-associated-type limits) and `x25519-dalek` (`StaticSecret`,
+  `PublicKey`) remain extraction-boundary contracts.
 * The newly bound upstream `curve25519-dalek` items have not yet been audited line-by-line against
   crates.io 5.0.0; that source-match gap is tracked in `Protocols/LEDGER.md`.
 * Proofs of `curve25519_signVerify_clamped`, `signTotal_of_contracts`, `verifyTotal_of_contracts`,
@@ -74,16 +76,16 @@ theorem curve25519_signVerify_clamped
     libsignal_core.curve.curve25519.PrivateKey.verify_signature pk msg σ = .ok true := by
   sorry
 
-/-- Extracted `curve::PrivateKey::calculate_signature` satisfies `SignTotal` under the outside-crate
-contracts `X25519SecretContract` and `Sha512PartsTotal`, together with upstream
-`curve25519-dalek` totality. -/
+/-- Extracted `curve::PrivateKey::calculate_signature` satisfies `SignTotal` under the
+extraction-boundary contracts `X25519SecretContract` and `Sha512PartsTotal`, together with
+upstream `curve25519-dalek` totality. -/
 theorem signTotal_of_contracts (hX : X25519SecretContract) (hSha : Sha512PartsTotal) :
     SignTotal := by
   sorry
 
 /-- Extracted `curve::PublicKey::verify_signature_for_multipart_message` satisfies `VerifyTotal`
-under the outside-crate contract `Sha512PartsTotal`, together with upstream `curve25519-dalek`
-totality. -/
+under the extraction-boundary contract `Sha512PartsTotal` (on the opaque `sha512_parts`
+translation-patch adapter), together with upstream `curve25519-dalek` totality. -/
 theorem verifyTotal_of_contracts (hSha : Sha512PartsTotal) :
     VerifyTotal := by
   sorry
@@ -97,7 +99,7 @@ theorem signVerify_of_contracts (hX : X25519SecretContract) :
     SignVerify := by
   sorry
 
-/-- `SignatureContracts` holds as an own-code theorem from the outside-crate contracts
+/-- `SignatureContracts` holds as an own-code theorem from the extraction-boundary contracts
 `X25519SecretContract` and `Sha512PartsTotal`. -/
 theorem signatureContracts_of_contracts (hX : X25519SecretContract) (hSha : Sha512PartsTotal) :
     SignatureContracts :=

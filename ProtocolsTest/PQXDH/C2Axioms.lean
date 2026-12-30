@@ -19,18 +19,20 @@ This file freezes the axiom closures of every C2 declaration in `Protocols/` (co
 `kemKeyPairGenerate_shape_of_params`, and recording the expected deferred `sorryAx` and external
 extraction leaves on `XEdDSA`, `PromotionFacts`, and the restated `_total` / `_extracted` bounds).
 
-It also includes explicit type-ascribed `#check` unification checks verifying that all four live
+It also includes explicit type-ascribed `#check` unification checks confirming that all four live
 restated theorems (`uakeInitiator_secure_dh_total`, `uakeInitiator_secure_kem_total`,
-`pqxdh_secure_dh_extracted`, `pqxdh_secure_kem_extracted`) and the three frozen theorems
-(`uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`, `fullExp_noLostMass`) match the verbatim
-type abbreviations in `ProtocolsTest/PQXDH/C2Fixtures.lean` identically.
+`pqxdh_secure_dh_extracted`, `pqxdh_secure_kem_extracted`), their legacy-derivation compositions
+with `c2_derive_old_*`, and the three frozen theorems (`uakeInitiator_secure_dh`,
+`uakeInitiator_secure_kem`, `fullExp_noLostMass`) match the verbatim type abbreviations in
+`ProtocolsTest/PQXDH/C2Fixtures.lean` identically, with zero `sorryAx`-inheriting `example`
+proofs.
 -/
 
 open Protocols.PQXDH
 open Protocols.PQXDH.C2Fixtures
 open Protocols.Models.PQXDHGen.UAKE (UParams PrekeyKind)
 
-/-! ## Outside-crate SHA-512 contract and assumption-free Kyber packaging (zero `sorryAx`) -/
+/-! ## Extraction-boundary SHA-512 adapter contract and Kyber packaging (zero `sorryAx`) -/
 
 /--
 info: 'Protocols.PQXDH.Sha512PartsTotal' depends on axioms: [propext,
@@ -431,38 +433,37 @@ info: 'Protocols.PQXDH.pqxdh_secure_kem_extracted' depends on axioms: [propext,
     (fullExp_noLostMass P prm msg hasOPK kind cc :
       NoLostMassType P prm msg hasOPK kind cc))
 
-/-- Live wiring check: `c2_derive_old_total_under_sha512_dh` applies directly to live
-`uakeInitiator_secure_dh_total` (inheriting deferred `sorryAx` until the deferred proofs close). -/
-example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
-    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) (hSha : Sha512PartsTotal) :
-    OldTotalDHType P prm msg hasOPK kind cc :=
-  c2_derive_old_total_under_sha512_dh P prm msg hasOPK kind cc
-    (uakeInitiator_secure_dh_total P prm msg hasOPK kind cc) hSha
+-- Live wiring type-ascription checks: `c2_derive_old_*` applies directly to each live restated
+-- theorem without introducing any `example` proof inheriting deferred `sorryAx`.
 
-/-- Live wiring check: `c2_derive_old_total_under_sha512_kem` applies directly to live
-`uakeInitiator_secure_kem_total`. -/
-example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+#guard_msgs (drop info) in
+#check (fun {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) (hSha : Sha512PartsTotal) :
-    OldTotalKEMType P prm msg hasOPK kind cc :=
-  c2_derive_old_total_under_sha512_kem P prm msg hasOPK kind cc
-    (uakeInitiator_secure_kem_total P prm msg hasOPK kind cc) hSha
+    (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) (hSha : Sha512PartsTotal) =>
+    (c2_derive_old_total_under_sha512_dh P prm msg hasOPK kind cc
+      (uakeInitiator_secure_dh_total P prm msg hasOPK kind cc) hSha :
+      OldTotalDHType P prm msg hasOPK kind cc))
 
-/-- Live wiring check: `c2_derive_old_extracted_under_sha512_dh` applies directly to live
-`pqxdh_secure_dh_extracted`. -/
-example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+#guard_msgs (drop info) in
+#check (fun {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) (hSha : Sha512PartsTotal) :
-    OldExtractedDHType P prm msg hasOPK kind cc :=
-  c2_derive_old_extracted_under_sha512_dh P prm msg hasOPK kind cc
-    (pqxdh_secure_dh_extracted P prm msg hasOPK kind cc) hSha
+    (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) (hSha : Sha512PartsTotal) =>
+    (c2_derive_old_total_under_sha512_kem P prm msg hasOPK kind cc
+      (uakeInitiator_secure_kem_total P prm msg hasOPK kind cc) hSha :
+      OldTotalKEMType P prm msg hasOPK kind cc))
 
-/-- Live wiring check: `c2_derive_old_extracted_under_sha512_kem` applies directly to live
-`pqxdh_secure_kem_extracted`. -/
-example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+#guard_msgs (drop info) in
+#check (fun {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) (hSha : Sha512PartsTotal) :
-    OldExtractedKEMType P prm msg hasOPK kind cc :=
-  c2_derive_old_extracted_under_sha512_kem P prm msg hasOPK kind cc
-    (pqxdh_secure_kem_extracted P prm msg hasOPK kind cc) hSha
+    (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) (hSha : Sha512PartsTotal) =>
+    (c2_derive_old_extracted_under_sha512_dh P prm msg hasOPK kind cc
+      (pqxdh_secure_dh_extracted P prm msg hasOPK kind cc) hSha :
+      OldExtractedDHType P prm msg hasOPK kind cc))
+
+#guard_msgs (drop info) in
+#check (fun {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
+    (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) (hSha : Sha512PartsTotal) =>
+    (c2_derive_old_extracted_under_sha512_kem P prm msg hasOPK kind cc
+      (pqxdh_secure_kem_extracted P prm msg hasOPK kind cc) hSha :
+      OldExtractedKEMType P prm msg hasOPK kind cc))

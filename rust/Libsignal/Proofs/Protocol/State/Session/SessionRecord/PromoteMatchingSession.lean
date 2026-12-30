@@ -21,9 +21,11 @@ decoding fails before any match, it returns `Err` with `self` unchanged.
 
 The extracted bodies invoke four opaque outside-crate leaves from Rust `alloc` and `prost`
 (`alloc.vec.Vec.remove`, `alloc.vec.Vec.pop`, `prost.message.Message.encode_to_vec.external`,
-and `prost.message.Message.decode.external`). This file defines outside-crate contracts for those
-four leaves inside the `Libsignal` layer and states the total weakest-precondition specifications
-for `find_previous_session`, `promote_old_session`, and `promote_matching_session`.
+and `prost.message.Message.decode.external`), plus `encoded_len` for capacity bounds. This file
+defines outside-crate contracts for those leaves inside the `Libsignal` layer — including Rust
+`Vec` capacity bounds (`≤ Isize.max`) matching `prost` 0.14.4 allocation behavior — and states
+the total weakest-precondition specifications for `find_previous_session`, `promote_old_session`,
+and `promote_matching_session`, including exact surviving-archive preservation (`PromotedArchive`).
 
 Archive cap preservation is stated conditionally
 (`self.previous_sessions.length ≤ 40 → self'.previous_sessions.length ≤ 40`), because
@@ -62,22 +64,52 @@ def VecPopContract : Prop :=
       v.val = v'.val ++ [x]
 
 /-- Outside-crate contract on `prost::Message::encode_to_vec` (`prost` 0.14.4) for
-`SessionStructure`: encoding any session structure terminates without panicking and returns a
-serialized byte vector. -/
+`SessionStructure`: whenever `encoded_len s = .ok n` fits within Rust's `Vec<u8>` allocation
+capacity (`(n.val : ℤ) ≤ Isize.max`), encoding terminates without capacity-overflow panic and
+returns a serialized byte vector of length `n.val`. -/
 def ProstSessionEncodeToVecContract : Prop :=
-  ∀ (s : proto.storage.SessionStructure),
+  ∀ (s : proto.storage.SessionStructure) (n : Std.Usize),
+    proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len s = .ok n →
+    (n.val : ℤ) ≤ Isize.max →
     ∃ bs : alloc.vec.Vec Std.U8,
-      _root_.prost.message.Message.encode_to_vec.external s = .ok bs
+      _root_.prost.message.Message.encode_to_vec.external s = .ok bs ∧
+      bs.length = n.val
 
 /-- Outside-crate contract on `prost::Message::decode` (`prost` 0.14.4) for `SessionStructure`:
-decoding any byte slice terminates without panicking and agrees with the total decoder view
-`decodePrev`. -/
+on any byte slice `s` satisfying `1024 * (s.length : ℤ) ≤ Isize.max` (keeping every `Vec<u8>`,
+`Vec<Chain>`, and `Vec<MessageKey>` allocation during decoding within `isize::MAX` bytes on both
+32-bit and 64-bit targets, since each repeated `Chain` or `MessageKey` wire entry consumes at
+least 2 bytes and occupies at most 128 bytes in memory), decoding terminates without
+capacity-overflow panic and agrees with the total decoder view `decodePrev`. -/
 def ProstSessionDecodeContract
     (decodePrev : Slice Std.U8 →
       core.result.Result proto.storage.SessionStructure prost.error.DecodeError) : Prop :=
   ∀ (s : Slice Std.U8),
+    1024 * (s.length : ℤ) ≤ Isize.max →
     _root_.prost.message.Message.decode.external (Self := proto.storage.SessionStructure) s =
       .ok (decodePrev s)
+
+/-- Cleared `SessionStructure` produced by `SessionState::clear_unacknowledged_pre_key_message`:
+drops both `pending_pre_key` and `pending_kyber_pre_key` while keeping every other field. -/
+def clearedSession (st : state.session.SessionState) : proto.storage.SessionStructure :=
+  { st.session with pending_pre_key := none, pending_kyber_pre_key := none }
+
+/-- Exact surviving-archive relation for `SessionRecord::promote_old_session` removing archive
+index `i`:
+* removes entry `i` in order (`L := self.previous_sessions.val.eraseIdx i`);
+* when `self.current_session = none`, leaves `L` intact;
+* when `self.current_session = some cur`, evicts the tail once if `40 ≤ L.length`, serializes
+  `clearedSession cur` with `prost::Message::encode_to_vec`, and prepends the encoded bytes at
+  index `0`. -/
+def PromotedArchive (self : state.session.SessionRecord) (i : ℕ)
+    (self' : state.session.SessionRecord) : Prop :=
+  let L := self.previous_sessions.val.eraseIdx i
+  match self.current_session with
+  | none => self'.previous_sessions.val = L
+  | some cur =>
+    ∃ bs : alloc.vec.Vec Std.U8,
+      _root_.prost.message.Message.encode_to_vec.external (clearedSession cur) = .ok bs ∧
+      self'.previous_sessions.val = bs :: (if 40 ≤ L.length then L.dropLast else L)
 
 /-- Effective session version computed by `SessionState::session_version`: stored version `0` is
 normalized to `2`, and every other version is kept unchanged. -/
@@ -105,6 +137,7 @@ theorem find_previous_session_spec
     (alice_base_key : Slice Std.U8)
     (decodePrev : Slice Std.U8 →
       core.result.Result proto.storage.SessionStructure prost.error.DecodeError)
+    (hDecBound : ∀ b ∈ self.previous_sessions.val, 1024 * (b.length : ℤ) ≤ Isize.max)
     (hDec : ProstSessionDecodeContract decodePrev) :
     state.session.SessionRecord.find_previous_session self version alice_base_key ⦃ res =>
       (∃ (i : Std.Usize) (st : state.session.SessionState)
@@ -128,31 +161,40 @@ theorem find_previous_session_spec
   sorry
 
 /-- **Spec theorem for `SessionRecord::promote_old_session`**: given an in-bounds archive index
-`old_session.val < self.previous_sessions.length` and the outside-crate contracts for
-`Vec::remove`, `Vec::pop`, and `prost::Message::encode_to_vec`, promoting `updated_session`
-terminates without panicking, installs `updated_session` as `current_session`, does not increase
+`old_session.val < self.previous_sessions.length`, a capacity bound on encoding any displaced
+current session (`hCurEnc`), and the outside-crate contracts for `Vec::remove`, `Vec::pop`, and
+`prost::Message::encode_to_vec`, promoting `updated_session` terminates without panicking,
+installs `updated_session` as `current_session`, updates `previous_sessions` according to
+`PromotedArchive self old_session.val self'` (ordered removal at `old_session`, single conditional
+tail eviction at length `≥ 40`, and prepended encoding of `clearedSession cur`), does not increase
 archive length, and preserves the 40-state archive cap conditionally
 (`self.previous_sessions.length ≤ 40 → self'.previous_sessions.length ≤ 40`). -/
 theorem promote_old_session_spec
     (self : state.session.SessionRecord) (old_session : Std.Usize)
     (updated_session : state.session.SessionState)
     (hlt : old_session.val < self.previous_sessions.length)
+    (hCurEnc : ∀ cur, self.current_session = some cur →
+      ∃ n : Std.Usize,
+        proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len
+          (clearedSession cur) = .ok n ∧
+        (n.val : ℤ) ≤ Isize.max)
     (hRem : VecRemoveContract) (hPop : VecPopContract)
     (hEnc : ProstSessionEncodeToVecContract) :
     state.session.SessionRecord.promote_old_session self old_session updated_session ⦃ self' =>
       self'.current_session = some updated_session ∧
+      PromotedArchive self old_session.val self' ∧
       self'.previous_sessions.length ≤ self.previous_sessions.length ∧
       (self.previous_sessions.length ≤ 40 → self'.previous_sessions.length ≤ 40) ⦄ := by
   sorry
 
-/-- **Spec theorem for `SessionRecord::promote_matching_session`**: under all four outside-crate
-leaf contracts (`Vec::remove`, `Vec::pop`, `prost::Message::encode_to_vec`, and
-`prost::Message::decode`), terminates without panicking, preserves the 40-state archive cap
-conditionally, and falls into one of four branches:
+/-- **Spec theorem for `SessionRecord::promote_matching_session`**: under the decode/encode
+capacity bounds (`hCurEnc`, `hDecBound`) and all four outside-crate leaf contracts (`Vec::remove`,
+`Vec::pop`, `prost::Message::encode_to_vec`, and `prost::Message::decode`), terminates without
+panicking, preserves the 40-state archive cap conditionally, and falls into one of four branches:
 1. Current session matches: returns `(Ok true, self)` without scanning `previous_sessions`.
 2. Current absent or non-matching and an archived entry matches: promotes the first matching
    archived session `(i, st)` via `promote_old_session`, returning `(Ok true, self')` with
-   `self'.current_session = some st`.
+   `self'.current_session = some st` and exact surviving archive `PromotedArchive self i.val self'`.
 3. Current absent or non-matching and all archived entries decode without matching: returns
    `(Ok false, self)`.
 4. Current absent or non-matching and an archived entry fails to decode before any match: returns
@@ -162,6 +204,12 @@ theorem promote_matching_session_spec
     (alice_base_key : Slice Std.U8)
     (decodePrev : Slice Std.U8 →
       core.result.Result proto.storage.SessionStructure prost.error.DecodeError)
+    (hCurEnc : ∀ cur, self.current_session = some cur →
+      ∃ n : Std.Usize,
+        proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len
+          (clearedSession cur) = .ok n ∧
+        (n.val : ℤ) ≤ Isize.max)
+    (hDecBound : ∀ b ∈ self.previous_sessions.val, 1024 * (b.length : ℤ) ≤ Isize.max)
     (hRem : VecRemoveContract) (hPop : VecPopContract)
     (hEnc : ProstSessionEncodeToVecContract)
     (hDec : ProstSessionDecodeContract decodePrev) :
@@ -183,7 +231,8 @@ theorem promote_matching_session_spec
                     .Ok s ∧
                   ¬ SessionMatches ⟨s⟩ version alice_base_key) ∧
               state.session.SessionRecord.promote_old_session self i st = .ok self' ∧
-              self'.current_session = some st) ∨
+              self'.current_session = some st ∧
+              PromotedArchive self i.val self') ∨
           ((∀ cur, self.current_session = some cur →
               ¬ SessionMatches cur version alice_base_key) ∧
             res = .Ok false ∧ self' = self ∧
