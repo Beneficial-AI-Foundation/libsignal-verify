@@ -67,13 +67,13 @@ corollaries with their premises bundled in `ExtractedContracts` and `ExtractedKE
 `pqxdh_secure_kem_eps_extracted`, follow from those headlines and take the same premise records
 together with separate all-adversary `∀ B` premises bounding every adversary of each computational
 game by a constant `ε`. Those `∀ B` premises quantify over unbounded adversaries and are distinct
-from the outside-crate contract records (section 20). Only the two headlines and the two ε-form
+from the extraction-boundary contract records (section 20). Only the two headlines and the two ε-form
 corollaries use the records. The four unbundled bounds take each contract as a separate hypothesis,
 and so does the separate no-lost-mass theorem `fullExp_noLostMass`, which takes no
 generator-freshness premise (no `CoinsDrawsFresh`) and no budget. Where this file says that the
-`_total` corollaries take an outside-crate contract, `CoinsDrawsFresh`, `pqKeyShape` or `addrFits`,
-the two headlines and the two ε-form corollaries take it through those records; the fields are
-listed once in section 20. The adversary conditions stay explicit hypotheses wherever they appear:
+`_total` corollaries take an extraction-boundary contract, `CoinsDrawsFresh`, `pqKeyShape` or
+`addrFits`, the two headlines and the two ε-form corollaries take it through those records; the
+fields are listed once in section 20. The adversary conditions stay explicit hypotheses wherever they appear:
 the budget `A.Within β` in all eight bounds, `A.SendsFittingCodeMessages` in the six no-fault
 bounds and in `fullExp_noLostMass`, and `β.ch.steps + β.po.steps + 1 < 2 ^ 768` in the four
 KEM-route bounds.
@@ -383,7 +383,7 @@ literal on each of them. The honest run evaluates `to_owned` once, on `"missing 
 `session_core::required_kyber_ciphertext`, and the proof of `callerSteps_joint_ok` uses that lemma
 there. `pqxdh_accept` calls `to_owned` on `"incoming base key is invalid"` in the rejection branch
 for a non-canonical ephemeral key (`rust/protocol/src/pqxdh.rs:328-333`; patched 339-344), which an
-adversary can reach. `fullExp_noLostMass` takes narrow outside-crate contracts (section 20) rather than `CoreContracts`;
+adversary can reach. `fullExp_noLostMass` takes narrow extraction-boundary contracts (section 20) rather than `CoreContracts`;
 the statements of `Protocols/PQXDH/Correctness/Full.lean` and
 `Protocols/PQXDH/Correctness/WrapperRun.lean` still take `CoreContracts`, now without this field.
 
@@ -997,14 +997,21 @@ dictionaries of the prekey records reach and which no step or run calls.
   `reuse_matching_session`. Through `SessionRecord::promote_matching_session`, its helpers pass the
   `SessionStructure` instance to `decode.default` and `encode_to_vec.default`
   (`rust/Libsignal/Translated/Protocol/Funs.lean:577-602`, `:7327-7330`, `:7424-7428`,
-  `:7492-7512`). No hypothesis constrains any of them. The default models ignore the
-  `SessionStructure` instance and call the `.external` constants
+  `:7492-7512`). No hypothesis speaks of any of the four generated `SessionStructure` methods
+  (`clear`, `encode_raw`, `encoded_len`, `merge_field`), and no honest-run or security-headline
+  statement constrains `decode.external`, `encode.external`, or `encode_to_vec.external`. The
+  default models ignore the `SessionStructure` instance and call the `.external` constants
   (`rust/Libsignal/Translated/Protocol/FunsExternal.lean:864-910`). On the honest run, the
   statements pass the fresh session record `SessionRecord::new_fresh`, and
   `reuse_matching_session_new_fresh`
   (`rust/Libsignal/Proofs/Protocol/SessionCore/ReuseMatchingSession.lean`) proves that
   `reuse_matching_session` returns `Ok false` on that record without entering the decoding or
-  archiving branches.
+  archiving branches. Separately, the standalone stored-session promotion specifications
+  (`PromoteMatchingSession.lean`, `ReuseMatchingSession.lean`, `PromotionFacts.lean`, section 22)
+  condition only on path-guarded per-input factual trace premises (not contracts) on executed
+  `decode.external` and `encode_to_vec.external` calls on non-matching archive branches, while
+  `promote_matching_session_current_hit_spec` proves Branch 1 with `0 sorryAx` and zero `prost` or
+  `alloc` premises.
 - The two `NonZero` axioms are types from Rust's `core` that have no Lean body:
   `rust/Libsignal/Translated/Core/TypesExternal.lean` declares them as axioms, `NonZeroU8Inner` of
   type `Type` and `NonZero` as a type with two type arguments. That file also declares a third such
@@ -1800,8 +1807,11 @@ The restated code-side security bounds in `Protocols/PQXDH/Security/Full.lean`
 (`uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`, `fullExp_noLostMass`, and the two `_total`
 corollaries) and the two headline theorems and two ε-form corollaries in
 `Protocols/PQXDH/Security.lean` (`pqxdh_secure_dh_extracted`, `pqxdh_secure_kem_extracted`,
-`pqxdh_secure_dh_eps_extracted`, and `pqxdh_secure_kem_eps_extracted`) take narrow outside-crate
-contracts directly rather than `CoreContracts`, `PartialContracts`, or `KyberBridge`.
+`pqxdh_secure_dh_eps_extracted`, and `pqxdh_secure_kem_eps_extracted`) take narrow
+extraction-boundary contracts directly (on outside crates `x25519-dalek`, `libcrux-ml-kem`, and
+`uuid`, and on the opaque libsignal adapters `curve25519::sha512_parts` over `sha2` and
+`crypto::hkdf_sha256` over `hkdf`) rather than `CoreContracts`, `PartialContracts`, or
+`KyberBridge`.
 
 **Fault forms.** `uakeInitiator_secure_dh` and `uakeInitiator_secure_kem` both take:
 
@@ -1829,8 +1839,9 @@ each public key from `P.pqKeygen`) and the budget bound `hβF`.
 `AddressFitsInMemory` for both addresses, and `A.SendsFittingCodeMessages`. The restated `_total`
 corollaries (`uakeInitiator_secure_dh_total`, `uakeInitiator_secure_kem_total`) and the headline
 theorems (`pqxdh_secure_dh_extracted`, `pqxdh_secure_kem_extracted`) replace `SignatureContracts`
-with the narrow outside-crate contract `Sha512PartsTotal` (section 21), discharging `SignTotal`,
-`VerifyTotal`, and `SignVerify` through `Protocols/PQXDH/XEdDSA.lean` (whose proofs are deferred).
+with the extraction-boundary contract `Sha512PartsTotal` on the opaque libsignal-core adapter
+`curve25519::sha512_parts` (section 21), discharging `SignTotal`, `VerifyTotal`, and `SignVerify`
+through `Protocols/PQXDH/XEdDSA.lean` (whose proofs are deferred).
 The KEM-route total forms also add the three decapsulation contracts omitted by
 `uakeInitiator_secure_kem`. `fullExp_noLostMass` takes each contract as a separate hypothesis and
 takes neither `CoinsDrawsFresh` nor a budget; its proof is deferred.
@@ -1841,10 +1852,13 @@ The headline theorems `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracte
 below use the records. The adversary conditions (`A.SendsFittingCodeMessages`, `A.Within β` and,
 for the KEM route, `hβF`) stay explicit hypotheses of all four statements:
 
-- `ExtractedContracts P prm (max 1 β.ch.challenges)` holds the shared outside-crate contracts (with
-  the HMAC interface `H` and generator domain `Dom` existential, since neither appears in the
-  conclusions, and field `sha512 : Sha512PartsTotal` in place of the former `sig : SignatureContracts`),
-  `CoinsDrawsFresh P (max 1 β.ch.challenges)`, `pqKeyShape`, and `addrFits`.
+- `ExtractedContracts P prm (max 1 β.ch.challenges)` holds the shared extraction-boundary contracts
+  — on outside crates (`x25519-dalek`, `libcrux-ml-kem`, `uuid`) and on the opaque libsignal
+  adapters (`crypto::hkdf_sha256` over `hkdf` and `curve25519::sha512_parts` over `sha2`, with the
+  HMAC interface `H` and generator domain `Dom` existential, since neither appears in the
+  conclusions, and field `sha512 : Sha512PartsTotal` in place of the former
+  `sig : SignatureContracts`) — together with `CoinsDrawsFresh P (max 1 β.ch.challenges)`,
+  `pqKeyShape`, and `addrFits`.
 - `ExtractedKEMContracts P εpk δ` holds `LibcruxCiphertextRoundTrip`, `pkMaxProb` (`εpk`), and
   `LibcruxKyberDeltaCorrect P δ`.
 
@@ -1860,7 +1874,7 @@ followed by the two `INT_CTXT_D` terms.
 adversary hypotheses as the two headlines, and add all-adversary `∀ B` premises bounding every
 adversary of each computational game by a constant `ε` (`SignatureAlg.JointAdversary`,
 `GenODHAdversary`, `GenCCAAdversary`, `GenPRFAdversary`, and `AEAD.INT_CTXT_D_Adversary`). These
-`∀ B` premises are not part of the contract records and are not outside-crate code contracts. Each
+`∀ B` premises are not part of the contract records and are not extraction-boundary code contracts. Each
 added game bound ranges over every adversary of its game, with no running-time limit. Until the
 bounds carry a resource model, small values of `ε` in these game bounds are generally unjustified
 for computational primitives. A degenerate scheme can still meet a game bound with `ε = 0`: a toy
@@ -1884,7 +1898,9 @@ slices `(p1, p2, p3 : Slice (Slice U8))`, `_root_.curve.curve25519.sha512_parts 
 
 **Stands for.** `sha2` (SHA-512) invoked through the translation-patch adapter
 `curve::curve25519::sha512_parts` inside `libsignal-core` (`rust/core/src/curve/curve25519.rs`,
-running an `update` loop over prefix, message, and suffix followed by `finalize`).
+running an `update` loop over prefix, message, and suffix followed by `finalize`). Scope note:
+`sha2` accumulates bit lengths in `u128` (overflowing at `≥ 2^125` total input bytes); the
+workspace release profile disables integer overflow checks for `sha2` (`Cargo.toml:257-258`).
 
 **Role and discharge.** Replaces `SignatureContracts` in `ExtractedContracts`,
 `uakeInitiator_secure_{dh,kem}_total`, `pqxdh_secure_{dh,kem}_extracted`, specialized
@@ -1894,27 +1910,35 @@ unconditionally, while the inner `curve25519::PrivateKey` helper `curve25519_sig
 requires clamped stored bytes). The proofs of the four XEdDSA theorems are deferred
 (`Protocols/LEDGER.md`).
 
-## 22. Session Promotion Contracts (`alloc` and `prost`)
+## 22. Session Promotion Contracts (`alloc`) and `prost` Trace Premises
 
-**Statements.** Four outside-crate contracts in
+**Outside-crate contracts (`alloc`).** Two outside-crate contracts in
 `rust/Libsignal/Proofs/Protocol/State/Session/SessionRecord/PromoteMatchingSession.lean`:
 
 - `VecRemoveContract`: `alloc.vec.Vec.remove` on `i.val < v.length` returns `(v[i], v.eraseIdx i)`.
 - `VecPopContract`: `alloc.vec.Vec.pop` on `0 < v.length` returns `(some last, v.dropLast)`.
-- `ProstSessionEncodeToVecContract`: `prost.message.Message.encode_to_vec.external` on any
-  `proto.storage.SessionStructure` whose `encoded_len` returns `.ok n` with `(n.val : ℤ) ≤ Isize.max`
-  terminates and returns a `Vec U8` of length `n.val`.
-- `ProstSessionDecodeContract decodePrev`: `prost.message.Message.decode.external` on any `Slice U8`
-  with `1024 * (s.length : ℤ) ≤ Isize.max` terminates and agrees with a total decoder view
-  `decodePrev`.
 
-**Stands for.** Rust `alloc::vec::Vec::{remove, pop}` and `prost` 0.14.4 (`prost::Message` on
-`proto::storage::SessionStructure`), with Rust `Vec` (`isize::MAX`) capacity bounds.
+**Trace premises (not contracts).** No universal `prost` contract and no hypothesis about the four
+build-generated `SessionStructure` methods (`clear`, `encode_raw`, `encoded_len`, `merge_field`)
+appear anywhere in the session-promotion specifications. Instead, `find_previous_session_spec`,
+`promote_old_session_spec`, `promote_matching_session_spec`, `reuse_matching_session_spec`, and
+`bobStep_stored_session_reuse` take path-guarded per-input factual outcome atoms
+(`ArchivePrefixUnmatched`, `FindPreviousDecodeTrace`, `HasFirstArchiveMatch`,
+`PromoteOldEncodeTrace`) stating the observed `.ok` return value only for the
+`prost.message.Message.{decode,encode_to_vec}.external` calls actually executed along a non-matching
+archive branch. If an executed `prost` call fails or diverges (`.fail`/`.div`), no success
+statement applies and its outcome depends on opaque generated methods about which nothing is proved
+or assumed. On Branch 1 (a matching `current_session`), `promote_matching_session_current_hit_spec`
+is proved with `0 sorryAx` and zero `prost` or `alloc` premises. None of these statements or trace
+premises enters any security headline or premise record.
 
-**Role.** Outside-crate leaves for the deferred session-promotion specifications
-(`find_previous_session_spec`, `promote_old_session_spec` — specifying the exact surviving
-archive order via `PromotedArchive` — `promote_matching_session_spec`,
-`reuse_matching_session_spec`, and `bobStep_stored_session_reuse`).
+**Stands for.** Rust `alloc::vec::Vec::{remove, pop}` (contracts) and observed outcomes of `prost`
+0.14.4 `prost::Message::{decode, encode_to_vec}` on `proto::storage::SessionStructure` (trace
+premises only).
+
+**Role.** Used by the deferred session-promotion specifications (`find_previous_session_spec`,
+`promote_old_session_spec` — specifying the exact surviving archive order via `PromotedArchive` —
+`promote_matching_session_spec`, `reuse_matching_session_spec`, and `bobStep_stored_session_reuse`).
 
 ## 23. Message Cipher Contracts (`Aes256CbcContract` and `HmacSha256PartsContract`)
 
@@ -1974,7 +1998,7 @@ randomness revelation, clock behavior, and zeroization are outside scope.
 ## 25. Multi-Epoch Store (BAKE), Multi-Session (FG), and UAKE/AEAD Score Scope
 
 - **BAKE (`Protocols/Models/PQXDHGen/BAKE/*`, `Protocols/PQXDH/BAKE/*`):** introduces no new
-  outside-crate axioms. Uses finite-capacity injective ID allocation `IdAlloc` (`codeIdAlloc` on
+  extraction-boundary axioms. Uses finite-capacity injective ID allocation `IdAlloc` (`codeIdAlloc` on
   `Fin (2^32)` via `U32.ofNatCore`) with explicit capacity premise `alloc.HasRoom β`, lazy per-epoch
   last-resort allocation, `EcSpkUnpredictable` / `bakeSpkCollTerm` for cross-epoch signed-prekey
   collisions, and classical query-bounded reductions. `revealT` reveals any completed responder
@@ -1995,9 +2019,11 @@ randomness revelation, clock behavior, and zeroization are outside scope.
   classical adversaries only; standard-model interactive ODH / `GenINDCCA` / `GenPRF` /
   joint-signing-key analogue of FG Theorem 5.1; initiator-only `Test` on full 96-byte `TripleKey`
   (no synthetic AEAD confirmation wrapper); no `RevealRand` or one-time prekey store compromise;
-  coupled `full`/`reduced` delivery guard (`w.oneId.isSome = s.opk.isSome`); average-case KEM
-  correctness (`β.initSends * N_KEM * δ`); collapsed `.rejected` status; query-only reductions with
-  no running-time claims; no Double Ratchet, SPQR, wire parsing, or deniability.
+  coupled `full`/`reduced` delivery guard (`w.oneId.isSome = s.opk.isSome`); fitting predicates
+  bound slice lengths by `Usize.max` rather than Rust's stricter `isize::MAX` allocation limit
+  (production Kyber decoding enforces fixed lengths); average-case KEM correctness
+  (`β.initSends * N_KEM * δ`); collapsed `.rejected` status; query-only reductions with no
+  running-time claims; no Double Ratchet, SPQR, wire parsing, or deniability.
 - **UAKE/AEAD score & honest-relay layers (`AKE/UAKE/Scores.lean`, `AEAD/Scores.lean`,
   `AKE/UAKE/HonestRelay.lean`, `PQXDHGen/Security/HonestRelay.lean`):** `AKE/UAKE/Scores.lean`
   defines raw `(prWin, prLoss, prFail)` scores, `ZeroLostMass`, and the defect bound

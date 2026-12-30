@@ -251,7 +251,7 @@ query bounds, multi-epoch prekey rotation (BAKE), and multi-session key indistin
 | File | Deferred lemmas | Content |
 | --- | --- | --- |
 | `Protocols/PQXDH/XEdDSA.lean` | `curve25519_signVerify_clamped`, `signTotal_of_contracts`, `verifyTotal_of_contracts`, `signVerify_of_contracts` | XEdDSA totality and sign/verify completeness on extracted libsignal-core bodies under `Sha512PartsTotal`, `X25519SecretContract`, and upstream `curve25519-dalek` |
-| `rust/Libsignal/Proofs/Protocol/State/Session/SessionRecord/PromoteMatchingSession.lean` | `find_previous_session_spec`, `promote_old_session_spec`, `promote_matching_session_spec` | session-record search and promotion specifications under `alloc` and `prost` outside-crate contracts |
+| `rust/Libsignal/Proofs/Protocol/State/Session/SessionRecord/PromoteMatchingSession.lean` | `find_previous_session_spec`, `promote_old_session_spec`, `promote_matching_session_spec` | session-record search and promotion specifications under Rust `alloc` contracts (`VecRemoveContract`, `VecPopContract`) and path-guarded factual trace premises (not contracts) on executed `prost::Message.{decode,encode_to_vec}.external` calls (`promote_matching_session_current_hit_spec` is proved with `0 sorryAx` and zero `prost`/`alloc` premises) |
 | `rust/Libsignal/Proofs/Protocol/SessionCore/ReuseMatchingSession.lean` | `reuse_matching_session_spec` | matching-session reuse specification combining `promote_matching_session_spec` with key comparison |
 | `rust/Libsignal/Proofs/Protocol/Protocol/SignalMessage.lean` | `compute_mac_spec`, `verify_mac_of_compute_mac` | `SignalMessage` MAC computation and verification round-trip under `HmacSha256PartsContract` |
 | `Protocols/PQXDH/MessageCipher.lean` | `libsignalMessageCipher_perfectlyCorrect` | single-message round-trip correctness of `libsignalMessageCipher` under `HkdfSha256RfcContract`, `Aes256CbcContract`, and `HmacSha256PartsContract` |
@@ -262,9 +262,9 @@ query bounds, multi-epoch prekey rotation (BAKE), and multi-session key indistin
 | `Protocols/Models/PQXDHGen/Security/HonestRelay.lean` | `uakeInitiator_honestRelay_partneredAdvantage_eq_zero` | zero partnered advantage of `honestRelay (uakeInitiator ...) 4` under `ModelReqs` and `KemDeltaCorrect o 0` |
 | `Protocols/Models/PQXDH/UAKE/SecurityLemmas/SharedHops.lean` | `sigAdversary_within` | oracle-query bound for `SigReduction.sigAdversary` under `A.Within β` |
 | `Protocols/Models/PQXDHGen/BAKE/Experiment.lean` | `bakeExp_ofScheme_embedFixed` | coupling `BakeExp` on `BakeScheme.ofScheme proto` with `AKE.UAKE.PartneredExp` |
-| `Protocols/Models/PQXDHGen/BAKE/Security.lean` | `pqxdh_bake_secure_dh`, `pqxdh_bake_secure_kem`, `pqxdh_bake_recovers_fixed_kem_lastResort`, `bakeExp_replay_installs_at_most_once`, `bakeExp_store_valid` | persistent-store DH and KEM multi-epoch bounds, fixed last-resort recovery, replay-at-most-once bound, and store invariant preservation (`pqxdh_bake_recovers_fixed_dh` and `pqxdh_bake_recovers_fixed_kem_oneTime` are proved corollaries without `sorry`) |
-| `Protocols/PQXDH/BAKE/Security.lean` | `bakeCodeExp_noLostMass`, `pqxdh_bake_secure_dh_fault`, `pqxdh_bake_secure_kem_fault`, `bakeCodeExp_replay_installs_at_most_once`, `pqxdh_bake_recovers_fixed_kem_lastResort_extracted` | code-side zero-lost-mass, fault-form DH and KEM multi-epoch bounds, code-side replay bound, and extracted fixed last-resort recovery (`pqxdh_bake_secure_{dh,kem}_extracted` and the fixed DH/one-time extracted recoveries are proved corollaries without `sorry`) |
-| `Protocols/Models/PQXDHGen/FG/Security.lean` | `pqxdh_fg_secure_kem`, `pqxdh_fg_secure_classic` | multi-session key-indistinguishability bounds (KEM and classical branches; `*_leakPlusR` upgrades are proved without `sorry`) |
+| `Protocols/Models/PQXDHGen/BAKE/Security.lean` | `pqxdh_bake_secure_dh`, `pqxdh_bake_secure_kem`, `pqxdh_bake_recovers_fixed_kem_lastResort`, `bakeExp_replay_installs_at_most_once`, `bakeExp_store_valid` | persistent-store DH and KEM multi-epoch bounds, fixed last-resort recovery, replay-at-most-once bound, and store invariant preservation (the corollaries `pqxdh_bake_recovers_fixed_dh` and `pqxdh_bake_recovers_fixed_kem_oneTime` have proof bodies without `sorry` but inherit `sorryAx` from `pqxdh_bake_secure_dh` and `pqxdh_bake_secure_kem`) |
+| `Protocols/PQXDH/BAKE/Security.lean` | `bakeCodeExp_noLostMass`, `pqxdh_bake_secure_dh_fault`, `pqxdh_bake_secure_kem_fault`, `bakeCodeExp_replay_installs_at_most_once`, `pqxdh_bake_recovers_fixed_kem_lastResort_extracted` | code-side zero-lost-mass, fault-form DH and KEM multi-epoch bounds, code-side replay bound, and extracted fixed last-resort recovery (the corollaries `pqxdh_bake_secure_{dh,kem}_extracted` and the fixed DH/one-time extracted recoveries have proof bodies without `sorry` but inherit `sorryAx` from the fault bounds and `bakeCodeExp_noLostMass`) |
+| `Protocols/Models/PQXDHGen/FG/Security.lean` | `pqxdh_fg_secure_kem`, `pqxdh_fg_secure_classic` | multi-session key-indistinguishability bounds (KEM and classical branches; the `*_leakPlusR` upgrades have proof bodies without `sorry` but inherit `sorryAx` from `pqxdh_fg_secure_kem` and `pqxdh_fg_secure_classic`) |
 | `Protocols/Models/PQXDHGen/FG/Reductions.lean` | `fgCcaRed52_ESS_within`, `fgPrfRed52_ESS_within`, `fgCcaRed52_EE_within`, `fgPrfRed52_EE_within`, `fgSigRed_LTSS_within`, `fgOdh2Red_LTSS_within`, `fgOdhRed_ELT_within`, `fgSigRed_ESS_full_within`, `fgOdhRed_ESS_full_within`, `fgSigRed_ESS_red_within`, `fgOdhRed_ESS_red_within`, `fgCcaRed_ESS_red_within`, `fgPrfRed_ESS_red_within`, `fgOdhRed_EE_peer_within`, `fgCcaRed_EE_peer_within`, `fgPrfRed_EE_peer_within`, `fgSigRed_EE_sig_within`, `fgCcaRed_EE_sig_within`, `fgPrfRed_EE_sig_within` | oracle-query bounds for all 19 named multi-session reductions |
 | `Protocols/PQXDH/FG/Requirements.lean` | `x25519_clamped_agree_equiv_iff`, `code_dhNorm_spec`, `code_ecPubUnpredictable` | Curve25519 agreement-equivalence normalization and ephemeral public-key unpredictability (`1 / 2^250`) |
 | `Protocols/PQXDH/FG/Replay.lean` | `fgDropReplays_within` | query-budget preservation for the multi-session replay wrapper |
@@ -514,19 +514,27 @@ the extracted code with no contract: the `prost::Message` methods of
 `proto::storage::SessionStructure` (`clear`, `encode_raw`, `encoded_len` and `merge_field`),
 generated at build time by `prost-build` from `rust/protocol/src/proto/storage.proto`, and the
 default trait method `GenericSignedPreKey::deserialize` of libsignal-protocol. No hypothesis speaks
-of them, so the statements assume nothing about what they return. The four `SessionStructure`
-methods appear because extracted definitions that the statements mention pass the `prost::Message`
-instance that holds them as fields. `GenericSignedPreKey::deserialize` appears only through the
-dictionaries of the prekey records, and no step or run calls it (see below). The two
+of any of those five functions, so no statement assumes anything about what they return. The four
+`SessionStructure` methods appear because extracted definitions that the statements mention pass the
+`prost::Message` instance that holds them as fields. `GenericSignedPreKey::deserialize` appears only
+through the dictionaries of the prekey records, and no step or run calls it (see below). The two
 `KeyKind::key_length` methods of `kem::Public` and `kem::Secret` have extracted definitions and are
 not in the closures. Only `kem.Key.deserialize` calls `key_length`. The
 core entry points `pqxdh_initiate` and `pqxdh_accept` take Kyber keys as values. The record caller
 decodes both tagged keys of Bob's Kyber prekey record with `key_pair`, which calls
 `kem.Key.deserialize` and the extracted `key_length`, so the statements on Bob's step with prekey
-records cover that decoding. The four `SessionStructure` methods enter through Bob's session search. The
-honest run passes `SessionRecord::new_fresh`, and `reuse_matching_session_new_fresh` proves that
+records cover that decoding. The four `SessionStructure` methods enter through Bob's session search.
+The honest run passes `SessionRecord::new_fresh`, and `reuse_matching_session_new_fresh` proves that
 the search returns `Ok false` on that fresh record without reaching the decoding or archiving
-branches. Details are in `Protocols/CONTRACTS.md` and `extraction-notes.md` ("Own code without a
+branches. Separately, the standalone stored-session specifications (`find_previous_session_spec`,
+`promote_old_session_spec`, `promote_matching_session_spec`, `reuse_matching_session_spec`, and
+`bobStep_stored_session_reuse`, none of which enter any security headline) do not assume universal
+`prost` contracts; they condition only on path-guarded per-input factual trace premises
+(`ArchivePrefixUnmatched`, `FindPreviousDecodeTrace`, `HasFirstArchiveMatch`,
+`PromoteOldEncodeTrace`) on the `prost.message.Message.{decode,encode_to_vec}.external` calls
+actually executed on non-matching archive branches, while `promote_matching_session_current_hit_spec`
+proves the current-session hit branch with `0 sorryAx` and zero `prost` or `alloc` premises. Details
+are in `Protocols/CONTRACTS.md` (sections 9 and 22) and `extraction-notes.md` ("Own code without a
 body").
 
 The closures of the statements on Bob's step with prekey records hold two leaves that no step calls.
@@ -539,7 +547,9 @@ its protobuf bytes. Neither `bobStep` nor `callerRunWith` calls either method: B
 records from his stores and decodes them with `key_pair`. The checks on the two dictionaries in
 `rust/Libsignal/Specs/Protocol/State.lean` freeze the same two leaves. The leaf
 `prost.message.Message.encode_to_vec.external` of the protobuf encoding is already in the closure of
-Bob's step. The statements assume nothing about these leaves.
+Bob's step. Neither the honest-run statements nor any security headline assumes anything about these
+leaves; only the standalone stored-session archive-promotion specifications above take path-guarded
+factual trace premises on executed `prost.message.Message.{decode,encode_to_vec}.external` calls.
 
 ## Hand models of Rust's standard library and `subtle`
 
