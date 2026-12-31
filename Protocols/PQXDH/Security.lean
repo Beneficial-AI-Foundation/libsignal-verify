@@ -243,11 +243,11 @@ open scoped Protocols.PQXDH
 Diffie–Hellman route with no fault term (classical adversaries only; Galois UAKE wrapper):
   `Adv(A) ≤ Adv_sig + q_step / 2^250`
           `+ Adv_odh,auth + Adv_odh,ind + Adv_intctxt,auth + Adv_intctxt,ind`
-Here `q_step = β.ch.steps` and `x25519PointBound = 1 / 2^250` bounds Alice's ephemeral X25519
-agreement hit probability. `hExt` assumes the extraction, generator, and address contracts (no
-KEM hardness is assumed) and `hA` keeps submitted Kyber keys below `Usize.max`, making `Pr[⊥] = 0`.
-Each `Adv_*` is built from `dropReplays C.kind A` with no running-time claim; revealing a partner
-scores by fair coin. One tested session, fixed `C.kind`, no corruption; see the module docstring. -/
+Here `q_step = β.ch.steps` and `x25519PointBound = 1 / 2^250` bounds ephemeral X25519 agreement
+hits. `hExt` assumes extraction, generator, and address contracts (no KEM hardness is assumed)
+and `hA` keeps submitted Kyber keys below `Usize.max`, setting `Pr[⊥] = 0`. Unpartnered accept
+wins directly; revealed partner scores by fair coin. Each `Adv_*` runs on `dropReplays C.kind A`
+with no runtime claim; fixed `C.kind`, no corruption, synthetic wrapper (see module docstring). -/
 theorem pqxdh_secure_dh_extracted
     (C : UakeCodeSetting) (β : AKE.UAKE.Budget) (hExt : C.ExtractedContracts β)
     (A : C.Adversary) (hA : A.SendsFittingCodeMessages) (hβ : A.Within β) :
@@ -260,12 +260,13 @@ theorem pqxdh_secure_dh_extracted
 /-- Extracted-code partnered UAKE advantage bound (`|Pr[fullExp = true] - 1/2|`) on the KEM
 route with no fault term (classical adversaries only; Galois UAKE wrapper):
   `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM · (δ_kem + Adv_cca,auth + Adv_cca,ind`
-          `+ Adv_prf,auth + Adv_prf,ind + Adv_prf,hit + p_key) + Adv_intctxt,auth + Adv_intctxt,ind`
+          `+ Adv_prf,auth + Adv_prf,ind + Adv_prf,hit + p_key)`
+          `+ Adv_intctxt,auth + Adv_intctxt,ind`
 Here `N_KEM = β.numKemKeys C.kind`, `coll_KEM` is `(β.ch.opens² + β.po.opens) · ε_kemPub` or `0`,
 `δ_kem` upper-bounds average KEM error, and `p_key = (β.ch.steps + β.po.steps) / 2^768`. `hExt`,
-`hKem`, and `hA` assume the extraction, KEM, and message-size contracts (`Pr[⊥] = 0`); `hβF`
-bounds steps. Each `Adv_*` is built from `dropReplays C.kind A` with no running-time claim;
-classical `sigRed` remains. Fixed `C.kind`, no corruption, synthetic wrapper; see module doc. -/
+`hKem`, and `hA` set `Pr[⊥] = 0`; `hβF` bounds steps. Unpartnered accept wins directly; revealed
+partner scores by fair coin. Each `Adv_*` runs on `dropReplays C.kind A` with no runtime claim;
+classical `sigRed` remains, fixed `C.kind`, no corruption (see the module docstring). -/
 theorem pqxdh_secure_kem_extracted
     (C : UakeCodeSetting) (β : AKE.UAKE.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
@@ -285,9 +286,9 @@ theorem pqxdh_secure_kem_extracted
   `Adv(A) ≤ ε_sig + q_step / 2^250 + 2 · ε_odh + 2 · ε_aead`
 Here `q_step = β.ch.steps`, `x25519PointBound = 1 / 2^250`, and `hBounds` caps every adversary
 `B` of the signature, `GenODH`, and `INT_CTXT_D` games by `ε_sig`, `ε_odh`, and `ε_aead`.
-WARNING: each `∀ B` bound has no running-time limit, so small `ε` values are generally
-unjustified for computational primitives without a resource model; prefer the reduction form
-`pqxdh_secure_dh_extracted`. Same contracts (`hExt`, `hA`) and scope limits; see the module doc. -/
+Unpartnered accept wins directly; revealed partner scores by fair coin. Each `∀ B` bound has no
+running-time limit, so small `ε` values are generally unjustified without a resource model; prefer
+the reduction form `pqxdh_secure_dh_extracted`. Same contracts and limits (see module docstring). -/
 theorem pqxdh_secure_dh_eps_extracted
     (C : UakeCodeSetting) (β : AKE.UAKE.Budget) (hExt : C.ExtractedContracts β)
     {ε_sig ε_odh ε_aead : ℝ} (hBounds : C.DHGameBounds ε_sig ε_odh ε_aead)
@@ -309,9 +310,10 @@ theorem pqxdh_secure_dh_eps_extracted
   `Adv(A) ≤ ε_sig + coll_KEM + N_KEM · (δ_kem + 2 · ε_cca + 3 · ε_prf + p_key) + 2 · ε_aead`
 Here `N_KEM = β.numKemKeys C.kind`, `coll_KEM` is `(β.ch.opens² + β.po.opens) · ε_kemPub` or `0`,
 `δ_kem` upper-bounds average KEM error, `p_key = (β.ch.steps + β.po.steps) / 2^768`, and `hBounds`
-caps every adversary `B` of the signature, IND-CCA, PRF, and AEAD games. WARNING: each `∀ B`
-bound has no running-time limit, so small `ε` values are generally unjustified without a resource
-model; prefer `pqxdh_secure_kem_extracted`. Same contracts and limits; see module docstring. -/
+caps every adversary `B` of the signature, IND-CCA, PRF, and AEAD games. Unpartnered accept wins
+directly; revealed partner scores by fair coin. Each `∀ B` bound has no running-time limit, so
+small `ε` values are generally unjustified without a resource model; prefer the reduction form
+`pqxdh_secure_kem_extracted`. Same contracts and limits (see the module docstring). -/
 theorem pqxdh_secure_kem_eps_extracted
     (C : UakeCodeSetting) (β : AKE.UAKE.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)

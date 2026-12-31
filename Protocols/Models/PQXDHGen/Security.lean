@@ -60,10 +60,10 @@ route in the abstract model (classical adversaries only; Galois UAKE wrapper):
   `Adv(A) ≤ Adv_sig + q_step · ε_dhAgree`
           `+ Adv_odh,auth + Adv_intctxt,auth + Adv_odh,ind + Adv_intctxt,ind`
 Here `q_step = β.ch.steps`, `ε_dhAgree` upper-bounds the probability that Alice's fresh ephemeral
-key hits a fixed agreement value, and `h` bundles `DHReqs` (assuming no KEM hardness). Each
-`Adv_*` is an explicit reduction built from `A` with no running-time claim; revealing a partner
-scores by fair coin. One tested session, fixed `S.kind`, no corruption, no `RevealRand`, and
-synthetic confirmation wrapper; see the module docstring for all limits. -/
+key hits a fixed agreement value, and `h` bundles `DHReqs` (no KEM hardness is assumed).
+Unpartnered accept wins directly; revealed partner scores by fair coin. Each `Adv_*` is built
+from `A` with no running-time claim; one tested session, fixed `S.kind`, no corruption, no
+`RevealRand`, synthetic confirmation wrapper (see the module docstring for all limits). -/
 theorem pqxdh_secure_dh
     (S : UakeSetting) {ε_dhAgree : ℝ} (h : UakeDHAssumptions S ε_dhAgree)
     (A : S.Adversary) (β : AKE.UAKE.Budget) (hβ : A.Within β) :
@@ -80,9 +80,9 @@ abstract model (classical adversaries only; Galois UAKE wrapper):
           `+ Adv_intctxt,ind`
 Here `N_KEM = β.numKemKeys S.kind` (`β.ch.opens` for `.oneTime`, `1` for `.lastResort`),
 `coll_KEM` is `(β.ch.opens² + β.po.opens) · ε_kemPub` or `0`, `δ_kem` upper-bounds average KEM
-error, and `p_key = (β.ch.steps + β.po.steps) / |S.t.Key|³`. `K` gives the KEM space and
-fresh-input selector; each `Adv_*` is built from `A` with no running-time claim. Fixed `S.kind`,
-no corruption, synthetic wrapper, classical `sigRed`; see the module docstring for all limits. -/
+error, and `p_key = (β.ch.steps + β.po.steps) / |S.t.Key|³`. Unpartnered accept wins directly;
+revealed partner scores by fair coin. Each `Adv_*` has no runtime claim; fixed `S.kind`, no
+corruption, synthetic wrapper, classical `sigRed` (see the module docstring for all limits). -/
 theorem pqxdh_secure_kem
     (S : UakeSetting) (K : UakeKemSpace S) (β : AKE.UAKE.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0∞}
     (h : UakeKemAssumptions S K β ε_kemPub δ_kem) (A : S.Adversary) (hβ : A.Within β) :

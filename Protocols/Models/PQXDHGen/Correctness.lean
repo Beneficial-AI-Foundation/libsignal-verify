@@ -75,7 +75,7 @@ def CorrectnessSetting.jointAgreementProb (S : CorrectnessSetting) : ℝ≥0∞ 
   `Pr[returnsKeys] = 1`  and  `1 - δ_kem ≤ Pr[jointAgreement]`
 Here `returnsKeys` means both Alice and Bob output views in `honestRun S.ops S.inputs`,
 `jointAgreement` means both views carry equal `(root, chain, pqr)` keys and chain index `0`, and
-`δ_kem` upper-bounds the KEM decapsulation error (`KemDeltaCorrect`). `h` bundles the nine
+`δ_kem` upper-bounds the KEM correctness error (`KemDeltaCorrect`). `h` bundles the nine
 primitive and honest-input premises (`PqKeysShape` through `DecapsReturns`) with `KemDeltaCorrect`.
 Covers a single honest run with no adversary; see the module docstring for how the extracted caller
 steps transfer `honest_returnsKeys` and `honest_joint`. -/
@@ -222,7 +222,7 @@ perfectly correct AEAD (Signal PQXDH handshake specification):
   `1 - δ_kem ≤ Pr[firstMessageDelivered m]`
 Here `firstMessageDelivered m` holds when Bob decrypts Alice's first message to `m`, both parties
 hold equal handshake keys, and the chain index is `0` in `honestFirstMessageRun`. `δ_kem`
-upper-bounds the KEM decapsulation error (`KemDeltaCorrect`). `h` bundles the eight primitive and
+upper-bounds the KEM correctness error (`KemDeltaCorrect`). `h` bundles the eight primitive and
 honest-input premises with `AEAD.PerfectlyCorrect S.aead` and `KemDeltaCorrect`; `DecapsReturns`
 is not needed. Covers a single honest run with no adversary; see the module docstring. -/
 theorem pqxdh_correct

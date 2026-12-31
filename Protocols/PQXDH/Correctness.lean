@@ -339,7 +339,7 @@ stores (Signal PQXDH handshake specification):
   `Pr[returnsKeys] = 1`  and  `1 - δ_kem ≤ Pr[jointAgreement]`
 Here `returnsKeys` means both extracted caller runs return keys, `jointAgreement` means their
 joint key records agree with chain index `0`, and `δ_kem` upper-bounds the extracted Kyber
-decapsulation error (`KyberDeltaCorrectAfterGenerate`). `h` bundles the x25519-dalek, signature,
+correctness error (`KyberDeltaCorrectAfterGenerate`). `h` bundles the x25519-dalek, signature,
 HKDF, libcrux-ml-kem, UUID, generator, honest-input, and address-size contracts. Covers a single
 honest run with no adversary (zero deferred dependencies); see the module docstring. -/
 theorem pqxdh_keyAgreement_correct_extracted
@@ -472,7 +472,7 @@ AEAD `C.params.aead` (Signal PQXDH handshake specification):
   `1 - δ_kem ≤ Pr[firstMessageDelivered m]`
 Here `firstMessageDelivered m` holds when Bob decrypts Alice's first message to `m`, both joint
 key records agree, and the chain index is `0` in `callerFirstMessageExp`. `δ_kem` upper-bounds
-the extracted Kyber decapsulation error (`KyberDeltaCorrectAfterGenerate`). `h` bundles the
+the extracted Kyber correctness error (`KyberDeltaCorrectAfterGenerate`). `h` bundles the
 key-agreement contracts and `hAead` assumes `AEAD.PerfectlyCorrect C.params.aead`. Covers a
 single honest run with no adversary (zero deferred dependencies); see the module docstring. -/
 theorem pqxdh_correct_extracted_of_aead
@@ -594,11 +594,12 @@ noncomputable def LibsignalCorrectnessSetting.firstMessageDeliveredProb
 to `MessageCipher.libsignalMessageCipher` (round-trip correctness only; Signal PQXDH spec):
   `1 - δ_kem ≤ Pr[firstMessageDelivered m]`
 Here `firstMessageDelivered m` holds when Bob decrypts `m`, both joint key records agree, and the
-chain index is `0`; `δ_kem` upper-bounds `LibcruxKyberDeltaCorrect`. `h` assumes only
-extraction-boundary contracts (`x25519-dalek`, `libcrux-ml-kem`, `uuid`, `aes_cbc`, opaque
-adapters, RNG uniformity, honest inputs, and cipher domain). `libsignalMessageCipher` omits
-`SignalMessage.new` framing and uses no salt (differing from production `RootKey::create_chain` +
-SPQR salt), and must never instantiate `P.aead` in security bounds; see the module docstring. -/
+chain index is `0`; `δ_kem` upper-bounds `LibcruxKyberDeltaCorrect`. `h` assumes extraction-
+boundary contracts (`x25519-dalek`, `libcrux-ml-kem`, `uuid`, `aes_cbc`, opaque adapters, RNG
+uniformity, honest inputs, cipher domain); three own-code helper proofs stay deferred.
+`libsignalMessageCipher` omits `SignalMessage.new` framing and uses no salt (differing from
+production `RootKey::create_chain` + SPQR salt), and must never instantiate `P.aead` in security
+bounds; see the module docstring for full scope limits. -/
 theorem pqxdh_correct_extracted
     (C : LibsignalCorrectnessSetting) {δ_kem : NNReal} (h : C.Contracts δ_kem)
     (m : MessageCipher.CipherMsg C.maxLen) :

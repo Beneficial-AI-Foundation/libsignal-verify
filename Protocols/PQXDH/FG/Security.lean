@@ -350,10 +350,10 @@ Theorem 5.2 shape):
   `Adv(A) ≤ N_DH² / 2^250 + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
           `+ n_p · n_ep · q_init · (Adv_cca,semi + Adv_prf,semi + p_hit)`
           `+ q_init · q_resp · (Adv_cca,eph + Adv_prf,eph + p_hit) + Pr[⊥]`
-Here `x25519PointBound = 1 / 2^250` bounds X25519 collisions, `δ_kem` upper-bounds average KEM
-error, `p_hit = (β.respDelivers + q_init) / 2^256`, and `Pr[⊥]` is the probability that the code
-experiment panics or diverges. `hFault` and `hKem` assume the extraction and KEM contracts; each
-`Adv_*` is built from `fgDropReplays A` with no query/runtime bound here (see module docstring). -/
+Here `x25519PointBound = 1 / 2^250`, `δ_kem` upper-bounds average KEM error, `Adv_bind` is
+indexed `max 2 N_KEM`-key `LEAK-BIND-SS-{CT,PK}`, `p_hit = (β.respDelivers + q_init) / 2^256`,
+and `Pr[⊥]` is panic or divergence mass. `hFault` and `hKem` assume extraction and KEM contracts;
+each `Adv_*` runs on `fgDropReplays A` with no query or runtime bound here; see module docstring. -/
 theorem pqxdh_fg_secure_kem_code
     (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hFault : C.FaultContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
@@ -386,8 +386,8 @@ honest KEM prekey and no fault term (classical adversaries only; Fiedler–Günt
 Here `x25519PointBound = 1 / 2^250` bounds X25519 public-key collisions, `δ_kem` upper-bounds
 average KEM error, `p_hit = (β.respDelivers + q_init) / 2^256`, and `Adv_bind` is indexed
 `max 2 N_KEM`-key `LEAK-BIND-SS-{CT,PK}`. `hExt`, `hKem`, and `hA` assume the extraction, KEM,
-and message-size contracts (making `Pr[⊥] = 0`). Each `Adv_*` is an explicit reduction from
-`fgDropReplays A` with no query/runtime bound in this theorem; see the module docstring. -/
+and message-size contracts (setting `Pr[⊥] = 0`). Each `Adv_*` is an explicit reduction from
+`fgDropReplays A` with no query or runtime bound in this theorem; see the module docstring. -/
 theorem pqxdh_fg_secure_kem_extracted
     (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
@@ -410,11 +410,12 @@ theorem pqxdh_fg_secure_kem_extracted
 (`|Pr[Exp = true] - 1/2|`), retaining fault mass `Pr[⊥]` (classical adversaries only;
 standard-model analogue of Fiedler–Günther, Theorem 5.1):
   `Adv(A) ≤ N_DH² / 2^250 + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
-          `+ Σ (6 disjoint DH/KEM cases, with hybrid min terms on reduced-SS and peer-EE) + Pr[⊥]`
-Here `x25519PointBound = 1 / 2^250`, `p_dh = (β.respDelivers + q_init) / 2^250`,
-`p_hit = (β.respDelivers + q_init) / 2^256`, `δ_kem` upper-bounds average KEM error, and `Pr[⊥]`
-is panic/non-termination mass. `hFault` and `hKem` assume the extraction and KEM contracts; each
-`Adv_*` is built from `fgDropReplays A` with no query/runtime bound here (see module docstring). -/
+          `+ Σ (LT–SS, eph–LT, eph–SS full, min(DH,KEM) red.-SS & peer-EE, signed-EE) + Pr[⊥]`
+Here `x25519PointBound = 1 / 2^250`, `p_dh = (β.respDelivers + q_init) / 2^250`, `p_hit` divides
+by `2^256`, `δ_kem` upper-bounds average KEM error, `Adv_bind` is indexed `max 2 N_KEM`-key
+`LEAK-BIND-SS-{CT,PK}`, and `Pr[⊥]` is panic or divergence mass. `hFault` and `hKem` assume the
+extraction and KEM contracts; each `Adv_*` runs on `fgDropReplays A` with no query or runtime
+bound in this theorem. Initiator-only `Test`, no `RevealRand`; see the module docstring. -/
 theorem pqxdh_fg_secure_classic_code
     (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hFault : C.FaultContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
@@ -468,12 +469,12 @@ theorem pqxdh_fg_secure_classic_code
 (`|Pr[Exp = true] - 1/2|`) with no fault term (classical adversaries only; standard-model analogue
 of Fiedler–Günther, Theorem 5.1):
   `Adv(A) ≤ N_DH² / 2^250 + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
-          `+ Σ (6 disjoint DH/KEM cases, with hybrid min terms on reduced-SS and peer-EE)`
-Here `x25519PointBound = 1 / 2^250`, `p_dh = (β.respDelivers + q_init) / 2^250`,
-`p_hit = (β.respDelivers + q_init) / 2^256`, and `δ_kem` upper-bounds average KEM error. `hExt`,
-`hKem`, and `hA` assume the extraction, KEM, and message-size contracts (making `Pr[⊥] = 0`).
-Each `Adv_*` is built from `fgDropReplays A` with no query or running-time bound in this theorem;
-see the module docstring for all scope limits. -/
+          `+ Σ (LT–SS, eph–LT, eph–SS full, min(DH,KEM) red.-SS & peer-EE, signed-EE)`
+Here `x25519PointBound = 1 / 2^250`, `p_dh = (β.respDelivers + q_init) / 2^250`, `p_hit` divides
+by `2^256`, `δ_kem` upper-bounds average KEM error, and `Adv_bind` is indexed `max 2 N_KEM`-key
+`LEAK-BIND-SS-{CT,PK}`. `hExt`, `hKem`, and `hA` assume the extraction, KEM, and message-size
+contracts (setting `Pr[⊥] = 0`). Each `Adv_*` runs on `fgDropReplays A` with no query or runtime
+bound in this theorem; initiator-only `Test`, no `RevealRand`, see the module docstring. -/
 theorem pqxdh_fg_secure_classic_extracted
     (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)

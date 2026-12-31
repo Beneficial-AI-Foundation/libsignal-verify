@@ -326,12 +326,12 @@ theorem pqxdh_fg_secure_kem
 abstract model across six disjoint clean cases (classical adversaries only; standard-model
 analogue of Fiedler–Günther, Theorem 5.1):
   `Adv(A) ≤ N_DH² · ε_dhPub + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
-          `+ Σ (6 disjoint DH/KEM cases, with hybrid min terms on reduced-SS and peer-EE)`
-Here `p_dh = (β.respDelivers + q_init) · ε_dhAgree`, `p_hit = (β.respDelivers + q_init) / |Key|`,
-`δ_kem` upper-bounds average KEM error, and `Adv_bind` is indexed `max 2 N_KEM`-key
-`LEAK-BIND-SS-{CT,PK}`. Standard-model ODH, IND-CCA, PRF, and joint-signing reductions from `A`
-replace GapDH and a programmable random oracle, with no query or running-time bound in this
-theorem; see the module docstring for all limits. -/
+          `+ Σ (LT–SS, eph–LT, eph–SS full, min(DH,KEM) red.-SS & peer-EE, signed-EE)`
+Here `N_DH` and `N_KEM` bound honest keys under `β`, `q_init = β.initSends`, `δ_kem` upper-bounds
+average KEM error, `p_dh = (β.respDelivers + q_init) · ε_dhAgree`, `p_hit` divides by
+`|S.KeySpace|`, and `Adv_bind` is indexed `max 2 N_KEM`-key `LEAK-BIND-SS-{CT,PK}`. Standard-model
+ODH, IND-CCA, PRF, and signing reductions from `A` have no query or running-time bound in this
+theorem; initiator-only `Test`, no `RevealRand`, see the module docstring for all limits. -/
 theorem pqxdh_fg_secure_classic
     (S : FGSetting) {ε_dhPub ε_kemPub ε_dhAgree : ℝ} {δ_kem : ℝ≥0∞}
     (h : FGHybridAssumptions S ε_dhPub ε_kemPub ε_dhAgree δ_kem)
@@ -367,10 +367,10 @@ Theorem 5.2 shape):
   `Adv(A) ≤ N_DH² · ε_dhPub + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind+r`
           `+ n_p · n_ep · q_init · (Adv_cca,semi + Adv_prf,semi + p_hit)`
           `+ q_init · q_resp · (Adv_cca,eph + Adv_prf,eph + p_hit)`
-Here `F` supplies explicit key-generation randomness `S.ops.pqKeys = F.keygen <$> F.dist`, so
-`Adv_bind+r` is `max 2 N_KEM`-key `LEAK+r-BIND-SS-{CT,PK}`; `δ_kem` upper-bounds average KEM
-error. Proof body contains no `sorry` (inherits `sorryAx` from `pqxdh_fg_secure_kem`), with no
-query or running-time bound in this theorem; see the module docstring for all limits. -/
+Here `F` factors `S.ops.pqKeys = F.keygen <$> F.dist` (`Adv_bind+r` is `max 2 N_KEM`-key
+`LEAK+r-BIND-SS-{CT,PK}`), `N_DH` and `N_KEM` bound honest keys, `δ_kem` upper-bounds average KEM
+error, and `p_hit = (β.respDelivers + q_init) / |S.KeySpace|`. Proof body has no `sorry` (inherits
+from `pqxdh_fg_secure_kem`), no query or runtime bound here; see module docstring for limits. -/
 theorem pqxdh_fg_secure_kem_leakPlusR
     (S : FGSetting) (F : KemKeygenFactor S) {ε_dhPub ε_kemPub : ℝ} {δ_kem : ℝ≥0∞}
     (h : FGKemAssumptions S ε_dhPub ε_kemPub δ_kem)
@@ -394,12 +394,12 @@ theorem pqxdh_fg_secure_kem_leakPlusR
 `pqxdh_fg_secure_classic` to `LEAK+r-BIND-SS-{CT,PK}` (classical adversaries only; standard-model
 analogue of Fiedler–Günther, Theorem 5.1):
   `Adv(A) ≤ N_DH² · ε_dhPub + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind+r`
-          `+ Σ (6 disjoint DH/KEM cases, with hybrid min terms on reduced-SS and peer-EE)`
-Here `F` supplies `S.ops.pqKeys = F.keygen <$> F.dist`, so `Adv_bind+r` is `max 2 N_KEM`-key
-`LEAK+r-BIND-SS-{CT,PK}`; `p_dh = (β.respDelivers + q_init) · ε_dhAgree`, `p_hit` divides by
-`|S.KeySpace|`, and `δ_kem` upper-bounds average KEM error. Proof body contains no `sorry`
-(inherits `sorryAx` from `pqxdh_fg_secure_classic`), with no query or running-time bound in this
-theorem; see the module docstring for all limits. -/
+          `+ Σ (LT–SS, eph–LT, eph–SS full, min(DH,KEM) red.-SS & peer-EE, signed-EE)`
+Here `F` factors `S.ops.pqKeys = F.keygen <$> F.dist` (`Adv_bind+r` is `max 2 N_KEM`-key
+`LEAK+r-BIND-SS-{CT,PK}`), `N_DH` and `N_KEM` bound honest keys, `p_dh` scales with `ε_dhAgree`,
+`p_hit` divides by `|S.KeySpace|`, and `δ_kem` upper-bounds average KEM error. Proof body has no
+`sorry` (inherits from `pqxdh_fg_secure_classic`), with no query or running-time bound in this
+theorem; initiator-only `Test`, no `RevealRand`, see the module docstring for all limits. -/
 theorem pqxdh_fg_secure_classic_leakPlusR
     (S : FGSetting) (F : KemKeygenFactor S) {ε_dhPub ε_kemPub ε_dhAgree : ℝ} {δ_kem : ℝ≥0∞}
     (h : FGHybridAssumptions S ε_dhPub ε_kemPub ε_dhAgree δ_kem)
