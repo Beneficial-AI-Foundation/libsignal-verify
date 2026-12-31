@@ -31,11 +31,13 @@ translation-patch adapters `curve25519::sha512_parts`, `crypto::hmac_sha256_part
 `crypto::hkdf_sha256` (left opaque due to Charon generic-associated-type limits) — replacing
 signing, signature checking, Kyber error after key generation, and message-cipher correctness via
 own-code theorems (with proofs of `signTotal_of_contracts`, `signVerify_of_contracts`, and
-`libsignalMessageCipher_perfectlyCorrect` deferred); `libsignalMessageCipher` authenticates
-`version || raw_ciphertext` for round-trip correctness only while `SignalMessage.new` protobuf
-encoding remains parked. `sessionSetup_returnsSessions` says that, under the contracts of the
-extracted code, honest inputs with clamped signed and one-time prekeys, and `InitialStateContract`,
-both start steps of the Double Ratchet set-up return a session with probability `1`.
+`libsignalMessageCipher_perfectlyCorrect` deferred); `libsignalMessageCipher` passes the
+serialized identity keys `IK_A` and `IK_B` together with the message bytes
+`version || raw_ciphertext` to `compute_mac` for round-trip correctness only while
+`SignalMessage.new` protobuf encoding remains parked. `sessionSetup_returnsSessions` says that,
+under the contracts of the extracted code, honest inputs with clamped signed and one-time prekeys,
+and `InitialStateContract`, both start steps of the Double Ratchet set-up return a session with
+probability `1`.
 
 The helper theorems take the contracts `AgreementDerived`, `DerivedCanonical`,
 `KyberEncapsBackend` and `KyberDecaps`, together with the premise that the account check returns on
@@ -65,9 +67,11 @@ equations, `sessionSetupExp` and `InitialStateContract` are in
 `pqxdh_keyAgreement_correct_extracted` and `pqxdh_correct_extracted_of_aead` are stated over
 `CorrectnessCodeSetting` and `KeyAgreementContracts`; `pqxdh_correct_extracted` is stated over
 `LibsignalCorrectnessSetting` and `Contracts`. Scope limits of `pqxdh_correct_extracted`:
-* `MessageCipher.libsignalMessageCipher` does not run `SignalMessage.new`; its MAC input is
-  `version || raw_ciphertext` (excluding ratchet key, counters, `pq_ratchet`, and addresses) while
-  protobuf `SignalMessage` framing stays parked behind opaque build-generated `encoded_len`.
+* `MessageCipher.libsignalMessageCipher` does not run `SignalMessage.new`; `compute_mac` hashes
+  the serialized identity keys `IK_A` and `IK_B` in order followed by the message bytes
+  `version || raw_ciphertext` (omitting Bob's Kyber prekey `PK_B`, ratchet key, counters,
+  `pq_ratchet`, and addresses) while protobuf `SignalMessage` framing stays parked behind opaque
+  build-generated `encoded_len`.
 * Message key splitting (`32 / 32 / 16`) is transcribed in Lean over `crypto.hkdf_sha256` with no
   salt on the cipher key (whereas production passes `HMAC-SHA256(chain_key, 0x01)` after
   `RootKey::create_chain` and uses the SPQR message key as salt).

@@ -375,7 +375,7 @@ theorem pqxdh_fg_secure_kem_code
   dsimp only [FGSetting.sharedSecretHitBound, FGCodeSetting.toModelSetting] at hmod
   rw [card_key, ENNReal.coe_toReal] at hmod
   have hpow : ((2 ^ 256 : ℕ) : ℝ) = (2 : ℝ) ^ 256 := by norm_num
-  rw [hpow] at hmod
+  rw [hpow, mul_one_div] at hmod
   exact hred.trans (add_le_add hmod le_rfl)
 
 /-- Extracted-code initiator key-indistinguishability bound (`|Pr[Exp = true] - 1/2|`) with an
@@ -462,7 +462,6 @@ theorem pqxdh_fg_secure_classic_code
   rw [card_key, ENNReal.coe_toReal] at hmod
   have hpow : ((2 ^ 256 : ℕ) : ℝ) = (2 : ℝ) ^ 256 := by norm_num
   simp only [mul_one_div, hpow] at hmod
-  simp only [FGCodeSetting.dhAgreeHitBound, x25519PointBound, mul_one_div]
   exact hred.trans (add_le_add hmod le_rfl)
 
 /-- Extracted-code classical-hybrid initiator key-indistinguishability bound

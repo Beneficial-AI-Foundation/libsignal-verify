@@ -23,9 +23,9 @@ explicit binders said. For each headline `<name>`:
   `<name>_toLegacy` to `<name>`.
 * The `*_unfold` lemmas show that the adversary type, the assumption/contract aliases, and each
   named bound term unfold to the earlier expressions; `<name>_rhs_unfold` does the same for each
-  full right-hand side. All model-side and code KEM unfoldings hold by `rfl`; the code-side DH
-  headlines multiply by `x25519PointBound = 1 / 2 ^ 250` where the earlier statements divide by
-  `2 ^ 250`, so their unfoldings and conversions rewrite with `x25519PointBound` and `mul_one_div`.
+  full right-hand side. All model-side and code-side unfoldings hold by `rfl` (since
+  `x25519PointBound = (2 ^ 250 : ℝ)⁻¹` makes `x * x25519PointBound` definitionally equal to
+  `x / 2 ^ 250`).
 * `#print axioms` guards: `<name>_toLegacy` and `<name>_fromLegacy` use no `sorryAx`, and
   `<name>_legacyForm` has exactly the axioms of `<name>`. The model-side conversions use only
   `propext`, `Classical.choice`, and `Quot.sound`; the code-side ones also list the opaque
@@ -637,8 +637,7 @@ theorem uakeInitiator_secure_dh_rhs_unfold (A : AKE.UAKE.Adversary (uakeCode P p
       (sigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
       + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')
       + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A')
-      + (rustRuntime.prFail (fullExp P prm msg hasOPK kind cc A)).toReal) := by
-  simp only [x25519PointBound, mul_one_div]
+      + (rustRuntime.prFail (fullExp P prm msg hasOPK kind cc A)).toReal) :=
   rfl
 
 /-- The right-hand side of `uakeInitiator_secure_kem` on the assembled setting is the earlier
@@ -683,8 +682,7 @@ theorem uakeInitiator_secure_dh_total_rhs_unfold (A : AKE.UAKE.Adversary (uakeCo
        dropReplays kind A;
       (sigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
       + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A')) := by
-  simp only [x25519PointBound, mul_one_div]
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A')) :=
   rfl
 
 /-- The right-hand side of `uakeInitiator_secure_kem_total` on the assembled setting is the earlier
@@ -725,8 +723,7 @@ theorem pqxdh_secure_dh_extracted_rhs_unfold (A : AKE.UAKE.Adversary (uakeCode P
          (codeOps P.withCodeKeygen) P.aead prm msg hasOPK kind) := dropReplays kind A;
       (sigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
       + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A')) := by
-  simp only [x25519PointBound, mul_one_div]
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A')) :=
   rfl
 
 /-- The right-hand side of `pqxdh_secure_kem_extracted` on the assembled setting is the earlier
@@ -757,8 +754,8 @@ theorem pqxdh_secure_kem_extracted_rhs_unfold (A : AKE.UAKE.Adversary (uakeCode 
 right-hand side. -/
 theorem pqxdh_secure_dh_eps_extracted_rhs_unfold (β : AKE.UAKE.Budget) (εsig εodh εaead : ℝ) :
     (εsig + (β.ch.steps : ℝ) * x25519PointBound + 2 * εodh + 2 * εaead) =
-    (εsig + (β.ch.steps : ℝ) / 2 ^ 250 + 2 * εodh + 2 * εaead) := by
-  simp only [x25519PointBound, mul_one_div]
+    (εsig + (β.ch.steps : ℝ) / 2 ^ 250 + 2 * εodh + 2 * εaead) :=
+  rfl
 
 /-- The right-hand side of `pqxdh_secure_kem_eps_extracted` on the assembled setting is the earlier
 right-hand side. -/
@@ -814,13 +811,14 @@ by
       ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hST, ⟨H, hH⟩,
     ⟨Dom, hRng, hSigRng, hCoins⟩, hPQ, hFresh⟩
       A hβ
-  rw [x25519PointBound, mul_one_div] at h
   exact h
+
+section
+variable {Rand Msg C IdC IdK : Type}
 
 /-- The earlier statement of `uakeInitiator_secure_dh`, word for word, obtained from the headline.
 -/
-theorem uakeInitiator_secure_dh_legacyForm
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+theorem uakeInitiator_secure_dh_legacyForm [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
     (kind : PrekeyKind) (cc : CodeConsts)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
@@ -847,6 +845,8 @@ theorem uakeInitiator_secure_dh_legacyForm
   uakeInitiator_secure_dh_toLegacy @uakeInitiator_secure_dh P prm msg hasOPK kind cc hX hXA hPkFrom
       hSkFrom hCtFrom hCtRef hEncL hDecL hST H hH Dom hRng hSigRng hCoins hPQ A β hβ hFresh
 
+end
+
 /-- The new statement of `uakeInitiator_secure_dh`, derived from the earlier one. -/
 theorem uakeInitiator_secure_dh_fromLegacy (hLegacy : type_of% @uakeInitiator_secure_dh_legacyForm)
     (C : UakeCodeSetting) (β : AKE.UAKE.Budget) (hFault : C.DHFaultContracts β)
@@ -863,7 +863,6 @@ by
       C.hasOPK C.kind C.consts hFault.x25519Secret hFault.x25519Agreement hFault.pkFrom
       hFault.skFrom hFault.ctFrom hFault.ctRef hFault.encapsTotal hFault.decapsTotal
       hFault.signTotal H hH Dom hRng hSigRng hCoins hFault.pqKeyShape A β hβ hFault.drawsFresh
-  rw [x25519PointBound, mul_one_div]
   exact h
 
 example : type_of% @uakeInitiator_secure_dh_toLegacy =
@@ -914,10 +913,12 @@ theorem uakeInitiator_secure_kem_toLegacy (hNew : type_of% @uakeInitiator_secure
     ⟨Dom, hRng, hSigRng, hCoins⟩, hPQ, hpk, hδ, hFresh⟩
       A hβ hβF
 
+section
+variable {Rand Msg C IdC IdK : Type}
+
 /-- The earlier statement of `uakeInitiator_secure_kem`, word for word, obtained from the headline.
 -/
-theorem uakeInitiator_secure_kem_legacyForm
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+theorem uakeInitiator_secure_kem_legacyForm [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
     (kind : PrekeyKind) (cc : CodeConsts)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
@@ -951,6 +952,8 @@ theorem uakeInitiator_secure_kem_legacyForm
       + (rustRuntime.prFail (fullExp P prm msg hasOPK kind cc A)).toReal :=
   uakeInitiator_secure_kem_toLegacy @uakeInitiator_secure_kem P prm msg hasOPK kind cc hX hXA
       hPkFrom hCtRef hCtRT hEncL hST H hH Dom hRng hSigRng hCoins hPQ εpk hpk δ hδ A β hβ hβF hFresh
+
+end
 
 /-- The new statement of `uakeInitiator_secure_kem`, derived from the earlier one. -/
 theorem uakeInitiator_secure_kem_fromLegacy
@@ -1017,13 +1020,14 @@ by
       ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hSha, ⟨H, hH⟩,
     hUuid, ⟨Dom, hRng, hSigRng, hCoins⟩, hFresh, hPQ, hAddr⟩
       A hA hβ
-  rw [x25519PointBound, mul_one_div] at h
   exact h
+
+section
+variable {Rand Msg C IdC IdK : Type}
 
 /-- The earlier statement of `uakeInitiator_secure_dh_total`, word for word, obtained from the
 headline. -/
-theorem uakeInitiator_secure_dh_total_legacyForm
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+theorem uakeInitiator_secure_dh_total_legacyForm [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
     (kind : PrekeyKind) (cc : CodeConsts)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
@@ -1053,6 +1057,8 @@ theorem uakeInitiator_secure_dh_total_legacyForm
       hXA hPkFrom hSkFrom hCtFrom hCtRef hEncL hDecL hSha H hH hUuid Dom hRng hSigRng hCoins hPQ
       hAddr A hA β hβ hFresh
 
+end
+
 /-- The new statement of `uakeInitiator_secure_dh_total`, derived from the earlier one. -/
 theorem uakeInitiator_secure_dh_total_fromLegacy
     (hLegacy : type_of% @uakeInitiator_secure_dh_total_legacyForm)
@@ -1069,7 +1075,6 @@ by
       C.hasOPK C.kind C.consts hExt.x25519Secret hExt.x25519Agreement hExt.pkFrom hExt.skFrom
       hExt.ctFrom hExt.ctRef hExt.encapsTotal hExt.decapsTotal hExt.sha512 H hH hExt.uuid Dom hRng
       hSigRng hCoins hExt.pqKeyShape hExt.addrFits A hA β hβ hExt.drawsFresh
-  rw [x25519PointBound, mul_one_div]
   exact h
 
 example : type_of% @uakeInitiator_secure_dh_total_toLegacy =
@@ -1124,10 +1129,12 @@ theorem uakeInitiator_secure_kem_total_toLegacy (hNew : type_of% @uakeInitiator_
     hUuid, ⟨Dom, hRng, hSigRng, hCoins⟩, hFresh, hPQ, hAddr⟩
       ⟨hCtRT, hpk, hδ⟩ A hA hβ hβF
 
+section
+variable {Rand Msg C IdC IdK : Type}
+
 /-- The earlier statement of `uakeInitiator_secure_kem_total`, word for word, obtained from the
 headline. -/
-theorem uakeInitiator_secure_kem_total_legacyForm
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+theorem uakeInitiator_secure_kem_total_legacyForm [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
     (kind : PrekeyKind) (cc : CodeConsts)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
@@ -1166,6 +1173,8 @@ theorem uakeInitiator_secure_kem_total_legacyForm
   uakeInitiator_secure_kem_total_toLegacy @uakeInitiator_secure_kem_total P prm msg hasOPK kind cc
       hX hXA hPkFrom hSkFrom hCtFrom hCtRef hCtRT hEncL hDecL hSha H hH hUuid Dom hRng hSigRng
       hCoins hPQ hAddr εpk hpk δ hδ A hA β hβ hβF hFresh
+
+end
 
 /-- The new statement of `uakeInitiator_secure_kem_total`, derived from the earlier one. -/
 theorem uakeInitiator_secure_kem_total_fromLegacy
@@ -1216,15 +1225,17 @@ theorem pqxdh_secure_dh_extracted_toLegacy (hNew : type_of% @pqxdh_secure_dh_ext
       + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') :=
 by
   have h := hNew (legacyCodeSetting P prm msg hasOPK kind cc) β hC A hA hβ
-  rw [x25519PointBound, mul_one_div] at h
   exact h
+
+section
+variable {Rand Msg C IdC IdK : Type}
+variable [DecidableEq Msg] [DecidableEq C]
+  (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
+  (kind : PrekeyKind) (cc : CodeConsts)
 
 /-- The earlier statement of `pqxdh_secure_dh_extracted`, word for word, obtained from the headline.
 -/
 theorem pqxdh_secure_dh_extracted_legacyForm
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
-    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts)
     (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
     (hA : A.SendsFittingCodeMessages)
     (β : AKE.UAKE.Budget) (hβ : A.Within β)
@@ -1238,6 +1249,8 @@ theorem pqxdh_secure_dh_extracted_legacyForm
   pqxdh_secure_dh_extracted_toLegacy @pqxdh_secure_dh_extracted P prm msg hasOPK kind cc A hA β hβ
       hC
 
+end
+
 /-- The new statement of `pqxdh_secure_dh_extracted`, derived from the earlier one. -/
 theorem pqxdh_secure_dh_extracted_fromLegacy
     (hLegacy : type_of% @pqxdh_secure_dh_extracted_legacyForm)
@@ -1250,7 +1263,6 @@ theorem pqxdh_secure_dh_extracted_fromLegacy
 by
   have h := @hLegacy C.Rand C.Msg C.C C.IdC C.IdK C.decMsg C.decC C.params C.modelParams C.msg
       C.hasOPK C.kind C.consts A hA β hβ hExt
-  rw [x25519PointBound, mul_one_div]
   exact h
 
 example : type_of% @pqxdh_secure_dh_extracted_toLegacy =
@@ -1286,12 +1298,15 @@ theorem pqxdh_secure_kem_extracted_toLegacy (hNew : type_of% @pqxdh_secure_kem_e
       + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') :=
   hNew (legacyCodeSetting P prm msg hasOPK kind cc) β hC hKem A hA hβ hβF
 
+section
+variable {Rand Msg C IdC IdK : Type}
+variable [DecidableEq Msg] [DecidableEq C]
+  (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
+  (kind : PrekeyKind) (cc : CodeConsts)
+
 /-- The earlier statement of `pqxdh_secure_kem_extracted`, word for word, obtained from the
 headline. -/
 theorem pqxdh_secure_kem_extracted_legacyForm
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
-    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts)
     (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
     (hA : A.SendsFittingCodeMessages)
     (β : AKE.UAKE.Budget) (hβ : A.Within β) (hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768)
@@ -1311,6 +1326,8 @@ theorem pqxdh_secure_kem_extracted_legacyForm
       + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') :=
   pqxdh_secure_kem_extracted_toLegacy @pqxdh_secure_kem_extracted P prm msg hasOPK kind cc A hA β hβ
       hβF hC εpk δ hKem
+
+end
 
 /-- The new statement of `pqxdh_secure_kem_extracted`, derived from the earlier one. -/
 theorem pqxdh_secure_kem_extracted_fromLegacy
@@ -1357,15 +1374,17 @@ theorem pqxdh_secure_dh_eps_extracted_toLegacy (hNew : type_of% @pqxdh_secure_dh
 by
   intro o hsig hodh haead
   have h := hNew (legacyCodeSetting P prm msg hasOPK kind cc) β hC ⟨hsig, hodh, haead⟩ A hA hβ
-  rw [x25519PointBound, mul_one_div] at h
   exact h
+
+section
+variable {Rand Msg C IdC IdK : Type}
+variable [DecidableEq Msg] [DecidableEq C]
+  (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
+  (kind : PrekeyKind) (cc : CodeConsts)
 
 /-- The earlier statement of `pqxdh_secure_dh_eps_extracted`, word for word, obtained from the
 headline. -/
 theorem pqxdh_secure_dh_eps_extracted_legacyForm
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
-    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts)
     (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
     (hA : A.SendsFittingCodeMessages)
     (β : AKE.UAKE.Budget) (hβ : A.Within β)
@@ -1380,6 +1399,8 @@ theorem pqxdh_secure_dh_eps_extracted_legacyForm
   pqxdh_secure_dh_eps_extracted_toLegacy @pqxdh_secure_dh_eps_extracted P prm msg hasOPK kind cc A
       hA β hβ hC εsig εodh εaead
 
+end
+
 /-- The new statement of `pqxdh_secure_dh_eps_extracted`, derived from the earlier one. -/
 theorem pqxdh_secure_dh_eps_extracted_fromLegacy
     (hLegacy : type_of% @pqxdh_secure_dh_eps_extracted_legacyForm)
@@ -1392,7 +1413,6 @@ by
   have h := @hLegacy C.Rand C.Msg C.C C.IdC C.IdK C.decMsg C.decC C.params C.modelParams C.msg
       C.hasOPK C.kind C.consts A hA β hβ hExt ε_sig ε_odh ε_aead hBounds.sig hBounds.odh
       hBounds.aead
-  rw [x25519PointBound, mul_one_div]
   exact h
 
 example : type_of% @pqxdh_secure_dh_eps_extracted_toLegacy =
@@ -1430,12 +1450,15 @@ by
   exact hNew (legacyCodeSetting P prm msg hasOPK kind cc) β hC hKem ⟨hsig, hkem, hkdf, haead⟩ A hA
       hβ hβF
 
+section
+variable {Rand Msg C IdC IdK : Type}
+variable [DecidableEq Msg] [DecidableEq C]
+  (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
+  (kind : PrekeyKind) (cc : CodeConsts)
+
 /-- The earlier statement of `pqxdh_secure_kem_eps_extracted`, word for word, obtained from the
 headline. -/
 theorem pqxdh_secure_kem_eps_extracted_legacyForm
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
-    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
-    (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts)
     (A : AKE.UAKE.Adversary (uakeCode P prm msg hasOPK kind cc))
     (hA : A.SendsFittingCodeMessages)
     (β : AKE.UAKE.Budget) (hβ : A.Within β) (hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768)
@@ -1454,6 +1477,8 @@ theorem pqxdh_secure_kem_eps_extracted_legacyForm
       + 2 * εaead :=
   pqxdh_secure_kem_eps_extracted_toLegacy @pqxdh_secure_kem_eps_extracted P prm msg hasOPK kind cc A
       hA β hβ hβF hC εpk δ hKem εsig εkem εkdf εaead
+
+end
 
 /-- The new statement of `pqxdh_secure_kem_eps_extracted`, derived from the earlier one. -/
 theorem pqxdh_secure_kem_eps_extracted_fromLegacy

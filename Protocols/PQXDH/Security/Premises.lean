@@ -23,9 +23,11 @@ The two headline theorems of `Protocols/PQXDH/Security.lean` take their premises
   Kyber correctness error `δ`.
 
 The HMAC-SHA256 function `H` of the HKDF contract and the domain `Dom` appear in no conclusion, so
-the shared record states them existentially. The records are propositions, so the headlines are
-logically equivalent to the unbundled `_total` forms of `Protocols/PQXDH/Security/Full.lean`. No
-field is a hardness assumption.
+the shared record states them existentially. Both the `_total` corollaries in
+`Protocols/PQXDH/Security/Full.lean` and the `_extracted` headlines in
+`Protocols/PQXDH/Security.lean` take these records, and are logically equivalent to the earlier
+unbundled `_total` forms recorded in `ProtocolsTest/PQXDH/FaithfulnessUAKE.lean`. No field is a
+hardness assumption.
 -/
 
 open OracleSpec OracleComp NNReal ENNReal

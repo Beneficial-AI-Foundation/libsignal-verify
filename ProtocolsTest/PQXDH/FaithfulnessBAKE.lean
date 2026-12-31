@@ -23,11 +23,14 @@ binders said. For each headline `<name>`:
   `<name>_toLegacy` to `<name>`.
 * The `*_unfold` lemmas show that the adversary type, the budget terms, the assumption/contract
   aliases, and each named bound term unfold to the earlier expressions; `<name>_rhs_unfold` does
-  the same for each full right-hand side. All model-side and code KEM unfoldings hold by `rfl`;
-  the three code-side DH headlines multiply by `x25519PointBound = 1 / 2 ^ 250` where the earlier
-  statements divide by `2 ^ 250`, so their unfoldings and conversions rewrite with
-  `x25519PointBound` and `mul_one_div`. Multi-field structure assumptions (`BakeDHAssumptions`,
-  `DHFaultContracts`, `KemFaultContracts`) are checked by two-way `↔` or constructor unpacking.
+  the same for each full right-hand side. All model-side, code KEM, and
+  `pqxdh_bake_recovers_fixed_dh_extracted` unfoldings hold by `rfl` (since
+  `x25519PointBound = (2 ^ 250 : ℝ)⁻¹` makes `(β.ch.steps : ℝ) * x25519PointBound` definitionally
+  equal to `(β.ch.steps : ℝ) / 2 ^ 250`). For `pqxdh_bake_secure_dh_fault` and
+  `pqxdh_bake_secure_dh_extracted`, `β.spkCollisionTerm x25519PointBound` rewrites to
+  `bakeSpkCollTerm β (1 / 2 ^ 250)` by `one_div`. Multi-field structure assumptions
+  (`BakeDHAssumptions`, `DHFaultContracts`, `KemFaultContracts`) are checked by two-way `↔` or
+  constructor unpacking.
 * `#print axioms` guards: `<name>_toLegacy` and `<name>_fromLegacy` use no `sorryAx`, and
   `<name>_legacyForm` has exactly the axioms of `<name>`, whose own guards live in
   `BAKEAxioms.lean`. The model-side conversions use only `propext`, `Classical.choice`, and
@@ -842,7 +845,7 @@ theorem pqxdh_bake_secure_dh_fault_rhs_unfold (A : BakeAdversary (bakeCodeScheme
       + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .dh A')
       + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .dh A')
       + (rustRuntime.prFail (bakeCodeExp P prm msg cc A)).toReal) := by
-  simp only [x25519PointBound, mul_one_div]
+  simp only [one_div]
   rfl
 
 /-- The right-hand side of `pqxdh_bake_secure_kem_fault` on the assembled setting is the earlier
@@ -899,7 +902,7 @@ theorem pqxdh_bake_secure_dh_extracted_rhs_unfold (A : BakeAdversary (bakeCodeSc
             (bakeOdhRed₆ A' (bakeEpochMult β))
       + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .dh A')
       + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .dh A')) := by
-  simp only [x25519PointBound, mul_one_div]
+  simp only [one_div]
   rfl
 
 /-- The right-hand side of `pqxdh_bake_secure_kem_extracted` on the assembled setting is the earlier
@@ -947,8 +950,7 @@ theorem pqxdh_bake_recovers_fixed_dh_extracted_rhs_unfold (A : BakeAdversary (ba
       + Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood (bakeOdhRed₅ A' 1)
       + Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood (bakeOdhRed₆ A' 1)
       + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .dh A')
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .dh A')) := by
-  simp only [x25519PointBound, mul_one_div]
+      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .dh A')) :=
   rfl
 
 /-- The right-hand side of `pqxdh_bake_recovers_fixed_kem_oneTime_extracted` on the assembled
@@ -1065,13 +1067,15 @@ by
       ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hSha, ⟨H, hH⟩,
     ⟨Dom, hRng, hSigRng, hCoins⟩, hPQ, hFresh⟩
       A hβ hId
-  rw [x25519PointBound, mul_one_div] at h
+  simp only [one_div]
   exact h
+
+section
+variable {Rand Msg C IdC IdK : Type}
 
 /-- The earlier statement of `pqxdh_bake_secure_dh_fault`, word for word, obtained from the
 headline. -/
-theorem pqxdh_bake_secure_dh_fault_legacyForm
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+theorem pqxdh_bake_secure_dh_fault_legacyForm [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
@@ -1102,6 +1106,8 @@ theorem pqxdh_bake_secure_dh_fault_legacyForm
   pqxdh_bake_secure_dh_fault_toLegacy @pqxdh_bake_secure_dh_fault P prm msg cc hX hXA hPkFrom
       hSkFrom hCtFrom hCtRef hEncL hDecL hSha H hH Dom hRng hSigRng hCoins hPQ A β hβ hId hFresh
 
+end
+
 /-- The new statement of `pqxdh_bake_secure_dh_fault`, derived from the earlier one. -/
 theorem pqxdh_bake_secure_dh_fault_fromLegacy
     (hLegacy : type_of% @pqxdh_bake_secure_dh_fault_legacyForm)
@@ -1120,7 +1126,7 @@ by
       C.consts hFault.x25519Secret hFault.x25519Agreement hFault.pkFrom hFault.skFrom hFault.ctFrom
       hFault.ctRef hFault.encapsTotal hFault.decapsTotal hFault.sha512 H hH Dom hRng hSigRng hCoins
       hFault.pqKeyShape A β hβ hRoom hFault.drawsFresh
-  rw [x25519PointBound, mul_one_div]
+  simp only [one_div] at h
   exact h
 
 example : type_of% @pqxdh_bake_secure_dh_fault_toLegacy =
@@ -1176,10 +1182,12 @@ theorem pqxdh_bake_secure_kem_fault_toLegacy (hNew : type_of% @pqxdh_bake_secure
     ⟨Dom, hRng, hSigRng, hCoins⟩, hPQ, hpk, hδ, hFresh⟩
       A hβ hId hβF
 
+section
+variable {Rand Msg C IdC IdK : Type}
+
 /-- The earlier statement of `pqxdh_bake_secure_kem_fault`, word for word, obtained from the
 headline. -/
-theorem pqxdh_bake_secure_kem_fault_legacyForm
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+theorem pqxdh_bake_secure_kem_fault_legacyForm [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hCtRef : LibcruxCiphertextAsRef)
@@ -1218,6 +1226,8 @@ theorem pqxdh_bake_secure_kem_fault_legacyForm
       + (rustRuntime.prFail (bakeCodeExp P prm msg cc A)).toReal :=
   pqxdh_bake_secure_kem_fault_toLegacy @pqxdh_bake_secure_kem_fault P prm msg cc hX hXA hPkFrom
       hCtRef hCtRT hEncL hSha H hH Dom hRng hSigRng hCoins hPQ εpk hpk δ hδ A β hβ hId hβF hFresh
+
+end
 
 /-- The new statement of `pqxdh_bake_secure_kem_fault`, derived from the earlier one. -/
 theorem pqxdh_bake_secure_kem_fault_fromLegacy
@@ -1274,13 +1284,15 @@ theorem pqxdh_bake_secure_dh_extracted_toLegacy (hNew : type_of% @pqxdh_bake_sec
       + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .dh A') :=
 by
   have h := hNew (legacyCodeSetting P prm msg cc) β hC A hA hβ hId
-  rw [x25519PointBound, mul_one_div] at h
+  simp only [one_div]
   exact h
+
+section
+variable {Rand Msg C IdC IdK : Type}
 
 /-- The earlier statement of `pqxdh_bake_secure_dh_extracted`, word for word, obtained from the
 headline. -/
-theorem pqxdh_bake_secure_dh_extracted_legacyForm
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+theorem pqxdh_bake_secure_dh_extracted_legacyForm [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
     (A : BakeAdversary (bakeCodeScheme P prm msg cc))
     (hA : A.SendsFittingBakeCodeMessages)
@@ -1302,6 +1314,8 @@ theorem pqxdh_bake_secure_dh_extracted_legacyForm
   pqxdh_bake_secure_dh_extracted_toLegacy @pqxdh_bake_secure_dh_extracted P prm msg cc A hA β hβ hId
       hC
 
+end
+
 /-- The new statement of `pqxdh_bake_secure_dh_extracted`, derived from the earlier one. -/
 theorem pqxdh_bake_secure_dh_extracted_fromLegacy
     (hLegacy : type_of% @pqxdh_bake_secure_dh_extracted_legacyForm)
@@ -1316,7 +1330,7 @@ theorem pqxdh_bake_secure_dh_extracted_fromLegacy
 by
   have h := @hLegacy C.Rand C.Msg C.C C.IdC C.IdK C.decMsg C.decC C.params C.modelParams C.msg
       C.consts A hA β hβ hRoom hExt
-  rw [x25519PointBound, mul_one_div]
+  simp only [one_div] at h
   exact h
 
 example : type_of% @pqxdh_bake_secure_dh_extracted_toLegacy =
@@ -1359,10 +1373,12 @@ theorem pqxdh_bake_secure_kem_extracted_toLegacy (hNew : type_of% @pqxdh_bake_se
       + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .kem A') :=
   hNew (legacyCodeSetting P prm msg cc) β hC hKem A hA hβ hId hβF
 
+section
+variable {Rand Msg C IdC IdK : Type}
+
 /-- The earlier statement of `pqxdh_bake_secure_kem_extracted`, word for word, obtained from the
 headline. -/
-theorem pqxdh_bake_secure_kem_extracted_legacyForm
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+theorem pqxdh_bake_secure_kem_extracted_legacyForm [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
     (A : BakeAdversary (bakeCodeScheme P prm msg cc))
     (hA : A.SendsFittingBakeCodeMessages)
@@ -1391,6 +1407,8 @@ theorem pqxdh_bake_secure_kem_extracted_legacyForm
       + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .kem A') :=
   pqxdh_bake_secure_kem_extracted_toLegacy @pqxdh_bake_secure_kem_extracted P prm msg cc A hA β hβ
       hId hβF hC εpk δ hKem
+
+end
 
 /-- The new statement of `pqxdh_bake_secure_kem_extracted`, derived from the earlier one. -/
 theorem pqxdh_bake_secure_kem_extracted_fromLegacy
@@ -1438,13 +1456,14 @@ theorem pqxdh_bake_recovers_fixed_dh_extracted_toLegacy
       + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .dh A') :=
 by
   have h := hNew (legacyCodeSetting P prm msg cc) β hC A hA hβ hId
-  rw [x25519PointBound, mul_one_div] at h
   exact h
+
+section
+variable {Rand Msg C IdC IdK : Type}
 
 /-- The earlier statement of `pqxdh_bake_recovers_fixed_dh_extracted`, word for word, obtained from
 the headline. -/
-theorem pqxdh_bake_recovers_fixed_dh_extracted_legacyForm
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+theorem pqxdh_bake_recovers_fixed_dh_extracted_legacyForm [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
     (A : BakeAdversary (bakeCodeScheme P prm msg cc))
     (hA : A.SendsFittingBakeCodeMessages)
@@ -1462,6 +1481,8 @@ theorem pqxdh_bake_recovers_fixed_dh_extracted_legacyForm
   pqxdh_bake_recovers_fixed_dh_extracted_toLegacy @pqxdh_bake_recovers_fixed_dh_extracted P prm msg
       cc A hA β hβ hId hC
 
+end
+
 /-- The new statement of `pqxdh_bake_recovers_fixed_dh_extracted`, derived from the earlier one. -/
 theorem pqxdh_bake_recovers_fixed_dh_extracted_fromLegacy
     (hLegacy : type_of% @pqxdh_bake_recovers_fixed_dh_extracted_legacyForm)
@@ -1476,7 +1497,6 @@ theorem pqxdh_bake_recovers_fixed_dh_extracted_fromLegacy
 by
   have h := @hLegacy C.Rand C.Msg C.C C.IdC C.IdK C.decMsg C.decC C.params C.modelParams C.msg
       C.consts A hA β hβ hRoom hExt
-  rw [x25519PointBound, mul_one_div]
   exact h
 
 example : type_of% @pqxdh_bake_recovers_fixed_dh_extracted_toLegacy =
@@ -1522,10 +1542,12 @@ theorem pqxdh_bake_recovers_fixed_kem_oneTime_extracted_toLegacy
       + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .kem A') :=
   hNew (legacyCodeSetting P prm msg cc) β hC hKem A hA hβ _hK hId hβF
 
+section
+variable {Rand Msg C IdC IdK : Type}
+
 /-- The earlier statement of `pqxdh_bake_recovers_fixed_kem_oneTime_extracted`, word for word,
 obtained from the headline. -/
-theorem pqxdh_bake_recovers_fixed_kem_oneTime_extracted_legacyForm
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+theorem pqxdh_bake_recovers_fixed_kem_oneTime_extracted_legacyForm [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
     (A : BakeAdversary (bakeCodeScheme P prm msg cc))
     (hA : A.SendsFittingBakeCodeMessages)
@@ -1557,6 +1579,8 @@ theorem pqxdh_bake_recovers_fixed_kem_oneTime_extracted_legacyForm
   pqxdh_bake_recovers_fixed_kem_oneTime_extracted_toLegacy
       @pqxdh_bake_recovers_fixed_kem_oneTime_extracted P prm msg cc A hA β hβ _hK hId hβF hC εpk δ
       hKem
+
+end
 
 /-- The new statement of `pqxdh_bake_recovers_fixed_kem_oneTime_extracted`, derived from the earlier
 one. -/
@@ -1623,10 +1647,12 @@ theorem pqxdh_bake_recovers_fixed_kem_lastResort_extracted_toLegacy
       + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .kem A') :=
   hNew (legacyCodeSetting P prm msg cc) β hC hKem A hA hβ hK hId hβF
 
+section
+variable {Rand Msg C IdC IdK : Type}
+
 /-- The earlier statement of `pqxdh_bake_recovers_fixed_kem_lastResort_extracted`, word for word,
 obtained from the headline. -/
-theorem pqxdh_bake_recovers_fixed_kem_lastResort_extracted_legacyForm
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
+theorem pqxdh_bake_recovers_fixed_kem_lastResort_extracted_legacyForm [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
     (A : BakeAdversary (bakeCodeScheme P prm msg cc))
     (hA : A.SendsFittingBakeCodeMessages)
@@ -1658,6 +1684,8 @@ theorem pqxdh_bake_recovers_fixed_kem_lastResort_extracted_legacyForm
   pqxdh_bake_recovers_fixed_kem_lastResort_extracted_toLegacy
       @pqxdh_bake_recovers_fixed_kem_lastResort_extracted P prm msg cc A hA β hβ hK hId hβF hC εpk δ
       hKem
+
+end
 
 /-- The new statement of `pqxdh_bake_recovers_fixed_kem_lastResort_extracted`, derived from the
 earlier one. -/

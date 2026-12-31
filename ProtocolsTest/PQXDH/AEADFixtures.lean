@@ -777,8 +777,10 @@ theorem aead_encrypt_overflow_prefix_returns_none (md : CipherMeta) (maxLen : �
 /-! ## 6. Replace-list compatibility fixtures (`0 sorryAx`) -/
 
 open libsignal_protocol.state in
-/-- **Preserved generic statement witness (`0 sorryAx`):** the exact original generic
-`pqxdh_correct_extracted` signature is preserved verbatim as `pqxdh_correct_extracted_of_aead`. -/
+/-- **Preserved generic statement witness (`0 sorryAx`):** reconstructs the earlier unbundled
+generic `pqxdh_correct_extracted` signature (also recorded verbatim in
+`ProtocolsTest/PQXDH/FaithfulnessCorrectness.lean`) from the restated
+`pqxdh_correct_extracted_of_aead`. -/
 theorem aead_old_generic_preserved {Rand Msg C IdC IdK : Type} [DecidableEq Msg]
     (P : Params Rand Msg C IdC IdK) (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
@@ -919,8 +921,9 @@ theorem aead_specialized_applies_at_bufParams (d : libsignal_core.address.Device
     (fun _ => True) Fixtures.rngTotal_buf Fixtures.rngTotal_buf (fun _ _ => trivial) hDraws
     hikA hikB hspkB hopkB hspkC hopkC hv hAddrA hAddrB δ hδ
 
--- Live type-ascription check: verifies `pqxdh_correct_extracted` unifies verbatim with
--- `SpecializedCorrectnessType` without introducing any `example` proof inheriting `sorryAx`.
+-- Live type-ascription check: shows `pqxdh_correct_extracted` composed with
+-- `Faithfulness.pqxdh_correct_extracted_toLegacy` matches the earlier `SpecializedCorrectnessType`
+-- interface without introducing any `example` proof inheriting `sorryAx`.
 open libsignal_protocol.state in
 #guard_msgs (drop info) in
 #check (fun {Rand IdC IdK : Type} (md : CipherMeta) (maxLen : ℕ)

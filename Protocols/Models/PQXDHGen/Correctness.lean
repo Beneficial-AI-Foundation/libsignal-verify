@@ -21,6 +21,13 @@ ciphertext with probability `1`. `pqxdh_correct` (over `FirstMessageSetting` and
 plaintext, with the same keys and the chain index `0`, with probability at least `1 - δ`. The
 first-message experiments and `honestRun_ad` are in
 `Protocols/Models/PQXDHGen/Correctness/FirstMessage.lean`.
+
+For the synchronous extracted caller steps (`Protocols/PQXDH/Correctness.lean` and
+`Protocols/PQXDH/Correctness/Refinement.lean`), `Protocols.PQXDH.callerReturnsKeys_extracted` and
+`Protocols.PQXDH.callerJointKeyAgreement_extracted` transfer `honest_returnsKeys` and
+`honest_joint` separately through `Protocols.Realization.refines_event` from `callerRun_refines`,
+`callerRun_noFault`, `code_requirements`, and (for the joint bound) `code_same_delta`, rather than
+calling `pqxdh_keyAgreement_correct` or `code_derive_spec`.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -77,8 +84,8 @@ Here `returnsKeys` means both Alice and Bob output views in `honestRun S.ops S.i
 `jointAgreement` means both views carry equal `(root, chain, pqr)` keys and chain index `0`, and
 `δ_kem` upper-bounds the KEM correctness error (`KemDeltaCorrect`). `h` bundles the nine
 primitive and honest-input premises (`PqKeysShape` through `DecapsReturns`) with `KemDeltaCorrect`.
-Covers a single honest run with no adversary; see the module docstring for how the extracted caller
-steps transfer `honest_returnsKeys` and `honest_joint`. -/
+Covers a single honest run with no adversary; see the module docstring and
+`Protocols/PQXDH/Correctness.lean` for the separate extracted-caller transfers. -/
 theorem pqxdh_keyAgreement_correct
     (S : CorrectnessSetting) {δ_kem : ℝ≥0∞} (h : KeyAgreementAssumptions S δ_kem) :
     S.returnsKeysProb = 1 ∧ 1 - δ_kem ≤ S.jointAgreementProb :=

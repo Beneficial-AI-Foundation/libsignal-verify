@@ -139,9 +139,11 @@ Three external input-domain premises remain explicit rather than derived from ex
   on receiving Bob's confirmation rather than when she sends as in production. The wrapper passes
   Alice's identity key, Bob's identity key, and Bob's Kyber prekey as associated data to `P.aead`.
   Integrity of that associated data is qualified by the AEAD ciphertext-integrity advantage
-  (`INT_CTXT_D_Advantage`), not unconditional for every `P.aead`. Production omits Bob's Kyber
-  prekey and session context from both the KDF input and the message MAC, so production relies on
-  KEM binding properties that this synthetic associated-data wrapper abstracts away. Optional
+  (`INT_CTXT_D_Advantage`), not unconditional for every `P.aead`. Production puts no public key,
+  prekey ID, or Kyber ciphertext into the handshake KDF input, and its message MAC covers the
+  serialized identity keys `IK_A` and `IK_B` (with the message bytes) while omitting Bob's Kyber
+  prekey `PK_B`, prekey IDs, and Kyber ciphertext, so production relies on KEM binding properties
+  that this synthetic associated-data wrapper abstracts away. Optional
   `addresses = None` MAC verification and unauthenticated outer metadata (`registration_id`,
   `device_id`, and the low version nibble) are also outside the experiment.
 * **Single prekey kind and absent signature domain separation.** Each theorem fixes one `kind`
@@ -212,13 +214,20 @@ Three external input-domain premises remain explicit rather than derived from ex
 
 All four theorems in this file are stated over `C : UakeCodeSetting`
 (`Protocols/PQXDH/Security/Full.lean`), with contract bundles `C.ExtractedContracts β` and
-`C.KemContracts ε_kemPub δ_kem`, game-cap records `C.DHGameBounds` and `C.KemGameBounds`, dotted
-budget helpers on `AKE.UAKE.Budget` (`β.numKemKeys`, `β.kemCollisionTerm`, `β.totalRespSteps`),
-and `x25519PointBound = 1 / 2 ^ 250`. Each `C.adv*` term delegates to `C.toModelSetting` on
-`A' = dropReplays C.kind A`: for `PrekeyKind.oneTime`, `A'` is `A` reindexed to the model scheme
-with no filtering; for `PrekeyKind.lastResort`, `A'` answers locally every initial message to Bob
-whose `(kyber_pre_key_id, signed_pre_key_id, base_key)` triple matches a previously accepted one,
-and forwards every other query. `prfHitRed` skips its PRF query when `β.numKemKeys C.kind = 0`.
+`C.KemContracts ε_kemPub δ_kem`, dotted budget helpers on `AKE.UAKE.Budget` (`β.numKemKeys`,
+`β.kemCollisionTerm`, `β.totalRespSteps`), and `x25519PointBound = (2 ^ 250 : ℝ)⁻¹` (`= 1 / 2^250`).
+The universal game-cap records `C.DHGameBounds` and `C.KemGameBounds` are used only by the two
+ε-form corollaries (`pqxdh_secure_dh_eps_extracted` and `pqxdh_secure_kem_eps_extracted`). While
+`C.advantage A` runs `fullExp` directly on `A`, each right-hand-side reduction `C.adv*` delegates
+to `C.toModelSetting` on `A' = dropReplays C.kind A`: for `PrekeyKind.oneTime`, `A'` is `A`
+reindexed to the model scheme with no filtering; for `PrekeyKind.lastResort`, `A'` answers locally
+every initial message to Bob whose `(kyber_pre_key_id, signed_pre_key_id, base_key)` triple matches
+a previously accepted one, and forwards every other query. For stage-specific oracle query caps,
+`odhRed₅` makes at most `β.ch.steps` KDF derivations and `odhRed₆` makes at most
+`β.ch.steps + β.po.steps`, while `ccaRed₅` makes at most `β.ch.steps` decapsulations and `ccaRed₆`
+makes at most `β.ch.steps + β.po.steps`. `prfHitRed` returns `false` without making its final
+fresh-input PRF query when `β.numKemKeys C.kind = 0` or when no target Diffie-Hellman input was
+recorded (`st.dhA = none`).
 
 Supporting lemmas in the code-side stack and `fullExp_noLostMass` currently have deferred proofs,
 so both headline theorems depend on `sorryAx` together with the opaque extraction axioms.

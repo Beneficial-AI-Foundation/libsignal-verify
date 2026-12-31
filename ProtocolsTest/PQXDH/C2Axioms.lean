@@ -23,13 +23,12 @@ This file freezes the axiom closures of every C2 declaration in `Protocols/` (co
 expected deferred `sorryAx` and external extraction leaves on `XEdDSA`, `PromotionFacts`, and the
 restated `_total` / `_extracted` bounds).
 
-It also includes explicit type-ascribed `#check` unification checks confirming that all four live
-restated theorems (`uakeInitiator_secure_dh_total`, `uakeInitiator_secure_kem_total`,
-`pqxdh_secure_dh_extracted`, `pqxdh_secure_kem_extracted`), their legacy-derivation compositions
-with `c2_derive_old_*`, and the three frozen theorems (`uakeInitiator_secure_dh`,
-`uakeInitiator_secure_kem`, `fullExp_noLostMass`) match the verbatim type abbreviations in
-`ProtocolsTest/PQXDH/C2Fixtures.lean` identically, with zero `sorryAx`-inheriting `example`
-proofs.
+It also includes explicit type-ascribed `#check` checks confirming that the six restated theorems
+(`uakeInitiator_secure_dh_total`, `uakeInitiator_secure_kem_total`, `pqxdh_secure_dh_extracted`,
+`pqxdh_secure_kem_extracted`, `uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`) composed with
+their `Faithfulness.*_toLegacy` adapters, their compositions with `c2_derive_old_*`, and the
+unchanged `fullExp_noLostMass` (checked directly) match the earlier-interface type abbreviations
+in `ProtocolsTest/PQXDH/C2Fixtures.lean`, with zero `sorryAx`-inheriting `example` proofs.
 -/
 
 open Protocols.PQXDH
@@ -586,8 +585,9 @@ info: 'Protocols.PQXDH.pqxdh_secure_kem_extracted' depends on axioms: [propext,
     (fullExp_noLostMass P prm msg hasOPK kind cc :
       NoLostMassType P prm msg hasOPK kind cc))
 
--- Live wiring type-ascription checks: `c2_derive_old_*` applies directly to each live restated
--- theorem without introducing any `example` proof inheriting deferred `sorryAx`.
+-- Live wiring type-ascription checks: `c2_derive_old_*` applies via the `Faithfulness.*_toLegacy`
+-- adapters to each live restated theorem without introducing any `example` proof inheriting
+-- deferred `sorryAx`.
 
 #guard_msgs (drop info) in
 #check (fun {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]

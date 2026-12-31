@@ -175,7 +175,7 @@ structure KemKeygenFactor (S : FGSetting) where
   dist : ProbComp Rand
   /-- Deterministic KEM key-generation map. -/
   keygen : Rand → PQ S.t
-  /-- `S.ops.pqKeys` equals `keygen` pushed forward along `dist`. -/
+  /-- `S.ops.pqKeys` equals `dist` pushed forward along `keygen`. -/
   factors : S.ops.pqKeys = keygen <$> dist
 
 /-- Indexed `n`-user `LEAK-BIND-SS-{CT,PK}` advantage specialised to `o.pqKeys` and `o.decaps`.

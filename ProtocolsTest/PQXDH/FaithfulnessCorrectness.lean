@@ -80,10 +80,12 @@ theorem pqxdh_keyAgreement_correct_toLegacy (hNew : type_of% @pqxdh_keyAgreement
   hNew (legacyCorrectnessSetting o c valid shape good cipher)
     ⟨hPQ, hDraw, hSign, hAgree, hCanonical, hDerive, hFresh, hc, hDec, hδ⟩
 
+section
+variable {t : Types}
+
 /-- The earlier statement of `pqxdh_keyAgreement_correct`, word for word, obtained from the
 headline. -/
-theorem pqxdh_keyAgreement_correct_legacyForm
-    {t : Types} (o : Ops t) (c : Inputs t) (valid : EC t → Prop)
+theorem pqxdh_keyAgreement_correct_legacyForm (o : Ops t) (c : Inputs t) (valid : EC t → Prop)
     (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
     (hPQ : PqKeysShape o shape) (hDraw : AliceDrawValid o valid shape good cipher)
     (hSign : SignValid o valid) (hAgree : AgreeSymm o valid good)
@@ -94,6 +96,8 @@ theorem pqxdh_keyAgreement_correct_legacyForm
       1 - δ ≤ Pr{let x ← honestRun o c}[joint x] :=
   pqxdh_keyAgreement_correct_toLegacy @pqxdh_keyAgreement_correct o c valid shape good cipher hPQ
       hDraw hSign hAgree hCanonical hDerive hFresh hc hDec δ hδ
+
+end
 
 /-- The new statement of `pqxdh_keyAgreement_correct`, derived from the earlier one. -/
 theorem pqxdh_keyAgreement_correct_fromLegacy
@@ -128,9 +132,11 @@ theorem pqxdh_correct_toLegacy (hNew : type_of% @pqxdh_correct)
   hNew (legacyFirstMessageSetting o c valid shape good cipher ae key)
     ⟨hPQ, hDraw, hSign, hAgree, hCanonical, hDerive, hFresh, hc, hAead, hδ⟩ m
 
+section
+variable {t : Types} {Msg κ C : Type}
+
 /-- The earlier statement of `pqxdh_correct`, word for word, obtained from the headline. -/
-theorem pqxdh_correct_legacyForm
-    {t : Types} {Msg κ C : Type} [DecidableEq Msg] [SampleableType κ] (o : Ops t) (c : Inputs t)
+theorem pqxdh_correct_legacyForm [DecidableEq Msg] [SampleableType κ] (o : Ops t) (c : Inputs t)
     (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
     (hPQ : PqKeysShape o shape) (hDraw : AliceDrawValid o valid shape good cipher)
     (hSign : SignValid o valid) (hAgree : AgreeSymm o valid good)
@@ -142,6 +148,8 @@ theorem pqxdh_correct_legacyForm
     1 - δ ≤ Pr{let x ← honestFirstMessageRun o ae key c m}[firstMessageDelivered m x] :=
   pqxdh_correct_toLegacy @pqxdh_correct o c valid shape good cipher hPQ hDraw hSign hAgree
       hCanonical hDerive hFresh hc ae hAead key m δ hδ
+
+end
 
 /-- The new statement of `pqxdh_correct`, derived from the earlier one. -/
 theorem pqxdh_correct_fromLegacy (hLegacy : type_of% @pqxdh_correct_legacyForm)
@@ -261,11 +269,13 @@ theorem pqxdh_keyAgreement_correct_extracted_toLegacy
       hUuid, hPQ, ⟨Dom, hRng, hSigRng, hCoins⟩,
       ⟨hikA, hikB, hspkB, hopkB, hspkC, hopkC, hv, hAddrA, hAddrB⟩, hδ⟩
 
+section
+variable {Rand Msg C IdC IdK : Type}
+
 open libsignal_protocol.state in
 /-- The earlier statement of `pqxdh_keyAgreement_correct_extracted`, word for word, obtained from
 the headline. -/
-theorem pqxdh_keyAgreement_correct_extracted_legacyForm
-    {Rand Msg C IdC IdK : Type} (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
+theorem pqxdh_keyAgreement_correct_extracted_legacyForm (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
     (tsS tsK : timestamp.Timestamp)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
     (hST : SignTotal) (hSV : SignVerify)
@@ -292,6 +302,8 @@ theorem pqxdh_keyAgreement_correct_extracted_legacyForm
   pqxdh_keyAgreement_correct_extracted_toLegacy @pqxdh_keyAgreement_correct_extracted P c tsS tsK hX
       hXA hST hSV H hH hPkFrom hSkFrom hCtFrom hCtRef hEnc hDec hUuid hPQ Dom hRng hSigRng hCoins
       hikA hikB hspkB hopkB hspkC hopkC hv hAddrA hAddrB δ hδ
+
+end
 
 open libsignal_protocol.state in
 /-- The new statement of `pqxdh_keyAgreement_correct_extracted`, derived from the earlier one. -/
@@ -351,11 +363,13 @@ theorem pqxdh_correct_extracted_of_aead_toLegacy (hNew : type_of% @pqxdh_correct
       hUuid, hPQ, ⟨Dom, hRng, hSigRng, hCoins⟩,
       ⟨hikA, hikB, hspkB, hopkB, hspkC, hopkC, hv, hAddrA, hAddrB⟩, hδ⟩ hAead m
 
+section
+variable {Rand Msg C IdC IdK : Type}
+
 open libsignal_protocol.state in
 /-- The earlier statement of `pqxdh_correct_extracted_of_aead`, word for word, obtained from the
 headline. -/
-theorem pqxdh_correct_extracted_of_aead_legacyForm
-    {Rand Msg C IdC IdK : Type} [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
+theorem pqxdh_correct_extracted_of_aead_legacyForm [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
     (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
     (hX : X25519SecretContract) (hXA : X25519AgreementContract)
     (hST : SignTotal) (hSV : SignVerify)
@@ -382,6 +396,8 @@ theorem pqxdh_correct_extracted_of_aead_legacyForm
   pqxdh_correct_extracted_of_aead_toLegacy @pqxdh_correct_extracted_of_aead P c tsS tsK m hX hXA hST
       hSV H hH hPkFrom hSkFrom hCtFrom hCtRef hEnc hDec hUuid hPQ Dom hRng hSigRng hCoins hikA hikB
       hspkB hopkB hspkC hopkC hv hAddrA hAddrB hAead δ hδ
+
+end
 
 open libsignal_protocol.state in
 /-- The new statement of `pqxdh_correct_extracted_of_aead`, derived from the earlier one. -/
@@ -451,10 +467,13 @@ theorem pqxdh_correct_extracted_toLegacy (hNew : type_of% @pqxdh_correct_extract
       hCtRT, hEnc, hDec, hUuid, hPQ, ⟨Dom, hRng, hSigRng, hCoins⟩, hDraws,
       ⟨hikA, hikB, hspkB, hopkB, hspkC, hopkC, hv, hAddrA, hAddrB⟩, hδ⟩ m
 
+section
+variable {Rand Msg C IdC IdK : Type}
+
 open libsignal_protocol.state in
 /-- The earlier statement of `pqxdh_correct_extracted`, word for word, obtained from the headline.
 -/
-theorem pqxdh_correct_extracted_legacyForm {Rand IdC IdK : Type}
+theorem pqxdh_correct_extracted_legacyForm
     (md : MessageCipher.CipherMeta) (maxLen : ℕ)
     (P₀ : Params Rand (MessageCipher.CipherMsg maxLen) (Option protocol.SignalMessage) IdC IdK)
     (c : CallerInputs) (tsS tsK : timestamp.Timestamp)
@@ -489,6 +508,8 @@ theorem pqxdh_correct_extracted_legacyForm {Rand IdC IdK : Type}
   pqxdh_correct_extracted_toLegacy @pqxdh_correct_extracted md maxLen P₀ c tsS tsK m hX hXA hSha H
       hH hAes hHmac hDom hPkFrom hSkFrom hCtFrom hCtRef hCtRT hEnc hDec hUuid hPQ Dom hRng hSigRng
       hCoins hDraws hikA hikB hspkB hopkB hspkC hopkC hv hAddrA hAddrB δ hδ
+
+end
 
 open libsignal_protocol.state in
 /-- The new statement of `pqxdh_correct_extracted`, derived from the earlier one. -/

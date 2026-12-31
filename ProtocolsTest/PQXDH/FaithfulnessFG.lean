@@ -24,9 +24,8 @@ headline `<name>`:
 * The `*_unfold` lemmas show that the adversary type, the assumption and contract aliases, and each
   named bound term of the setting assembled from the earlier binders unfold to the earlier
   expressions; `<name>_rhs_unfold` does the same for the whole right-hand side. All model-side
-  unfoldings hold by `rfl`. On the code side, the Diffie–Hellman terms multiply by
-  `x25519PointBound = 1 / 2 ^ 250` where the earlier statements divide by `2 ^ 250`, so those
-  unfoldings and the code-side conversions rewrite with `x25519PointBound` and `mul_one_div`.
+  and code-side unfoldings hold by `rfl` (since `x25519PointBound = (2 ^ 250 : ℝ)⁻¹` makes
+  `x * x25519PointBound` definitionally equal to `x / 2 ^ 250`).
 * `#print axioms` guards: `<name>_toLegacy` and `<name>_fromLegacy` use no `sorryAx`, and
   `<name>_legacyForm` has exactly the axioms of `<name>`, whose own guards live in `FGAxioms.lean`.
   The model-side conversions use only `propext`, `Classical.choice`, and `Quot.sound`; the
@@ -944,8 +943,8 @@ theorem sharedSecretHitBound_unfold :
 
 theorem dhAgreeHitBound_unfold :
     (legacyCodeSetting P n_ss prm cc).dhAgreeHitBound β =
-      (β.respDelivers + β.initSends : ℝ) / 2 ^ 250 := by
-  rw [FGCodeSetting.dhAgreeHitBound, x25519PointBound, mul_one_div]
+      (β.respDelivers + β.initSends : ℝ) / 2 ^ 250 :=
+  rfl
 
 theorem advKemBind_unfold :
     (legacyCodeSetting P n_ss prm cc).advKemBind A β =
@@ -1098,8 +1097,7 @@ theorem pqxdh_fg_secure_kem_code_rhs_unfold (ε_pk : ℝ) (δ : ℝ≥0) :
            + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
               (fgPrfRed52_EE o prm codeDHNorm A' β)
            + ssHit)
-      + (rustRuntime.prFail (fgCodeExp P prm cc .initiatorOnly cleanPQXDHQ A)).toReal) := by
-  simp only [x25519PointBound, mul_one_div]
+      + (rustRuntime.prFail (fgCodeExp P prm cc .initiatorOnly cleanPQXDHQ A)).toReal) :=
   rfl
 
 /-- The right-hand side of `pqxdh_fg_secure_kem_extracted` on the assembled setting is the earlier
@@ -1132,8 +1130,7 @@ theorem pqxdh_fg_secure_kem_extracted_rhs_unfold (ε_pk : ℝ) (δ : ℝ≥0) :
               (fgCcaRed52_EE o prm codeDHNorm A' β)
            + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
               (fgPrfRed52_EE o prm codeDHNorm A' β)
-           + ssHit)) := by
-  simp only [x25519PointBound, mul_one_div]
+           + ssHit)) :=
   rfl
 
 /-- The right-hand side of `pqxdh_fg_secure_classic_code` on the assembled setting is the earlier
@@ -1206,8 +1203,7 @@ theorem pqxdh_fg_secure_classic_code_rhs_unfold (ε_pk : ℝ) (δ : ℝ≥0) :
                + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
                   (fgPrfRed_EE_sig o prm codeDHNorm A' β)
                + ssHit))
-      + (rustRuntime.prFail (fgCodeExp P prm cc .initiatorOnly cleanPQXDH A)).toReal) := by
-  simp only [FGCodeSetting.dhAgreeHitBound, x25519PointBound, mul_one_div]
+      + (rustRuntime.prFail (fgCodeExp P prm cc .initiatorOnly cleanPQXDH A)).toReal) :=
   rfl
 
 /-- The right-hand side of `pqxdh_fg_secure_classic_extracted` on the assembled setting is the
@@ -1278,8 +1274,7 @@ theorem pqxdh_fg_secure_classic_extracted_rhs_unfold (ε_pk : ℝ) (δ : ℝ≥0
                   (fgCcaRed_EE_sig o prm codeDHNorm A' β)
                + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
                   (fgPrfRed_EE_sig o prm codeDHNorm A' β)
-               + ssHit))) := by
-  simp only [FGCodeSetting.dhAgreeHitBound, x25519PointBound, mul_one_div]
+               + ssHit))) :=
   rfl
 
 end Unfold
@@ -1324,7 +1319,6 @@ theorem pqxdh_fg_secure_kem_code_toLegacy (hNew : type_of% @pqxdh_fg_secure_kem_
       + (rustRuntime.prFail (fgCodeExp P prm cc .initiatorOnly cleanPQXDHQ A)).toReal :=
 by
   have h := hNew (legacyCodeSetting P n_ss prm cc) β hC hK A hβ hTest
-  rw [x25519PointBound, mul_one_div] at h
   exact h
 
 /-- The earlier statement of `pqxdh_fg_secure_kem_code`, word for word, obtained from the headline.
@@ -1377,7 +1371,6 @@ theorem pqxdh_fg_secure_kem_code_fromLegacy
 by
   have h := @hLegacy C.Rand C.params C.numParties C.numEpochs C.modelParams C.consts A β hβ hTest
       hFault ε_kemPub δ_kem hKem
-  rw [x25519PointBound, mul_one_div]
   exact h
 
 example : type_of% @pqxdh_fg_secure_kem_code_toLegacy =
@@ -1421,7 +1414,6 @@ theorem pqxdh_fg_secure_kem_extracted_toLegacy (hNew : type_of% @pqxdh_fg_secure
            + ssHit) :=
 by
   have h := hNew (legacyCodeSetting P n_ss prm cc) β hExt hK A hA hβ hTest
-  rw [x25519PointBound, mul_one_div] at h
   exact h
 
 /-- The earlier statement of `pqxdh_fg_secure_kem_extracted`, word for word, obtained from the
@@ -1473,7 +1465,6 @@ theorem pqxdh_fg_secure_kem_extracted_fromLegacy
 by
   have h := @hLegacy C.Rand C.params C.numParties C.numEpochs C.modelParams C.consts A hA β hβ hTest
       hExt ε_kemPub δ_kem hKem
-  rw [x25519PointBound, mul_one_div]
   exact h
 
 example : type_of% @pqxdh_fg_secure_kem_extracted_toLegacy =
@@ -1540,7 +1531,6 @@ theorem pqxdh_fg_secure_classic_code_toLegacy (hNew : type_of% @pqxdh_fg_secure_
       + (rustRuntime.prFail (fgCodeExp P prm cc .initiatorOnly cleanPQXDH A)).toReal :=
 by
   have h := hNew (legacyCodeSetting P n_ss prm cc) β hC hK A hβ hTest
-  simp only [FGCodeSetting.dhAgreeHitBound, x25519PointBound, mul_one_div] at h
   exact h
 
 /-- The earlier statement of `pqxdh_fg_secure_classic_code`, word for word, obtained from the
@@ -1631,7 +1621,6 @@ theorem pqxdh_fg_secure_classic_code_fromLegacy
 by
   have h := @hLegacy C.Rand C.params C.numParties C.numEpochs C.modelParams C.consts A β hβ hTest
       hFault ε_kemPub δ_kem hKem
-  simp only [FGCodeSetting.dhAgreeHitBound, x25519PointBound, mul_one_div]
   exact h
 
 example : type_of% @pqxdh_fg_secure_classic_code_toLegacy =
@@ -1698,13 +1687,11 @@ theorem pqxdh_fg_secure_classic_extracted_toLegacy
                + ssHit)) :=
 by
   have h := hNew (legacyCodeSetting P n_ss prm cc) β hExt hK A hA hβ hTest
-  simp only [FGCodeSetting.dhAgreeHitBound, x25519PointBound, mul_one_div] at h
   exact h
 
 /-- The earlier statement of `pqxdh_fg_secure_classic_extracted`, word for word, obtained from the
 headline. -/
-theorem pqxdh_fg_secure_classic_extracted_legacyForm
-    {Rand : Type} (P : FGParams Rand) {n_p n_ss : ℕ}
+theorem pqxdh_fg_secure_classic_extracted_legacyForm {Rand : Type} (P : FGParams Rand) {n_p n_ss : ℕ}
     (prm : FGModelParams codeTypes n_p) (cc : FGConsts n_p)
     (A : FGAdversary codeTypes n_p n_ss) (hA : A.SendsFittingFGMessages)
     (β : AKE.FG.Budget) (hβ : A.Within β) (hTest : β.tests ≤ 1)
@@ -1789,7 +1776,6 @@ theorem pqxdh_fg_secure_classic_extracted_fromLegacy
 by
   have h := @hLegacy C.Rand C.params C.numParties C.numEpochs C.modelParams C.consts A hA β hβ hTest
       hExt ε_kemPub δ_kem hKem
-  simp only [FGCodeSetting.dhAgreeHitBound, x25519PointBound, mul_one_div]
   exact h
 
 example : type_of% @pqxdh_fg_secure_classic_extracted_toLegacy =

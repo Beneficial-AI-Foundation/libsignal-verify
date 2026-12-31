@@ -24,13 +24,14 @@ The restated code-side security bounds in `Protocols/PQXDH/Security/Full.lean`
 (`uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`, `fullExp_noLostMass`, and the `_total`
 corollaries) and the headline theorems `pqxdh_secure_dh_extracted` and
 `pqxdh_secure_kem_extracted` (`Protocols/PQXDH/Security.lean`) do not use the games or
-`KyberBridge` from this file. The four bounds assemble their bounds from the frozen model theorems
-at `codeOps P.withCodeKeygen`, taking each outside-crate contract as a separate hypothesis; only the
-two headlines take those contracts through the records `ExtractedContracts` and
-`ExtractedKEMContracts` (`Protocols/PQXDH/Security/Premises.lean`). `fullExp_noLostMass` takes
-separate contracts, takes no generator-freshness premise, and has a deferred proof. The no-fault
-forms take `Adversary.SendsFittingCodeMessages` (`Protocols/PQXDH/Security/Experiment.lean`) in
-place of `Adversary.SendsFittingMessages`, as an explicit hypothesis in every case.
+`KyberBridge` from this file. As detailed in `Protocols/PQXDH/Security/Full.lean`, the fault forms
+bundle their extraction contracts in `UakeCodeSetting.DHFaultContracts` and
+`UakeCodeSetting.KemFaultContracts`, the `_total` corollaries and the `_extracted` headlines take
+their premises through `ExtractedContracts` and `ExtractedKEMContracts`
+(`Protocols/PQXDH/Security/Premises.lean`), and only `fullExp_noLostMass` keeps separate contract
+hypotheses (with no generator-freshness premise and a deferred proof). The no-fault forms take
+`Adversary.SendsFittingCodeMessages` (`Protocols/PQXDH/Security/Experiment.lean`) in place of
+`Adversary.SendsFittingMessages`, as an explicit hypothesis in every case.
 -/
 
 open OracleSpec OracleComp AKE AKE.UAKE ENNReal
@@ -44,11 +45,14 @@ noncomputable section
 
 variable {Rand Msg C IdC IdK : Type}
 
-/-- Point-mass bound `1 / 2 ^ 250` of the extracted X25519 code: a freshly generated public key,
-or Alice's fresh agreement value with a valid key pair, takes any fixed value with probability at
-most this bound (`code_ecPubUnpredictable`, `code_aliceAgreeUnpredictable`). -/
+/-- Point-mass constant `(2 ^ 250 : ℝ)⁻¹` (`= 1 / 2 ^ 250`) used in code-side X25519 collision
+and pre-hit bounds. Under `X25519SecretContract`, `X25519AgreementContract`, `CoinsDrawsUniform`,
+and generator totality on `support P.coins`, the deferred lemmas `code_ecPubUnpredictable` and
+`code_aliceAgreeUnpredictable` state that a freshly drawn `codeDHNorm`-normalised public key, or
+Alice's fresh agreement value with a valid peer key, hits any fixed value with probability at most
+this constant. -/
 def x25519PointBound : ℝ :=
-  1 / 2 ^ 250
+  (2 ^ 250 : ℝ)⁻¹
 
 section Signature
 

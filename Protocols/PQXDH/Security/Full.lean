@@ -34,9 +34,12 @@ that back the two headline theorems of `Protocols/PQXDH/Security.lean`:
   premise `A.SendsFittingCodeMessages`. Its proof is deferred.
 * `uakeInitiator_secure_dh_total` and `uakeInitiator_secure_kem_total` combine the fault forms with
   `fullExp_noLostMass` (discharging `SignatureContracts` from `X25519SecretContract` and
-  `Sha512PartsTotal` via `signatureContracts_of_contracts`) to drop the `Pr[⊥]` term.
-  `pqxdh_secure_dh_extracted` and `pqxdh_secure_kem_extracted` in `Protocols/PQXDH/Security.lean`
-  restate them with their premises bundled in `ExtractedContracts` and `ExtractedKEMContracts`.
+  `Sha512PartsTotal` via `signatureContracts_of_contracts`) to drop the `Pr[⊥]` term, taking their
+  premises in `UakeCodeSetting.ExtractedContracts` (`ExtractedContracts`) and
+  `UakeCodeSetting.KemContracts` (`ExtractedKEMContracts`). `pqxdh_secure_dh_extracted` and
+  `pqxdh_secure_kem_extracted` in `Protocols/PQXDH/Security.lean` restate them with the same
+  bundles, and `UakeCodeSetting.DHGameBounds` / `.KemGameBounds` are used only by the two ε-form
+  corollaries (`pqxdh_secure_dh_eps_extracted` and `pqxdh_secure_kem_eps_extracted`) in that file.
 
 Here `Pr[⊥]` is the probability that the experiment, run against the adversary, panics or does not
 terminate, from any cause. Both fault forms cover `PrekeyKind.oneTime` and `PrekeyKind.lastResort`
@@ -412,7 +415,6 @@ theorem uakeInitiator_secure_dh
       + genODHAdvantage codeGood (odhRed₅ A') + C.advIntCtxt_auth_dh A
       + genODHAdvantage codeGood (odhRed₆ A') + C.advIntCtxt_indist_dh A := h₂
   simp only [mul_one_div] at h₂'
-  rw [x25519PointBound, mul_one_div]
   change C.advantage A ≤
       C.advSig_dh A + (β.ch.steps : ℝ) / 2 ^ 250
       + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')

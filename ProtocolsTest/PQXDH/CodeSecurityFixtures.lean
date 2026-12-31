@@ -1317,16 +1317,18 @@ theorem jointSat_noLostMass (d : libsignal_core.address.DeviceId) (hasOPK : Bool
   ⟨rngTotal_buf, rngTotal_buf, fun _ _ => trivial, toy_pqKeyShape 160, toyPrm_addrFits d,
     idleA_fitting, guardedHonestA_fitting trivial⟩
 
-/-! ## Group 3b: The bundled headlines state exactly the unbundled bounds
+/-! ## Group 3b: The bundled headlines reconstruct the earlier unbundled `_total` forms
 
-The headlines of `Protocols/PQXDH/Security.lean` take their premises in `ExtractedContracts` and
-`ExtractedKEMContracts`. Their proofs derive them from the unbundled `_total` forms of
-`Protocols/PQXDH/Security/Full.lean`; the two examples below give the other direction, so each
-headline is logically equivalent to its `_total` form. -/
+The headlines of `Protocols/PQXDH/Security.lean` (and the restated `_total` forms of
+`Protocols/PQXDH/Security/Full.lean`) take their premises in `ExtractedContracts` and
+`ExtractedKEMContracts`. The two examples below reconstruct the earlier unbundled `_total`
+signatures (recorded verbatim in `ProtocolsTest/PQXDH/FaithfulnessUAKE.lean`) from the bundled
+headlines, showing logical equivalence. -/
 
-/-- The bundled Diffie-Hellman headline implies the unbundled `uakeInitiator_secure_dh_total`.
-This is an interface check: it applies `pqxdh_secure_dh_extracted`, so it inherits the deferred
-proofs behind that headline and its axiom closure contains `sorryAx`. -/
+/-- The bundled Diffie-Hellman headline implies the earlier unbundled
+`uakeInitiator_secure_dh_total` signature. This is an interface check: it applies
+`pqxdh_secure_dh_extracted`, so it inherits the deferred proofs behind that headline and its axiom
+closure contains `sorryAx`. -/
 example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
     (kind : PrekeyKind) (cc : CodeConsts)
@@ -1358,12 +1360,11 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
       msg := msg, hasOPK := hasOPK, kind := kind, consts := cc }
     β ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hSha, ⟨H, hH⟩, hUuid,
       ⟨Dom, hRng, hSigRng, hCoins⟩, hFresh, hPQ, hAddr⟩ A hA hβ
-  rw [x25519PointBound, mul_one_div] at h
   exact h
 
-/-- The bundled KEM-based headline implies the unbundled `uakeInitiator_secure_kem_total`.
-This is an interface check: it applies `pqxdh_secure_kem_extracted`, so it inherits the deferred
-proofs behind that headline and its axiom closure contains `sorryAx`. -/
+/-- The bundled KEM-based headline implies the earlier unbundled `uakeInitiator_secure_kem_total`
+signature. This is an interface check: it applies `pqxdh_secure_kem_extracted`, so it inherits the
+deferred proofs behind that headline and its axiom closure contains `sorryAx`. -/
 example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
     (kind : PrekeyKind) (cc : CodeConsts)
@@ -1488,7 +1489,6 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     { Rand := Rand, Msg := Msg, C := C, IdC := IdC, IdK := IdK, params := P, modelParams := prm,
       msg := msg, hasOPK := hasOPK, kind := kind, consts := cc } β hC A hA hβ
   intro o A'
-  rw [x25519PointBound, mul_one_div] at h
   change fullAdvantage P prm msg hasOPK kind cc A ≤
       (sigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
       + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')
@@ -1847,7 +1847,6 @@ example (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind
     { Rand := _, Msg := Unit, C := Unit, IdC := _, IdK := _, params := toyP320,
       modelParams := prm, msg := (), hasOPK := hasOPK, kind := kind, consts := cc }
     honestBudget hC ⟨hs, ho, ha⟩ _ hA hβ
-  rw [x25519PointBound, mul_one_div] at h
   exact h
 
 /-- `pqxdh_secure_kem_eps_extracted` applies to `guardedHonestA` at `toyP320` with `ε = 1`,
