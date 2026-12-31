@@ -59,8 +59,11 @@ theorem derive_old_pqxdh_secure_pq {t : Types} {Msg C : Type}
           + genPRFAdvantage good enc (prfHitRed freshIn A β)
           + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3)
       + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A) :=
-  pqxdh_secure_kem o ae prm msg hasOPK kind valid shape good cipher κ enc εpk δ A β hβ
-    freshIn h
+  pqxdh_secure_kem
+    { t := t, Msg := Msg, C := C, ops := o, aead := ae, params := prm, msg := msg,
+      hasOPK := hasOPK, kind := kind, validEC := valid, validPQ := shape, goodBytes := good,
+      validCT := cipher }
+    { KeySpace := κ, encodeSS := enc, freshIn := freshIn } β h A hβ
 
 /-- Derives the exact earlier `uakeInitiator_secure_pq` statement directly from
 `uakeInitiator_secure_kem`. -/
@@ -86,8 +89,11 @@ theorem derive_old_uakeInitiator_secure_pq {t : Types} {Msg C : Type}
           + genPRFAdvantage good enc (prfHitRed freshIn A β)
           + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3)
       + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A) :=
-  uakeInitiator_secure_kem o ae prm msg hasOPK kind valid shape good cipher κ enc εpk δ A β hβ
-    freshIn h
+  uakeInitiator_secure_kem
+    { t := t, Msg := Msg, C := C, ops := o, aead := ae, params := prm, msg := msg,
+      hasOPK := hasOPK, kind := kind, validEC := valid, validPQ := shape, goodBytes := good,
+      validCT := cipher }
+    { KeySpace := κ, encodeSS := enc, freshIn := freshIn } β h A hβ
 
 /-- Derives the exact earlier `badProb_pq_le` statement directly from `badProb_kem_le`. -/
 theorem derive_old_badProb_pq_le {t : Types} {Msg C : Type}

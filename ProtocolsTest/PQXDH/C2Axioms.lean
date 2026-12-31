@@ -11,6 +11,7 @@ import Protocols.PQXDH.Security.Full
 import Protocols.PQXDH.Security.PromotionFacts
 import Protocols.PQXDH.XEdDSA
 import ProtocolsTest.PQXDH.C2Fixtures
+import ProtocolsTest.PQXDH.FaithfulnessUAKE
 
 /-!
 # Axiom checks and live unification checks for C2
@@ -534,42 +535,48 @@ info: 'Protocols.PQXDH.pqxdh_secure_kem_extracted' depends on axioms: [propext,
 #check (fun {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
     (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) =>
-    (uakeInitiator_secure_dh_total P prm msg hasOPK kind cc :
+    (Faithfulness.uakeInitiator_secure_dh_total_toLegacy @uakeInitiator_secure_dh_total P prm msg
+      hasOPK kind cc :
       NewTotalDHType P prm msg hasOPK kind cc))
 
 #guard_msgs (drop info) in
 #check (fun {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
     (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) =>
-    (uakeInitiator_secure_kem_total P prm msg hasOPK kind cc :
+    (Faithfulness.uakeInitiator_secure_kem_total_toLegacy @uakeInitiator_secure_kem_total P prm msg
+      hasOPK kind cc :
       NewTotalKEMType P prm msg hasOPK kind cc))
 
 #guard_msgs (drop info) in
 #check (fun {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
     (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) =>
-    (pqxdh_secure_dh_extracted P prm msg hasOPK kind cc :
+    (Faithfulness.pqxdh_secure_dh_extracted_toLegacy @pqxdh_secure_dh_extracted P prm msg hasOPK
+      kind cc :
       NewExtractedDHType P prm msg hasOPK kind cc))
 
 #guard_msgs (drop info) in
 #check (fun {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
     (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) =>
-    (pqxdh_secure_kem_extracted P prm msg hasOPK kind cc :
+    (Faithfulness.pqxdh_secure_kem_extracted_toLegacy @pqxdh_secure_kem_extracted P prm msg hasOPK
+      kind cc :
       NewExtractedKEMType P prm msg hasOPK kind cc))
 
 #guard_msgs (drop info) in
 #check (fun {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
     (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) =>
-    (uakeInitiator_secure_dh P prm msg hasOPK kind cc :
+    (Faithfulness.uakeInitiator_secure_dh_toLegacy @uakeInitiator_secure_dh P prm msg hasOPK kind
+      cc :
       FaultDHType P prm msg hasOPK kind cc))
 
 #guard_msgs (drop info) in
 #check (fun {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
     (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) =>
-    (uakeInitiator_secure_kem P prm msg hasOPK kind cc :
+    (Faithfulness.uakeInitiator_secure_kem_toLegacy @uakeInitiator_secure_kem P prm msg hasOPK kind
+      cc :
       FaultKEMType P prm msg hasOPK kind cc))
 
 #guard_msgs (drop info) in
@@ -587,7 +594,8 @@ info: 'Protocols.PQXDH.pqxdh_secure_kem_extracted' depends on axioms: [propext,
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
     (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) (hSha : Sha512PartsTotal) =>
     (c2_derive_old_total_under_sha512_dh P prm msg hasOPK kind cc
-      (uakeInitiator_secure_dh_total P prm msg hasOPK kind cc) hSha :
+      (Faithfulness.uakeInitiator_secure_dh_total_toLegacy @uakeInitiator_secure_dh_total P prm msg
+        hasOPK kind cc) hSha :
       OldTotalDHType P prm msg hasOPK kind cc))
 
 #guard_msgs (drop info) in
@@ -595,7 +603,8 @@ info: 'Protocols.PQXDH.pqxdh_secure_kem_extracted' depends on axioms: [propext,
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
     (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) (hSha : Sha512PartsTotal) =>
     (c2_derive_old_total_under_sha512_kem P prm msg hasOPK kind cc
-      (uakeInitiator_secure_kem_total P prm msg hasOPK kind cc) hSha :
+      (Faithfulness.uakeInitiator_secure_kem_total_toLegacy @uakeInitiator_secure_kem_total P prm
+        msg hasOPK kind cc) hSha :
       OldTotalKEMType P prm msg hasOPK kind cc))
 
 #guard_msgs (drop info) in
@@ -603,7 +612,8 @@ info: 'Protocols.PQXDH.pqxdh_secure_kem_extracted' depends on axioms: [propext,
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
     (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) (hSha : Sha512PartsTotal) =>
     (c2_derive_old_extracted_under_sha512_dh P prm msg hasOPK kind cc
-      (pqxdh_secure_dh_extracted P prm msg hasOPK kind cc) hSha :
+      (Faithfulness.pqxdh_secure_dh_extracted_toLegacy @pqxdh_secure_dh_extracted P prm msg hasOPK
+        kind cc) hSha :
       OldExtractedDHType P prm msg hasOPK kind cc))
 
 #guard_msgs (drop info) in
@@ -611,5 +621,6 @@ info: 'Protocols.PQXDH.pqxdh_secure_kem_extracted' depends on axioms: [propext,
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg)
     (hasOPK : Bool) (kind : PrekeyKind) (cc : CodeConsts) (hSha : Sha512PartsTotal) =>
     (c2_derive_old_extracted_under_sha512_kem P prm msg hasOPK kind cc
-      (pqxdh_secure_kem_extracted P prm msg hasOPK kind cc) hSha :
+      (Faithfulness.pqxdh_secure_kem_extracted_toLegacy @pqxdh_secure_kem_extracted P prm msg
+        hasOPK kind cc) hSha :
       OldExtractedKEMType P prm msg hasOPK kind cc))

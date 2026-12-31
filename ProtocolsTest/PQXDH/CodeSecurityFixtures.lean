@@ -1352,10 +1352,14 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     fullAdvantage P prm msg hasOPK kind cc A ≤
       (sigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
       + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') :=
-  pqxdh_secure_dh_extracted P prm msg hasOPK kind cc A hA β hβ
-    ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hSha, ⟨H, hH⟩, hUuid,
-      ⟨Dom, hRng, hSigRng, hCoins⟩, hFresh, hPQ, hAddr⟩
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') := by
+  have h := pqxdh_secure_dh_extracted
+    { Rand := Rand, Msg := Msg, C := C, IdC := IdC, IdK := IdK, params := P, modelParams := prm,
+      msg := msg, hasOPK := hasOPK, kind := kind, consts := cc }
+    β ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hSha, ⟨H, hH⟩, hUuid,
+      ⟨Dom, hRng, hSigRng, hCoins⟩, hFresh, hPQ, hAddr⟩ A hA hβ
+  rw [x25519PointBound, mul_one_div] at h
+  exact h
 
 /-- The bundled KEM-based headline implies the unbundled `uakeInitiator_secure_kem_total`.
 This is an interface check: it applies `pqxdh_secure_kem_extracted`, so it inherits the deferred
@@ -1396,10 +1400,12 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
           + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
           + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
       + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') :=
-  pqxdh_secure_kem_extracted P prm msg hasOPK kind cc A hA β hβ hβF
-    ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hSha, ⟨H, hH⟩, hUuid,
+  pqxdh_secure_kem_extracted
+    { Rand := Rand, Msg := Msg, C := C, IdC := IdC, IdK := IdK, params := P, modelParams := prm,
+      msg := msg, hasOPK := hasOPK, kind := kind, consts := cc }
+    β ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hSha, ⟨H, hH⟩, hUuid,
       ⟨Dom, hRng, hSigRng, hCoins⟩, hFresh, hPQ, hAddr⟩
-    εpk δ ⟨hCtRT, hpk, hδ⟩
+    ⟨hCtRT, hpk, hδ⟩ A hA hβ hβF
 
 /-! ## Group 3c: The code-side headlines and their earlier statements
 
@@ -1478,14 +1484,20 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
       + AEAD.INT_CTXT_D_Advantage (aead := P.aead)
           (aeRed₆ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
             (kind := kind) .dh A') := by
-  have h := pqxdh_secure_dh_extracted P prm msg hasOPK kind cc A hA β hβ hC
+  have h := pqxdh_secure_dh_extracted
+    { Rand := Rand, Msg := Msg, C := C, IdC := IdC, IdK := IdK, params := P, modelParams := prm,
+      msg := msg, hasOPK := hasOPK, kind := kind, consts := cc } β hC A hA hβ
   intro o A'
+  rw [x25519PointBound, mul_one_div] at h
+  change fullAdvantage P prm msg hasOPK kind cc A ≤
+      (sigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
+      + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') at h
   have e₅ : AEAD.INT_CTXT_D_Advantage (aead := P.aead) (aeRed₅ .dh A') =
       AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') := rfl
   have e₆ : AEAD.INT_CTXT_D_Advantage (aead := P.aead) (aeRed₆ .dh A') =
       AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') := rfl
   rw [e₅, e₆, mul_one_div]
-  dsimp only [o, A'] at h ⊢
   exact h.trans_eq (by ring)
 
 /-- The earlier KEM-based right-hand side implies the current one. -/
@@ -1588,8 +1600,20 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
       + AEAD.INT_CTXT_D_Advantage (aead := P.aead)
           (aeRed₆ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
             (kind := kind) .pq A') := by
-  have h := pqxdh_secure_kem_extracted P prm msg hasOPK kind cc A hA β hβ hβF hC εpk δ hKem
+  have h := pqxdh_secure_kem_extracted
+    { Rand := Rand, Msg := Msg, C := C, IdC := IdC, IdK := IdK, params := P, modelParams := prm,
+      msg := msg, hasOPK := hasOPK, kind := kind, consts := cc } β hC hKem A hA hβ hβF
   intro o A'
+  change fullAdvantage P prm msg hasOPK kind cc A ≤
+      (sigRed .pq A').advantage.toReal + collTerm kind β εpk
+      + (mult kind β : ℝ) *
+          ((δ : ℝ)
+          + genCCAAdvantage keyToSlice (ccaRed₅ A' β) + genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
+          + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') at h
   have e₅ : AEAD.INT_CTXT_D_Advantage (aead := P.aead) (aeRed₅ .pq A') =
       AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') := rfl
   have e₆ : AEAD.INT_CTXT_D_Advantage (aead := P.aead) (aeRed₆ .pq A') =
@@ -1598,7 +1622,6 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     rw [card_key, Nat.cast_pow, Nat.cast_ofNat, ← pow_mul]
   rw [e₅, e₆, ENNReal.coe_toReal]
   rw [← hcard] at h
-  dsimp only [o, A'] at h ⊢
   exact h.trans_eq (by ring)
 
 /-! ## Group 3d: The model theorems in their earlier spelling
@@ -1634,8 +1657,10 @@ example {t : Types} {Msg C : Type}
       + AEAD.INT_CTXT_D_Advantage (aead := ae)
           (aeRed₆ (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK) (kind := kind)
             .dh A) :=
-  Protocols.Models.PQXDHGen.pqxdh_secure_dh o ae prm msg hasOPK kind valid shape good cipher εdh h
-    A β hβ
+  Protocols.Models.PQXDHGen.pqxdh_secure_dh
+    { t := t, Msg := Msg, C := C, ops := o, aead := ae, params := prm, msg := msg,
+      hasOPK := hasOPK, kind := kind, validEC := valid, validPQ := shape, goodBytes := good,
+      validCT := cipher } h A β hβ
 
 /-- The earlier statement of `Protocols.Models.PQXDHGen.pqxdh_secure_pq`. -/
 example {t : Types} {Msg C : Type}
@@ -1675,8 +1700,11 @@ example {t : Types} {Msg C : Type}
       + AEAD.INT_CTXT_D_Advantage (aead := ae)
           (aeRed₆ (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK) (kind := kind)
             .pq A) :=
-  Protocols.Models.PQXDHGen.pqxdh_secure_pq o ae prm msg hasOPK kind valid shape good cipher κ enc
-    εpk δ A β hβ freshIn h
+  Protocols.Models.PQXDHGen.pqxdh_secure_pq
+    { t := t, Msg := Msg, C := C, ops := o, aead := ae, params := prm, msg := msg,
+      hasOPK := hasOPK, kind := kind, validEC := valid, validPQ := shape, goodBytes := good,
+      validCT := cipher }
+    { KeySpace := κ, encodeSS := enc, freshIn := freshIn } β h A hβ
 
 /-! ## Group 3e: The ε-form corollaries at `ε = 1`
 
@@ -1815,8 +1843,12 @@ example (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind
   intro prm cc w₀
   obtain ⟨-, ⟨hC, hA, hβ, hs, ho, ha⟩⟩ := jointSat_dh_eps d hasOPK kind hX hXA hPkFrom hSkFrom
     hCtFrom hCtRef hEncL hDecL hSha H hH hUuid
-  exact pqxdh_secure_dh_eps_extracted toyP320 prm () hasOPK kind cc _ hA honestBudget hβ hC 1 1 1
-    hs ho ha
+  have h := pqxdh_secure_dh_eps_extracted
+    { Rand := _, Msg := Unit, C := Unit, IdC := _, IdK := _, params := toyP320,
+      modelParams := prm, msg := (), hasOPK := hasOPK, kind := kind, consts := cc }
+    honestBudget hC ⟨hs, ho, ha⟩ _ hA hβ
+  rw [x25519PointBound, mul_one_div] at h
+  exact h
 
 /-- `pqxdh_secure_kem_eps_extracted` applies to `guardedHonestA` at `toyP320` with `ε = 1`,
 `εpk = 1` and `δ = 1`. The bound exceeds `1 / 2`, and the example inherits `sorryAx` from the
@@ -1842,8 +1874,10 @@ example (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind
   intro prm cc w₀
   obtain ⟨-, ⟨hC, hKem, hA, hβ, hβF, hs, hc, hp, ha⟩⟩ := jointSat_kem_eps d hasOPK kind hX hXA
     hPkFrom hSkFrom hCtFrom hCtRef hCtRT hEncL hDecL hSha H hH hUuid
-  exact pqxdh_secure_kem_eps_extracted toyP320 prm () hasOPK kind cc _ hA honestBudget hβ hβF hC
-    1 1 hKem 1 1 1 1 hs hc hp ha
+  exact pqxdh_secure_kem_eps_extracted
+    { Rand := _, Msg := Unit, C := Unit, IdC := _, IdK := _, params := toyP320,
+      modelParams := prm, msg := (), hasOPK := hasOPK, kind := kind, consts := cc }
+    honestBudget hC hKem ⟨hs, hc, hp, ha⟩ _ hA hβ hβF
 
 /-! ## Group 4: No fault for the idle adversary (`codeExp_idle_noFault`) -/
 

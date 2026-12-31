@@ -19,9 +19,10 @@ The three-message UAKE wrapper and the splitting of each bound into hops follow 
 of PQXDH by Galois Inc. (Ben Hamlin) in `Protocols/Models/PQXDH/UAKE/`.
 
 The scheme `uakeInitiator` is defined in `Construction.lean`. The two theorems restate
-`UAKE.uakeInitiator_secure_dh` and `UAKE.uakeInitiator_secure_kem` of `Security/Bounds.lean`. The
-games, premises, reductions, query bounds and hops that their proofs use, and the proofs, are in
-`Security/`.
+`UAKE.uakeInitiator_secure_dh` and `UAKE.uakeInitiator_secure_kem` of `Security/Bounds.lean` over
+`UakeSetting`, `UakeDHAssumptions`, `UakeKemSpace`, `UakeKemAssumptions`, dotted budget helpers on
+`AKE.UAKE.Budget`, and named bound terms on `UakeSetting`. The games, premises, reductions, query
+bounds and hops that their proofs use, and the proofs, are in `Security/`.
 
 No hypothesis bounds the advantage of every adversary in a game. `pqxdh_secure_dh` assumes no
 security property of the KEM. Its requirement `DecapsGood` concerns only the format of the KEM's
@@ -54,89 +55,47 @@ namespace Protocols.Models.PQXDHGen
 
 open Protocols.Models.PQXDHGen.UAKE
 
-/-- **UAKE security, Diffie-Hellman bound.**
+/-- Partnered UAKE advantage bound (`|Pr[PartneredExp = true] - 1/2|`) on the Diffie–Hellman
+route in the abstract model (classical adversaries only; Galois UAKE wrapper):
+  `Adv(A) ≤ Adv_sig + q_step · ε_dhAgree`
+          `+ Adv_odh,auth + Adv_intctxt,auth + Adv_odh,ind + Adv_intctxt,ind`
+Here `q_step = β.ch.steps`, `ε_dhAgree` upper-bounds the probability that Alice's fresh ephemeral
+key hits a fixed agreement value, and `h` bundles `DHReqs` (assuming no KEM hardness). Each
+`Adv_*` is an explicit reduction built from `A` with no running-time claim; revealing a partner
+scores by fair coin. One tested session, fixed `S.kind`, no corruption, no `RevealRand`, and
+synthetic confirmation wrapper; see the module docstring for all limits. -/
+theorem pqxdh_secure_dh
+    (S : UakeSetting) {ε_dhAgree : ℝ} (h : UakeDHAssumptions S ε_dhAgree)
+    (A : S.Adversary) (β : AKE.UAKE.Budget) (hβ : A.Within β) :
+    S.advantage A ≤
+      S.advSig_dh A + (β.ch.steps : ℝ) * ε_dhAgree
+      + S.advODH_auth A + S.advIntCtxt_auth_dh A
+      + S.advODH_indist A + S.advIntCtxt_indist_dh A :=
+  uakeInitiator_secure_dh S h A β hβ
 
-Suppose that the primitives `o` satisfy `DHReqs`: the shared requirements `ModelReqs`
-(`EcKeysValid`, `PqKeysShape`, `AliceDrawValid`, `AgreeSymm`, `AgreeGood`, `AgreeErrorPublic`,
-`DeriveReturns`, `SignReturns`, `FreshNoReuse` and `EncodeSeparated`) and `DecapsGood`, and that
-`εdh` bounds the probability that Alice's fresh base key produces any fixed agreement value with a
-valid key pair.
-
-Then for every adversary `A` within the budget `β`, the advantage of `A` in the partnered
-experiment is at most the sum of:
-
-* the joint unforgeability advantage of `sigRed`;
-* `β.ch.steps * εdh`;
-* the advantages of `odhRed₅` and `odhRed₆` in `GenODH`;
-* the INT-CTXT advantages of `aeRed₅` and `aeRed₆` against `ae`. -/
-theorem pqxdh_secure_dh {t : Types} {Msg C : Type}
-    [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
-    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key]
-    (o : Ops t) (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C)
-    (prm : UParams t) (msg : Msg) (hasOPK : Bool) (kind : PrekeyKind)
-    (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (εdh : ℝ) (h : DHReqs o valid shape good cipher εdh)
-    (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
-    (β : AKE.UAKE.Budget) (hβ : A.Within β) :
-    AKE.UAKE.partneredAdvantage ProbCompRuntime.probComp
-        (genPartnering o ae prm msg hasOPK kind) A ≤
-      (sigRed .dh A).advantage.toReal + (β.ch.steps : ℝ) * εdh
-      + genODHAdvantage good (odhRed₅ A)
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A)
-      + genODHAdvantage good (odhRed₆ A)
-      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A) :=
-  uakeInitiator_secure_dh o ae prm msg hasOPK kind valid shape good cipher εdh h A β hβ
-
-/-- **UAKE security, KEM bound (classical adversaries only).**
-
-Suppose that the primitives `o` satisfy `KEMReqs`: the shared requirements `ModelReqs`
-(`EcKeysValid`, `PqKeysShape`, `AliceDrawValid`, `AgreeSymm`, `AgreeGood`, `AgreeErrorPublic`,
-`DeriveReturns`, `SignReturns`, `FreshNoReuse` and `EncodeSeparated`), and:
-
-* every encoding `enc k` is good;
-* `εpk` bounds the probability of each drawn Kyber public key;
-* `δ ≠ ⊤` bounds the correctness error of the Kyber operations;
-* `freshIn` returns a good input outside every list of length at most
-  `β.ch.steps + β.po.steps + 1`.
-
-Then for every classical adversary `A` within `β`, the advantage of `A` in the partnered
-experiment is at most the sum of:
-
-* the joint unforgeability advantage of `sigRed`;
-* the collision term;
-* `mult kind β * δ`;
-* `mult kind β` times the advantages of `ccaRed₅` in `GenINDCCA` and `prfRed₅` in `GenPRF`;
-* the INT-CTXT advantage of `aeRed₅`;
-* `mult kind β` times the sum of `(β.ch.steps + β.po.steps) / |t.Key| ^ 3` and the advantages of
-  `ccaRed₆`, `prfRed₆`, and `prfHitRed`;
-* the INT-CTXT advantage of `aeRed₆`.
-
-This bound covers classical adversaries only (the signature reduction `sigRed` is classical) and
-makes no active-quantum or harvest-now-decrypt-later claim. -/
-theorem pqxdh_secure_kem {t : Types} {Msg C : Type}
-    [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
-    [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] [Fintype t.Key]
-    (o : Ops t) (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C)
-    (prm : UParams t) (msg : Msg) (hasOPK : Bool) (kind : PrekeyKind)
-    (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (κ : Type) [SampleableType κ] (enc : κ → t.Bytes) (εpk : ℝ) (δ : ℝ≥0∞)
-    (A : AKE.UAKE.Adversary (uakeInitiator o ae prm msg hasOPK kind))
-    (β : AKE.UAKE.Budget) (hβ : A.Within β) (freshIn : List (GIn t) → GIn t)
-    (h : KEMReqs o enc valid shape good cipher εpk δ β freshIn) :
-    AKE.UAKE.partneredAdvantage ProbCompRuntime.probComp
-        (genPartnering o ae prm msg hasOPK kind) A ≤
-      (sigRed .kem A).advantage.toReal + collTerm kind β εpk
-      + (mult kind β : ℝ) * δ.toReal
-      + (mult kind β : ℝ) * (genCCAAdvantage enc (ccaRed₅ A β)
-          + genPRFAdvantage good enc (prfRed₅ A β))
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .kem A)
-      + (mult kind β : ℝ) * (genCCAAdvantage enc (ccaRed₆ A β)
-          + genPRFAdvantage good enc (prfRed₆ A β)
-          + genPRFAdvantage good enc (prfHitRed freshIn A β)
-          + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3)
-      + AEAD.INT_CTXT_D_Advantage (aeRed₆ .kem A) :=
-  uakeInitiator_secure_kem o ae prm msg hasOPK kind valid shape good cipher κ enc εpk δ A β hβ
-    freshIn h
+/-- Partnered UAKE advantage bound (`|Pr[PartneredExp = true] - 1/2|`) on the KEM route in the
+abstract model (classical adversaries only; Galois UAKE wrapper):
+  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM · δ_kem + N_KEM · (Adv_cca,auth + Adv_prf,auth)`
+          `+ Adv_intctxt,auth + N_KEM · (Adv_cca,ind + Adv_prf,ind + Adv_prf,hit + p_key)`
+          `+ Adv_intctxt,ind`
+Here `N_KEM = β.numKemKeys S.kind` (`β.ch.opens` for `.oneTime`, `1` for `.lastResort`),
+`coll_KEM` is `(β.ch.opens² + β.po.opens) · ε_kemPub` or `0`, `δ_kem` upper-bounds average KEM
+error, and `p_key = (β.ch.steps + β.po.steps) / |S.t.Key|³`. `K` gives the KEM space and
+fresh-input selector; each `Adv_*` is built from `A` with no running-time claim. Fixed `S.kind`,
+no corruption, synthetic wrapper, classical `sigRed`; see the module docstring for all limits. -/
+theorem pqxdh_secure_kem
+    (S : UakeSetting) (K : UakeKemSpace S) (β : AKE.UAKE.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0∞}
+    (h : UakeKemAssumptions S K β ε_kemPub δ_kem) (A : S.Adversary) (hβ : A.Within β) :
+    S.advantage A ≤
+      S.advSig_kem A + β.kemCollisionTerm S.kind ε_kemPub
+      + (β.numKemKeys S.kind : ℝ) * δ_kem.toReal
+      + (β.numKemKeys S.kind : ℝ) * (S.advIndCCA_auth K A β + S.advPRF_auth K A β)
+      + S.advIntCtxt_auth_kem A
+      + (β.numKemKeys S.kind : ℝ) *
+          (S.advIndCCA_indist K A β + S.advPRF_indist K A β
+           + S.advPRF_hit K A β + S.sessionKeyHitBound K β)
+      + S.advIntCtxt_indist_kem A :=
+  uakeInitiator_secure_kem S K β h A hβ
 
 @[deprecated pqxdh_secure_kem (since := "2026-12-29")]
 alias pqxdh_secure_pq := pqxdh_secure_kem
