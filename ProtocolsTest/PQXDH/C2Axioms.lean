@@ -26,7 +26,8 @@ restated `_total` / `_extracted` bounds).
 It also includes explicit type-ascribed `#check` checks confirming that the six restated theorems
 (`uakeInitiator_secure_dh_total`, `uakeInitiator_secure_kem_total`, `pqxdh_secure_dh_extracted`,
 `pqxdh_secure_kem_extracted`, `uakeInitiator_secure_dh`, `uakeInitiator_secure_kem`) composed with
-their `Faithfulness.*_toLegacy` adapters, their compositions with `c2_derive_old_*`, and the
+their `Faithfulness.*_toLegacy` adapters, the four compositions with `c2_derive_old_*` (for the
+two `_total` and two `_extracted` bounds), and the
 unchanged `fullExp_noLostMass` (checked directly) match the earlier-interface type abbreviations
 in `ProtocolsTest/PQXDH/C2Fixtures.lean`, with zero `sorryAx`-inheriting `example` proofs.
 -/

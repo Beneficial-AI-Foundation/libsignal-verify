@@ -31,10 +31,10 @@ translation-patch adapters `curve25519::sha512_parts`, `crypto::hmac_sha256_part
 `crypto::hkdf_sha256` (left opaque due to Charon generic-associated-type limits) — replacing
 signing, signature checking, Kyber error after key generation, and message-cipher correctness via
 own-code theorems (with proofs of `signTotal_of_contracts`, `signVerify_of_contracts`, and
-`libsignalMessageCipher_perfectlyCorrect` deferred); `libsignalMessageCipher` passes the
-serialized identity keys `IK_A` and `IK_B` together with the message bytes
-`version || raw_ciphertext` to `compute_mac` for round-trip correctness only while
-`SignalMessage.new` protobuf encoding remains parked. `sessionSetup_returnsSessions` says that,
+`libsignalMessageCipher_perfectlyCorrect` deferred); `libsignalMessageCipher` invokes
+`compute_mac` on `IK_A`, `IK_B` (serialized inside `compute_mac`) and `version || raw_ciphertext`
+for round-trip correctness only while `SignalMessage.new` protobuf encoding remains parked.
+`sessionSetup_returnsSessions` says that,
 under the contracts of the extracted code, honest inputs with clamped signed and one-time prekeys,
 and `InitialStateContract`, both start steps of the Double Ratchet set-up return a session with
 probability `1`.
@@ -344,9 +344,9 @@ and responder functions (`callerReturnsKeysExp`, `callerJointKeyExp`; Signal PQX
 Here `returnsKeys` means both extracted calls return keys (with prekey records in Bob's stores),
 `jointAgreement` means both sides' `(root, chain, pqr)` keys agree with chain index `0`, and
 `δ_kem` upper-bounds the extracted Kyber correctness error (via `KyberDeltaCorrectAfterGenerate`
-inside `h`). `h` bundles outside-crate contracts (`x25519-dalek`, `libcrux-ml-kem`, HKDF, signing,
-`uuid`) with RNG, honest-input, and address-size conditions. Single honest run with no adversary
-(proved without `sorry`); see the module docstring for full details. -/
+inside `h`). `h` bundles outside-crate contracts (`x25519-dalek`, `libcrux-ml-kem`, `uuid`),
+opaque HKDF and libsignal signing assumptions, and RNG/honest-input/address-size conditions. Single
+honest run with no adversary (proved without `sorry`); see the module docstring for full details. -/
 theorem pqxdh_keyAgreement_correct_extracted
     (C : CorrectnessCodeSetting) {δ_kem : ℝ≥0∞} (h : C.KeyAgreementContracts δ_kem) :
     C.returnsKeysProb = 1 ∧ 1 - δ_kem ≤ C.jointAgreementProb := by
@@ -598,13 +598,13 @@ noncomputable def LibsignalCorrectnessSetting.firstMessageDeliveredProb
 /-- Specialises `pqxdh_correct_extracted_of_aead` to `MessageCipher.libsignalMessageCipher` for
 plaintexts `m` of length `≤ C.maxLen` (round-trip correctness only; Signal PQXDH spec):
   `1 - δ_kem ≤ Pr[firstMessageDelivered m]`
-Here `firstMessageDelivered m` holds when Bob decrypts `m` and both sides' `(root, chain, pqr)`
-keys agree with chain index `0`; `δ_kem : NNReal` upper-bounds the extracted Kyber decapsulation
-error (via `LibcruxKyberDeltaCorrect` in `h`). `h` assumes only extraction-boundary contracts
-(external crates, opaque adapters, RNG uniformity, honest inputs, cipher domain); three own-code
-helper lemmas in its proof retain deferred `sorry`s. The cipher runs AES-256-CBC + HMAC-SHA256
-over `IK_A || IK_B || version || raw_ciphertext` without `SignalMessage` framing or HKDF salt
-(correctness only, never for security bounds); see the module docstring. -/
+Here `firstMessageDelivered m` holds when Bob's `libsignalMessageCipher` decryption recovers `m`
+and both sides' `(root, chain, pqr)` keys agree with chain index `0`; `δ_kem : NNReal` upper-bounds
+the extracted Kyber decapsulation error (via `LibcruxKyberDeltaCorrect` in `h`). `h` assumes
+extraction-boundary contracts (external crates, opaque adapters, RNG uniformity, honest inputs,
+cipher domain); three own-code helper lemmas in its proof retain deferred `sorry`s. The cipher uses
+AES-256-CBC plus HMAC-SHA256 over `IK_A`, `IK_B`, `version`, and ciphertext without `SignalMessage`
+framing or HKDF salt (correctness only, never for security bounds); see the module docstring. -/
 theorem pqxdh_correct_extracted
     (C : LibsignalCorrectnessSetting) {δ_kem : NNReal} (h : C.Contracts δ_kem)
     (m : MessageCipher.CipherMsg C.maxLen) :

@@ -22,7 +22,7 @@ that back the two headline theorems of `Protocols/PQXDH/Security.lean`:
 
 * `uakeInitiator_secure_dh` and `uakeInitiator_secure_kem` assemble the Diffie-Hellman and
   KEM-based advantage bounds for classical adversaries from the frozen model theorems
-  `Protocols.Models.PQXDHGen.pqxdh_secure_dh` and `Protocols.Models.PQXDHGen.pqxdh_secure_pq` at
+  `Protocols.Models.PQXDHGen.pqxdh_secure_dh` and `Protocols.Models.PQXDHGen.pqxdh_secure_kem` at
   `codeOps P.withCodeKeygen`. They add the fault probability
   `Pr[⊥] = rustRuntime.prFail (fullExp …)`. Alice's threaded generator adds no term: under the
   generator contract
@@ -54,18 +54,19 @@ extraction-boundary contracts (on crates outside libsignal — `x25519-dalek`, `
 and on `_total`/`_extracted` `uuid` — and on the opaque libsignal adapters
 `curve25519::sha512_parts` over `sha2` and `crypto::hkdf_sha256` over `hkdf`):
 
-* Both fault forms take total HKDF (`HkdfSha256Contract`), both generator totality views
-  (`RngTotal` on `P.cryptoRngInst.RngCoreInst` and on `P.rngInst.rand_core_1RngCoreInst`),
-  `X25519SecretContract`, `X25519AgreementContract`, `SignTotal`, `hPQ`, and the generator contract
-  `CoinsDrawsFresh P (max 1 β.ch.challenges)`.
+* Both fault forms (`UakeCodeSetting.DHFaultContracts` and `.KemFaultContracts`) bundle total HKDF
+  (`HkdfSha256Contract`), both generator totality views (`RngTotal` on
+  `P.cryptoRngInst.RngCoreInst` and on `P.rngInst.rand_core_1RngCoreInst`),
+  `X25519SecretContract`, `X25519AgreementContract`, `SignTotal`, `pqKeyShape`, and the generator
+  contract `CoinsDrawsFresh P (max 1 β.ch.challenges)`.
   The Diffie-Hellman form also takes all six `libcrux` contracts (`LibcruxPublicKeyTryFrom`,
   `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, `LibcruxCiphertextAsRef`,
   `LibcruxKyberEncapsTotal`, and `LibcruxKyberDecapsTotal`), because the decapsulation step needs
   `LibcruxKyberDecapsTotal`. The KEM-based form omits the three decapsulation contracts
   (`LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, and `LibcruxKyberDecapsTotal`). Instead,
-  it takes `LibcruxCiphertextRoundTrip` and `LibcruxKyberDeltaCorrect`, together with `hpk` (a
-  bound `εpk` on the probability of any single public key from `P.pqKeygen`) and the budget bound
-  `hβF`.
+  it bundles `LibcruxCiphertextRoundTrip` and `LibcruxKyberDeltaCorrect` (with error upper bound
+  `δ_kem`), together with `pkMaxProb` (upper bound `ε_kemPub` on the probability of any single
+  public key from `P.pqKeygen`) and the budget bound `hβF`.
 * `fullExp_noLostMass` also takes `SignatureContracts` (supplying `SignTotal` and `VerifyTotal`),
   `UuidTryParseTotal`, `AddressFitsInMemory` for both addresses, and `A.SendsFittingCodeMessages`.
   The `_total` corollaries and `_extracted` headlines replace `SignatureContracts` with the
@@ -589,9 +590,9 @@ theorem uakeInitiator_secure_dh_total
 For `.oneTime`, `N_KEM = β.ch.opens` and `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub`; for
 `.lastResort`, `N_KEM = 1` and `coll_KEM = 0`. `Adv_prf,hit` tests fresh-input PRF hits, `p_key =`
 `(β.ch.steps + β.po.steps) / 2^768` (`2^768 = |Key|³`), and `hβF` ensures a fresh input outside
-`totalRespSteps`. `hKem` bounds `ε_kemPub` and `δ_kem`; `hExt` and fitting-message `hA` imply
-`Pr[⊥] = 0`. Unpartnered accept wins; revealed partner scores by fair coin; one tested session,
-fixed `C.kind`, no corruption, no `RevealRand`, synthetic wrapper (`Security.lean`). -/
+`totalRespSteps`. `hKem` gives KEM upper bounds `ε_kemPub`, `δ_kem`; `hExt` and fitting-message `hA`
+imply `Pr[⊥] = 0`. Unpartnered accept wins; revealed partner scores by fair coin; one tested
+session, fixed `C.kind`, no corruption, no `RevealRand`, synthetic wrapper (`Security.lean`). -/
 theorem uakeInitiator_secure_kem_total
     (C : UakeCodeSetting) (β : AKE.UAKE.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)

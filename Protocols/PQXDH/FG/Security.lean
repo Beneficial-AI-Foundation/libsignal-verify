@@ -348,12 +348,12 @@ def FGCodeSetting.advPRF_ephSigned (C : FGCodeSetting) (A : C.Adversary) (β : A
 from libsignal's Rust PQXDH with honest KEM prekey and fault mass `Pr[⊥]` (classical adversaries):
   `Adv(A) ≤ N_DH²/2^250 + N_KEM²·ε_kemPub + q_i·N_KEM·δ_kem + Adv_bind + Pr[⊥]`
   `  + n_p·n_ep·q_i·(Adv_cca,semi+Adv_prf,semi+p_hit) + q_i·q_r·(Adv_cca,eph+Adv_prf,eph+p_hit)`
-Here `n_p`, `n_ep`, `q_i = β.initSends`, `q_r = β.respCreates`, `N_DH`, `N_KEM` count parties,
-batches, sends, and keys; `x25519PointBound = 2⁻²⁵⁰`, `p_hit = (β.respDelivers + q_i) / 2^256`,
-`Adv_bind` is `max(2, N_KEM)`-key `LEAK-BIND`, and `Pr[⊥]` is panic or divergence mass. `hFault`
-assumes outside-crate and RNG contracts (leaving `Pr[⊥]` unbounded); `hKem` bounds KEM collisions
-(`ε_kemPub`) and error (`δ_kem`). Each `Adv_*` wraps `A` in `fgDropReplays` (no query or runtime
-bound here); single `Test`, no `RevealRand`, see the module docstring for all scope limits. -/
+Here `n_p` counts parties, `n_ep = C.numEpochs` (`n_ss`) counts per-party batches,
+`q_i = β.initSends`, `q_r = β.respCreates`, `N_DH`, `N_KEM` cap honest keys,
+`x25519PointBound = 2⁻²⁵⁰`, `p_hit = (β.respDelivers + q_i) / 2^256`, `Adv_bind` is
+`max(2, N_KEM)`-key `LEAK-BIND`, and `Pr[⊥]` is panic or divergence mass. `hFault` assumes crate
+and RNG contracts (leaving `Pr[⊥]` unbounded); `hKem` gives KEM bounds `ε_kemPub`, `δ_kem`.
+`Adv_*` wraps `A` in `fgDropReplays`; single `Test`, no `RevealRand` (see module docstring). -/
 theorem pqxdh_fg_secure_kem_code
     (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hFault : C.FaultContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
@@ -382,12 +382,12 @@ theorem pqxdh_fg_secure_kem_code
 from libsignal's Rust PQXDH with honest KEM prekey and `Pr[⊥] = 0` (classical adversaries only):
   `Adv(A) ≤ N_DH²/2^250 + N_KEM²·ε_kemPub + q_i·N_KEM·δ_kem + Adv_bind`
   `  + n_p·n_ep·q_i·(Adv_cca,semi+Adv_prf,semi+p_hit) + q_i·q_r·(Adv_cca,eph+Adv_prf,eph+p_hit)`
-Same bound as `pqxdh_fg_secure_kem_code` without `Pr[⊥]`: `n_p`, `n_ep`, `q_i = β.initSends`,
-`q_r = β.respCreates`, `N_DH`, `N_KEM` count parties, batches, sends, and keys; `x25519PointBound`
-`= 2⁻²⁵⁰`, `p_hit = (β.respDelivers + q_i) / 2^256`, and `Adv_bind` is `max(2, N_KEM)`-key
-`LEAK-BIND`. `hExt` adds UUID and address bounds so, for adversaries sending fitting messages
-(`hA`), `Pr[⊥] = 0`; `hKem` supplies `ε_kemPub` and `δ_kem`. Each `Adv_*` wraps `A` in
-`fgDropReplays` (no query or runtime bound here); single `Test`, see the module docstring. -/
+Same bound as `pqxdh_fg_secure_kem_code` with `Pr[⊥] = 0`: `n_p` counts parties, `n_ep` (`n_ss`)
+per-party batches, `q_i = β.initSends`, `q_r = β.respCreates`, `N_DH`/`N_KEM` honest keys,
+`x25519PointBound = 2⁻²⁵⁰`, `p_hit = (β.respDelivers + q_i) / 2^256`, and `Adv_bind` is
+`max(2, N_KEM)`-key `LEAK-BIND`. `hExt` adds UUID/address bounds and `hA` restricts `A`'s Kyber
+keys to `< Usize.max` bytes (yielding `Pr[⊥] = 0`); `hKem` gives `ε_kemPub`, `δ_kem`. Each `Adv_*`
+wraps `A` in `fgDropReplays`; single `Test`, no `RevealRand` (see the module docstring). -/
 theorem pqxdh_fg_secure_kem_extracted
     (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
@@ -410,12 +410,12 @@ theorem pqxdh_fg_secure_kem_extracted
 extracted from libsignal's Rust PQXDH, retaining `Pr[⊥]` (classical adversaries; Fiedler–Günther):
   `Adv(A) ≤ N_DH²/2^250+N_KEM²·ε_kemPub+q_i·N_KEM·δ_kem+Adv_bind+Pr[⊥]+n_p·(Sig₁+n_p·c_s·DH₁)`
   `+n_p·q_i·DH₂+n_p·(Sig₃+c_s·DH₃)+n_p·(Sig₄+c_s·min(DH₃',K_r))+c_e·min(DH₄,K_e)+n_p·(Sig₆+c_e·K_s)`
-Six case terms and counts (`n_p`, `n_ep`, `q_i = β.initSends`, `q_r = β.respCreates`,
+Six case terms and counts (`n_p`, `n_ep = C.numEpochs`, `q_i = β.initSends`, `q_r = β.respCreates`,
 `c_s = n_ep·q_i`, `c_e = q_i·q_r`, `N_DH`, `N_KEM`) match `pqxdh_fg_secure_classic` at
 `x25519PointBound = 2⁻²⁵⁰`, `p_dh = (β.respDelivers + q_i)/2^250`,
 `p_hit = (β.respDelivers + q_i)/2^256`, `max(2, N_KEM)`-key `Adv_bind`, and fault mass `Pr[⊥]`.
-`hFault` assumes crate/RNG contracts (leaving `Pr[⊥]` unbounded); `hKem` bounds `ε_kemPub`, `δ_kem`.
-Each `Adv_*` wraps `A` in `fgDropReplays` (no query or runtime bound here); see module docstring. -/
+`hFault` assumes crate/RNG contracts; `hKem` gives KEM upper bounds `ε_kemPub`, `δ_kem`. Each
+`Adv_*` wraps `A` in `fgDropReplays` (no query or runtime bound here; see module docstring). -/
 theorem pqxdh_fg_secure_classic_code
     (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hFault : C.FaultContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
@@ -468,12 +468,12 @@ theorem pqxdh_fg_secure_classic_code
 extracted from libsignal's Rust PQXDH with `Pr[⊥] = 0` (classical adversaries; Fiedler–Günther):
   `Adv(A) ≤ N_DH²/2^250 + N_KEM²·ε_kemPub + q_i·N_KEM·δ_kem + Adv_bind + n_p·(Sig₁+n_p·c_s·DH₁)`
   `+n_p·q_i·DH₂+n_p·(Sig₃+c_s·DH₃)+n_p·(Sig₄+c_s·min(DH₃',K_r))+c_e·min(DH₄,K_e)+n_p·(Sig₆+c_e·K_s)`
-Same bound as `pqxdh_fg_secure_classic_code` with `Pr[⊥] = 0`: counts (`n_p`, `n_ep`, `q_i`, `q_r`,
-`c_s = n_ep·q_i`, `c_e = q_i·q_r`, `N_DH`, `N_KEM`) and six case terms match
+Same bound as `pqxdh_fg_secure_classic_code` with `Pr[⊥] = 0`: counts (`n_p`, `n_ep = C.numEpochs`,
+`q_i`, `q_r`, `c_s = n_ep·q_i`, `c_e = q_i·q_r`, `N_DH`, `N_KEM`) and six case terms match
 `pqxdh_fg_secure_classic` at `x25519PointBound = 2⁻²⁵⁰`, `p_dh = (β.respDelivers + q_i)/2^250`,
 `p_hit = (β.respDelivers + q_i)/2^256`, and `max(2, N_KEM)`-key `Adv_bind`. `hExt` adds UUID and
-address bounds so, for adversaries sending fitting messages (`hA`), `Pr[⊥] = 0`; `hKem` bounds
-`ε_kemPub`, `δ_kem`. Each `Adv_*` wraps `A` in `fgDropReplays` (no query or runtime bound here). -/
+address bounds; `hA` caps `A`'s Kyber keys at `< Usize.max` bytes (`Pr[⊥] = 0`); `hKem` gives KEM
+upper bounds `ε_kemPub`, `δ_kem`. `Adv_*` wraps `A` in `fgDropReplays` (see module docstring). -/
 theorem pqxdh_fg_secure_classic_extracted
     (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)

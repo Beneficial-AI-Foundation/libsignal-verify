@@ -363,7 +363,7 @@ Same bound as `pqxdh_bake_secure_dh_fault` with `Pr[⊥] = 0`: `q_step = β.ch.s
 `E_ch = 1 + β.ch.rotates`, `x25519PointBound = 2⁻²⁵⁰`, and `coll_SPK = (E_ch · β.ch.rotates +`
 `β.po.rotates) / 2^250`. `hExt` adds UUID and address bounds so, for adversaries sending fitting
 messages (`hA`), `Pr[⊥] = 0`; `hRoom` grants allocator room. Unpartnered accept wins; revealed
-partner scores by fair coin; no query or runtime bound, one tested session, no corruption. -/
+partner scores by fair coin; no query or runtime bound, one test session (see module docstring). -/
 theorem pqxdh_bake_secure_dh_extracted
     (C : BakeCodeSetting) (β : BakeBudget) (hExt : C.ExtractedContracts β)
     (A : C.Adversary) (hA : A.SendsFittingBakeCodeMessages)
@@ -404,7 +404,7 @@ Same bound as `pqxdh_bake_secure_kem_fault` with `Pr[⊥] = 0`: `N_KEM = β.ch.o
 `(β.ch.steps + β.po.steps) / 2^768` (`2^768 = |Key|³`). `hKem` supplies `ε_kemPub` and `δ_kem`;
 `hExt` and fitting-message adversary restriction `hA` imply `Pr[⊥] = 0`; `hβF` ensures a fresh
 input outside `totalRespSteps = β.ch.steps + β.po.steps`. Unpartnered accept wins; revealed
-partner scores by fair coin; no query or runtime bound, one tested session, no corruption. -/
+partner scores by fair coin; no query or runtime bound, one test session (see module docstring). -/
 theorem pqxdh_bake_secure_kem_extracted
     (C : BakeCodeSetting) (β : BakeBudget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)

@@ -273,9 +273,9 @@ theorem pqxdh_secure_dh_extracted
 For `.oneTime`, `N_KEM = β.ch.opens` and `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub`; for
 `.lastResort`, `N_KEM = 1` and `coll_KEM = 0`. `Adv_prf,hit` tests fresh-input PRF hits, `p_key =`
 `(β.ch.steps + β.po.steps) / 2^768` (`2^768 = |Key|³`), and `hβF` ensures a fresh input outside
-`totalRespSteps`. `hKem` bounds `ε_kemPub` and `δ_kem`; `hExt` and fitting-message `hA` imply
-`Pr[⊥] = 0`. Unpartnered accept wins; revealed partner scores by fair coin; one tested session,
-fixed `C.kind`, no corruption, no `RevealRand`, synthetic wrapper (see the module docstring). -/
+`totalRespSteps`. `hKem` gives KEM upper bounds `ε_kemPub`, `δ_kem`; `hExt` and fitting-message `hA`
+imply `Pr[⊥] = 0`. Unpartnered accept wins; revealed partner scores by fair coin; one tested
+session, fixed `C.kind`, no corruption, no `RevealRand`, synthetic wrapper (module docstring). -/
 theorem pqxdh_secure_kem_extracted
     (C : UakeCodeSetting) (β : AKE.UAKE.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
@@ -317,12 +317,13 @@ theorem pqxdh_secure_dh_eps_extracted
 /-- Universal-cap (`ε`-form) corollary of `pqxdh_secure_kem_extracted` on the KEM route
 (`|Pr[fullExp = true] - 1/2|`; classical adversaries only; three-message UAKE wrapper):
   `Adv(A) ≤ ε_sig + coll_KEM + N_KEM · (δ_kem + 2 · ε_cca + 3 · ε_prf + p_key) + 2 · ε_aead`
-For `.oneTime`, `N_KEM = β.ch.opens` and `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub`; for
-`.lastResort`, `N_KEM = 1` and `coll_KEM = 0`. `p_key = (β.ch.steps + β.po.steps) / 2^768`
-(`2^768 = |Key|³`), `hβF` ensures a fresh input outside `totalRespSteps`, `hKem` bounds `ε_kemPub`
-and `δ_kem`, and `hBounds` caps every signature, IND-CCA, PRF, and AEAD adversary `B`. Each `∀ B`
-cap has no running-time limit, so small `ε` values are unjustified without a resource model;
-prefer `pqxdh_secure_kem_extracted`. Fixed `C.kind`, no corruption (see the module docstring). -/
+For `.oneTime`, `N_KEM = β.ch.opens`, `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub`; for
+`.lastResort`, `N_KEM = 1`, `coll_KEM = 0`. `p_key = (β.ch.steps + β.po.steps) / 2^768` (`|Key|³`),
+`hβF` bounds `totalRespSteps`, `hKem` gives KEM bounds `ε_kemPub`, `δ_kem`, and `hExt` with
+fitting-message `hA` (`< Usize.max`) gives `Pr[⊥] = 0`. `hBounds` caps every signature, CCA (2:
+auth, ind), PRF (3: auth, ind, hit), and AEAD (2) adversary `B`; unpartnered accept wins,
+revealed partner scores by fair coin. Each `∀ B` cap lacks a runtime limit (small `ε` needs a
+resource model; prefer `pqxdh_secure_kem_extracted`); fixed `C.kind` (see module docstring). -/
 theorem pqxdh_secure_kem_eps_extracted
     (C : UakeCodeSetting) (β : AKE.UAKE.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)

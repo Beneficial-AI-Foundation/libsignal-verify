@@ -1323,7 +1323,8 @@ The headlines of `Protocols/PQXDH/Security.lean` (and the restated `_total` form
 `Protocols/PQXDH/Security/Full.lean`) take their premises in `ExtractedContracts` and
 `ExtractedKEMContracts`. The two examples below reconstruct the earlier unbundled `_total`
 signatures (recorded verbatim in `ProtocolsTest/PQXDH/FaithfulnessUAKE.lean`) from the bundled
-headlines, showing logical equivalence. -/
+headlines, checking the forward implication (full bidirectional equivalence is in
+`ProtocolsTest/PQXDH/FaithfulnessUAKE.lean`). -/
 
 /-- The bundled Diffie-Hellman headline implies the earlier unbundled
 `uakeInitiator_secure_dh_total` signature. This is an interface check: it applies

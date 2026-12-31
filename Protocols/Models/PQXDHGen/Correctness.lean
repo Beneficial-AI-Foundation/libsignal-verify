@@ -203,8 +203,8 @@ section FirstMessageTerms
 attribute [local instance] FirstMessageSetting.decMsg FirstMessageSetting.sampleKey
 
 /-- Primitive, honest-input, and AEAD assumptions of model first-message correctness, with KEM
-decapsulation-error upper bound `δ_kem`. Omits `DecapsReturns` (not needed on the `KemDeltaCorrect`
-event). -/
+correctness-error upper bound `δ_kem`. Omits `DecapsReturns` (not needed on the `kemOK` success
+event bounded by `KemDeltaCorrect`). -/
 structure FirstMessageAssumptions (S : FirstMessageSetting) (δ_kem : ℝ≥0∞) : Prop where
   pqShape : PqKeysShape S.ops S.validPQ
   aliceDrawValid : AliceDrawValid S.ops S.validEC S.validPQ S.goodBytes S.validCT
