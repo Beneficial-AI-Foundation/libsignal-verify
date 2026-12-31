@@ -27,6 +27,7 @@ lemmas:
   `C.numDHKeys`, `C.numKemKeys`, `C.advKemBind`, `C.advIndCCA_*`, and `C.advPRF_*` delegate to
   the model-side terms on `C.toModelSetting`. `C.sharedSecretHitBound` divides by `2 ^ 256`
   directly, which equals the model term on `C.toModelSetting` because `Fintype.card Key = 2 ^ 256`.
+  The Diffie–Hellman collision term multiplies by `x25519PointBound = 1 / 2 ^ 250`.
 * `pqxdh_fg_secure_classic_code` (Theorem 5.1 shape, fault form): bounds `fgCodeAdvantage`
   under `cleanPQXDH` over all six Fig. 9 cases (A–F) with hybrid `min` terms on Cases D and E,
   retaining `+ Pr[⊥]`.
@@ -76,10 +77,13 @@ lemmas:
   `LEAK-BIND-SS-{CT,PK}` advantage on the code KEM key generator. This game is a local
   generalization of the fixed-two-key `LEAK` game of Fiedler–Günther Fig. 5 in which the
   adversary chooses both key indices, possibly equal; see `KEMBinding.leakBindExp`.
-* **No running-time claims or outer protocol coverage.** The bounds are query-bounded
-  reduction inequalities whose computational advantage terms are unquantified. Double Ratchet,
-  SPQR, wire parsing, timing side channels, error distinctions beyond `.accepted`/`.rejected`,
-  and deniability are out of scope.
+* **No running-time claims or outer protocol coverage.** The inequalities state no query or
+  running-time bound on the named reductions, and their computational advantage terms are
+  unquantified. Separate statements with deferred proofs bound the queries of the model IND-CCA
+  and PRF reductions under `A.Within β` (the `*_within` lemmas of
+  `Protocols/Models/PQXDHGen/FG/Reductions.lean`) and the budget of `fgDropReplays A`
+  (`fgDropReplays_within`). Double Ratchet, SPQR, wire parsing, timing side channels, error
+  distinctions beyond `.accepted`/`.rejected`, and deniability are out of scope.
 -/
 
 open OracleSpec OracleComp ENNReal NNReal
@@ -274,29 +278,22 @@ def FGCodeSetting.advPRF_ephemeral (C : FGCodeSetting) (A : C.Adversary)
     (β : AKE.FG.Budget) : ℝ :=
   C.toModelSetting.advPRF_ephemeral (fgDropReplays A) β
 
-/-- Key indistinguishability of an initiator session with an honest KEM prekey in the extracted
-code, with no fault term (classical adversaries only; Fiedler–Günther, Theorem 5.2 shape). Under
-`hExt`, `hKem`, `hA`, the budget `A.Within β`, and at most one `Test` query:
+/-- Extracted-code initiator key-indistinguishability bound (`|Pr[Exp = true] - 1/2|`) with an
+honest KEM prekey and no fault term (classical adversaries only; Fiedler–Günther, Thm. 5.2 shape):
   `Adv(A) ≤ N_DH² / 2^250 + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
           `+ n_p · n_ep · q_init · (Adv_cca,semi + Adv_prf,semi + p_hit)`
           `+ q_init · q_resp · (Adv_cca,eph + Adv_prf,eph + p_hit)`
-Here `n_p` and `n_ep` count parties and semi-static key batches, `q_init = β.initSends`,
-`q_resp = β.respCreates`, `N_DH` and `N_KEM` bound the honest DH and KEM public keys under `β`,
-`1 / 2^250` bounds X25519 public-key collisions, `p_hit = (β.respDelivers + q_init) / 2^256`, and
-`Adv_bind` is the `LEAK-BIND-SS-{CT,PK}` advantage on `max 2 N_KEM` keys. `hExt` assumes the
-extraction-boundary contracts for `max 1 q_init` generator draws, `hKem` assumes the KEM round-trip,
-public-key collision (`ε_kemPub`), and average `δ_kem`-correctness contracts, and `hA` keeps every
-submitted Kyber key below `Usize.max` bytes. Under `hExt` and `hA` the code never faults, so no
-`Pr[⊥]` term appears. Each `Adv_*` is the advantage of an explicit reduction built from
-`fgDropReplays A`, with no query or running-time bound. The experiment has no `RevealRand` and
-erases only logically; see the module docstring for all limits, including one-time Kyber prekey
-deletion. -/
+Here `x25519PointBound = 1 / 2^250` bounds X25519 public-key collisions, `δ_kem` upper-bounds
+average KEM error, `p_hit = (β.respDelivers + q_init) / 2^256`, and `Adv_bind` is indexed
+`max 2 N_KEM`-key `LEAK-BIND-SS-{CT,PK}`. `hExt`, `hKem`, and `hA` assume the extraction, KEM,
+and message-size contracts (making `Pr[⊥] = 0`). Each `Adv_*` is an explicit reduction from
+`fgDropReplays A` with no query/runtime bound in this theorem; see the module docstring. -/
 theorem pqxdh_fg_secure_kem_extracted
     (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
     (A : C.Adversary) (hA : A.SendsFittingFGMessages) (hβ : A.Within β) (hTest : β.tests ≤ 1) :
     C.kemAdvantage A ≤
-      (C.numDHKeys β : ℝ) ^ 2 / 2 ^ 250 + (C.numKemKeys β : ℝ) ^ 2 * ε_kemPub
+      (C.numDHKeys β : ℝ) ^ 2 * x25519PointBound + (C.numKemKeys β : ℝ) ^ 2 * ε_kemPub
       + (β.initSends * C.numKemKeys β : ℝ) * (δ_kem : ℝ) + C.advKemBind A β
       + (C.numParties * C.numEpochs * β.initSends : ℝ) *
           (C.advIndCCA_semiStatic A β + C.advPRF_semiStatic A β + C.sharedSecretHitBound β)
@@ -308,6 +305,7 @@ theorem pqxdh_fg_secure_kem_extracted
     hExt A hA
   dsimp only at h
   rw [hfail, ENNReal.toReal_zero, add_zero] at h
+  rw [x25519PointBound, mul_one_div]
   exact h
 
 /-- **Code-side FG Theorem 5.1 shape with fault term (classical hybrid, classical adversaries

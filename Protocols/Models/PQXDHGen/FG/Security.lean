@@ -95,9 +95,12 @@ game (a local generalization; see `KEMBinding.leakBindExp`) to `LEAK+r-BIND-SS-{
   Decoupled four-mode prekey pools appear in the BAKE model, which has no corruption query, so
   no statement gives the separate forward-secrecy guarantees of the four modes.
 * **Collapsed rejections and query-only reductions.** Step failures are observable as
-  `ExecStatus.rejected`, collapsing distinct error variants. The statements give
-  query-bounded reduction inequalities with no running-time guarantee, and do not cover
-  Double Ratchet, SPQR, wire parsing, or cryptographic deniability.
+  `ExecStatus.rejected`, collapsing distinct error variants. The inequalities themselves state no
+  query or running-time bound on the named reductions. Separate statements in `Reductions.lean`
+  (the `*_within` lemmas, such as `fgCcaRed52_ESS_within` and `fgPrfRed52_EE_within`, with
+  deferred proofs) bound the queries of the IND-CCA and PRF reductions under `A.Within β`. No
+  statement gives a running-time guarantee, and none covers Double Ratchet, SPQR, wire parsing, or
+  cryptographic deniability.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -106,16 +109,22 @@ namespace Protocols.Models.PQXDHGen.FG
 
 noncomputable section
 
-/-! ## Bound terms of the authentic-KEM bound
+/-! ## Bound terms of the FG key-indistinguishability bounds
 
-The definitions below name the quantities of the local classical adaptation of the
-Fiedler–Günther Theorem 5.2 bound, for a setting `S`, an adversary `A`, and a budget `β`. The
-adaptation differs from the displayed bound of the paper in three places. The binding term is the
-indexed `LEAK-BIND-SS-{CT,PK}` advantage on `max 2 N_KEM` keys instead of `LEAK+r` (see the module
-docstring). The semi-static reduction guesses the responder party as well as the key batch and the
-initiator session, so its multiplicity is `n_p · n_ep · q_init`. Each KEM case also carries the
-allowance `sharedSecretHitBound` for unrelated derivations that hit the shared secret; the bound
-of the paper has no such term. -/
+The definitions below name the quantities of the local classical adaptations of Fiedler–Günther
+Theorems 5.2 and 5.1, for a setting `S`, an adversary `A`, and a budget `β`. In the authentic-KEM
+bound, the adaptation differs from the paper's displayed Theorem 5.2 bound in several respects:
+* the binding term is the indexed `n`-user `LEAK-BIND-SS-{CT,PK}` advantage on `max 2 N_KEM` keys
+  rather than `LEAK+r` (recovered by `pqxdh_fg_secure_kem_leakPlusR`);
+* KEM public-key collisions use the quadratic bound `N_KEM² · ε_kemPub` instead of the paper's
+  `γ_coll(n_p · n_ss + n_s)`;
+* KEM decapsulation error scales as `q_init · N_KEM · δ_kem` under average-case correctness instead
+  of `n_s · δ_corr`;
+* the semi-static multiplicity `n_p · n_ep · q_init` guesses the responder party as well as the
+  batch and initiator session, and the ephemeral multiplicity splits the session budget as
+  `q_init · q_resp`;
+* each KEM case adds `sharedSecretHitBound` (`p_hit`) for unrelated derivations hitting the shared
+  secret. -/
 
 section BoundTerms
 
@@ -167,20 +176,16 @@ def FGSetting.advPRF_ephemeral (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Bu
 
 end BoundTerms
 
-/-- Key indistinguishability of an initiator session with an honest KEM prekey in the abstract
-PQXDH model (classical adversaries only; Fiedler–Günther, Theorem 5.2 shape). Under the
-assumptions `h`, the budget `A.Within β`, and at most one `Test` query:
+/-- Initiator key-indistinguishability bound (`|Pr[Exp = true] - 1/2|`) with an honest KEM
+prekey in the abstract model (classical adversaries only; Fiedler–Günther, Theorem 5.2 shape):
   `Adv(A) ≤ N_DH² · ε_dhPub + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
           `+ n_p · n_ep · q_init · (Adv_cca,semi + Adv_prf,semi + p_hit)`
           `+ q_init · q_resp · (Adv_cca,eph + Adv_prf,eph + p_hit)`
-Here `n_p` and `n_ep` count parties and semi-static key batches, `q_init = β.initSends`,
-`q_resp = β.respCreates`, `N_DH` and `N_KEM` bound the honest DH and KEM public keys under `β`,
-`ε_dhPub` and `ε_kemPub` bound public-key collisions, `δ_kem` is the average KEM decapsulation
-error (finite by `h`), `p_hit = (β.respDelivers + q_init) / |S.KeySpace|`, and `Adv_bind` is the
-`LEAK-BIND-SS-{CT,PK}` advantage on `max 2 N_KEM` keys. Each `Adv_*` is the advantage of an explicit
-reduction built from `A`, with no query or running-time bound. No DH-hardness or signature-forgery
-term appears. The experiment has no `RevealRand` and erases only logically; see the module
-docstring for all limits, including the one-time Kyber prekey deletion precondition. -/
+Here `n_p` and `n_ep` count parties and semi-static batches, `q_init = β.initSends`,
+`q_resp = β.respCreates`, `N_DH` and `N_KEM` bound honest keys under `β`, `δ_kem` upper-bounds
+average KEM error, `p_hit = (β.respDelivers + q_init) / |S.KeySpace|`, and `Adv_bind` is
+indexed `max 2 N_KEM`-key `LEAK-BIND-SS-{CT,PK}`. Each `Adv_*` is an explicit reduction from `A`
+with no query or running-time bound in this theorem; see the module docstring for all limits. -/
 theorem pqxdh_fg_secure_kem
     (S : FGSetting) {ε_dhPub ε_kemPub : ℝ} {δ_kem : ℝ≥0∞}
     (h : FGKemAssumptions S ε_dhPub ε_kemPub δ_kem)

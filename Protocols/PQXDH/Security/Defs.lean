@@ -44,6 +44,12 @@ noncomputable section
 
 variable {Rand Msg C IdC IdK : Type}
 
+/-- Point-mass bound `1 / 2 ^ 250` of the extracted X25519 code: a freshly generated public key,
+or Alice's fresh agreement value with a valid key pair, takes any fixed value with probability at
+most this bound (`code_ecPubUnpredictable`, `code_aliceAgreeUnpredictable`). -/
+def x25519PointBound : ℝ :=
+  1 / 2 ^ 250
+
 section Signature
 
 /-- The result of an extracted signing call or agreement call. -/

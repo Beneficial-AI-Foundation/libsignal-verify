@@ -300,7 +300,7 @@ theorem advPRF_ephemeral_unfold :
 earlier right-hand side, `let` bindings included. -/
 theorem pqxdh_fg_secure_kem_extracted_rhs_unfold (ε_pk : ℝ) (δ : ℝ≥0) :
     let C := legacyCodeSetting P n_ss prm cc;
-    ((C.numDHKeys β : ℝ) ^ 2 / 2 ^ 250 + (C.numKemKeys β : ℝ) ^ 2 * ε_pk
+    ((C.numDHKeys β : ℝ) ^ 2 * x25519PointBound + (C.numKemKeys β : ℝ) ^ 2 * ε_pk
       + (β.initSends * C.numKemKeys β : ℝ) * (δ : ℝ) + C.advKemBind A β
       + (C.numParties * C.numEpochs * β.initSends : ℝ) *
           (C.advIndCCA_semiStatic A β + C.advPRF_semiStatic A β + C.sharedSecretHitBound β)
@@ -326,7 +326,9 @@ theorem pqxdh_fg_secure_kem_extracted_rhs_unfold (ε_pk : ℝ) (δ : ℝ≥0) :
               (fgCcaRed52_EE o prm codeDHNorm A' β)
            + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
               (fgPrfRed52_EE o prm codeDHNorm A' β)
-           + ssHit)) := rfl
+           + ssHit)) := by
+  simp only [x25519PointBound, mul_one_div]
+  rfl
 
 end Unfold
 
@@ -366,8 +368,10 @@ theorem pqxdh_fg_secure_kem_extracted_toLegacy (hNew : type_of% @pqxdh_fg_secure
               (fgCcaRed52_EE o prm codeDHNorm A' β)
            + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
               (fgPrfRed52_EE o prm codeDHNorm A' β)
-           + ssHit) :=
-  hNew (legacyCodeSetting P n_ss prm cc) β hExt hK A hA hβ hTest
+           + ssHit) := by
+  have h := hNew (legacyCodeSetting P n_ss prm cc) β hExt hK A hA hβ hTest
+  rw [x25519PointBound, mul_one_div] at h
+  exact h
 
 /-- The earlier statement of `pqxdh_fg_secure_kem_extracted`, word for word, obtained from the
 headline. -/
@@ -409,14 +413,16 @@ theorem pqxdh_fg_secure_kem_extracted_fromLegacy
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
     (A : C.Adversary) (hA : A.SendsFittingFGMessages) (hβ : A.Within β) (hTest : β.tests ≤ 1) :
     C.kemAdvantage A ≤
-      (C.numDHKeys β : ℝ) ^ 2 / 2 ^ 250 + (C.numKemKeys β : ℝ) ^ 2 * ε_kemPub
+      (C.numDHKeys β : ℝ) ^ 2 * x25519PointBound + (C.numKemKeys β : ℝ) ^ 2 * ε_kemPub
       + (β.initSends * C.numKemKeys β : ℝ) * (δ_kem : ℝ) + C.advKemBind A β
       + (C.numParties * C.numEpochs * β.initSends : ℝ) *
           (C.advIndCCA_semiStatic A β + C.advPRF_semiStatic A β + C.sharedSecretHitBound β)
       + (β.initSends * β.respCreates : ℝ) *
-          (C.advIndCCA_ephemeral A β + C.advPRF_ephemeral A β + C.sharedSecretHitBound β) :=
-  @hLegacy C.Rand C.params C.numParties C.numEpochs C.modelParams C.consts A hA β hβ hTest hExt
-    ε_kemPub δ_kem hKem
+          (C.advIndCCA_ephemeral A β + C.advPRF_ephemeral A β + C.sharedSecretHitBound β) := by
+  have h := @hLegacy C.Rand C.params C.numParties C.numEpochs C.modelParams C.consts A hA β hβ
+    hTest hExt ε_kemPub δ_kem hKem
+  rw [x25519PointBound, mul_one_div]
+  exact h
 
 example : type_of% @pqxdh_fg_secure_kem_extracted_toLegacy =
     (type_of% @pqxdh_fg_secure_kem_extracted →
@@ -461,10 +467,10 @@ theorem hasRoom_unfold (β : BakeBudget) :
     (legacySetting o ae prm alloc msg valid shape good cipher).alloc.HasRoom β =
       alloc.HasRoom β := rfl
 
-theorem numChallengeEpochs_unfold (β : BakeBudget) : numChallengeEpochs β = bakeEpochMult β := rfl
+theorem numChallengeEpochs_unfold (β : BakeBudget) : β.numChallengeEpochs = bakeEpochMult β := rfl
 
 theorem spkCollisionTerm_unfold (β : BakeBudget) (εecpk : ℝ) :
-    spkCollisionTerm β εecpk = bakeSpkCollTerm β εecpk := rfl
+    β.spkCollisionTerm εecpk = bakeSpkCollTerm β εecpk := rfl
 
 variable (A : BakeAdversary (bakeInitiator o ae prm alloc msg)) (β : BakeBudget)
 
@@ -496,9 +502,9 @@ theorem advIntCtxt_indist_dh_unfold :
 right-hand side. -/
 theorem pqxdh_bake_secure_dh_rhs_unfold (εdh εecpk : ℝ) :
     let S := legacySetting o ae prm alloc msg valid shape good cipher;
-    (S.advSig_dh A + (β.ch.steps : ℝ) * εdh + spkCollisionTerm β εecpk
-      + (numChallengeEpochs β : ℝ) * S.advODH_auth A β + S.advIntCtxt_auth_dh A
-      + (numChallengeEpochs β : ℝ) * S.advODH_indist A β + S.advIntCtxt_indist_dh A) =
+    (S.advSig_dh A + (β.ch.steps : ℝ) * εdh + β.spkCollisionTerm εecpk
+      + (β.numChallengeEpochs : ℝ) * S.advODH_auth A β + S.advIntCtxt_auth_dh A
+      + (β.numChallengeEpochs : ℝ) * S.advODH_indist A β + S.advIntCtxt_indist_dh A) =
     ((bakeSigRed .dh A).advantage.toReal + (β.ch.steps : ℝ) * εdh
       + bakeSpkCollTerm β εecpk
       + (bakeEpochMult β : ℝ) * UAKE.genODHAdvantage good (bakeOdhRed₅ A (bakeEpochMult β))
@@ -556,9 +562,9 @@ theorem pqxdh_bake_secure_dh_fromLegacy (hLegacy : type_of% @pqxdh_bake_secure_d
     (S : BakeSetting) {ε_dhAgree ε_dhPub : ℝ} (h : BakeDHAssumptions S ε_dhAgree ε_dhPub)
     (A : S.Adversary) (β : BakeBudget) (hβ : A.Within β) (hRoom : S.alloc.HasRoom β) :
     S.advantage A ≤
-      S.advSig_dh A + (β.ch.steps : ℝ) * ε_dhAgree + spkCollisionTerm β ε_dhPub
-      + (numChallengeEpochs β : ℝ) * S.advODH_auth A β + S.advIntCtxt_auth_dh A
-      + (numChallengeEpochs β : ℝ) * S.advODH_indist A β + S.advIntCtxt_indist_dh A :=
+      S.advSig_dh A + (β.ch.steps : ℝ) * ε_dhAgree + β.spkCollisionTerm ε_dhPub
+      + (β.numChallengeEpochs : ℝ) * S.advODH_auth A β + S.advIntCtxt_auth_dh A
+      + (β.numChallengeEpochs : ℝ) * S.advODH_indist A β + S.advIntCtxt_indist_dh A :=
   @hLegacy S.t S.Msg S.C S.decId S.decPub S.decPK S.decCT S.decBytes S.decMsg S.decC S.sampleKey
     S.ops S.aead S.params S.alloc S.msg S.validEC S.validPQ S.goodBytes S.validCT ε_dhAgree ε_dhPub
     h.dhReqs h.spkUnpredictable A β hβ hRoom
