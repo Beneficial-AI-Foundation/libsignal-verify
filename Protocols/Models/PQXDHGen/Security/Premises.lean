@@ -228,6 +228,22 @@ def collTerm (kind : PrekeyKind) (β : AKE.UAKE.Budget) (εpk : ℝ) : ℝ :=
   | .oneTime => ((β.ch.opens : ℝ) ^ 2 + β.po.opens) * εpk
   | .lastResort => 0
 
+/-- Challenge-stage KEM guessing cap allowed by `β` for prekey kind `kind`
+(`β.ch.opens` for `.oneTime`, `1` for `.lastResort`). -/
+abbrev _root_.AKE.UAKE.Budget.numKemKeys (β : AKE.UAKE.Budget) (kind : PrekeyKind) : ℕ :=
+  mult kind β
+
+/-- Cross-stage KEM public-key collision bound allowed by `β` for prekey kind `kind`
+(`(β.ch.opens² + β.po.opens) · ε_kemPub` for `.oneTime`, `0` for `.lastResort`). -/
+abbrev _root_.AKE.UAKE.Budget.kemCollisionTerm (β : AKE.UAKE.Budget) (kind : PrekeyKind)
+    (ε_kemPub : ℝ) : ℝ :=
+  collTerm kind β ε_kemPub
+
+/-- Total responder delivery steps allowed by `β` across both stages
+(`β.ch.steps + β.po.steps`). -/
+abbrev _root_.AKE.UAKE.Budget.totalRespSteps (β : AKE.UAKE.Budget) : ℕ :=
+  β.ch.steps + β.po.steps
+
 /-- The answer of the decapsulation oracle: refused on the challenge ciphertext, or the
 decapsulation. -/
 inductive GDecOut (t : Types)

@@ -34,6 +34,12 @@ persistent store `BakeCodeStore`):
   (`BakeBudget.ofUAKE β`), recovering epoch multiplier `1` for DH and exact `UAKE.mult` /
   `UAKE.collTerm` for `.oneTime` and `.lastResort`.
 
+All seven advantage bounds are stated over a `BakeCodeSetting` `C`, with contract bundles
+(`C.DHFaultContracts`, `C.KemFaultContracts`, `C.ExtractedContracts`, `C.KemContracts`), dotted
+budget helpers on `BakeBudget` and `AKE.UAKE.Budget`, `x25519PointBound = 1 / 2 ^ 250`, and named
+reduction advantage terms delegating to `C.toModelSetting` at `A.reindex`. The advantage
+`C.advantage A` is `|Pr[bakeCodeExp = true] - 1/2|`.
+
 ## Scope limits
 
 * **Classical adversaries only.** Every bound retains the classical joint signature reduction
@@ -111,180 +117,323 @@ theorem bakeCodeExp_noLostMass [DecidableEq Msg]
     rustRuntime.prFail (bakeCodeExp P prm msg cc A) = 0 := by
   sorry
 
-/-- **Code-side BAKE advantage bound with fault term: Diffie-Hellman route, classical adversaries
-only.**
+/-! ## Code-side setting, contract bundles, and named bound terms -/
 
-  `Adv(A) ≤ ε_sig + q_B / 2^250 + ((1 + r_ch) · r_ch + r_po) / 2^250`
-          `+ (1 + r_ch) · ε_odh,5 + (1 + r_ch) · ε_odh,6`
-          `+ ε_ae,5 + ε_ae,6 + Pr[⊥]`.
+/-- Code-side setting of the extracted BAKE bounds: caller generator and AEAD parameters,
+two-party protocol parameters, fixed initiator plaintext, and prekey metadata constants. -/
+structure BakeCodeSetting where
+  /-- Caller random-number-generator state type. -/
+  Rand : Type
+  /-- Plaintext type of the synthetic confirmation wrapper. -/
+  Msg : Type
+  /-- Ciphertext type of the synthetic confirmation wrapper. -/
+  C : Type
+  /-- Curve prekey ID type of `Params`. -/
+  IdC : Type
+  /-- Kyber prekey ID type of `Params`. -/
+  IdK : Type
+  [decMsg : DecidableEq Msg]
+  [decC : DecidableEq C]
+  /-- Caller generator, KEM key generator, and synthetic AEAD parameters. -/
+  params : Params Rand Msg C IdC IdK
+  /-- Two-party protocol parameters over `codeTypes`. -/
+  modelParams : UParams codeTypes
+  /-- Fixed initiator plaintext sent inside the synthetic wrapper. -/
+  msg : Msg
+  /-- Caller-supplied prekey timestamps and bundle metadata. -/
+  consts : CodeConsts
 
-Covers mixed one-time/last-resort prekeys, optional one-time EC prekeys, and signed-prekey epoch
-rotation under `A.Within β` and `codeIdAlloc.HasRoom β`, using `A.reindex` and external curve,
-`libcrux`, SHA-512, HKDF, and generator contracts. No corruption, no `RevealRand`, synthetic
-three-message confirmation wrapper, and query budget `β` on `A` only (no `IsQueryBoundP` query
-bounds or running-time bounds are stated on the ten reductions). -/
-theorem pqxdh_bake_secure_dh_fault [DecidableEq Msg] [DecidableEq C]
-    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
-    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
-    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
-    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
-    (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
-    (hSha : Sha512PartsTotal) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
-    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (A : BakeAdversary (bakeCodeScheme P prm msg cc))
-    (β : BakeBudget) (hβ : A.Within β) (hId : codeIdAlloc.HasRoom β)
-    (hFresh : CoinsDrawsFresh P (max 1 β.ch.challenges)) :
-    let o := codeOps P.withCodeKeygen
-    let A' := A.reindex (proto' := bakeInitiator o P.aead prm codeIdAlloc msg)
-    bakeCodeAdvantage P prm msg cc A ≤
-      (bakeSigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
-      + bakeSpkCollTerm β (1 / 2 ^ 250)
-      + (bakeEpochMult β : ℝ) *
-          Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood
-            (bakeOdhRed₅ A' (bakeEpochMult β))
-      + (bakeEpochMult β : ℝ) *
-          Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood
-            (bakeOdhRed₆ A' (bakeEpochMult β))
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .dh A')
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .dh A')
-      + (rustRuntime.prFail (bakeCodeExp P prm msg cc A)).toReal := by
+/-- Adversary type of a `BakeCodeSetting`. -/
+abbrev BakeCodeSetting.Adversary (C : BakeCodeSetting) :=
+  letI := C.decMsg
+  BakeAdversary (bakeCodeScheme C.params C.modelParams C.msg C.consts)
+
+/-- Extraction-boundary contracts for the fault-form code-side BAKE Diffie–Hellman bound (omits
+`UuidTryParseTotal` and `AddressFitsInMemory`, since `Pr[⊥]` is retained). -/
+structure BakeCodeSetting.DHFaultContracts (C : BakeCodeSetting) (β : BakeBudget) : Prop where
+  x25519Secret : X25519SecretContract
+  x25519Agreement : X25519AgreementContract
+  pkFrom : LibcruxPublicKeyTryFrom
+  skFrom : LibcruxPrivateKeyTryFrom
+  ctFrom : LibcruxCiphertextTryFrom
+  ctRef : LibcruxCiphertextAsRef
+  encapsTotal : LibcruxKyberEncapsTotal
+  decapsTotal : LibcruxKyberDecapsTotal
+  sha512 : Sha512PartsTotal
+  hkdf : ∃ H : crypto.HmacSha256, crypto.HkdfSha256Contract H
+  rng : ∃ Dom : C.Rand → Prop,
+    RngTotal C.params.cryptoRngInst.RngCoreInst Dom ∧
+    RngTotal C.params.rngInst.rand_core_1RngCoreInst Dom ∧
+    ∀ r ∈ support C.params.coins, Dom r
+  pqKeyShape : ∀ kp ∈ support C.params.pqKeygen, PQKeyPairShape kp
+  drawsFresh : CoinsDrawsFresh C.params (max 1 β.ch.challenges)
+
+/-- Extraction-boundary and KEM contracts for the fault-form code-side BAKE KEM bound (omits
+`skFrom`, `ctFrom`, `decapsTotal`, `UuidTryParseTotal`, and `AddressFitsInMemory`). -/
+structure BakeCodeSetting.KemFaultContracts (C : BakeCodeSetting) (β : BakeBudget)
+    (ε_kemPub : ℝ) (δ_kem : ℝ≥0) : Prop where
+  x25519Secret : X25519SecretContract
+  x25519Agreement : X25519AgreementContract
+  pkFrom : LibcruxPublicKeyTryFrom
+  ctRef : LibcruxCiphertextAsRef
+  ctRoundTrip : LibcruxCiphertextRoundTrip
+  encapsTotal : LibcruxKyberEncapsTotal
+  sha512 : Sha512PartsTotal
+  hkdf : ∃ H : crypto.HmacSha256, crypto.HkdfSha256Contract H
+  rng : ∃ Dom : C.Rand → Prop,
+    RngTotal C.params.cryptoRngInst.RngCoreInst Dom ∧
+    RngTotal C.params.rngInst.rand_core_1RngCoreInst Dom ∧
+    ∀ r ∈ support C.params.coins, Dom r
+  pqKeyShape : ∀ kp ∈ support C.params.pqKeygen, PQKeyPairShape kp
+  pkMaxProb : ∀ pk : PQPub,
+    (Pr{let y ← (·.public_key) <$> C.params.pqKeygen}[y = pk]).toReal ≤ ε_kemPub
+  deltaCorrect : LibcruxKyberDeltaCorrect C.params δ_kem
+  drawsFresh : CoinsDrawsFresh C.params (max 1 β.ch.challenges)
+
+/-- Extraction-boundary and address contracts for the no-fault code-side BAKE bounds
+(`ExtractedContracts` for `max 1 β.ch.challenges` generator draws). -/
+abbrev BakeCodeSetting.ExtractedContracts (C : BakeCodeSetting) (β : BakeBudget) : Prop :=
+  Protocols.PQXDH.ExtractedContracts C.params C.modelParams (max 1 β.ch.challenges)
+
+/-- Code-side KEM contracts: ciphertext round trip, KEM public-key point-mass upper bound
+`ε_kemPub`, and decapsulation-error upper bound `δ_kem` (`ExtractedKEMContracts`). -/
+abbrev BakeCodeSetting.KemContracts (C : BakeCodeSetting) (ε_kemPub : ℝ) (δ_kem : ℝ≥0) : Prop :=
+  ExtractedKEMContracts C.params ε_kemPub δ_kem
+
+section CodeBoundTerms
+
+attribute [local instance] BakeCodeSetting.decMsg BakeCodeSetting.decC
+
+/-- The abstract `BakeSetting` matching a code-side setting: `codeTypes`,
+`codeOps C.params.withCodeKeygen`, `C.params.aead`, `codeIdAlloc`, and the code predicates. -/
+def BakeCodeSetting.toModelSetting (C : BakeCodeSetting) :
+    Protocols.Models.PQXDHGen.BAKE.BakeSetting where
+  t := codeTypes
+  Msg := C.Msg
+  C := C.C
+  ops := codeOps C.params.withCodeKeygen
+  aead := C.params.aead
+  params := C.modelParams
+  alloc := codeIdAlloc
+  msg := C.msg
+  validEC := codeValid
+  validPQ := codeShape
+  goodBytes := codeGood
+  validCT := codeCipher
+
+/-- The abstract `BakeKemSpace` matching a code-side setting (`Key`, `keyToSlice`,
+`codeFreshIn`). -/
+def BakeCodeSetting.toModelKemSpace (C : BakeCodeSetting) :
+    Protocols.Models.PQXDHGen.BAKE.BakeKemSpace C.toModelSetting where
+  fintypeKey := inferInstanceAs (Fintype Key)
+  KeySpace := Key
+  encodeSS := keyToSlice
+  freshIn := codeFreshIn
+
+/-- Code-side BAKE experiment advantage `|Pr[bakeCodeExp = true] - 1/2|` (`Adv(A)`). -/
+def BakeCodeSetting.advantage (C : BakeCodeSetting) (A : C.Adversary) : ℝ :=
+  bakeCodeAdvantage C.params C.modelParams C.msg C.consts A
+
+/-- Probability that the code-side BAKE experiment panics or does not terminate (`Pr[⊥]`). -/
+def BakeCodeSetting.faultProb (C : BakeCodeSetting) (A : C.Adversary) : ℝ :=
+  (rustRuntime.prFail (bakeCodeExp C.params C.modelParams C.msg C.consts A)).toReal
+
+/-- Upper bound on the probability that a random 768-bit session-key triple collides with a logged
+derivation (`p_key`): `(β.ch.steps + β.po.steps) / 2 ^ 768`, which may exceed `1`. -/
+def BakeCodeSetting.sessionKeyHitBound (_C : BakeCodeSetting) (β : AKE.UAKE.Budget) : ℝ :=
+  (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768
+
+/-- Joint signature unforgeability advantage of the Diffie–Hellman route (`Adv_sig`) on
+`A.reindex`. -/
+def BakeCodeSetting.advSig_dh (C : BakeCodeSetting) (A : C.Adversary) : ℝ :=
+  C.toModelSetting.advSig_dh A.reindex
+
+/-- Challenge-stage (authentication) ODH advantage (`Adv_odh,auth`) on `A.reindex`. -/
+def BakeCodeSetting.advODH_auth (C : BakeCodeSetting) (A : C.Adversary) (β : BakeBudget) : ℝ :=
+  C.toModelSetting.advODH_auth A.reindex β
+
+/-- Two-stage (key-indistinguishability) ODH advantage (`Adv_odh,ind`) on `A.reindex`. -/
+def BakeCodeSetting.advODH_indist (C : BakeCodeSetting) (A : C.Adversary) (β : BakeBudget) : ℝ :=
+  C.toModelSetting.advODH_indist A.reindex β
+
+/-- Challenge-stage (authentication) AEAD ciphertext-integrity advantage of the DH route
+(`Adv_intctxt,auth`) on `A.reindex`. -/
+def BakeCodeSetting.advIntCtxt_auth_dh (C : BakeCodeSetting) (A : C.Adversary) : ℝ :=
+  C.toModelSetting.advIntCtxt_auth_dh A.reindex
+
+/-- Two-stage (key-indistinguishability) AEAD ciphertext-integrity advantage of the DH route
+(`Adv_intctxt,ind`) on `A.reindex`. -/
+def BakeCodeSetting.advIntCtxt_indist_dh (C : BakeCodeSetting) (A : C.Adversary) : ℝ :=
+  C.toModelSetting.advIntCtxt_indist_dh A.reindex
+
+/-- Joint signature unforgeability advantage of the KEM route (`Adv_sig`) on `A.reindex`. -/
+def BakeCodeSetting.advSig_kem (C : BakeCodeSetting) (A : C.Adversary) : ℝ :=
+  C.toModelSetting.advSig_kem A.reindex
+
+/-- Challenge-stage (authentication) KEM IND-CCA advantage (`Adv_cca,auth`) on `A.reindex`,
+guessing among `n` challenge-stage KEM keys. -/
+def BakeCodeSetting.advIndCCA_auth (C : BakeCodeSetting) (A : C.Adversary) (n : ℕ) : ℝ :=
+  C.toModelSetting.advIndCCA_auth C.toModelKemSpace A.reindex n
+
+/-- Two-stage (key-indistinguishability) KEM IND-CCA advantage (`Adv_cca,ind`) on `A.reindex`,
+guessing among `n` challenge-stage KEM keys. -/
+def BakeCodeSetting.advIndCCA_indist (C : BakeCodeSetting) (A : C.Adversary) (n : ℕ) : ℝ :=
+  C.toModelSetting.advIndCCA_indist C.toModelKemSpace A.reindex n
+
+/-- Challenge-stage (authentication) KDF PRF advantage (`Adv_prf,auth`) on `A.reindex`, guessing
+among `n` challenge-stage KEM keys. -/
+def BakeCodeSetting.advPRF_auth (C : BakeCodeSetting) (A : C.Adversary) (n : ℕ) : ℝ :=
+  C.toModelSetting.advPRF_auth C.toModelKemSpace A.reindex n
+
+/-- Two-stage (key-indistinguishability) KDF PRF advantage (`Adv_prf,ind`) on `A.reindex`,
+guessing among `n` challenge-stage KEM keys. -/
+def BakeCodeSetting.advPRF_indist (C : BakeCodeSetting) (A : C.Adversary) (n : ℕ) : ℝ :=
+  C.toModelSetting.advPRF_indist C.toModelKemSpace A.reindex n
+
+/-- Fresh-input KDF PRF collision-detection advantage (`Adv_prf,hit`) on `A.reindex`, guessing
+among `n` challenge-stage KEM keys. -/
+def BakeCodeSetting.advPRF_hit (C : BakeCodeSetting) (A : C.Adversary) (n : ℕ) : ℝ :=
+  C.toModelSetting.advPRF_hit C.toModelKemSpace A.reindex n
+
+/-- Challenge-stage (authentication) AEAD ciphertext-integrity advantage of the KEM route
+(`Adv_intctxt,auth`) on `A.reindex`. -/
+def BakeCodeSetting.advIntCtxt_auth_kem (C : BakeCodeSetting) (A : C.Adversary) : ℝ :=
+  C.toModelSetting.advIntCtxt_auth_kem A.reindex
+
+/-- Two-stage (key-indistinguishability) AEAD ciphertext-integrity advantage of the KEM route
+(`Adv_intctxt,ind`) on `A.reindex`. -/
+def BakeCodeSetting.advIntCtxt_indist_kem (C : BakeCodeSetting) (A : C.Adversary) : ℝ :=
+  C.toModelSetting.advIntCtxt_indist_kem A.reindex
+
+end CodeBoundTerms
+
+/-- Code-side BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on the Diffie–Hellman route,
+retaining fault mass `Pr[⊥]` (classical adversaries only; Hashimoto–Katsumata–Wiggers model):
+  `Adv(A) ≤ Adv_sig + q_step / 2^250 + coll_SPK`
+          `+ E_ch · Adv_odh,auth + E_ch · Adv_odh,ind + Adv_intctxt,auth + Adv_intctxt,ind + Pr[⊥]`
+Here `q_step = β.ch.steps`, `E_ch = 1 + β.ch.rotates`, `x25519PointBound = 1 / 2^250`,
+`coll_SPK = (E_ch · β.ch.rotates + β.po.rotates) / 2^250`, and `Pr[⊥]` is panic/non-termination
+mass. `hFault` assumes the extraction contracts and `hRoom` grants `codeIdAlloc` capacity.
+Revealing a partner scores by fair coin; each `Adv_*` is built from `A.reindex` with no query or
+runtime bound. One tested session, no corruption, synthetic wrapper; see the module docstring. -/
+theorem pqxdh_bake_secure_dh_fault
+    (C : BakeCodeSetting) (β : BakeBudget) (hFault : C.DHFaultContracts β)
+    (A : C.Adversary) (hβ : A.Within β) (hRoom : codeIdAlloc.HasRoom β) :
+    C.advantage A ≤
+      C.advSig_dh A + (β.ch.steps : ℝ) * x25519PointBound + β.spkCollisionTerm x25519PointBound
+      + (β.numChallengeEpochs : ℝ) * C.advODH_auth A β
+      + (β.numChallengeEpochs : ℝ) * C.advODH_indist A β
+      + C.advIntCtxt_auth_dh A + C.advIntCtxt_indist_dh A
+      + C.faultProb A := by
   sorry
 
-/-- **Code-side BAKE advantage bound with fault term: KEM route, classical adversaries only.**
-
-  `Adv(A) ≤ ε_sig + coll`
-          `+ N · (δ + ε_cca,5 + ε_cca,6 + ε_prf,5 + ε_prf,6 + ε_hit + s / 2^768)`
-          `+ ε_ae,5 + ε_ae,6 + Pr[⊥]`
-
-with `N = bakeMult β = β.ch.opens` and `coll = bakeCollTerm β εpk`. Covers mixed prekeys,
-optional one-time EC prekeys, and epoch rotation under `A.Within β`, `codeIdAlloc.HasRoom β`,
-and `β.ch.steps + β.po.steps + 1 < 2 ^ 768`. Classical adversaries only (`bakeSigRed` is
-classical); no corruption, no `RevealRand`, synthetic confirmation wrapper, and query budget `β`
-on `A` only (no `IsQueryBoundP` query bounds or running-time bounds are stated on the ten
-reductions). -/
-theorem pqxdh_bake_secure_kem_fault [DecidableEq Msg] [DecidableEq C]
-    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
-    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
-    (hPkFrom : LibcruxPublicKeyTryFrom) (hCtRef : LibcruxCiphertextAsRef)
-    (hCtRT : LibcruxCiphertextRoundTrip) (hEncL : LibcruxKyberEncapsTotal)
-    (hSha : Sha512PartsTotal) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
-    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (εpk : ℝ) (hpk : ∀ pk : PQPub,
-      (Pr{let y ← (·.public_key) <$> P.pqKeygen}[y = pk]).toReal ≤ εpk)
-    (δ : ℝ≥0) (hδ : LibcruxKyberDeltaCorrect P δ)
-    (A : BakeAdversary (bakeCodeScheme P prm msg cc))
-    (β : BakeBudget) (hβ : A.Within β) (hId : codeIdAlloc.HasRoom β)
-    (hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768)
-    (hFresh : CoinsDrawsFresh P (max 1 β.ch.challenges)) :
-    let o := codeOps P.withCodeKeygen
-    let A' := A.reindex (proto' := bakeInitiator o P.aead prm codeIdAlloc msg)
-    bakeCodeAdvantage P prm msg cc A ≤
-      (bakeSigRed .kem A').advantage.toReal + bakeCollTerm β εpk
-      + (bakeMult β : ℝ) *
-          ((δ : ℝ)
-          + Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
-              (bakeCcaRed₅ A' (bakeMult β))
-          + Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
-              (bakeCcaRed₆ A' (bakeMult β))
-          + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-              (bakePrfRed₅ A' (bakeMult β))
-          + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-              (bakePrfRed₆ A' (bakeMult β))
-          + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-              (bakePrfHitRed codeFreshIn A' (bakeMult β))
-          + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .kem A')
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .kem A')
-      + (rustRuntime.prFail (bakeCodeExp P prm msg cc A)).toReal := by
+/-- Code-side BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on the KEM route, retaining
+fault mass `Pr[⊥]` (classical adversaries only; Hashimoto–Katsumata–Wiggers BAKE model):
+  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM · (δ_kem + Adv_cca,auth + Adv_cca,ind`
+          `+ Adv_prf,auth + Adv_prf,ind + Adv_prf,hit + p_key)`
+          `+ Adv_intctxt,auth + Adv_intctxt,ind + Pr[⊥]`
+Here `N_KEM = β.ch.opens`, `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub`, `δ_kem`
+upper-bounds average KEM error, `p_key = (β.ch.steps + β.po.steps) / 2^768`, and `Pr[⊥]` is
+panic/divergence mass. `hFault` assumes extraction and KEM contracts; `hRoom`/`hβF` bound IDs
+and steps. Revealing a partner scores by fair coin; each `Adv_*` has no query or runtime bound.
+One tested session, no corruption, synthetic wrapper; see the module docstring for all limits. -/
+theorem pqxdh_bake_secure_kem_fault
+    (C : BakeCodeSetting) (β : BakeBudget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
+    (hFault : C.KemFaultContracts β ε_kemPub δ_kem)
+    (A : C.Adversary) (hβ : A.Within β) (hRoom : codeIdAlloc.HasRoom β)
+    (hβF : β.totalRespSteps + 1 < 2 ^ 768) :
+    C.advantage A ≤
+      C.advSig_kem A + β.kemCollisionTerm ε_kemPub
+      + (β.numKemKeys : ℝ) *
+          ((δ_kem : ℝ) + C.advIndCCA_auth A β.numKemKeys + C.advIndCCA_indist A β.numKemKeys
+           + C.advPRF_auth A β.numKemKeys + C.advPRF_indist A β.numKemKeys
+           + C.advPRF_hit A β.numKemKeys + C.sessionKeyHitBound β.toUAKE)
+      + C.advIntCtxt_auth_kem A + C.advIntCtxt_indist_kem A
+      + C.faultProb A := by
   sorry
 
-/-- **Code-side BAKE advantage bound (no fault term): Diffie-Hellman route, classical adversaries
-only.**
+/-- Code-side BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on the Diffie–Hellman route
+with no fault term (classical adversaries only; Hashimoto–Katsumata–Wiggers BAKE model):
+  `Adv(A) ≤ Adv_sig + q_step / 2^250 + coll_SPK`
+          `+ E_ch · Adv_odh,auth + E_ch · Adv_odh,ind + Adv_intctxt,auth + Adv_intctxt,ind`
+Here `q_step = β.ch.steps`, `E_ch = 1 + β.ch.rotates`, `x25519PointBound = 1 / 2^250`, and
+`coll_SPK = (E_ch · β.ch.rotates + β.po.rotates) / 2^250`. `hExt` and `hA` assume the extraction
+and fitting-message contracts (setting `Pr[⊥] = 0`); `hRoom` grants `codeIdAlloc` capacity.
+Revealing a partner scores by fair coin; each `Adv_*` is built from `A.reindex` with no query or
+runtime bound. One tested session, no corruption, synthetic wrapper; see the module docstring. -/
+theorem pqxdh_bake_secure_dh_extracted
+    (C : BakeCodeSetting) (β : BakeBudget) (hExt : C.ExtractedContracts β)
+    (A : C.Adversary) (hA : A.SendsFittingBakeCodeMessages)
+    (hβ : A.Within β) (hRoom : codeIdAlloc.HasRoom β) :
+    C.advantage A ≤
+      C.advSig_dh A + (β.ch.steps : ℝ) * x25519PointBound + β.spkCollisionTerm x25519PointBound
+      + (β.numChallengeEpochs : ℝ) * C.advODH_auth A β
+      + (β.numChallengeEpochs : ℝ) * C.advODH_indist A β
+      + C.advIntCtxt_auth_dh A + C.advIntCtxt_indist_dh A := by
+  have hFault : C.DHFaultContracts β :=
+    { x25519Secret := hExt.x25519Secret
+      x25519Agreement := hExt.x25519Agreement
+      pkFrom := hExt.pkFrom
+      skFrom := hExt.skFrom
+      ctFrom := hExt.ctFrom
+      ctRef := hExt.ctRef
+      encapsTotal := hExt.encapsTotal
+      decapsTotal := hExt.decapsTotal
+      sha512 := hExt.sha512
+      hkdf := hExt.hkdf
+      rng := hExt.rng
+      pqKeyShape := hExt.pqKeyShape
+      drawsFresh := hExt.drawsFresh }
+  have h := pqxdh_bake_secure_dh_fault C β hFault A hβ hRoom
+  have hfail : C.faultProb A = 0 := by
+    let _ := C.decMsg
+    rw [BakeCodeSetting.faultProb, bakeCodeExp_noLostMass C.params C.modelParams C.msg C.consts A
+      hA β hβ hRoom hExt, ENNReal.toReal_zero]
+  rw [hfail, add_zero] at h
+  exact h
 
-Combines `pqxdh_bake_secure_dh_fault` with `bakeCodeExp_noLostMass` over
-`ExtractedContracts P prm (max 1 β.ch.challenges)` to eliminate the `Pr[⊥]` term (proof body
-without `sorry`; inherits `sorryAx` from `pqxdh_bake_secure_dh_fault` and
-`bakeCodeExp_noLostMass`). -/
-theorem pqxdh_bake_secure_dh_extracted [DecidableEq Msg] [DecidableEq C]
-    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
-    (A : BakeAdversary (bakeCodeScheme P prm msg cc))
-    (hA : A.SendsFittingBakeCodeMessages)
-    (β : BakeBudget) (hβ : A.Within β) (hId : codeIdAlloc.HasRoom β)
-    (hC : ExtractedContracts P prm (max 1 β.ch.challenges)) :
-    let o := codeOps P.withCodeKeygen
-    let A' := A.reindex (proto' := bakeInitiator o P.aead prm codeIdAlloc msg)
-    bakeCodeAdvantage P prm msg cc A ≤
-      (bakeSigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
-      + bakeSpkCollTerm β (1 / 2 ^ 250)
-      + (bakeEpochMult β : ℝ) *
-          Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood
-            (bakeOdhRed₅ A' (bakeEpochMult β))
-      + (bakeEpochMult β : ℝ) *
-          Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood
-            (bakeOdhRed₆ A' (bakeEpochMult β))
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .dh A')
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .dh A') := by
-  obtain ⟨H, hH⟩ := hC.hkdf
-  obtain ⟨Dom, hRng, hSigRng, hCoins⟩ := hC.rng
-  have h := pqxdh_bake_secure_dh_fault P prm msg cc
-    hC.x25519Secret hC.x25519Agreement hC.pkFrom hC.skFrom hC.ctFrom hC.ctRef
-    hC.encapsTotal hC.decapsTotal hC.sha512 H hH
-    Dom hRng hSigRng hCoins hC.pqKeyShape A β hβ hId hC.drawsFresh
-  have hfail := bakeCodeExp_noLostMass P prm msg cc A hA β hβ hId hC
-  intro o A'
-  dsimp only [o, A'] at h ⊢
-  rwa [hfail, ENNReal.toReal_zero, add_zero] at h
-
-/-- **Code-side BAKE advantage bound (no fault term): KEM route, classical adversaries only.**
-
-Combines `pqxdh_bake_secure_kem_fault` with `bakeCodeExp_noLostMass` over
-`ExtractedContracts P prm (max 1 β.ch.challenges)` and `ExtractedKEMContracts P εpk δ` to
-eliminate the `Pr[⊥]` term (proof body without `sorry`; inherits `sorryAx` from
-`pqxdh_bake_secure_kem_fault` and `bakeCodeExp_noLostMass`). -/
-theorem pqxdh_bake_secure_kem_extracted [DecidableEq Msg] [DecidableEq C]
-    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
-    (A : BakeAdversary (bakeCodeScheme P prm msg cc))
-    (hA : A.SendsFittingBakeCodeMessages)
-    (β : BakeBudget) (hβ : A.Within β) (hId : codeIdAlloc.HasRoom β)
-    (hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768)
-    (hC : ExtractedContracts P prm (max 1 β.ch.challenges))
-    (εpk : ℝ) (δ : ℝ≥0) (hKem : ExtractedKEMContracts P εpk δ) :
-    let o := codeOps P.withCodeKeygen
-    let A' := A.reindex (proto' := bakeInitiator o P.aead prm codeIdAlloc msg)
-    bakeCodeAdvantage P prm msg cc A ≤
-      (bakeSigRed .kem A').advantage.toReal + bakeCollTerm β εpk
-      + (bakeMult β : ℝ) *
-          ((δ : ℝ)
-          + Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
-              (bakeCcaRed₅ A' (bakeMult β))
-          + Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
-              (bakeCcaRed₆ A' (bakeMult β))
-          + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-              (bakePrfRed₅ A' (bakeMult β))
-          + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-              (bakePrfRed₆ A' (bakeMult β))
-          + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-              (bakePrfHitRed codeFreshIn A' (bakeMult β))
-          + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .kem A')
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .kem A') := by
-  obtain ⟨H, hH⟩ := hC.hkdf
-  obtain ⟨Dom, hRng, hSigRng, hCoins⟩ := hC.rng
-  have h := pqxdh_bake_secure_kem_fault P prm msg cc
-    hC.x25519Secret hC.x25519Agreement hC.pkFrom hC.ctRef
-    hKem.ctRoundTrip hC.encapsTotal hC.sha512 H hH
-    Dom hRng hSigRng hCoins hC.pqKeyShape εpk hKem.pkMaxProb δ hKem.deltaCorrect
-    A β hβ hId hβF hC.drawsFresh
-  have hfail := bakeCodeExp_noLostMass P prm msg cc A hA β hβ hId hC
-  intro o A'
-  dsimp only [o, A'] at h ⊢
-  rwa [hfail, ENNReal.toReal_zero, add_zero] at h
+/-- Code-side BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on the KEM route with no fault
+term (classical adversaries only; Hashimoto–Katsumata–Wiggers BAKE model):
+  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM · (δ_kem + Adv_cca,auth + Adv_cca,ind`
+          `+ Adv_prf,auth + Adv_prf,ind + Adv_prf,hit + p_key) + Adv_intctxt,auth + Adv_intctxt,ind`
+Here `N_KEM = β.ch.opens`, `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub`, `δ_kem`
+upper-bounds average KEM error, and `p_key = (β.ch.steps + β.po.steps) / 2^768`. `hExt`, `hKem`,
+and `hA` assume the extraction, KEM, and message-size contracts (setting `Pr[⊥] = 0`); `hRoom`
+and `hβF` bound IDs and steps. Revealing a partner scores by fair coin; each `Adv_*` is built
+from `A.reindex` with no query or runtime bound. No corruption, synthetic wrapper; see module. -/
+theorem pqxdh_bake_secure_kem_extracted
+    (C : BakeCodeSetting) (β : BakeBudget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
+    (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
+    (A : C.Adversary) (hA : A.SendsFittingBakeCodeMessages) (hβ : A.Within β)
+    (hRoom : codeIdAlloc.HasRoom β) (hβF : β.totalRespSteps + 1 < 2 ^ 768) :
+    C.advantage A ≤
+      C.advSig_kem A + β.kemCollisionTerm ε_kemPub
+      + (β.numKemKeys : ℝ) *
+          ((δ_kem : ℝ) + C.advIndCCA_auth A β.numKemKeys + C.advIndCCA_indist A β.numKemKeys
+           + C.advPRF_auth A β.numKemKeys + C.advPRF_indist A β.numKemKeys
+           + C.advPRF_hit A β.numKemKeys + C.sessionKeyHitBound β.toUAKE)
+      + C.advIntCtxt_auth_kem A + C.advIntCtxt_indist_kem A := by
+  have hFault : C.KemFaultContracts β ε_kemPub δ_kem :=
+    { x25519Secret := hExt.x25519Secret
+      x25519Agreement := hExt.x25519Agreement
+      pkFrom := hExt.pkFrom
+      ctRef := hExt.ctRef
+      ctRoundTrip := hKem.ctRoundTrip
+      encapsTotal := hExt.encapsTotal
+      sha512 := hExt.sha512
+      hkdf := hExt.hkdf
+      rng := hExt.rng
+      pqKeyShape := hExt.pqKeyShape
+      pkMaxProb := hKem.pkMaxProb
+      deltaCorrect := hKem.deltaCorrect
+      drawsFresh := hExt.drawsFresh }
+  have h := pqxdh_bake_secure_kem_fault C β hFault A hβ hRoom hβF
+  have hfail : C.faultProb A = 0 := by
+    let _ := C.decMsg
+    rw [BakeCodeSetting.faultProb, bakeCodeExp_noLostMass C.params C.modelParams C.msg C.consts A
+      hA β hβ hRoom hExt, ENNReal.toReal_zero]
+  rw [hfail, add_zero] at h
+  exact h
 
 /-- **Global atomic check-and-mark replay uniqueness (code-side, unconditional):**
 across every reachable execution of `bakeCodeExpWithEnv` (both stages, including early
@@ -303,96 +452,80 @@ theorem bakeCodeExp_replay_installs_at_most_once [DecidableEq Msg]
       (completedOneTimeECIds z.2).Nodup := by
   sorry
 
-/-- **Code-side fixed-kind recovery (DH route, zero rotations):** specializes
-`pqxdh_bake_secure_dh_extracted` at `BakeBudget.ofUAKE β`, recovering epoch multiplier `1` (proof
-body without `sorry`; inherits `sorryAx` from `pqxdh_bake_secure_dh_extracted`). -/
-theorem pqxdh_bake_recovers_fixed_dh_extracted [DecidableEq Msg] [DecidableEq C]
-    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
-    (A : BakeAdversary (bakeCodeScheme P prm msg cc))
-    (hA : A.SendsFittingBakeCodeMessages)
-    (β : AKE.UAKE.Budget) (hβ : A.Within (BakeBudget.ofUAKE β))
-    (hId : codeIdAlloc.HasRoom (BakeBudget.ofUAKE β))
-    (hC : ExtractedContracts P prm (max 1 β.ch.challenges)) :
-    let o := codeOps P.withCodeKeygen
-    let A' := A.reindex (proto' := bakeInitiator o P.aead prm codeIdAlloc msg)
-    bakeCodeAdvantage P prm msg cc A ≤
-      (bakeSigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
-      + Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood (bakeOdhRed₅ A' 1)
-      + Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood (bakeOdhRed₆ A' 1)
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .dh A')
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .dh A') := by
-  have hmain := pqxdh_bake_secure_dh_extracted P prm msg cc A hA (BakeBudget.ofUAKE β) hβ hId hC
+/-- Zero-rotation code-side BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on the
+Diffie–Hellman route, specializing `pqxdh_bake_secure_dh_extracted` (classical adversaries only):
+  `Adv(A) ≤ Adv_sig + q_step / 2^250`
+          `+ Adv_odh,auth + Adv_odh,ind + Adv_intctxt,auth + Adv_intctxt,ind`
+Here `q_step = β.ch.steps` and `x25519PointBound = 1 / 2^250`; with zero rotations, the epoch
+factor reduces to `1` and `coll_SPK = 0`. `hExt` and `hA` assume the extraction and message-size
+contracts (setting `Pr[⊥] = 0`), and `hRoom` grants `codeIdAlloc` capacity. Proof body contains
+no `sorry` (inherits `sorryAx` from `pqxdh_bake_secure_dh_extracted`). Revealing a partner scores
+by fair coin; each `Adv_*` has no query or runtime bound. No corruption; see module docstring. -/
+theorem pqxdh_bake_recovers_fixed_dh_extracted
+    (C : BakeCodeSetting) (β : AKE.UAKE.Budget)
+    (hExt : C.ExtractedContracts (BakeBudget.ofUAKE β))
+    (A : C.Adversary) (hA : A.SendsFittingBakeCodeMessages)
+    (hβ : A.Within (BakeBudget.ofUAKE β)) (hRoom : codeIdAlloc.HasRoom (BakeBudget.ofUAKE β)) :
+    C.advantage A ≤
+      C.advSig_dh A + (β.ch.steps : ℝ) * x25519PointBound
+      + C.advODH_auth A (BakeBudget.ofUAKE β) + C.advODH_indist A (BakeBudget.ofUAKE β)
+      + C.advIntCtxt_auth_dh A + C.advIntCtxt_indist_dh A := by
+  have hmain := pqxdh_bake_secure_dh_extracted C (BakeBudget.ofUAKE β) hExt A hA hβ hRoom
+  dsimp only [BakeBudget.numChallengeEpochs, BakeBudget.spkCollisionTerm] at hmain
   simpa [bakeEpochMult, bakeSpkCollTerm, BakeBudget.ofUAKE] using hmain
 
-/-- **Code-side fixed-kind recovery (KEM route, `.oneTime`, zero rotations):** specializes
-`pqxdh_bake_secure_kem_extracted` at `BakeBudget.ofUAKE β`, recovering
-`UAKE.mult .oneTime β` and `UAKE.collTerm .oneTime β εpk` identically (proof body without `sorry`;
-inherits `sorryAx` from `pqxdh_bake_secure_kem_extracted`). -/
-theorem pqxdh_bake_recovers_fixed_kem_oneTime_extracted [DecidableEq Msg] [DecidableEq C]
-    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
-    (A : BakeAdversary (bakeCodeScheme P prm msg cc))
-    (hA : A.SendsFittingBakeCodeMessages)
-    (β : AKE.UAKE.Budget) (hβ : A.Within (BakeBudget.ofUAKE β))
-    (_hK : A.FixedKind .oneTime) (hId : codeIdAlloc.HasRoom (BakeBudget.ofUAKE β))
-    (hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768)
-    (hC : ExtractedContracts P prm (max 1 β.ch.challenges))
-    (εpk : ℝ) (δ : ℝ≥0) (hKem : ExtractedKEMContracts P εpk δ) :
-    let o := codeOps P.withCodeKeygen
-    let A' := A.reindex (proto' := bakeInitiator o P.aead prm codeIdAlloc msg)
-    bakeCodeAdvantage P prm msg cc A ≤
-      (bakeSigRed .kem A').advantage.toReal
-      + Protocols.Models.PQXDHGen.UAKE.collTerm .oneTime β εpk
-      + (Protocols.Models.PQXDHGen.UAKE.mult .oneTime β : ℝ) *
-          ((δ : ℝ)
-          + Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
-              (bakeCcaRed₅ A' (Protocols.Models.PQXDHGen.UAKE.mult .oneTime β))
-          + Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
-              (bakeCcaRed₆ A' (Protocols.Models.PQXDHGen.UAKE.mult .oneTime β))
-          + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-              (bakePrfRed₅ A' (Protocols.Models.PQXDHGen.UAKE.mult .oneTime β))
-          + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-              (bakePrfRed₆ A' (Protocols.Models.PQXDHGen.UAKE.mult .oneTime β))
-          + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-              (bakePrfHitRed codeFreshIn A' (Protocols.Models.PQXDHGen.UAKE.mult .oneTime β))
-          + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .kem A')
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .kem A') := by
-  exact pqxdh_bake_secure_kem_extracted P prm msg cc A hA (BakeBudget.ofUAKE β) hβ hId hβF hC
-    εpk δ hKem
+/-- Zero-rotation one-time-prekey code-side BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on
+the KEM route, specializing `pqxdh_bake_secure_kem_extracted` (classical adversaries only):
+  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM · (δ_kem + Adv_cca,auth + Adv_cca,ind`
+          `+ Adv_prf,auth + Adv_prf,ind + Adv_prf,hit + p_key) + Adv_intctxt,auth + Adv_intctxt,ind`
+Here `N_KEM = β.ch.opens`, `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub`, `δ_kem`
+upper-bounds average KEM error, and `p_key = (β.ch.steps + β.po.steps) / 2^768`. `hExt`, `hKem`,
+and `hA` assume the extraction, KEM, and message-size contracts (`Pr[⊥] = 0`); `_hKind` fixes
+`.oneTime`, and `hRoom`/`hβF` bound IDs and steps. Proof body has no `sorry` (inherits `sorryAx`
+from `pqxdh_bake_secure_kem_extracted`). No corruption, synthetic wrapper; see module docstring. -/
+theorem pqxdh_bake_recovers_fixed_kem_oneTime_extracted
+    (C : BakeCodeSetting) (β : AKE.UAKE.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
+    (hExt : C.ExtractedContracts (BakeBudget.ofUAKE β)) (hKem : C.KemContracts ε_kemPub δ_kem)
+    (A : C.Adversary) (hA : A.SendsFittingBakeCodeMessages)
+    (hβ : A.Within (BakeBudget.ofUAKE β)) (_hKind : A.FixedKind .oneTime)
+    (hRoom : codeIdAlloc.HasRoom (BakeBudget.ofUAKE β)) (hβF : β.totalRespSteps + 1 < 2 ^ 768) :
+    C.advantage A ≤
+      C.advSig_kem A + β.kemCollisionTerm .oneTime ε_kemPub
+      + (β.numKemKeys .oneTime : ℝ) *
+          ((δ_kem : ℝ)
+           + C.advIndCCA_auth A (β.numKemKeys .oneTime)
+           + C.advIndCCA_indist A (β.numKemKeys .oneTime)
+           + C.advPRF_auth A (β.numKemKeys .oneTime)
+           + C.advPRF_indist A (β.numKemKeys .oneTime)
+           + C.advPRF_hit A (β.numKemKeys .oneTime) + C.sessionKeyHitBound β)
+      + C.advIntCtxt_auth_kem A + C.advIntCtxt_indist_kem A := by
+  exact pqxdh_bake_secure_kem_extracted C (BakeBudget.ofUAKE β) hExt hKem A hA hβ hRoom hβF
 
-/-- **Code-side fixed-kind recovery (KEM route, `.lastResort`, zero rotations):** separate
-lifetime at-most-one-generation theorem recovering exact `UAKE.mult .lastResort β = 1` and
-`UAKE.collTerm .lastResort β εpk = 0` (even when the single last-resort generation happens in the
-post-challenge stage). -/
-theorem pqxdh_bake_recovers_fixed_kem_lastResort_extracted [DecidableEq Msg] [DecidableEq C]
-    (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (cc : CodeConsts)
-    (A : BakeAdversary (bakeCodeScheme P prm msg cc))
-    (hA : A.SendsFittingBakeCodeMessages)
-    (β : AKE.UAKE.Budget) (hβ : A.Within (BakeBudget.ofUAKE β))
-    (hK : A.FixedKind .lastResort) (hId : codeIdAlloc.HasRoom (BakeBudget.ofUAKE β))
-    (hβF : β.ch.steps + β.po.steps + 1 < 2 ^ 768)
-    (hC : ExtractedContracts P prm (max 1 β.ch.challenges))
-    (εpk : ℝ) (δ : ℝ≥0) (hKem : ExtractedKEMContracts P εpk δ) :
-    let o := codeOps P.withCodeKeygen
-    let A' := A.reindex (proto' := bakeInitiator o P.aead prm codeIdAlloc msg)
-    bakeCodeAdvantage P prm msg cc A ≤
-      (bakeSigRed .kem A').advantage.toReal
-      + Protocols.Models.PQXDHGen.UAKE.collTerm .lastResort β εpk
-      + (Protocols.Models.PQXDHGen.UAKE.mult .lastResort β : ℝ) *
-          ((δ : ℝ)
-          + Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
-              (bakeCcaRed₅ A' (Protocols.Models.PQXDHGen.UAKE.mult .lastResort β))
-          + Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
-              (bakeCcaRed₆ A' (Protocols.Models.PQXDHGen.UAKE.mult .lastResort β))
-          + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-              (bakePrfRed₅ A' (Protocols.Models.PQXDHGen.UAKE.mult .lastResort β))
-          + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-              (bakePrfRed₆ A' (Protocols.Models.PQXDHGen.UAKE.mult .lastResort β))
-          + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-              (bakePrfHitRed codeFreshIn A' (Protocols.Models.PQXDHGen.UAKE.mult .lastResort β))
-          + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .kem A')
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .kem A') := by
+/-- Zero-rotation last-resort-prekey code-side BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`)
+on the KEM route with exact factor `1` and zero collisions (classical adversaries only):
+  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM · (δ_kem + Adv_cca,auth + Adv_cca,ind`
+          `+ Adv_prf,auth + Adv_prf,ind + Adv_prf,hit + p_key) + Adv_intctxt,auth + Adv_intctxt,ind`
+Here for `.lastResort`, `N_KEM = 1` and `coll_KEM = 0`, `δ_kem` upper-bounds average KEM error,
+and `p_key = (β.ch.steps + β.po.steps) / 2^768`. `hExt`, `hKem`, and `hA` assume the extraction,
+KEM, and message-size contracts (`Pr[⊥] = 0`); `hKind` fixes `.lastResort` (at most one generation
+across both stages), and `hRoom`/`hβF` bound IDs and steps. Revealing a partner scores by fair
+coin; each `Adv_*` has no query or runtime bound. No corruption; see the module docstring. -/
+theorem pqxdh_bake_recovers_fixed_kem_lastResort_extracted
+    (C : BakeCodeSetting) (β : AKE.UAKE.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
+    (hExt : C.ExtractedContracts (BakeBudget.ofUAKE β)) (hKem : C.KemContracts ε_kemPub δ_kem)
+    (A : C.Adversary) (hA : A.SendsFittingBakeCodeMessages)
+    (hβ : A.Within (BakeBudget.ofUAKE β)) (hKind : A.FixedKind .lastResort)
+    (hRoom : codeIdAlloc.HasRoom (BakeBudget.ofUAKE β)) (hβF : β.totalRespSteps + 1 < 2 ^ 768) :
+    C.advantage A ≤
+      C.advSig_kem A + β.kemCollisionTerm .lastResort ε_kemPub
+      + (β.numKemKeys .lastResort : ℝ) *
+          ((δ_kem : ℝ)
+           + C.advIndCCA_auth A (β.numKemKeys .lastResort)
+           + C.advIndCCA_indist A (β.numKemKeys .lastResort)
+           + C.advPRF_auth A (β.numKemKeys .lastResort)
+           + C.advPRF_indist A (β.numKemKeys .lastResort)
+           + C.advPRF_hit A (β.numKemKeys .lastResort) + C.sessionKeyHitBound β)
+      + C.advIntCtxt_auth_kem A + C.advIntCtxt_indist_kem A := by
   sorry
 
 end

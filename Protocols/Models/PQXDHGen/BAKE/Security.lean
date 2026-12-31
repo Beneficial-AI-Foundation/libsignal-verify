@@ -21,10 +21,11 @@ Katsumata, and Wiggers (*Bundled Authenticated Key Exchange: A Concrete Treatmen
   `BakeDHAssumptions`, the budget terms `β.numChallengeEpochs` and `β.spkCollisionTerm`, and the
   named terms `S.advSig_dh`, `S.advODH_auth`, `S.advODH_indist`, `S.advIntCtxt_auth_dh`, and
   `S.advIntCtxt_indist_dh`. The advantage `S.advantage A` is `|Pr[BakeExp = true] - 1/2|`.
-* `pqxdh_bake_secure_kem`: KEM-route bound with unified Kyber guessing factor
-  `bakeMult β = β.ch.opens` and collision term
-  `bakeCollTerm β εpk = (β.ch.opens ^ 2 + β.po.opens) * εpk` (lazy per-epoch last-resort
-  allocation guarantees at most one fresh Kyber generation per `openT`).
+* `pqxdh_bake_secure_kem`: KEM-route bound over `BakeSetting`, `BakeKemSpace`, and
+  `BakeKemAssumptions` with unified Kyber guessing factor `β.numKemKeys = bakeMult β = β.ch.opens`
+  and collision term `β.kemCollisionTerm ε_kemPub = (β.ch.opens ^ 2 + β.po.opens) * ε_kemPub`
+  (lazy per-epoch last-resort allocation guarantees at most one fresh Kyber generation per
+  `openT`).
 * `pqxdh_bake_recovers_fixed_dh` and `pqxdh_bake_recovers_fixed_kem_oneTime`: direct
   specializations at `BakeBudget.ofUAKE β` (`rotates = 0`) with proof bodies without `sorry`,
   derived directly from the unified bounds (inheriting `sorryAx` from `pqxdh_bake_secure_dh` /
@@ -160,6 +161,31 @@ structure BakeDHAssumptions (S : BakeSetting) (ε_dhAgree ε_dhPub : ℝ) : Prop
   /-- Point-mass bound `ε_dhPub` on signed EC prekey public keys drawn by `S.ops.ecKeys`. -/
   spkUnpredictable : EcSpkUnpredictable S.ops ε_dhPub
 
+/-- Fixed-epoch Diffie–Hellman assumptions of the BAKE model (zero rotations): `UAKE.DHReqs` with
+agreement unpredictability `ε_dhAgree`, needing no signed-prekey collision premise. -/
+abbrev BakeFixedDHAssumptions (S : BakeSetting) (ε_dhAgree : ℝ) : Prop :=
+  UAKE.DHReqs S.ops S.validEC S.validPQ S.goodBytes S.validCT ε_dhAgree
+
+/-- Extra KEM-route parameters on a `BakeSetting`: finite key type, raw shared-secret space and
+encoding, and fresh-input selector for KDF PRF collision detection. -/
+structure BakeKemSpace (S : BakeSetting) where
+  [fintypeKey : Fintype S.t.Key]
+  /-- Raw KEM shared-secret space (`κ`). -/
+  KeySpace : Type
+  [sampleKeySpace : SampleableType KeySpace]
+  /-- Encoding of raw KEM shared secrets as byte strings. -/
+  encodeSS : KeySpace → S.t.Bytes
+  /-- Fresh-input selector for KDF PRF collision detection. -/
+  freshIn : List (UAKE.GIn S.t) → UAKE.GIn S.t
+
+/-- KEM-route assumptions of the BAKE model under budget `β`: `UAKE.KEMReqs` with KEM public-key
+point-mass upper bound `ε_kemPub`, finite decapsulation-error upper bound `δ_kem`, good encoding,
+and valid fresh-input selector `K.freshIn`. -/
+abbrev BakeKemAssumptions (S : BakeSetting) (K : BakeKemSpace S) (β : BakeBudget)
+    (ε_kemPub : ℝ) (δ_kem : ℝ≥0∞) : Prop :=
+  UAKE.KEMReqs S.ops K.encodeSS S.validEC S.validPQ S.goodBytes S.validCT
+    ε_kemPub δ_kem β.toUAKE K.freshIn
+
 /-- Largest number of challenge-stage signed-prekey epochs allowed by `β`
 (`E_ch = 1 + β.ch.rotates`). -/
 abbrev BakeBudget.numChallengeEpochs (β : BakeBudget) : ℕ :=
@@ -218,6 +244,62 @@ Diffie–Hellman route (`Adv_intctxt,ind`). -/
 def BakeSetting.advIntCtxt_indist_dh (S : BakeSetting) (A : S.Adversary) : ℝ :=
   AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .dh A)
 
+/-- Joint signature unforgeability advantage of the KEM route (`Adv_sig`). -/
+def BakeSetting.advSig_kem (S : BakeSetting) (A : S.Adversary) : ℝ :=
+  (bakeSigRed .kem A).advantage.toReal
+
+/-- Challenge-stage (authentication) KEM IND-CCA advantage (`Adv_cca,auth`); the reduction
+guesses among `n` challenge-stage KEM keys. -/
+def BakeSetting.advIndCCA_auth (S : BakeSetting) (K : BakeKemSpace S) (A : S.Adversary)
+    (n : ℕ) : ℝ :=
+  letI := K.sampleKeySpace
+  UAKE.genCCAAdvantage K.encodeSS (bakeCcaRed₅ A n)
+
+/-- Challenge-stage (authentication) KDF PRF advantage (`Adv_prf,auth`); the reduction guesses
+among `n` challenge-stage KEM keys. -/
+def BakeSetting.advPRF_auth (S : BakeSetting) (K : BakeKemSpace S) (A : S.Adversary)
+    (n : ℕ) : ℝ :=
+  letI := K.sampleKeySpace
+  UAKE.genPRFAdvantage S.goodBytes K.encodeSS (bakePrfRed₅ A n)
+
+/-- Two-stage (key-indistinguishability) KEM IND-CCA advantage (`Adv_cca,ind`); the reduction
+guesses among `n` challenge-stage KEM keys. -/
+def BakeSetting.advIndCCA_indist (S : BakeSetting) (K : BakeKemSpace S) (A : S.Adversary)
+    (n : ℕ) : ℝ :=
+  letI := K.sampleKeySpace
+  UAKE.genCCAAdvantage K.encodeSS (bakeCcaRed₆ A n)
+
+/-- Two-stage (key-indistinguishability) KDF PRF advantage (`Adv_prf,ind`); the reduction
+guesses among `n` challenge-stage KEM keys. -/
+def BakeSetting.advPRF_indist (S : BakeSetting) (K : BakeKemSpace S) (A : S.Adversary)
+    (n : ℕ) : ℝ :=
+  letI := K.sampleKeySpace
+  UAKE.genPRFAdvantage S.goodBytes K.encodeSS (bakePrfRed₆ A n)
+
+/-- Fresh-input KDF PRF collision-detection advantage (`Adv_prf,hit`); the reduction guesses among
+`n` challenge-stage KEM keys. -/
+def BakeSetting.advPRF_hit (S : BakeSetting) (K : BakeKemSpace S) (A : S.Adversary)
+    (n : ℕ) : ℝ :=
+  letI := K.sampleKeySpace
+  UAKE.genPRFAdvantage S.goodBytes K.encodeSS (bakePrfHitRed K.freshIn A n)
+
+/-- Upper bound on the probability that a random session-key triple collides with a logged
+derivation (`p_key`): `(β.ch.steps + β.po.steps) / |S.t.Key| ^ 3`, which may exceed `1`. -/
+def BakeSetting.sessionKeyHitBound (S : BakeSetting) (K : BakeKemSpace S)
+    (β : AKE.UAKE.Budget) : ℝ :=
+  letI := K.fintypeKey
+  (β.ch.steps + β.po.steps : ℝ) / (Fintype.card S.t.Key : ℝ) ^ 3
+
+/-- Challenge-stage (authentication) AEAD ciphertext-integrity advantage of the KEM route
+(`Adv_intctxt,auth`). -/
+def BakeSetting.advIntCtxt_auth_kem (S : BakeSetting) (A : S.Adversary) : ℝ :=
+  AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .kem A)
+
+/-- Two-stage (key-indistinguishability) AEAD ciphertext-integrity advantage of the KEM route
+(`Adv_intctxt,ind`). -/
+def BakeSetting.advIntCtxt_indist_kem (S : BakeSetting) (A : S.Adversary) : ℝ :=
+  AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .kem A)
+
 end BoundTerms
 
 /-- BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on the Diffie–Hellman route with mixed
@@ -238,131 +320,110 @@ theorem pqxdh_bake_secure_dh
       + (β.numChallengeEpochs : ℝ) * S.advODH_indist A β + S.advIntCtxt_indist_dh A := by
   sorry
 
-/-- **BAKE model advantage bound: KEM route (mixed prekeys and rotation epochs, unified budget,
-classical adversaries only).**
-
-  `Adv(A) ≤ ε_sig + coll + N · δ + N · (ε_cca,5 + ε_prf,5) + ε_ae,5`
-          `+ N · (ε_cca,6 + ε_prf,6 + ε_hit + s / |K|^3) + ε_ae,6`
-
-with `N = bakeMult β = β.ch.opens` and `coll = bakeCollTerm β εpk = (β.ch.opens^2 + β.po.opens) *
-εpk`. Classical adversaries only (`bakeSigRed` is classical); no corruption, no `RevealRand`,
-synthetic three-message confirmation wrapper, and query budget `β` on `A` only (no
-`IsQueryBoundP` query bounds or running-time bounds are stated on the ten reductions). -/
-theorem pqxdh_bake_secure_kem {t : Types} {Msg C : Type}
-    [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
-    [DecidableEq t.Bytes] [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] [Fintype t.Key]
-    (o : Ops t) (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C)
-    (prm : UAKE.UParams t) (alloc : IdAlloc t) (msg : Msg)
-    (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (κ : Type) [SampleableType κ] (enc : κ → t.Bytes) (εpk : ℝ) (δ : ℝ≥0∞)
-    (A : BakeAdversary (bakeInitiator o ae prm alloc msg))
-    (β : BakeBudget) (hβ : A.Within β) (hId : alloc.HasRoom β)
-    (freshIn : List (UAKE.GIn t) → UAKE.GIn t)
-    (h : UAKE.KEMReqs o enc valid shape good cipher εpk δ β.toUAKE freshIn) :
-    bakeAdvantage ProbCompRuntime.probComp (bakePartnering o ae prm alloc msg) A ≤
-      (bakeSigRed .kem A).advantage.toReal + bakeCollTerm β εpk
-      + (bakeMult β : ℝ) * δ.toReal
-      + (bakeMult β : ℝ) * (UAKE.genCCAAdvantage enc (bakeCcaRed₅ A (bakeMult β))
-          + UAKE.genPRFAdvantage good enc (bakePrfRed₅ A (bakeMult β)))
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .kem A)
-      + (bakeMult β : ℝ) * (UAKE.genCCAAdvantage enc (bakeCcaRed₆ A (bakeMult β))
-          + UAKE.genPRFAdvantage good enc (bakePrfRed₆ A (bakeMult β))
-          + UAKE.genPRFAdvantage good enc (bakePrfHitRed freshIn A (bakeMult β))
-          + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3)
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .kem A) := by
+/-- BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on the KEM route with mixed prekeys and
+epoch rotation (classical adversaries only; Hashimoto–Katsumata–Wiggers BAKE model):
+  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM · δ_kem + N_KEM · (Adv_cca,auth + Adv_prf,auth)`
+          `+ Adv_intctxt,auth + N_KEM · (Adv_cca,ind + Adv_prf,ind + Adv_prf,hit + p_key)`
+          `+ Adv_intctxt,ind`
+Here `N_KEM = β.ch.opens`, `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub`, `δ_kem`
+upper-bounds average KEM error, and `p_key = (β.ch.steps + β.po.steps) / |S.t.Key|³`. `K` gives
+the KEM space and fresh-input selector, `h` bundles `UAKE.KEMReqs`, and `hRoom` grants allocator
+capacity. Revealing a partner scores by fair coin; each `Adv_*` is an explicit reduction from `A`
+with no query or runtime bound. No corruption, synthetic wrapper; see the module docstring. -/
+theorem pqxdh_bake_secure_kem
+    (S : BakeSetting) (K : BakeKemSpace S) (β : BakeBudget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0∞}
+    (h : BakeKemAssumptions S K β ε_kemPub δ_kem)
+    (A : S.Adversary) (hβ : A.Within β) (hRoom : S.alloc.HasRoom β) :
+    S.advantage A ≤
+      S.advSig_kem A + β.kemCollisionTerm ε_kemPub + (β.numKemKeys : ℝ) * δ_kem.toReal
+      + (β.numKemKeys : ℝ) * (S.advIndCCA_auth K A β.numKemKeys + S.advPRF_auth K A β.numKemKeys)
+      + S.advIntCtxt_auth_kem A
+      + (β.numKemKeys : ℝ) *
+          (S.advIndCCA_indist K A β.numKemKeys + S.advPRF_indist K A β.numKemKeys
+           + S.advPRF_hit K A β.numKemKeys + S.sessionKeyHitBound K β.toUAKE)
+      + S.advIntCtxt_indist_kem A := by
   sorry
 
-/-- **Fixed-kind recovery (DH route, zero rotations):** specializes `pqxdh_bake_secure_dh` at
-`BakeBudget.ofUAKE β`, recovering epoch multiplier `1` (proof body without `sorry`; inherits
-`sorryAx` from `pqxdh_bake_secure_dh`). -/
-theorem pqxdh_bake_recovers_fixed_dh {t : Types} {Msg C : Type}
-    [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
-    [DecidableEq t.Bytes] [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key]
-    (o : Ops t) (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C)
-    (prm : UAKE.UParams t) (alloc : IdAlloc t) (msg : Msg)
-    (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (εdh : ℝ) (h : UAKE.DHReqs o valid shape good cipher εdh)
-    (A : BakeAdversary (bakeInitiator o ae prm alloc msg))
-    (β : AKE.UAKE.Budget) (hβ : A.Within (BakeBudget.ofUAKE β))
-    (hId : alloc.HasRoom (BakeBudget.ofUAKE β)) :
-    bakeAdvantage ProbCompRuntime.probComp (bakePartnering o ae prm alloc msg) A ≤
-      (bakeSigRed .dh A).advantage.toReal + (β.ch.steps : ℝ) * εdh
-      + UAKE.genODHAdvantage good (bakeOdhRed₅ A 1)
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .dh A)
-      + UAKE.genODHAdvantage good (bakeOdhRed₆ A 1)
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .dh A) := by
-  have h1 : EcSpkUnpredictable o 1 := fun Y =>
+/-- Zero-rotation BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on the Diffie–Hellman route,
+specializing `pqxdh_bake_secure_dh` at `BakeBudget.ofUAKE β` (classical adversaries only):
+  `Adv(A) ≤ Adv_sig + q_step · ε_dhAgree`
+          `+ Adv_odh,auth + Adv_intctxt,auth + Adv_odh,ind + Adv_intctxt,ind`
+Here `q_step = β.ch.steps`, `ε_dhAgree` bounds Alice's ephemeral DH agreement hit probability, `h`
+bundles `UAKE.DHReqs` (no SPK collision term is needed when `rotates = 0`), and `hRoom` grants
+allocator capacity. The epoch factor reduces to `1` with no `sorry` in this proof body (inherits
+`sorryAx` from `pqxdh_bake_secure_dh`). Revealing a partner scores by fair coin; each `Adv_*` has
+no query or runtime bound. One tested session, no corruption, synthetic wrapper; see module doc. -/
+theorem pqxdh_bake_recovers_fixed_dh
+    (S : BakeSetting) {ε_dhAgree : ℝ} (h : BakeFixedDHAssumptions S ε_dhAgree)
+    (A : S.Adversary) (β : AKE.UAKE.Budget)
+    (hβ : A.Within (BakeBudget.ofUAKE β)) (hRoom : S.alloc.HasRoom (BakeBudget.ofUAKE β)) :
+    S.advantage A ≤
+      S.advSig_dh A + (β.ch.steps : ℝ) * ε_dhAgree
+      + S.advODH_auth A (BakeBudget.ofUAKE β) + S.advIntCtxt_auth_dh A
+      + S.advODH_indist A (BakeBudget.ofUAKE β) + S.advIntCtxt_indist_dh A := by
+  have h1 : EcSpkUnpredictable S.ops 1 := fun Y =>
     (ENNReal.toReal_mono ENNReal.one_ne_top (prEvent_le_one _)).trans_eq ENNReal.toReal_one
-  have hmain := pqxdh_bake_secure_dh
-    { t := t, Msg := Msg, C := C, ops := o, aead := ae, params := prm, alloc := alloc, msg := msg,
-      validEC := valid, validPQ := shape, goodBytes := good, validCT := cipher } ⟨h, h1⟩ A
-    (BakeBudget.ofUAKE β) hβ hId
+  have hmain := pqxdh_bake_secure_dh S ⟨h, h1⟩ A (BakeBudget.ofUAKE β) hβ hRoom
   dsimp only [BakeSetting.advantage, BakeSetting.advSig_dh, BakeSetting.advODH_auth,
     BakeSetting.advODH_indist, BakeSetting.advIntCtxt_auth_dh, BakeSetting.advIntCtxt_indist_dh,
-    BakeBudget.numChallengeEpochs, BakeBudget.spkCollisionTerm] at hmain
+    BakeBudget.numChallengeEpochs, BakeBudget.spkCollisionTerm] at hmain ⊢
   simpa [bakeEpochMult, bakeSpkCollTerm, BakeBudget.ofUAKE] using hmain
 
-/-- **Fixed-kind recovery (KEM route, `.oneTime`, zero rotations):** specializes
-`pqxdh_bake_secure_kem` at `BakeBudget.ofUAKE β`, recovering `UAKE.mult .oneTime β` and
-`UAKE.collTerm .oneTime β εpk` identically (proof body without `sorry`; inherits `sorryAx` from
-`pqxdh_bake_secure_kem`). -/
-theorem pqxdh_bake_recovers_fixed_kem_oneTime {t : Types} {Msg C : Type}
-    [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
-    [DecidableEq t.Bytes] [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] [Fintype t.Key]
-    (o : Ops t) (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C)
-    (prm : UAKE.UParams t) (alloc : IdAlloc t) (msg : Msg)
-    (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (κ : Type) [SampleableType κ] (enc : κ → t.Bytes) (εpk : ℝ) (δ : ℝ≥0∞)
-    (A : BakeAdversary (bakeInitiator o ae prm alloc msg))
-    (β : AKE.UAKE.Budget) (hβ : A.Within (BakeBudget.ofUAKE β)) (_hK : A.FixedKind .oneTime)
-    (hId : alloc.HasRoom (BakeBudget.ofUAKE β))
-    (freshIn : List (UAKE.GIn t) → UAKE.GIn t)
-    (h : UAKE.KEMReqs o enc valid shape good cipher εpk δ β freshIn) :
-    bakeAdvantage ProbCompRuntime.probComp (bakePartnering o ae prm alloc msg) A ≤
-      (bakeSigRed .kem A).advantage.toReal + UAKE.collTerm .oneTime β εpk
-      + (UAKE.mult .oneTime β : ℝ) * δ.toReal
-      + (UAKE.mult .oneTime β : ℝ) *
-          (UAKE.genCCAAdvantage enc (bakeCcaRed₅ A (UAKE.mult .oneTime β))
-          + UAKE.genPRFAdvantage good enc (bakePrfRed₅ A (UAKE.mult .oneTime β)))
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .kem A)
-      + (UAKE.mult .oneTime β : ℝ) *
-          (UAKE.genCCAAdvantage enc (bakeCcaRed₆ A (UAKE.mult .oneTime β))
-          + UAKE.genPRFAdvantage good enc (bakePrfRed₆ A (UAKE.mult .oneTime β))
-          + UAKE.genPRFAdvantage good enc (bakePrfHitRed freshIn A (UAKE.mult .oneTime β))
-          + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3)
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .kem A) := by
-  exact pqxdh_bake_secure_kem o ae prm alloc msg valid shape good cipher κ enc εpk δ A
-    (BakeBudget.ofUAKE β) hβ hId freshIn h
+/-- Zero-rotation one-time-prekey BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on the KEM
+route, specializing `pqxdh_bake_secure_kem` at `BakeBudget.ofUAKE β` (classical adversaries only):
+  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM · δ_kem + N_KEM · (Adv_cca,auth + Adv_prf,auth)`
+          `+ Adv_intctxt,auth + N_KEM · (Adv_cca,ind + Adv_prf,ind + Adv_prf,hit + p_key)`
+          `+ Adv_intctxt,ind`
+Here `N_KEM = β.ch.opens`, `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub`, `δ_kem`
+upper-bounds average KEM error, and `p_key = (β.ch.steps + β.po.steps) / |S.t.Key|³`. `_hKind`
+restricts `A` to `.oneTime` openings; proof body contains no `sorry` (inherits `sorryAx` from
+`pqxdh_bake_secure_kem`). Revealing a partner scores by fair coin; each `Adv_*` has no query or
+runtime bound. One tested session, no corruption, synthetic wrapper; see the module docstring. -/
+theorem pqxdh_bake_recovers_fixed_kem_oneTime
+    (S : BakeSetting) (K : BakeKemSpace S) (β : AKE.UAKE.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0∞}
+    (h : BakeKemAssumptions S K (BakeBudget.ofUAKE β) ε_kemPub δ_kem)
+    (A : S.Adversary) (hβ : A.Within (BakeBudget.ofUAKE β)) (_hKind : A.FixedKind .oneTime)
+    (hRoom : S.alloc.HasRoom (BakeBudget.ofUAKE β)) :
+    S.advantage A ≤
+      S.advSig_kem A + β.kemCollisionTerm .oneTime ε_kemPub
+      + (β.numKemKeys .oneTime : ℝ) * δ_kem.toReal
+      + (β.numKemKeys .oneTime : ℝ) *
+          (S.advIndCCA_auth K A (β.numKemKeys .oneTime) + S.advPRF_auth K A (β.numKemKeys .oneTime))
+      + S.advIntCtxt_auth_kem A
+      + (β.numKemKeys .oneTime : ℝ) *
+          (S.advIndCCA_indist K A (β.numKemKeys .oneTime)
+           + S.advPRF_indist K A (β.numKemKeys .oneTime)
+           + S.advPRF_hit K A (β.numKemKeys .oneTime) + S.sessionKeyHitBound K β)
+      + S.advIntCtxt_indist_kem A := by
+  exact pqxdh_bake_secure_kem S K (BakeBudget.ofUAKE β) h A hβ hRoom
 
-/-- **Fixed-kind recovery (KEM route, `.lastResort`, zero rotations):** separate lifetime
-at-most-one-generation theorem recovering exact `UAKE.mult .lastResort β = 1` and
-`UAKE.collTerm .lastResort β εpk = 0` (even when the single last-resort generation happens in the
-post-challenge stage). -/
-theorem pqxdh_bake_recovers_fixed_kem_lastResort {t : Types} {Msg C : Type}
-    [DecidableEq t.Id] [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
-    [DecidableEq t.Bytes] [DecidableEq Msg] [DecidableEq C] [SampleableType t.Key] [Fintype t.Key]
-    (o : Ops t) (ae : AEAD.Scheme ProbComp Msg t.Key (t.Pub × t.Pub × t.PK) C)
-    (prm : UAKE.UParams t) (alloc : IdAlloc t) (msg : Msg)
-    (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (κ : Type) [SampleableType κ] (enc : κ → t.Bytes) (εpk : ℝ) (δ : ℝ≥0∞)
-    (A : BakeAdversary (bakeInitiator o ae prm alloc msg))
-    (β : AKE.UAKE.Budget) (hβ : A.Within (BakeBudget.ofUAKE β)) (hK : A.FixedKind .lastResort)
-    (hId : alloc.HasRoom (BakeBudget.ofUAKE β))
-    (freshIn : List (UAKE.GIn t) → UAKE.GIn t)
-    (h : UAKE.KEMReqs o enc valid shape good cipher εpk δ β freshIn) :
-    bakeAdvantage ProbCompRuntime.probComp (bakePartnering o ae prm alloc msg) A ≤
-      (bakeSigRed .kem A).advantage.toReal + UAKE.collTerm .lastResort β εpk
-      + (UAKE.mult .lastResort β : ℝ) * δ.toReal
-      + (UAKE.mult .lastResort β : ℝ) *
-          (UAKE.genCCAAdvantage enc (bakeCcaRed₅ A (UAKE.mult .lastResort β))
-          + UAKE.genPRFAdvantage good enc (bakePrfRed₅ A (UAKE.mult .lastResort β)))
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .kem A)
-      + (UAKE.mult .lastResort β : ℝ) *
-          (UAKE.genCCAAdvantage enc (bakeCcaRed₆ A (UAKE.mult .lastResort β))
-          + UAKE.genPRFAdvantage good enc (bakePrfRed₆ A (UAKE.mult .lastResort β))
-          + UAKE.genPRFAdvantage good enc (bakePrfHitRed freshIn A (UAKE.mult .lastResort β))
-          + (β.ch.steps + β.po.steps : ℝ) / (Fintype.card t.Key : ℝ) ^ 3)
-      + AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .kem A) := by
+/-- Zero-rotation last-resort-prekey BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on the
+KEM route with exact lifetime factor `1` and zero collisions (classical adversaries only):
+  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM · δ_kem + N_KEM · (Adv_cca,auth + Adv_prf,auth)`
+          `+ Adv_intctxt,auth + N_KEM · (Adv_cca,ind + Adv_prf,ind + Adv_prf,hit + p_key)`
+          `+ Adv_intctxt,ind`
+Here for `.lastResort`, `N_KEM = 1` and `coll_KEM = 0`, `δ_kem` upper-bounds average KEM error,
+and `p_key = (β.ch.steps + β.po.steps) / |S.t.Key|³`. `hKind` restricts `A` to `.lastResort`
+openings (allowing at most one last-resort generation across both stages), and `hRoom` grants
+allocator capacity. Revealing a partner scores by fair coin; each `Adv_*` has no query or runtime
+bound. One tested session, no corruption, synthetic wrapper; see the module docstring. -/
+theorem pqxdh_bake_recovers_fixed_kem_lastResort
+    (S : BakeSetting) (K : BakeKemSpace S) (β : AKE.UAKE.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0∞}
+    (h : BakeKemAssumptions S K (BakeBudget.ofUAKE β) ε_kemPub δ_kem)
+    (A : S.Adversary) (hβ : A.Within (BakeBudget.ofUAKE β)) (hKind : A.FixedKind .lastResort)
+    (hRoom : S.alloc.HasRoom (BakeBudget.ofUAKE β)) :
+    S.advantage A ≤
+      S.advSig_kem A + β.kemCollisionTerm .lastResort ε_kemPub
+      + (β.numKemKeys .lastResort : ℝ) * δ_kem.toReal
+      + (β.numKemKeys .lastResort : ℝ) *
+          (S.advIndCCA_auth K A (β.numKemKeys .lastResort)
+           + S.advPRF_auth K A (β.numKemKeys .lastResort))
+      + S.advIntCtxt_auth_kem A
+      + (β.numKemKeys .lastResort : ℝ) *
+          (S.advIndCCA_indist K A (β.numKemKeys .lastResort)
+           + S.advPRF_indist K A (β.numKemKeys .lastResort)
+           + S.advPRF_hit K A (β.numKemKeys .lastResort) + S.sessionKeyHitBound K β)
+      + S.advIntCtxt_indist_kem A := by
   sorry
 
 /-- **Global atomic check-and-mark replay uniqueness (model, unconditional):**
