@@ -108,8 +108,8 @@ noncomputable section
 
 /-! ## Bound terms of the authentic-KEM bound
 
-Each term below names one summand of the Fiedler–Günther Theorem 5.2 shape for a setting `S`,
-an adversary `A`, and a budget `β`. -/
+Each definition below names one quantity in the Fiedler–Günther Theorem 5.2 bound for a setting
+`S`, an adversary `A`, and a budget `β`. -/
 
 /-- Number of honest Diffie–Hellman public keys in a run (`N_DH`):
 `n_p + n_p · n_ss + β.initSends + β.respCreates`. -/
@@ -164,16 +164,15 @@ def FGSetting.advPRF_ephemeral (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Bu
   letI := S.decKey; letI := S.decDHNorm; letI := S.sampleKey; letI := S.sampleKeySpace
   UAKE.genPRFAdvantage S.goodBytes S.encodeSS (fgPrfRed52_EE S.ops S.params S.dhNorm A β)
 
-/-- Authentic-KEM key-indistinguishability bound for the abstract PQXDH model (classical
-adversaries only; Fiedler–Günther, Theorem 5.2 shape).
+/-- Authentic-KEM key-indistinguishability bound for the PQXDH model (classical adversaries only;
+Fiedler–Günther, Theorem 5.2 shape; no DH or signature term).
   `Adv(A) ≤ N_DH² · ε_dhPub + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
           `+ n_p · n_ss · q_init · (Adv_cca,ss + Adv_prf,ss + p_ss)`
           `+ q_init · q_resp · (Adv_cca,eph + Adv_prf,eph + p_ss)`
-Here `q_init = β.initSends`, `q_resp = β.respCreates`, `N_DH` and `N_KEM` count honest DH and KEM
-keys, `p_ss = (β.respDelivers + q_init) / |κ|`, and `Adv_bind` is the indexed `n`-user
-`LEAK-BIND-SS-{CT,PK}` advantage (a local generalization). No DH or signature term appears.
-Initiator-only single-shot `Test`, no `RevealRand`, and logical erasure only; see the module
-docstring for all scope limits, including the one-time Kyber prekey deletion premise. -/
+Here `q_init = β.initSends`, `q_resp = β.respCreates`, `p_ss = (β.respDelivers + q_init) / |κ|`,
+and `Adv_bind` is the local indexed `n`-user `LEAK-BIND-SS-{CT,PK}` advantage. This bound covers
+initiator-only single-shot `Test`, no `RevealRand`, and logical erasure only; the module
+docstring states all limits, including the one-time Kyber prekey deletion precondition. -/
 theorem pqxdh_fg_secure_kem
     (S : FGSetting) {ε_dhPub ε_kemPub : ℝ} {δ_kem : ℝ≥0∞}
     (h : FGKemAssumptions S ε_dhPub ε_kemPub δ_kem)

@@ -23,9 +23,9 @@ lemmas:
   `AddressFitsInMemory`) and `FGExtractedKEMContracts`.
 * `pqxdh_fg_secure_kem_extracted` (Theorem 5.2 shape, no-fault form): drops the `Pr[⊥]` term
   using `fgCodeExp_noLostMass` under `FGExtractedContracts`, `FGExtractedKEMContracts`, and
-  `A.SendsFittingFGMessages`. It is stated over an `FGCodeSetting` `C`, with the named bound
-  terms `C.numDHKeys`, `C.numKemKeys`, `C.advKemBind`, `C.advIndCCA_*`, `C.advPRF_*`, and
-  `C.sharedSecretHitProb` delegating to the model-side terms on `C.toModelSetting`.
+  `A.SendsFittingFGMessages`. It uses an `FGCodeSetting` `C`, whose named bound terms
+  `C.numDHKeys`, `C.numKemKeys`, `C.advKemBind`, `C.advIndCCA_*`, `C.advPRF_*`, and
+  `C.sharedSecretHitProb` delegate to the model-side terms on `C.toModelSetting`.
 * `pqxdh_fg_secure_classic_code` (Theorem 5.1 shape, fault form): bounds `fgCodeAdvantage`
   under `cleanPQXDH` over all six Fig. 9 cases (A–F) with hybrid `min` terms on Cases D and E,
   retaining `+ Pr[⊥]`.
@@ -275,16 +275,15 @@ def FGCodeSetting.advPRF_ephemeral (C : FGCodeSetting) (A : C.Adversary)
     (β : AKE.FG.Budget) : ℝ :=
   C.toModelSetting.advPRF_ephemeral (fgDropReplays A) β
 
-/-- Authentic-KEM key-indistinguishability bound for the extracted code, without fault term
-(classical adversaries only; Fiedler–Günther, Theorem 5.2 shape).
+/-- Extracted-code authentic-KEM key-indistinguishability bound without fault term (classical
+adversaries only; Fiedler–Günther, Theorem 5.2 shape).
   `Adv(A) ≤ N_DH² / 2^250 + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
           `+ n_p · n_ss · q_init · (Adv_cca,ss + Adv_prf,ss + p_ss)`
           `+ q_init · q_resp · (Adv_cca,eph + Adv_prf,eph + p_ss)`
 Here `q_init = β.initSends`, `q_resp = β.respCreates`, `p_ss = (β.respDelivers + q_init) / 2^256`,
-and the reduction terms run on `fgDropReplays A`; `Adv_bind` is the indexed `n`-user
-`LEAK-BIND-SS-{CT,PK}` advantage. `Pr[⊥]` is dropped under `C.ExtractedContracts β` and fitting
-messages. Initiator-only single-shot `Test` and no `RevealRand`; see the module docstring for all
-scope limits, including one-time Kyber prekey deletion and the extraction-boundary contracts. -/
+and the reductions run on `fgDropReplays A`, with local indexed `n`-user binding `Adv_bind`.
+Drops `Pr[⊥]` under `C.ExtractedContracts β` and fitting messages. Covers initiator-only `Test`
+(`β.tests ≤ 1`), no `RevealRand`, and the module docstring's deletion and contract limits. -/
 theorem pqxdh_fg_secure_kem_extracted
     (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)

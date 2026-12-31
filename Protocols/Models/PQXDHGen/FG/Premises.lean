@@ -151,7 +151,7 @@ abbrev FGSetting.Adversary (S : FGSetting) :=
 /-- Assumptions of the authentic-KEM key-indistinguishability bound: valid keys,
 agreement-equivalence normalisation, unpredictable normalised DH public keys (`ε_dhPub`) and KEM
 public keys (`ε_kemPub`), finite average-case KEM decapsulation error `δ_kem`, and an injective
-good shared-secret encoding. No Diffie–Hellman or signature hardness is assumed. -/
+good shared-secret encoding. Assumes no Diffie–Hellman or signature hardness. -/
 abbrev FGKemAssumptions (S : FGSetting) (ε_dhPub ε_kemPub : ℝ) (δ_kem : ℝ≥0∞) : Prop :=
   FGThm52Reqs S.ops S.encodeSS S.validEC S.validPQ S.goodBytes S.validCT S.dhNorm
     ε_dhPub ε_kemPub δ_kem

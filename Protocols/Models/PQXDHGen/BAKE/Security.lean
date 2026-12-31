@@ -17,10 +17,9 @@ Katsumata, and Wiggers (*Bundled Authenticated Key Exchange: A Concrete Treatmen
 * `pqxdh_bake_secure_dh`: Diffie-Hellman bound with epoch guessing factor
   `bakeEpochMult β = 1 + β.ch.rotates`, cross-epoch signed-prekey collision term
   `bakeSpkCollTerm β εecpk = ((1 + β.ch.rotates) * β.ch.rotates + β.po.rotates) * εecpk`
-  under `EcSpkUnpredictable o εecpk`, and unified query budget `β`. It is stated over a
-  `BakeSetting` `S` with `BakeDHAssumptions` and the named terms `numEpochs`,
-  `spkCollisionTerm`, `S.advSig_dh`, `S.advODH_auth`, `S.advODH_indist`, `S.advIntCtxt_auth_dh`,
-  and `S.advIntCtxt_indist_dh`.
+  under `EcSpkUnpredictable o εecpk`, and unified query budget `β`. It uses a `BakeSetting` `S`,
+  `BakeDHAssumptions`, and the named terms `numEpochs`, `spkCollisionTerm`, `S.advSig_dh`,
+  `S.advODH_auth`, `S.advODH_indist`, `S.advIntCtxt_auth_dh`, and `S.advIntCtxt_indist_dh`.
 * `pqxdh_bake_secure_kem`: KEM-route bound with unified Kyber guessing factor
   `bakeMult β = β.ch.opens` and collision term
   `bakeCollTerm β εpk = (β.ch.opens ^ 2 + β.po.opens) * εpk` (lazy per-epoch last-resort
@@ -204,15 +203,14 @@ def BakeSetting.advIntCtxt_indist_dh (S : BakeSetting) (A : S.Adversary) : ℝ :
   letI := S.decBytes; letI := S.decMsg; letI := S.decC; letI := S.sampleKey
   AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .dh A)
 
-/-- Diffie–Hellman-route advantage bound for the BAKE model with mixed prekeys and signed-prekey
-epoch rotation (classical adversaries only; Hashimoto–Katsumata–Wiggers BAKE model).
+/-- Diffie–Hellman advantage bound for the BAKE model with mixed prekeys and signed-prekey epoch
+rotation (classical adversaries only; Hashimoto–Katsumata–Wiggers BAKE model).
   `Adv(A) ≤ Adv_sig + q_step · ε_dhAgree + coll_SPK`
           `+ E_ch · Adv_odh,auth + Adv_ae,auth + E_ch · Adv_odh,ind + Adv_ae,ind`
 Here `q_step = β.ch.steps`, `E_ch = 1 + r_ch` counts challenge-stage epochs, and
-`coll_SPK = (E_ch · r_ch + r_po) · ε_dhPub`, where `r_ch` and `r_po` count signed-prekey rotations
-in the two stages. Single tested session, no corruption, no `RevealRand`, synthetic three-message
-confirmation wrapper, and query budget `β` on `A` only (no query or running-time bounds on the
-reductions); see the module docstring for all scope limits. -/
+`coll_SPK = (E_ch · r_ch + r_po) · ε_dhPub` with stage rotation counts `r_ch`, `r_po`. This bound
+assumes one tested session, no corruption or `RevealRand`, a synthetic three-message wrapper, and
+query budget `β` on `A` only (no reduction query or time bounds); see the module docstring. -/
 theorem pqxdh_bake_secure_dh
     (S : BakeSetting) {ε_dhAgree ε_dhPub : ℝ} (h : BakeDHAssumptions S ε_dhAgree ε_dhPub)
     (A : S.Adversary) (β : BakeBudget) (hβ : A.Within β) (hRoom : S.alloc.HasRoom β) :
