@@ -338,14 +338,15 @@ noncomputable def CorrectnessCodeSetting.firstMessageDeliveredProb (C : Correctn
   rustRuntime.evalDist
     (callerFirstMessageExp C.params EntryPoints.extracted C.inputs C.tsS C.tsK m) {true}
 
-/-- Honest key-agreement correctness on the extracted PQXDH caller steps with records in Bob's
-stores (Signal PQXDH handshake specification):
+/-- Honest key-agreement correctness on the Lean extraction of libsignal's Rust PQXDH initiator
+and responder functions (`callerReturnsKeysExp`, `callerJointKeyExp`; Signal PQXDH spec):
   `Pr[returnsKeys] = 1`  and  `1 - δ_kem ≤ Pr[jointAgreement]`
-Here `returnsKeys` means both extracted caller runs return keys, `jointAgreement` means their
-joint key records agree with chain index `0`, and `δ_kem` upper-bounds the extracted Kyber
-correctness error (`KyberDeltaCorrectAfterGenerate`). `h` bundles the x25519-dalek, signature,
-HKDF, libcrux-ml-kem, UUID, generator, honest-input, and address-size contracts. Covers a single
-honest run with no adversary (zero deferred dependencies); see the module docstring. -/
+Here `returnsKeys` means both extracted calls return keys (with prekey records in Bob's stores),
+`jointAgreement` means both sides' `(root, chain, pqr)` keys agree with chain index `0`, and
+`δ_kem` upper-bounds the extracted Kyber correctness error (via `KyberDeltaCorrectAfterGenerate`
+inside `h`). `h` bundles outside-crate contracts (`x25519-dalek`, `libcrux-ml-kem`, HKDF, signing,
+`uuid`) with RNG, honest-input, and address-size conditions. Single honest run with no adversary
+(proved without `sorry`); see the module docstring for full details. -/
 theorem pqxdh_keyAgreement_correct_extracted
     (C : CorrectnessCodeSetting) {δ_kem : ℝ≥0∞} (h : C.KeyAgreementContracts δ_kem) :
     C.returnsKeysProb = 1 ∧ 1 - δ_kem ≤ C.jointAgreementProb := by
@@ -471,14 +472,14 @@ private theorem callerFirstMessageRun_delivered_iff [DecidableEq Msg] (m : Msg)
   · simp only [Option.map_some, Protocols.Models.PQXDHGen.firstMessageDelivered,
       decide_eq_true_eq, aliceRep, bobRep, keyRep_eq_iff, keyRep_index_eq_zero_iff]
 
-/-- Honest first-message correctness on the extracted PQXDH caller steps for any perfectly correct
-AEAD `C.params.aead` (Signal PQXDH handshake specification):
+/-- Honest first-message correctness on the Lean extraction of libsignal's Rust PQXDH functions
+parameterised by any perfectly correct AEAD `C.params.aead` (`callerFirstMessageExp`):
   `1 - δ_kem ≤ Pr[firstMessageDelivered m]`
-Here `firstMessageDelivered m` holds when Bob decrypts Alice's first message to `m`, both joint
-key records agree, and the chain index is `0` in `callerFirstMessageExp`. `δ_kem` upper-bounds
-the extracted Kyber correctness error (`KyberDeltaCorrectAfterGenerate`). `h` bundles the
+Here `firstMessageDelivered m` holds when Bob decrypts Alice's first message to `m` and both
+sides' `(root, chain, pqr)` keys agree with chain index `0`. `δ_kem` upper-bounds the extracted
+Kyber correctness error (via `KyberDeltaCorrectAfterGenerate` inside `h`). `h` bundles the
 key-agreement contracts and `hAead` assumes `AEAD.PerfectlyCorrect C.params.aead`. Covers a
-single honest run with no adversary (zero deferred dependencies); see the module docstring. -/
+single honest run with no adversary (proved without `sorry`); see the module docstring. -/
 theorem pqxdh_correct_extracted_of_aead
     (C : CorrectnessCodeSetting) [DecidableEq C.Msg] {δ_kem : ℝ≥0∞}
     (h : C.KeyAgreementContracts δ_kem) (hAead : AEAD.PerfectlyCorrect C.params.aead)
@@ -594,16 +595,16 @@ noncomputable def LibsignalCorrectnessSetting.firstMessageDeliveredProb
   @CorrectnessCodeSetting.firstMessageDeliveredProb C.toCodeSetting
     (inferInstanceAs (DecidableEq (MessageCipher.CipherMsg C.maxLen))) m
 
-/-- Honest first-message round-trip correctness on the extracted PQXDH caller steps specialised
-to `MessageCipher.libsignalMessageCipher` (round-trip correctness only; Signal PQXDH spec):
+/-- Specialises `pqxdh_correct_extracted_of_aead` to `MessageCipher.libsignalMessageCipher` for
+plaintexts `m` of length `≤ C.maxLen` (round-trip correctness only; Signal PQXDH spec):
   `1 - δ_kem ≤ Pr[firstMessageDelivered m]`
-Here `firstMessageDelivered m` holds when Bob decrypts `m`, both joint key records agree, and the
-chain index is `0`; `δ_kem` upper-bounds `LibcruxKyberDeltaCorrect`. `h` assumes extraction-
-boundary contracts (`x25519-dalek`, `libcrux-ml-kem`, `uuid`, `aes_cbc`, opaque adapters, RNG
-uniformity, honest inputs, cipher domain); three own-code helper proofs stay deferred.
-`libsignalMessageCipher` omits `SignalMessage.new` framing and uses no salt (differing from
-production `RootKey::create_chain` + SPQR salt), and must never instantiate `P.aead` in security
-bounds; see the module docstring for full scope limits. -/
+Here `firstMessageDelivered m` holds when Bob decrypts `m` and both sides' `(root, chain, pqr)`
+keys agree with chain index `0`; `δ_kem : NNReal` upper-bounds the extracted Kyber decapsulation
+error (via `LibcruxKyberDeltaCorrect` in `h`). `h` assumes only extraction-boundary contracts
+(external crates, opaque adapters, RNG uniformity, honest inputs, cipher domain); three own-code
+helper lemmas in its proof retain deferred `sorry`s. The cipher runs AES-256-CBC + HMAC-SHA256
+over `IK_A || IK_B || version || raw_ciphertext` without `SignalMessage` framing or HKDF salt
+(correctness only, never for security bounds); see the module docstring. -/
 theorem pqxdh_correct_extracted
     (C : LibsignalCorrectnessSetting) {δ_kem : NNReal} (h : C.Contracts δ_kem)
     (m : MessageCipher.CipherMsg C.maxLen) :

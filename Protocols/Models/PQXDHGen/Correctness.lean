@@ -81,11 +81,11 @@ def CorrectnessSetting.jointAgreementProb (S : CorrectnessSetting) : ℝ≥0∞ 
 (Signal PQXDH handshake specification):
   `Pr[returnsKeys] = 1`  and  `1 - δ_kem ≤ Pr[jointAgreement]`
 Here `returnsKeys` means both Alice and Bob output views in `honestRun S.ops S.inputs`,
-`jointAgreement` means both views carry equal `(root, chain, pqr)` keys and chain index `0`, and
-`δ_kem` upper-bounds the KEM correctness error (`KemDeltaCorrect`). `h` bundles the nine
-primitive and honest-input premises (`PqKeysShape` through `DecapsReturns`) with `KemDeltaCorrect`.
-Covers a single honest run with no adversary; see the module docstring and
-`Protocols/PQXDH/Correctness.lean` for the separate extracted-caller transfers. -/
+`jointAgreement` means both views hold equal `(root, chain, pqr)` keys and chain index `0`, and
+`δ_kem` upper-bounds the missing success mass of `kemOK` (via `KemDeltaCorrect`). `h` bundles
+the nine primitive and honest-input premises (making honest runs return with probability `1`)
+together with `KemDeltaCorrect`. Covers a single honest run with no adversary (proved without
+`sorry`); see the module docstring and `Protocols/PQXDH/Correctness.lean` for code transfers. -/
 theorem pqxdh_keyAgreement_correct
     (S : CorrectnessSetting) {δ_kem : ℝ≥0∞} (h : KeyAgreementAssumptions S δ_kem) :
     S.returnsKeysProb = 1 ∧ 1 - δ_kem ≤ S.jointAgreementProb :=
@@ -228,10 +228,10 @@ end FirstMessageTerms
 perfectly correct AEAD (Signal PQXDH handshake specification):
   `1 - δ_kem ≤ Pr[firstMessageDelivered m]`
 Here `firstMessageDelivered m` holds when Bob decrypts Alice's first message to `m`, both parties
-hold equal handshake keys, and the chain index is `0` in `honestFirstMessageRun`. `δ_kem`
-upper-bounds the KEM correctness error (`KemDeltaCorrect`). `h` bundles the eight primitive and
-honest-input premises with `AEAD.PerfectlyCorrect S.aead` and `KemDeltaCorrect`; `DecapsReturns`
-is not needed. Covers a single honest run with no adversary; see the module docstring. -/
+hold equal `(root, chain, pqr)` keys, and the chain index is `0` in `honestFirstMessageRun`.
+`δ_kem` upper-bounds the missing success mass of `kemOK` (via `KemDeltaCorrect`). `h` bundles the
+primitive and honest-input premises with `AEAD.PerfectlyCorrect S.aead` and `KemDeltaCorrect`.
+Covers a single honest run with no adversary (proved without `sorry`); see the module docstring. -/
 theorem pqxdh_correct
     (S : FirstMessageSetting) {δ_kem : ℝ≥0∞} (h : FirstMessageAssumptions S δ_kem) (m : S.Msg) :
     1 - δ_kem ≤ S.firstMessageDeliveredProb m := by

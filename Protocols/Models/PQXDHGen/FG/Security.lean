@@ -301,14 +301,13 @@ end BoundTerms
 
 /-- Initiator key-indistinguishability bound (`|Pr[Exp = true] - 1/2|`) with an honest KEM
 prekey in the abstract model (classical adversaries only; Fiedler–Günther, Theorem 5.2 shape):
-  `Adv(A) ≤ N_DH² · ε_dhPub + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
-          `+ n_p · n_ep · q_init · (Adv_cca,semi + Adv_prf,semi + p_hit)`
-          `+ q_init · q_resp · (Adv_cca,eph + Adv_prf,eph + p_hit)`
-Here `n_p` and `n_ep` count parties and semi-static batches, `q_init = β.initSends`,
-`q_resp = β.respCreates`, `N_DH` and `N_KEM` bound honest keys under `β`, `δ_kem` upper-bounds
-average KEM error, `p_hit = (β.respDelivers + q_init) / |S.KeySpace|`, and `Adv_bind` is
-indexed `max 2 N_KEM`-key `LEAK-BIND-SS-{CT,PK}`. Each `Adv_*` is an explicit reduction from `A`
-with no query or running-time bound in this theorem; see the module docstring for all limits. -/
+  `Adv(A) ≤ N_DH²·ε_dhPub + N_KEM²·ε_kemPub + q_i·N_KEM·δ_kem + Adv_bind`
+  `  + n_p·n_ep·q_i·(Adv_cca,semi+Adv_prf,semi+p_hit) + q_i·q_r·(Adv_cca,eph+Adv_prf,eph+p_hit)`
+Here `n_p`, `n_ep` count parties and batches, `q_i = β.initSends`, `q_r = β.respCreates`,
+`N_DH`/`N_KEM` cap honest keys, `ε_dhPub`/`ε_kemPub` bound public-key collisions, `δ_kem < ∞` (by
+`h`) upper-bounds average KEM error, `p_hit = (β.respDelivers + q_i) / |S.KeySpace|`, and
+`Adv_bind` is `max(2, N_KEM)`-key `LEAK-BIND-SS-{CT,PK}`. Explicit reductions from `A` (no query
+or runtime bound here); single `Test`, no `RevealRand`, see the module docstring for all limits. -/
 theorem pqxdh_fg_secure_kem
     (S : FGSetting) {ε_dhPub ε_kemPub : ℝ} {δ_kem : ℝ≥0∞}
     (h : FGKemAssumptions S ε_dhPub ε_kemPub δ_kem)
@@ -322,16 +321,16 @@ theorem pqxdh_fg_secure_kem
           (S.advIndCCA_ephemeral A β + S.advPRF_ephemeral A β + S.sharedSecretHitBound β) := by
   sorry
 
-/-- Classical-hybrid initiator key-indistinguishability bound (`|Pr[Exp = true] - 1/2|`) in the
-abstract model across six disjoint clean cases (classical adversaries only; standard-model
-analogue of Fiedler–Günther, Theorem 5.1):
-  `Adv(A) ≤ N_DH² · ε_dhPub + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
-          `+ Σ (LT–SS, eph–LT, eph–SS full, min(DH,KEM) red.-SS & peer-EE, signed-EE)`
-Here `N_DH` and `N_KEM` bound honest keys under `β`, `q_init = β.initSends`, `δ_kem` upper-bounds
-average KEM error, `p_dh = (β.respDelivers + q_init) · ε_dhAgree`, `p_hit` divides by
-`|S.KeySpace|`, and `Adv_bind` is indexed `max 2 N_KEM`-key `LEAK-BIND-SS-{CT,PK}`. Standard-model
-ODH, IND-CCA, PRF, and signing reductions from `A` have no query or running-time bound in this
-theorem; initiator-only `Test`, no `RevealRand`, see the module docstring for all limits. -/
+/-- DH/KEM-hybrid initiator key-indistinguishability bound (`|Pr[Exp = true] - 1/2|`) in the
+abstract model across six clean cases (classical adversaries only; Fiedler–Günther, Thm. 5.1):
+  `Adv(A) ≤ N_DH²·ε_dhPub + N_KEM²·ε_kemPub + q_i·N_KEM·δ_kem + Adv_bind + n_p·(Sig₁+n_p·c_s·DH₁)`
+  `+n_p·q_i·DH₂+n_p·(Sig₃+c_s·DH₃)+n_p·(Sig₄+c_s·min(DH₃',K_r))+c_e·min(DH₄,K_e)+n_p·(Sig₆+c_e·K_s)`
+Here `n_p`, `n_ep`, `q_i = β.initSends`, `q_r = β.respCreates`, `c_s = n_ep·q_i`, `c_e = q_i·q_r`,
+`N_DH`, `N_KEM` give counts; `DH₁`–`DH₄` add 2-sided `ODH2`, 1-sided `SlotODH`, or `ODH` to
+`p_dh = (β.respDelivers + q_i)·ε_dhAgree`; `K_r`, `K_e`, `K_s` are `CCA + PRF + p_hit`
+(`p_hit = (β.respDelivers + q_i)/|S.KeySpace|`); `δ_kem < ∞` by `h`, `Adv_bind` is `max(2, N_KEM)`-
+key `LEAK-BIND`. Standard-model reductions from `A` (no query or runtime bound here); single `Test`,
+no `RevealRand`, see the module docstring for all scope limits. -/
 theorem pqxdh_fg_secure_classic
     (S : FGSetting) {ε_dhPub ε_kemPub ε_dhAgree : ℝ} {δ_kem : ℝ≥0∞}
     (h : FGHybridAssumptions S ε_dhPub ε_kemPub ε_dhAgree δ_kem)
@@ -361,16 +360,16 @@ theorem pqxdh_fg_secure_classic
                + S.sharedSecretHitBound β)) := by
   sorry
 
-/-- Authentic-KEM initiator key-indistinguishability bound (`|Pr[Exp = true] - 1/2|`) upgrading
-`pqxdh_fg_secure_kem` to `LEAK+r-BIND-SS-{CT,PK}` (classical adversaries only; Fiedler–Günther,
-Theorem 5.2 shape):
-  `Adv(A) ≤ N_DH² · ε_dhPub + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind+r`
-          `+ n_p · n_ep · q_init · (Adv_cca,semi + Adv_prf,semi + p_hit)`
-          `+ q_init · q_resp · (Adv_cca,eph + Adv_prf,eph + p_hit)`
-Here `F` factors `S.ops.pqKeys = F.keygen <$> F.dist` (`Adv_bind+r` is `max 2 N_KEM`-key
-`LEAK+r-BIND-SS-{CT,PK}`), `N_DH` and `N_KEM` bound honest keys, `δ_kem` upper-bounds average KEM
-error, and `p_hit = (β.respDelivers + q_init) / |S.KeySpace|`. Proof body has no `sorry` (inherits
-from `pqxdh_fg_secure_kem`), no query or runtime bound here; see module docstring for limits. -/
+/-- Same bound as `pqxdh_fg_secure_kem` (honest KEM prekey, `|Pr[Exp = true] - 1/2|`, classical
+adversaries only; Fiedler–Günther, Thm. 5.2 shape), replacing `Adv_bind` with `Adv_bind+r`:
+  `Adv(A) ≤ N_DH²·ε_dhPub + N_KEM²·ε_kemPub + q_i·N_KEM·δ_kem + Adv_bind+r`
+  `  + n_p·n_ep·q_i·(Adv_cca,semi+Adv_prf,semi+p_hit) + q_i·q_r·(Adv_cca,eph+Adv_prf,eph+p_hit)`
+Here `F` factors `S.ops.pqKeys` as deterministic `F.keygen` over coins from `F.dist`, so
+`Adv_bind+r` gives the `max(2, N_KEM)`-key `LEAK+r-BIND-SS-{CT,PK}` binding adversary the keygen
+coins (a stronger binding assumption). Counts `n_p`, `n_ep`, `q_i = β.initSends`,
+`q_r = β.respCreates`, `N_DH`, `N_KEM`, `δ_kem < ∞` (by `h`), and `p_hit = (β.respDelivers + q_i)`
+`/ |S.KeySpace|` match `pqxdh_fg_secure_kem`. Single `Test`, no `RevealRand`, no query or runtime
+bound in this theorem; see the module docstring for all scope limits. -/
 theorem pqxdh_fg_secure_kem_leakPlusR
     (S : FGSetting) (F : KemKeygenFactor S) {ε_dhPub ε_kemPub : ℝ} {δ_kem : ℝ≥0∞}
     (h : FGKemAssumptions S ε_dhPub ε_kemPub δ_kem)
@@ -390,16 +389,16 @@ theorem pqxdh_fg_secure_kem_leakPlusR
   rw [genLeakBindAdvantage, F.factors, KEMBinding.leakBindAdvantage_eq_leakPlusR] at hk
   exact hk
 
-/-- Classical-hybrid initiator key-indistinguishability bound (`|Pr[Exp = true] - 1/2|`) upgrading
-`pqxdh_fg_secure_classic` to `LEAK+r-BIND-SS-{CT,PK}` (classical adversaries only; standard-model
-analogue of Fiedler–Günther, Theorem 5.1):
-  `Adv(A) ≤ N_DH² · ε_dhPub + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind+r`
-          `+ Σ (LT–SS, eph–LT, eph–SS full, min(DH,KEM) red.-SS & peer-EE, signed-EE)`
-Here `F` factors `S.ops.pqKeys = F.keygen <$> F.dist` (`Adv_bind+r` is `max 2 N_KEM`-key
-`LEAK+r-BIND-SS-{CT,PK}`), `N_DH` and `N_KEM` bound honest keys, `p_dh` scales with `ε_dhAgree`,
-`p_hit` divides by `|S.KeySpace|`, and `δ_kem` upper-bounds average KEM error. Proof body has no
-`sorry` (inherits from `pqxdh_fg_secure_classic`), with no query or running-time bound in this
-theorem; initiator-only `Test`, no `RevealRand`, see the module docstring for all limits. -/
+/-- Same DH/KEM-hybrid bound as `pqxdh_fg_secure_classic` (`|Pr[Exp = true] - 1/2|`, classical
+adversaries only; Fiedler–Günther, Thm. 5.1 shape), replacing `Adv_bind` with `Adv_bind+r`:
+  `Adv(A) ≤ N_DH²·ε_dhPub + N_KEM²·ε_kemPub + q_i·N_KEM·δ_kem + Adv_bind+r + n_p·(Sig₁+n_p·c_s·DH₁)`
+  `+n_p·q_i·DH₂+n_p·(Sig₃+c_s·DH₃)+n_p·(Sig₄+c_s·min(DH₃',K_r))+c_e·min(DH₄,K_e)+n_p·(Sig₆+c_e·K_s)`
+Here `F` factors `S.ops.pqKeys` as deterministic `F.keygen` over coins from `F.dist`, giving the
+`max(2, N_KEM)`-key `LEAK+r-BIND-SS-{CT,PK}` adversary the keygen coins (stronger binding).
+Counts `n_p`, `n_ep`, `q_i = β.initSends`, `q_r = β.respCreates`, `c_s = n_ep·q_i`, `c_e = q_i·q_r`,
+`N_DH`, `N_KEM`, `p_dh = (β.respDelivers + q_i)·ε_dhAgree`, `p_hit = (β.respDelivers + q_i) /`
+`|S.KeySpace|`, `δ_kem < ∞` (by `h`), and the six case terms match `pqxdh_fg_secure_classic`.
+Single `Test`, no `RevealRand`, no query or runtime bound here; see module docstring for limits. -/
 theorem pqxdh_fg_secure_classic_leakPlusR
     (S : FGSetting) (F : KemKeygenFactor S) {ε_dhPub ε_kemPub ε_dhAgree : ℝ} {δ_kem : ℝ≥0∞}
     (h : FGHybridAssumptions S ε_dhPub ε_kemPub ε_dhAgree δ_kem)

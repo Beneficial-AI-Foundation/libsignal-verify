@@ -179,15 +179,15 @@ def UakeSetting.advIntCtxt_indist_kem (S : UakeSetting) (A : S.Adversary) : ℝ 
 
 end BoundTerms
 
-/-- Partnered UAKE advantage bound (`|Pr[PartneredExp = true] - 1/2|`) on the Diffie–Hellman
-route in the abstract model (classical adversaries only; Galois UAKE wrapper):
+/-- Underlying model UAKE bound restated as `pqxdh_secure_dh` (`|Pr[PartneredExp = true] - 1/2|`,
+Diffie–Hellman route, classical adversaries only; three-message UAKE confirmation wrapper):
   `Adv(A) ≤ Adv_sig + q_step · ε_dhAgree`
           `+ Adv_odh,auth + Adv_intctxt,auth + Adv_odh,ind + Adv_intctxt,ind`
-Here `q_step = β.ch.steps`, `ε_dhAgree` upper-bounds the probability that Alice's fresh ephemeral
-key hits a fixed agreement value, and `h` bundles `DHReqs` (no KEM hardness is assumed).
-Unpartnered accept wins directly; revealed partner scores by fair coin. Each `Adv_*` is built
-from `A` with no running-time claim; one tested session, fixed `S.kind`, no corruption, no
-`RevealRand`, synthetic wrapper (see `Protocols/Models/PQXDHGen/Security.lean` for limits). -/
+Here `q_step = β.ch.steps` (challenge-stage responder steps), `ε_dhAgree` bounds ephemeral DH
+agreement hits, and `h` bundles the DH model requirements (no KEM hardness assumed). Unpartnered
+accept wins directly; revealed partner scores by fair coin. Each `Adv_*` is an explicit reduction
+(no running-time claim); one tested session, fixed `S.kind` (`.oneTime` or `.lastResort`), no
+corruption, no `RevealRand`, synthetic wrapper (see `Protocols/Models/PQXDHGen/Security.lean`). -/
 theorem uakeInitiator_secure_dh
     (S : UakeSetting) {ε_dhAgree : ℝ} (h : UakeDHAssumptions S ε_dhAgree)
     (A : S.Adversary) (β : AKE.UAKE.Budget) (hβ : A.Within β) :
@@ -200,16 +200,16 @@ theorem uakeInitiator_secure_dh
   exact DH.Indist.uakeInitiator_secure_dh_aux S.ops S.aead S.params S.msg S.hasOPK S.kind
     S.validEC S.goodBytes S.validPQ S.validCT ε_dhAgree h A β hβ
 
-/-- Partnered UAKE advantage bound (`|Pr[PartneredExp = true] - 1/2|`) on the KEM route in the
-abstract model (classical adversaries only; Galois UAKE wrapper):
-  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM · δ_kem + N_KEM · (Adv_cca,auth + Adv_prf,auth)`
-          `+ Adv_intctxt,auth + N_KEM · (Adv_cca,ind + Adv_prf,ind + Adv_prf,hit + p_key)`
-          `+ Adv_intctxt,ind`
-Here `N_KEM = β.numKemKeys S.kind` (`β.ch.opens` for `.oneTime`, `1` for `.lastResort`),
-`coll_KEM` is `(β.ch.opens² + β.po.opens) · ε_kemPub` or `0`, `δ_kem` upper-bounds average KEM
-error, and `p_key = (β.ch.steps + β.po.steps) / |S.t.Key|³`. Unpartnered accept wins directly;
-revealed partner scores by fair coin. Each `Adv_*` has no runtime claim; fixed `S.kind`, no
-corruption, synthetic wrapper, classical `sigRed` (see `Security.lean` for all limits). -/
+/-- Underlying model UAKE bound restated as `pqxdh_secure_kem` (`|Pr[PartneredExp = true] - 1/2|`,
+KEM route, classical adversaries only; three-message UAKE confirmation wrapper):
+  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM·(δ_kem + Adv_cca,auth + Adv_prf,auth) + Adv_intctxt,auth`
+          `+ N_KEM·(Adv_cca,ind + Adv_prf,ind + Adv_prf,hit + p_key) + Adv_intctxt,ind`
+For `.oneTime`, `N_KEM = β.ch.opens` and `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub` (KEM
+public-key collision; `ch`/`po` = challenge/post stages); for `.lastResort`, `N_KEM = 1` and
+`coll_KEM = 0`. `δ_kem < ∞` by `h` upper-bounds KEM error, `Adv_prf,hit` tests fresh-input PRF
+hits, and `p_key = (β.ch.steps + β.po.steps) / |S.t.Key|³` (3-key output). Unpartnered accept
+wins; revealed partner scores by fair coin. No runtime claim; one tested session, fixed `S.kind`,
+no corruption, no `RevealRand`, classical `sigRed` (`Protocols/Models/PQXDHGen/Security.lean`). -/
 theorem uakeInitiator_secure_kem
     (S : UakeSetting) (K : UakeKemSpace S) (β : AKE.UAKE.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0∞}
     (h : UakeKemAssumptions S K β ε_kemPub δ_kem) (A : S.Adversary) (hβ : A.Within β) :

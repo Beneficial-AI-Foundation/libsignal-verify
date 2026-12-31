@@ -343,15 +343,15 @@ def UakeCodeSetting.advIntCtxt_indist_kem (C : UakeCodeSetting) (A : C.Adversary
 
 end CodeBoundTerms
 
-/-- Code-side partnered UAKE advantage bound (`|Pr[fullExp = true] - 1/2|`) on the Diffie–Hellman
-route, retaining fault mass `Pr[⊥]` (classical adversaries only; Galois UAKE wrapper):
+/-- Code-side partnered UAKE bound (`|Pr[fullExp = true] - 1/2|`) on the DH route, retaining
+unbounded fault mass `Pr[⊥]` (fault form of `uakeInitiator_secure_dh_total`; classical only):
   `Adv(A) ≤ Adv_sig + q_step / 2^250`
           `+ Adv_odh,auth + Adv_odh,ind + Adv_intctxt,auth + Adv_intctxt,ind + Pr[⊥]`
-Here `q_step = β.ch.steps`, `x25519PointBound = 1 / 2^250` bounds ephemeral X25519 agreement hits,
-and `Pr[⊥]` is panic or divergence mass. `hFault` assumes extraction, `SignTotal`, and generator
-contracts. Unpartnered accept wins directly; revealed partner scores by fair coin. Each `Adv_*`
-runs on `dropReplays C.kind A` with no runtime claim; fixed `C.kind`, no corruption, synthetic
-wrapper (see `Protocols/PQXDH/Security.lean` for all scope limits). -/
+Here `q_step = β.ch.steps`, `x25519PointBound = 2⁻²⁵⁰` bounds ephemeral X25519 agreement hits,
+and `Pr[⊥]` is panic or divergence mass (discharged in `uakeInitiator_secure_dh_total`). `hFault`
+assumes outside-crate, signing-totality (`SignTotal`), and RNG contracts. Unpartnered accept wins;
+revealed partner scores by fair coin. Each `Adv_*` wraps `A` in `dropReplays` (no runtime claim);
+one tested session, fixed `C.kind`, no corruption, synthetic wrapper (`Security.lean`). -/
 theorem uakeInitiator_secure_dh
     (C : UakeCodeSetting) (β : AKE.UAKE.Budget) (hFault : C.DHFaultContracts β)
     (A : C.Adversary) (hβ : A.Within β) :
@@ -421,16 +421,16 @@ theorem uakeInitiator_secure_dh
       + C.advIntCtxt_auth_dh A + C.advIntCtxt_indist_dh A + C.faultProb A
   linarith
 
-/-- Code-side partnered UAKE advantage bound (`|Pr[fullExp = true] - 1/2|`) on the KEM route,
-retaining fault mass `Pr[⊥]` (classical adversaries only; Galois UAKE wrapper):
-  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM · (δ_kem + Adv_cca,auth + Adv_cca,ind`
-          `+ Adv_prf,auth + Adv_prf,ind + Adv_prf,hit + p_key)`
-          `+ Adv_intctxt,auth + Adv_intctxt,ind + Pr[⊥]`
-Here `N_KEM = β.numKemKeys C.kind`, `coll_KEM` is `(β.ch.opens² + β.po.opens) · ε_kemPub` or `0`,
-`δ_kem` upper-bounds average KEM error, `p_key = (β.ch.steps + β.po.steps) / 2^768`, and `Pr[⊥]`
-is panic or divergence mass. `hFault` assumes extraction, `SignTotal`, and KEM contracts.
-Unpartnered accept wins directly; revealed partner scores by fair coin. Each `Adv_*` runs on
-`dropReplays C.kind A` with no runtime claim; classical `sigRed` (see `Security.lean`). -/
+/-- Code-side partnered UAKE bound (`|Pr[fullExp = true] - 1/2|`) on the KEM route, retaining
+unbounded fault mass `Pr[⊥]` (fault form of `uakeInitiator_secure_kem_total`; classical only):
+  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM·(δ_kem + Adv_cca,auth + Adv_cca,ind + Adv_prf,auth`
+          `+ Adv_prf,ind + Adv_prf,hit + p_key) + Adv_intctxt,auth + Adv_intctxt,ind + Pr[⊥]`
+For `.oneTime`, `N_KEM = β.ch.opens` and `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub`; for
+`.lastResort`, `N_KEM = 1` and `coll_KEM = 0`. `Adv_prf,hit` tests fresh-input PRF hits, `p_key =`
+`(β.ch.steps + β.po.steps) / 2^768` (`2^768 = |Key|³`), and `hβF` ensures a fresh input outside
+`totalRespSteps`. `hFault` bundles crate, `SignTotal`, RNG, `ε_kemPub`, and `δ_kem` contracts
+(leaving `Pr[⊥]` unbounded). Unpartnered accept wins; revealed partner scores by fair coin; one
+tested session, fixed `C.kind`, no corruption, synthetic wrapper (`Security.lean`). -/
 theorem uakeInitiator_secure_kem
     (C : UakeCodeSetting) (β : AKE.UAKE.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hFault : C.KemFaultContracts β ε_kemPub δ_kem)
@@ -539,15 +539,15 @@ theorem fullExp_noLostMass [DecidableEq Msg]
     rustRuntime.prFail (fullExp P prm msg hasOPK kind cc A) = 0 := by
   sorry
 
-/-- Extracted-code partnered UAKE advantage bound (`|Pr[fullExp = true] - 1/2|`) on the
-Diffie–Hellman route with no fault term (classical adversaries only; Galois UAKE wrapper):
+/-- No-fault corollary of `uakeInitiator_secure_dh`, restated as `pqxdh_secure_dh_extracted`
+(`|Pr[fullExp = true] - 1/2|`, DH route, `Pr[⊥] = 0`, classical adversaries only):
   `Adv(A) ≤ Adv_sig + q_step / 2^250`
           `+ Adv_odh,auth + Adv_odh,ind + Adv_intctxt,auth + Adv_intctxt,ind`
-Here `q_step = β.ch.steps` and `x25519PointBound = 1 / 2^250` bounds ephemeral X25519 agreement
-hits. `hExt` assumes extraction, generator, and address contracts (no KEM hardness is assumed)
-and `hA` keeps submitted Kyber keys below `Usize.max`, setting `Pr[⊥] = 0`. Unpartnered accept
-wins directly; revealed partner scores by fair coin. Each `Adv_*` runs on `dropReplays C.kind A`
-with no runtime claim; fixed `C.kind`, no corruption (see `Protocols/PQXDH/Security.lean`). -/
+Here `q_step = β.ch.steps` and `x25519PointBound = 2⁻²⁵⁰` bounds ephemeral X25519 agreement hits.
+`hExt` assumes crate, RNG, and address contracts (no KEM hardness assumed) so, for adversaries
+sending fitting messages (`hA`), `Pr[⊥] = 0`. Unpartnered accept wins directly; revealed partner
+scores by fair coin. Each `Adv_*` wraps `A` in `dropReplays` (replays filtered for `.lastResort`,
+no runtime claim); one tested session, fixed `C.kind`, no corruption (`Security.lean`). -/
 theorem uakeInitiator_secure_dh_total
     (C : UakeCodeSetting) (β : AKE.UAKE.Budget) (hExt : C.ExtractedContracts β)
     (A : C.Adversary) (hA : A.SendsFittingCodeMessages) (hβ : A.Within β) :
@@ -582,16 +582,16 @@ theorem uakeInitiator_secure_dh_total
   rw [hfail, add_zero] at h
   exact h
 
-/-- Extracted-code partnered UAKE advantage bound (`|Pr[fullExp = true] - 1/2|`) on the KEM
-route with no fault term (classical adversaries only; Galois UAKE wrapper):
-  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM · (δ_kem + Adv_cca,auth + Adv_cca,ind`
-          `+ Adv_prf,auth + Adv_prf,ind + Adv_prf,hit + p_key)`
-          `+ Adv_intctxt,auth + Adv_intctxt,ind`
-Here `N_KEM = β.numKemKeys C.kind`, `coll_KEM` is `(β.ch.opens² + β.po.opens) · ε_kemPub` or `0`,
-`δ_kem` upper-bounds average KEM error, and `p_key = (β.ch.steps + β.po.steps) / 2^768`. `hExt`,
-`hKem`, and `hA` set `Pr[⊥] = 0`; `hβF` bounds steps. Unpartnered accept wins directly; revealed
-partner scores by fair coin. Each `Adv_*` runs on `dropReplays C.kind A` with no runtime claim;
-classical `sigRed` remains, fixed `C.kind`, no corruption (see `Protocols/PQXDH/Security.lean`). -/
+/-- No-fault corollary of `uakeInitiator_secure_kem`, restated as `pqxdh_secure_kem_extracted`
+(`|Pr[fullExp = true] - 1/2|`, KEM route, `Pr[⊥] = 0`, classical adversaries only):
+  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM·(δ_kem + Adv_cca,auth + Adv_cca,ind + Adv_prf,auth`
+          `+ Adv_prf,ind + Adv_prf,hit + p_key) + Adv_intctxt,auth + Adv_intctxt,ind`
+For `.oneTime`, `N_KEM = β.ch.opens` and `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub`; for
+`.lastResort`, `N_KEM = 1` and `coll_KEM = 0`. `Adv_prf,hit` tests fresh-input PRF hits, `p_key =`
+`(β.ch.steps + β.po.steps) / 2^768` (`2^768 = |Key|³`), and `hβF` ensures a fresh input outside
+`totalRespSteps`. `hKem` bounds `ε_kemPub` and `δ_kem`; `hExt` and fitting-message `hA` imply
+`Pr[⊥] = 0`. Unpartnered accept wins; revealed partner scores by fair coin; one tested session,
+fixed `C.kind`, no corruption, no `RevealRand`, synthetic wrapper (`Security.lean`). -/
 theorem uakeInitiator_secure_kem_total
     (C : UakeCodeSetting) (β : AKE.UAKE.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)

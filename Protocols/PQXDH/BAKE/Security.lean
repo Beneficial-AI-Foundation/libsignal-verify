@@ -10,9 +10,12 @@ import Protocols.Models.PQXDHGen.BAKE.Security
 /-!
 # Code-side BAKE advantage bounds, fixed-kind recovery, and replay uniqueness
 
-This file states the code-side BAKE advantage bounds over `bakeCodeScheme` (which runs unmodified
-`Protocols.PQXDH.aliceStep` and `Protocols.PQXDH.bobStep` at `EntryPoints.extracted` against the
-persistent store `BakeCodeStore`):
+This file states the code-side local BAKE advantage bounds over `bakeCodeScheme` (which runs
+unmodified `Protocols.PQXDH.aliceStep` and `Protocols.PQXDH.bobStep` at `EntryPoints.extracted`
+against the persistent store `BakeCodeStore`). Like the model layer, it adapts the mixed-prekey
+and epoch-rotation setting of Hashimoto, Katsumata, and Wiggers (ePrint 2025/040) to a local
+experiment (`bakeCodeExp`) with a direct early authentication win before key distinguishing, local
+partnering with post-stage queries, and absolute bias `|Pr[bakeCodeExp = true] - 1/2|`:
 
 * `pqxdh_bake_secure_dh_fault` and `pqxdh_bake_secure_kem_fault`: fault-term bounds for
   classical adversaries with mixed prekeys and signed-prekey epoch rotation, using `A.reindex`
@@ -307,15 +310,15 @@ def BakeCodeSetting.advIntCtxt_indist_kem (C : BakeCodeSetting) (A : C.Adversary
 
 end CodeBoundTerms
 
-/-- Code-side BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on the Diffie–Hellman route,
-retaining fault mass `Pr[⊥]` (classical adversaries only; Hashimoto–Katsumata–Wiggers model):
+/-- Code-side local BAKE advantage bound (`|Pr[bakeCodeExp = true] - 1/2|`) on the DH route,
+retaining fault mass `Pr[⊥]` (classical adversaries only; Hashimoto–Katsumata–Wiggers setting):
   `Adv(A) ≤ Adv_sig + q_step / 2^250 + coll_SPK`
           `+ E_ch · Adv_odh,auth + E_ch · Adv_odh,ind + Adv_intctxt,auth + Adv_intctxt,ind + Pr[⊥]`
-Here `q_step = β.ch.steps`, `E_ch = 1 + β.ch.rotates`, `x25519PointBound = 1 / 2^250`,
+Here `q_step = β.ch.steps`, `E_ch = 1 + β.ch.rotates`, `x25519PointBound = 2⁻²⁵⁰`,
 `coll_SPK = (E_ch · β.ch.rotates + β.po.rotates) / 2^250`, and `Pr[⊥]` is panic or divergence
-mass. `hFault` assumes the extraction contracts and `hRoom` grants `codeIdAlloc` capacity.
-Unpartnered accept wins directly; revealed partner scores by fair coin. Each `Adv_*` runs on
-`A.reindex` with no query or runtime bound; no corruption, synthetic wrapper (module docstring). -/
+mass. `hFault` assumes outside-crate and RNG contracts (leaving `Pr[⊥]` unbounded); `hRoom` grants
+`codeIdAlloc` room. Unpartnered accept wins; revealed partner scores by fair coin. Each `Adv_*`
+runs on `A.reindex` (no query or runtime bound); one tested session, no corruption (module doc). -/
 theorem pqxdh_bake_secure_dh_fault
     (C : BakeCodeSetting) (β : BakeBudget) (hFault : C.DHFaultContracts β)
     (A : C.Adversary) (hβ : A.Within β) (hRoom : codeIdAlloc.HasRoom β) :
@@ -327,16 +330,16 @@ theorem pqxdh_bake_secure_dh_fault
       + C.faultProb A := by
   sorry
 
-/-- Code-side BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on the KEM route, retaining
-fault mass `Pr[⊥]` (classical adversaries only; Hashimoto–Katsumata–Wiggers BAKE model):
-  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM · (δ_kem + Adv_cca,auth + Adv_cca,ind`
-          `+ Adv_prf,auth + Adv_prf,ind + Adv_prf,hit + p_key)`
-          `+ Adv_intctxt,auth + Adv_intctxt,ind + Pr[⊥]`
-Here `N_KEM = β.ch.opens`, `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub`, `δ_kem`
-upper-bounds average KEM error, `p_key = (β.ch.steps + β.po.steps) / 2^768`, and `Pr[⊥]` is
-panic or divergence mass. `hFault` assumes extraction and KEM contracts; `hRoom` and `hβF` bound
-IDs and steps. Unpartnered accept wins directly; revealed partner scores by fair coin. Each
-`Adv_*` has no query or runtime bound; no corruption, synthetic wrapper (see module docstring). -/
+/-- Code-side local BAKE advantage bound (`|Pr[bakeCodeExp = true] - 1/2|`) on the KEM route,
+retaining fault mass `Pr[⊥]` (classical adversaries only; Hashimoto–Katsumata–Wiggers setting):
+  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM·(δ_kem + Adv_cca,auth + Adv_cca,ind + Adv_prf,auth`
+          `+ Adv_prf,ind + Adv_prf,hit + p_key) + Adv_intctxt,auth + Adv_intctxt,ind + Pr[⊥]`
+Here `N_KEM = β.ch.opens`, `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub`, `Adv_prf,hit` tests
+fresh-input PRF hits against logged derivations, `p_key = (β.ch.steps + β.po.steps) / 2^768`
+(`2^768 = |Key|³` for three 256-bit keys), and `Pr[⊥]` is panic/divergence mass. `hFault` bundles
+crate/RNG contracts with `ε_kemPub` and `δ_kem` (leaving `Pr[⊥]` unbounded); `hβF` ensures a fresh
+input outside `totalRespSteps = β.ch.steps + β.po.steps`. Unpartnered accept wins; revealed partner
+scores by fair coin; no query or runtime bound, one tested session, no corruption (module doc). -/
 theorem pqxdh_bake_secure_kem_fault
     (C : BakeCodeSetting) (β : BakeBudget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hFault : C.KemFaultContracts β ε_kemPub δ_kem)
@@ -352,15 +355,15 @@ theorem pqxdh_bake_secure_kem_fault
       + C.faultProb A := by
   sorry
 
-/-- Code-side BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on the Diffie–Hellman route
-with no fault term (classical adversaries only; Hashimoto–Katsumata–Wiggers BAKE model):
+/-- Code-side local BAKE advantage bound (`|Pr[bakeCodeExp = true] - 1/2|`) on the DH route with
+`Pr[⊥] = 0` (classical adversaries only; Hashimoto–Katsumata–Wiggers setting):
   `Adv(A) ≤ Adv_sig + q_step / 2^250 + coll_SPK`
           `+ E_ch · Adv_odh,auth + E_ch · Adv_odh,ind + Adv_intctxt,auth + Adv_intctxt,ind`
-Here `q_step = β.ch.steps`, `E_ch = 1 + β.ch.rotates`, `x25519PointBound = 1 / 2^250`, and
-`coll_SPK = (E_ch · β.ch.rotates + β.po.rotates) / 2^250`. `hExt` and `hA` assume extraction and
-fitting-message contracts (`Pr[⊥] = 0`); `hRoom` grants `codeIdAlloc` capacity. Unpartnered
-accept wins directly; revealed partner scores by fair coin. Each `Adv_*` runs on `A.reindex` with
-no query or runtime bound; one tested session, no corruption, synthetic wrapper (module doc). -/
+Same bound as `pqxdh_bake_secure_dh_fault` with `Pr[⊥] = 0`: `q_step = β.ch.steps`,
+`E_ch = 1 + β.ch.rotates`, `x25519PointBound = 2⁻²⁵⁰`, and `coll_SPK = (E_ch · β.ch.rotates +`
+`β.po.rotates) / 2^250`. `hExt` adds UUID and address bounds so, for adversaries sending fitting
+messages (`hA`), `Pr[⊥] = 0`; `hRoom` grants allocator room. Unpartnered accept wins; revealed
+partner scores by fair coin; no query or runtime bound, one tested session, no corruption. -/
 theorem pqxdh_bake_secure_dh_extracted
     (C : BakeCodeSetting) (β : BakeBudget) (hExt : C.ExtractedContracts β)
     (A : C.Adversary) (hA : A.SendsFittingBakeCodeMessages)
@@ -392,16 +395,16 @@ theorem pqxdh_bake_secure_dh_extracted
   rw [hfail, add_zero] at h
   exact h
 
-/-- Code-side BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on the KEM route with no fault
-term (classical adversaries only; Hashimoto–Katsumata–Wiggers BAKE model):
-  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM · (δ_kem + Adv_cca,auth + Adv_cca,ind`
-          `+ Adv_prf,auth + Adv_prf,ind + Adv_prf,hit + p_key)`
-          `+ Adv_intctxt,auth + Adv_intctxt,ind`
-Here `N_KEM = β.ch.opens`, `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub`, `δ_kem`
-upper-bounds average KEM error, and `p_key = (β.ch.steps + β.po.steps) / 2^768`. `hExt`, `hKem`,
-and `hA` assume extraction, KEM, and message-size contracts (`Pr[⊥] = 0`); `hRoom` and `hβF`
-bound IDs and steps. Unpartnered accept wins directly; revealed partner scores by fair coin. Each
-`Adv_*` has no query or runtime bound; no corruption, synthetic wrapper (see module docstring). -/
+/-- Code-side local BAKE advantage bound (`|Pr[bakeCodeExp = true] - 1/2|`) on the KEM route with
+`Pr[⊥] = 0` (classical adversaries only; Hashimoto–Katsumata–Wiggers setting):
+  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM·(δ_kem + Adv_cca,auth + Adv_cca,ind + Adv_prf,auth`
+          `+ Adv_prf,ind + Adv_prf,hit + p_key) + Adv_intctxt,auth + Adv_intctxt,ind`
+Same bound as `pqxdh_bake_secure_kem_fault` with `Pr[⊥] = 0`: `N_KEM = β.ch.opens`, `coll_KEM =`
+`(β.ch.opens² + β.po.opens) · ε_kemPub`, `Adv_prf,hit` tests fresh-input PRF hits, and `p_key =`
+`(β.ch.steps + β.po.steps) / 2^768` (`2^768 = |Key|³`). `hKem` supplies `ε_kemPub` and `δ_kem`;
+`hExt` and fitting-message adversary restriction `hA` imply `Pr[⊥] = 0`; `hβF` ensures a fresh
+input outside `totalRespSteps = β.ch.steps + β.po.steps`. Unpartnered accept wins; revealed
+partner scores by fair coin; no query or runtime bound, one tested session, no corruption. -/
 theorem pqxdh_bake_secure_kem_extracted
     (C : BakeCodeSetting) (β : BakeBudget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
@@ -453,15 +456,15 @@ theorem bakeCodeExp_replay_installs_at_most_once [DecidableEq Msg]
       (completedOneTimeECIds z.2).Nodup := by
   sorry
 
-/-- Zero-rotation code-side BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on the
-Diffie–Hellman route, specializing `pqxdh_bake_secure_dh_extracted` (classical adversaries only):
+/-- Zero-rotation code-side local BAKE bound (`|Pr[bakeCodeExp = true] - 1/2|`) on the DH route,
+specializing `pqxdh_bake_secure_dh_extracted` at `BakeBudget.ofUAKE β` (classical adversaries):
   `Adv(A) ≤ Adv_sig + q_step / 2^250`
           `+ Adv_odh,auth + Adv_odh,ind + Adv_intctxt,auth + Adv_intctxt,ind`
-Here `q_step = β.ch.steps` and `x25519PointBound = 1 / 2^250`; with zero rotations, the epoch
-factor is `1` and `coll_SPK = 0`. `hExt` and `hA` assume extraction and message-size contracts
-(`Pr[⊥] = 0`), and `hRoom` grants allocator room. Proof body has no `sorry` (inherits from
-`pqxdh_bake_secure_dh_extracted`). Unpartnered accept wins directly; revealed partner scores by
-fair coin. Each `Adv_*` has no query or runtime bound; no corruption (see module docstring). -/
+Here `q_step = β.ch.steps` and `x25519PointBound = 2⁻²⁵⁰`; zero rotations reduce `E_ch` to `1` and
+`coll_SPK` to `0`. `hExt` and fitting-message adversary restriction `hA` imply `Pr[⊥] = 0`; `hRoom`
+grants allocator room. Proved directly from `pqxdh_bake_secure_dh_extracted` (no new `sorry`).
+Unpartnered accept wins; revealed partner scores by fair coin; no query or runtime bound, one
+tested session, no corruption, no `RevealRand`, synthetic wrapper (see the module docstring). -/
 theorem pqxdh_bake_recovers_fixed_dh_extracted
     (C : BakeCodeSetting) (β : AKE.UAKE.Budget)
     (hExt : C.ExtractedContracts (BakeBudget.ofUAKE β))
@@ -475,16 +478,16 @@ theorem pqxdh_bake_recovers_fixed_dh_extracted
   dsimp only [BakeBudget.numChallengeEpochs, BakeBudget.spkCollisionTerm] at hmain
   simpa [bakeEpochMult, bakeSpkCollTerm, BakeBudget.ofUAKE] using hmain
 
-/-- Zero-rotation one-time-prekey code-side BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`) on
+/-- Zero-rotation one-time-prekey code-side local BAKE bound (`|Pr[bakeCodeExp = true] - 1/2|`) on
 the KEM route, specializing `pqxdh_bake_secure_kem_extracted` (classical adversaries only):
-  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM · (δ_kem + Adv_cca,auth + Adv_cca,ind`
-          `+ Adv_prf,auth + Adv_prf,ind + Adv_prf,hit + p_key)`
-          `+ Adv_intctxt,auth + Adv_intctxt,ind`
-Here `N_KEM = β.ch.opens`, `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub`, `δ_kem`
-upper-bounds average KEM error, and `p_key = (β.ch.steps + β.po.steps) / 2^768`. `hExt`, `hKem`,
-and `hA` set `Pr[⊥] = 0`; `_hKind` fixes `.oneTime`; `hRoom` and `hβF` bound IDs and steps.
-Unpartnered accept wins directly; revealed partner scores by fair coin. Proof body has no `sorry`
-(inherits from `pqxdh_bake_secure_kem_extracted`); no corruption (see the module docstring). -/
+  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM·(δ_kem + Adv_cca,auth + Adv_cca,ind + Adv_prf,auth`
+          `+ Adv_prf,ind + Adv_prf,hit + p_key) + Adv_intctxt,auth + Adv_intctxt,ind`
+Same shape as `pqxdh_bake_secure_kem_extracted` for zero-rotation `.oneTime` budgets:
+`N_KEM = β.ch.opens`, `coll_KEM = (β.ch.opens² + β.po.opens) · ε_kemPub`, `Adv_prf,hit` tests
+fresh-input PRF hits, `p_key = (β.ch.steps + β.po.steps) / 2^768` (`2^768 = |Key|³`). `hKem`
+supplies `ε_kemPub`, `δ_kem`; `hExt` and fitting-message `hA` imply `Pr[⊥] = 0`; `hβF` ensures a
+fresh input outside `totalRespSteps`. `_hKind` is kept for `.lastResort` symmetry (unused in proof
+from `pqxdh_bake_secure_kem_extracted`). One tested session, no corruption (module docstring). -/
 theorem pqxdh_bake_recovers_fixed_kem_oneTime_extracted
     (C : BakeCodeSetting) (β : AKE.UAKE.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts (BakeBudget.ofUAKE β)) (hKem : C.KemContracts ε_kemPub δ_kem)
@@ -503,16 +506,16 @@ theorem pqxdh_bake_recovers_fixed_kem_oneTime_extracted
       + C.advIntCtxt_auth_kem A + C.advIntCtxt_indist_kem A := by
   exact pqxdh_bake_secure_kem_extracted C (BakeBudget.ofUAKE β) hExt hKem A hA hβ hRoom hβF
 
-/-- Zero-rotation last-resort-prekey code-side BAKE advantage bound (`|Pr[BakeExp = true] - 1/2|`)
-on the KEM route with exact factor `1` and zero collisions (classical adversaries only):
-  `Adv(A) ≤ Adv_sig + coll_KEM + N_KEM · (δ_kem + Adv_cca,auth + Adv_cca,ind`
-          `+ Adv_prf,auth + Adv_prf,ind + Adv_prf,hit + p_key)`
-          `+ Adv_intctxt,auth + Adv_intctxt,ind`
-Here for `.lastResort`, `N_KEM = 1` and `coll_KEM = 0`, `δ_kem` upper-bounds average KEM error,
-and `p_key = (β.ch.steps + β.po.steps) / 2^768`. `hExt`, `hKem`, and `hA` set `Pr[⊥] = 0`; `hKind`
-fixes `.lastResort` (at most one generation across both stages); `hRoom` and `hβF` bound IDs and
-steps. Unpartnered accept wins directly; revealed partner scores by fair coin. Each `Adv_*` has
-no query or runtime bound; no corruption, synthetic wrapper (see the module docstring). -/
+/-- Zero-rotation last-resort-prekey code-side local BAKE bound (`|Pr[bakeCodeExp = true] - 1/2|`)
+on the KEM route, collapsing `N_KEM` to `1` and `coll_KEM` to `0` (classical adversaries only):
+  `Adv(A) ≤ Adv_sig + δ_kem + Adv_cca,auth + Adv_cca,ind + Adv_prf,auth + Adv_prf,ind`
+          `+ Adv_prf,hit + p_key + Adv_intctxt,auth + Adv_intctxt,ind`
+Lean keeps `.lastResort`-indexed defs (`N_KEM = 1`, `coll_KEM = 0`) for uniform UAKE recovery.
+Here `hKem` supplies `ε_kemPub` and `δ_kem`, `Adv_prf,hit` tests fresh-input PRF hits, `p_key =`
+`(β.ch.steps + β.po.steps) / 2^768` (`2^768 = |Key|³`), `hExt` and fitting-message `hA` imply
+`Pr[⊥] = 0`, `hKind` fixes `.lastResort` (at most one generation across both stages), and `hβF`
+ensures a fresh input outside `totalRespSteps`. Unpartnered accept wins; revealed partner scores
+by fair coin; no query or runtime bound, one tested session, no corruption (module docstring). -/
 theorem pqxdh_bake_recovers_fixed_kem_lastResort_extracted
     (C : BakeCodeSetting) (β : AKE.UAKE.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts (BakeBudget.ofUAKE β)) (hKem : C.KemContracts ε_kemPub δ_kem)

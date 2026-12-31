@@ -344,16 +344,16 @@ from `fgDropReplays A`. -/
 def FGCodeSetting.advPRF_ephSigned (C : FGCodeSetting) (A : C.Adversary) (β : AKE.FG.Budget) : ℝ :=
   C.toModelSetting.advPRF_ephSigned (fgDropReplays A) β
 
-/-- Extracted-code initiator key-indistinguishability bound (`|Pr[Exp = true] - 1/2|`) with an
-honest KEM prekey, retaining fault mass `Pr[⊥]` (classical adversaries only; Fiedler–Günther,
-Theorem 5.2 shape):
-  `Adv(A) ≤ N_DH² / 2^250 + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
-          `+ n_p · n_ep · q_init · (Adv_cca,semi + Adv_prf,semi + p_hit)`
-          `+ q_init · q_resp · (Adv_cca,eph + Adv_prf,eph + p_hit) + Pr[⊥]`
-Here `x25519PointBound = 1 / 2^250`, `δ_kem` upper-bounds average KEM error, `Adv_bind` is
-indexed `max 2 N_KEM`-key `LEAK-BIND-SS-{CT,PK}`, `p_hit = (β.respDelivers + q_init) / 2^256`,
-and `Pr[⊥]` is panic or divergence mass. `hFault` and `hKem` assume extraction and KEM contracts;
-each `Adv_*` runs on `fgDropReplays A` with no query or runtime bound here; see module docstring. -/
+/-- Initiator key-indistinguishability bound (`|Pr[fgCodeExp = true] - 1/2|`) on code extracted
+from libsignal's Rust PQXDH with honest KEM prekey and fault mass `Pr[⊥]` (classical adversaries):
+  `Adv(A) ≤ N_DH²/2^250 + N_KEM²·ε_kemPub + q_i·N_KEM·δ_kem + Adv_bind + Pr[⊥]`
+  `  + n_p·n_ep·q_i·(Adv_cca,semi+Adv_prf,semi+p_hit) + q_i·q_r·(Adv_cca,eph+Adv_prf,eph+p_hit)`
+Here `n_p`, `n_ep`, `q_i = β.initSends`, `q_r = β.respCreates`, `N_DH`, `N_KEM` count parties,
+batches, sends, and keys; `x25519PointBound = 2⁻²⁵⁰`, `p_hit = (β.respDelivers + q_i) / 2^256`,
+`Adv_bind` is `max(2, N_KEM)`-key `LEAK-BIND`, and `Pr[⊥]` is panic or divergence mass. `hFault`
+assumes outside-crate and RNG contracts (leaving `Pr[⊥]` unbounded); `hKem` bounds KEM collisions
+(`ε_kemPub`) and error (`δ_kem`). Each `Adv_*` wraps `A` in `fgDropReplays` (no query or runtime
+bound here); single `Test`, no `RevealRand`, see the module docstring for all scope limits. -/
 theorem pqxdh_fg_secure_kem_code
     (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hFault : C.FaultContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
@@ -378,16 +378,16 @@ theorem pqxdh_fg_secure_kem_code
   rw [hpow, mul_one_div] at hmod
   exact hred.trans (add_le_add hmod le_rfl)
 
-/-- Extracted-code initiator key-indistinguishability bound (`|Pr[Exp = true] - 1/2|`) with an
-honest KEM prekey and no fault term (classical adversaries only; Fiedler–Günther, Thm. 5.2 shape):
-  `Adv(A) ≤ N_DH² / 2^250 + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
-          `+ n_p · n_ep · q_init · (Adv_cca,semi + Adv_prf,semi + p_hit)`
-          `+ q_init · q_resp · (Adv_cca,eph + Adv_prf,eph + p_hit)`
-Here `x25519PointBound = 1 / 2^250` bounds X25519 public-key collisions, `δ_kem` upper-bounds
-average KEM error, `p_hit = (β.respDelivers + q_init) / 2^256`, and `Adv_bind` is indexed
-`max 2 N_KEM`-key `LEAK-BIND-SS-{CT,PK}`. `hExt`, `hKem`, and `hA` assume the extraction, KEM,
-and message-size contracts (setting `Pr[⊥] = 0`). Each `Adv_*` is an explicit reduction from
-`fgDropReplays A` with no query or runtime bound in this theorem; see the module docstring. -/
+/-- Initiator key-indistinguishability bound (`|Pr[fgCodeExp = true] - 1/2|`) on code extracted
+from libsignal's Rust PQXDH with honest KEM prekey and `Pr[⊥] = 0` (classical adversaries only):
+  `Adv(A) ≤ N_DH²/2^250 + N_KEM²·ε_kemPub + q_i·N_KEM·δ_kem + Adv_bind`
+  `  + n_p·n_ep·q_i·(Adv_cca,semi+Adv_prf,semi+p_hit) + q_i·q_r·(Adv_cca,eph+Adv_prf,eph+p_hit)`
+Same bound as `pqxdh_fg_secure_kem_code` without `Pr[⊥]`: `n_p`, `n_ep`, `q_i = β.initSends`,
+`q_r = β.respCreates`, `N_DH`, `N_KEM` count parties, batches, sends, and keys; `x25519PointBound`
+`= 2⁻²⁵⁰`, `p_hit = (β.respDelivers + q_i) / 2^256`, and `Adv_bind` is `max(2, N_KEM)`-key
+`LEAK-BIND`. `hExt` adds UUID and address bounds so, for adversaries sending fitting messages
+(`hA`), `Pr[⊥] = 0`; `hKem` supplies `ε_kemPub` and `δ_kem`. Each `Adv_*` wraps `A` in
+`fgDropReplays` (no query or runtime bound here); single `Test`, see the module docstring. -/
 theorem pqxdh_fg_secure_kem_extracted
     (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
@@ -406,16 +406,16 @@ theorem pqxdh_fg_secure_kem_extracted
   rw [hfail, add_zero] at h
   exact h
 
-/-- Extracted-code classical-hybrid initiator key-indistinguishability bound
-(`|Pr[Exp = true] - 1/2|`), retaining fault mass `Pr[⊥]` (classical adversaries only;
-standard-model analogue of Fiedler–Günther, Theorem 5.1):
-  `Adv(A) ≤ N_DH² / 2^250 + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
-          `+ Σ (LT–SS, eph–LT, eph–SS full, min(DH,KEM) red.-SS & peer-EE, signed-EE) + Pr[⊥]`
-Here `x25519PointBound = 1 / 2^250`, `p_dh = (β.respDelivers + q_init) / 2^250`, `p_hit` divides
-by `2^256`, `δ_kem` upper-bounds average KEM error, `Adv_bind` is indexed `max 2 N_KEM`-key
-`LEAK-BIND-SS-{CT,PK}`, and `Pr[⊥]` is panic or divergence mass. `hFault` and `hKem` assume the
-extraction and KEM contracts; each `Adv_*` runs on `fgDropReplays A` with no query or runtime
-bound in this theorem. Initiator-only `Test`, no `RevealRand`; see the module docstring. -/
+/-- DH/KEM-hybrid initiator key-indistinguishability bound (`|Pr[fgCodeExp = true] - 1/2|`) on code
+extracted from libsignal's Rust PQXDH, retaining `Pr[⊥]` (classical adversaries; Fiedler–Günther):
+  `Adv(A) ≤ N_DH²/2^250+N_KEM²·ε_kemPub+q_i·N_KEM·δ_kem+Adv_bind+Pr[⊥]+n_p·(Sig₁+n_p·c_s·DH₁)`
+  `+n_p·q_i·DH₂+n_p·(Sig₃+c_s·DH₃)+n_p·(Sig₄+c_s·min(DH₃',K_r))+c_e·min(DH₄,K_e)+n_p·(Sig₆+c_e·K_s)`
+Six case terms and counts (`n_p`, `n_ep`, `q_i = β.initSends`, `q_r = β.respCreates`,
+`c_s = n_ep·q_i`, `c_e = q_i·q_r`, `N_DH`, `N_KEM`) match `pqxdh_fg_secure_classic` at
+`x25519PointBound = 2⁻²⁵⁰`, `p_dh = (β.respDelivers + q_i)/2^250`,
+`p_hit = (β.respDelivers + q_i)/2^256`, `max(2, N_KEM)`-key `Adv_bind`, and fault mass `Pr[⊥]`.
+`hFault` assumes crate/RNG contracts (leaving `Pr[⊥]` unbounded); `hKem` bounds `ε_kemPub`, `δ_kem`.
+Each `Adv_*` wraps `A` in `fgDropReplays` (no query or runtime bound here); see module docstring. -/
 theorem pqxdh_fg_secure_classic_code
     (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hFault : C.FaultContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
@@ -464,16 +464,16 @@ theorem pqxdh_fg_secure_classic_code
   simp only [mul_one_div, hpow] at hmod
   exact hred.trans (add_le_add hmod le_rfl)
 
-/-- Extracted-code classical-hybrid initiator key-indistinguishability bound
-(`|Pr[Exp = true] - 1/2|`) with no fault term (classical adversaries only; standard-model analogue
-of Fiedler–Günther, Theorem 5.1):
-  `Adv(A) ≤ N_DH² / 2^250 + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
-          `+ Σ (LT–SS, eph–LT, eph–SS full, min(DH,KEM) red.-SS & peer-EE, signed-EE)`
-Here `x25519PointBound = 1 / 2^250`, `p_dh = (β.respDelivers + q_init) / 2^250`, `p_hit` divides
-by `2^256`, `δ_kem` upper-bounds average KEM error, and `Adv_bind` is indexed `max 2 N_KEM`-key
-`LEAK-BIND-SS-{CT,PK}`. `hExt`, `hKem`, and `hA` assume the extraction, KEM, and message-size
-contracts (setting `Pr[⊥] = 0`). Each `Adv_*` runs on `fgDropReplays A` with no query or runtime
-bound in this theorem; initiator-only `Test`, no `RevealRand`, see the module docstring. -/
+/-- DH/KEM-hybrid initiator key-indistinguishability bound (`|Pr[fgCodeExp = true] - 1/2|`) on code
+extracted from libsignal's Rust PQXDH with `Pr[⊥] = 0` (classical adversaries; Fiedler–Günther):
+  `Adv(A) ≤ N_DH²/2^250 + N_KEM²·ε_kemPub + q_i·N_KEM·δ_kem + Adv_bind + n_p·(Sig₁+n_p·c_s·DH₁)`
+  `+n_p·q_i·DH₂+n_p·(Sig₃+c_s·DH₃)+n_p·(Sig₄+c_s·min(DH₃',K_r))+c_e·min(DH₄,K_e)+n_p·(Sig₆+c_e·K_s)`
+Same bound as `pqxdh_fg_secure_classic_code` with `Pr[⊥] = 0`: counts (`n_p`, `n_ep`, `q_i`, `q_r`,
+`c_s = n_ep·q_i`, `c_e = q_i·q_r`, `N_DH`, `N_KEM`) and six case terms match
+`pqxdh_fg_secure_classic` at `x25519PointBound = 2⁻²⁵⁰`, `p_dh = (β.respDelivers + q_i)/2^250`,
+`p_hit = (β.respDelivers + q_i)/2^256`, and `max(2, N_KEM)`-key `Adv_bind`. `hExt` adds UUID and
+address bounds so, for adversaries sending fitting messages (`hA`), `Pr[⊥] = 0`; `hKem` bounds
+`ε_kemPub`, `δ_kem`. Each `Adv_*` wraps `A` in `fgDropReplays` (no query or runtime bound here). -/
 theorem pqxdh_fg_secure_classic_extracted
     (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
     (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
