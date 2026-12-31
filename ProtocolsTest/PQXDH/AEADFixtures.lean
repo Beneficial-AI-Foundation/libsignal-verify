@@ -4,6 +4,7 @@ Released under the terms of the LICENSE file in the project root.
 Authors: Alessandro D'Angelo
 -/
 import Protocols.PQXDH.Correctness
+import ProtocolsTest.PQXDH.FaithfulnessCorrectness
 import Protocols.PQXDH.MessageCipher
 import Protocols.PQXDH.MessageCipher.Contracts
 import ProtocolsTest.PQXDH.CodeSecurityFixtures
@@ -651,11 +652,13 @@ theorem aead_pqxdh_correct_pos
       (kyberDeltaAfterGenerate_of_libcrux P hX hEnc hCtRef hCtRT
         (fun _ => True) Fixtures.rngTotal_buf (fun _ _ => trivial) hDraws δ hδ)
   have hBound := pqxdh_correct_extracted_of_aead
-    { P with aead := libsignalMessageCipher md 1024 } c tsS tsK m
-    hX hXA hST hSV H (crypto.hkdfSha256Contract_of_rfc hH)
-    hPkFrom hSkFrom hCtFrom hCtRef hEnc hDec hUuid hPQ
-    (fun _ => True) Fixtures.rngTotal_buf Fixtures.rngTotal_buf (fun _ _ => trivial)
-    hikA hikB hspkB hopkB hspkC hopkC hv hAddrA hAddrB hC (δ : ℝ≥0∞) hδGen
+    { Rand := _, Msg := CipherMsg 1024, C := Option protocol.SignalMessage, IdC := _, IdK := _,
+      params := { P with aead := libsignalMessageCipher md 1024 }, inputs := c, tsS := tsS,
+      tsK := tsK }
+    ⟨hX, hXA, hST, hSV, ⟨H, crypto.hkdfSha256Contract_of_rfc hH⟩,
+      hPkFrom, hSkFrom, hCtFrom, hCtRef, hEnc, hDec, hUuid, hPQ,
+      ⟨fun _ => True, Fixtures.rngTotal_buf, Fixtures.rngTotal_buf, fun _ _ => trivial⟩,
+      ⟨hikA, hikB, hspkB, hopkB, hspkC, hopkC, hv, hAddrA, hAddrB⟩, hδGen⟩ hC m
   have hδlt : (δ : ℝ≥0∞) < 1 := by
     exact_mod_cast (lt_of_le_of_lt hδle (by norm_num : (1 / 8 : ℝ) < 1))
   have hPos : (0 : ℝ≥0∞) < 1 - (δ : ℝ≥0∞) := tsub_pos_iff_lt.mpr hδlt
@@ -798,9 +801,12 @@ theorem aead_old_generic_preserved {Rand Msg C IdC IdK : Type} [DecidableEq Msg]
     (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
     1 - δ ≤ rustRuntime.evalDist
       (callerFirstMessageExp P EntryPoints.extracted c tsS tsK m) {true} :=
-  pqxdh_correct_extracted_of_aead P c tsS tsK m hX hXA hST hSV H hH
-    hPkFrom hSkFrom hCtFrom hCtRef hEnc hDec hUuid hPQ
-    Dom hRng hSigRng hCoins hikA hikB hspkB hopkB hspkC hopkC hv hAddrA hAddrB hAead δ hδ
+  pqxdh_correct_extracted_of_aead
+    { Rand := Rand, Msg := Msg, C := C, IdC := IdC, IdK := IdK, params := P, inputs := c,
+      tsS := tsS, tsK := tsK }
+    ⟨hX, hXA, hST, hSV, ⟨H, hH⟩, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEnc, hDec, hUuid, hPQ,
+      ⟨Dom, hRng, hSigRng, hCoins⟩,
+      ⟨hikA, hikB, hspkB, hopkB, hspkC, hopkC, hv, hAddrA, hAddrB⟩, hδ⟩ hAead m
 
 open libsignal_protocol.state in
 /-- **Conditional forward specialization (`0 sorryAx`):** derives the specialized
@@ -832,11 +838,14 @@ theorem aead_specialized_of_abstract_cipher {Rand IdC IdK : Type}
       (callerFirstMessageExp { P₀ with aead := libsignalMessageCipher md maxLen }
         EntryPoints.extracted c tsS tsK m) {true} :=
   pqxdh_correct_extracted_of_aead
-    { P₀ with aead := libsignalMessageCipher md maxLen } c tsS tsK m
-    hX hXA hST hSV H (crypto.hkdfSha256Contract_of_rfc hH)
-    hPkFrom hSkFrom hCtFrom hCtRef hEnc hDec hUuid hPQ
-    Dom hRng hSigRng hCoins hikA hikB hspkB hopkB hspkC hopkC hv hAddrA hAddrB
-    hAead (δ : ℝ≥0∞) (kyberDeltaAfterGenerate_with_aead P₀ _ (δ : ℝ≥0∞) hδGen)
+    { Rand := Rand, Msg := CipherMsg maxLen, C := Option protocol.SignalMessage, IdC := IdC,
+      IdK := IdK, params := { P₀ with aead := libsignalMessageCipher md maxLen }, inputs := c,
+      tsS := tsS, tsK := tsK }
+    ⟨hX, hXA, hST, hSV, ⟨H, crypto.hkdfSha256Contract_of_rfc hH⟩,
+      hPkFrom, hSkFrom, hCtFrom, hCtRef, hEnc, hDec, hUuid, hPQ,
+      ⟨Dom, hRng, hSigRng, hCoins⟩,
+      ⟨hikA, hikB, hspkB, hopkB, hspkC, hopkC, hv, hAddrA, hAddrB⟩,
+      kyberDeltaAfterGenerate_with_aead P₀ _ (δ : ℝ≥0∞) hδGen⟩ hAead m
 
 open libsignal_protocol.state in
 /-- Verbatim statement type of the restated `pqxdh_correct_extracted` at extraction-boundary
@@ -918,7 +927,8 @@ open libsignal_protocol.state in
     (P₀ : Params Rand (CipherMsg maxLen) (Option protocol.SignalMessage) IdC IdK)
     (c : CallerInputs) (tsS tsK : timestamp.Timestamp)
     (m : CipherMsg maxLen) =>
-    (pqxdh_correct_extracted md maxLen P₀ c tsS tsK m :
+    (Faithfulness.pqxdh_correct_extracted_toLegacy @pqxdh_correct_extracted md maxLen P₀ c tsS tsK
+      m :
       SpecializedCorrectnessType md maxLen P₀ c tsS tsK m))
 
 /-! ## 7. Per-fixture axiom guards confirming `0 sorryAx` on every named fixture -/
