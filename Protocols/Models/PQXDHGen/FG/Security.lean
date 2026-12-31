@@ -28,6 +28,10 @@ game (a local generalization; see `KEMBinding.leakBindExp`) to `LEAK+r-BIND-SS-{
   `KEMBinding.leakBindAdvantage_eq_leakPlusR` (no `sorry` in their proof bodies; they inherit
   `sorryAx` from `pqxdh_fg_secure_kem` and `pqxdh_fg_secure_classic`).
 
+All four are stated over an `FGSetting` `S`, with the assumption records `FGKemAssumptions` and
+`FGHybridAssumptions`, named bound terms on `S` (defined below), and, for the two corollaries, a
+`KemKeygenFactor S` that records the factorisation `S.ops.pqKeys = keygen <$> dist`.
+
 **Stated scope and limits of both model theorems:**
 * **Classical adversaries only.** Both bounds quantify over classical oracle computations
   (`OracleComp`). `pqxdh_fg_secure_kem` removes the signature and Diffie–Hellman terms to
@@ -174,6 +178,125 @@ def FGSetting.advIndCCA_ephemeral (S : FGSetting) (A : S.Adversary) (β : AKE.FG
 def FGSetting.advPRF_ephemeral (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
   UAKE.genPRFAdvantage S.goodBytes S.encodeSS (fgPrfRed52_EE S.ops S.params S.dhNorm A β)
 
+/-- `LEAK+r-BIND-SS-{CT,PK}` advantage on `max 2 N_KEM` keys for the authentic-KEM bound
+(`Adv_bind+r`), under randomness factorisation `F`. -/
+def FGSetting.advKemBindLeakPlusR (S : FGSetting) (F : KemKeygenFactor S)
+    (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  KEMBinding.leakPlusRBindAdvantage F.dist F.keygen
+    (fun sk ct => (S.ops.decaps sk ct).toOption) (max 2 (S.numKemKeys β))
+    (KEMBinding.leakPlusROfLeak (max 2 (S.numKemKeys β))
+      (fgBindRed52 S.ops S.params S.dhNorm A β))
+
+/-! ### Bound terms of the classical hybrid bound
+
+The classical hybrid bound splits the tested session into six disjoint cases, named after the
+key pair that protects it: the long-term and semi-static keys (`ltSemiStatic`, `DH1`), the
+ephemeral and long-term keys (`ephLT`, `DH2`), the ephemeral and semi-static keys in full and in
+reduced mode (`ephSemiStaticFull`, `ephSemiStaticReduced`, `DH3`), a partnered ephemeral pair
+(`ephPeer`, `DH4` or the one-time KEM key), and a signed one-time KEM key (`ephSigned`). -/
+
+/-- Initiator-only key-indistinguishability advantage of `A` when the tested session meets the
+classical clean predicate `cleanPQXDH`. -/
+def FGSetting.hybridAdvantage (S : FGSetting) (A : S.Adversary) : ℝ :=
+  AKE.FG.advantage ProbCompRuntime.probComp .initiatorOnly cleanPQXDH
+    (fgModelScheme S.ops S.params S.dhNorm S.numEpochs) A
+
+/-- Upper bound on the probability that an unrelated key derivation hits the tested
+Diffie–Hellman agreement value (`p_dh`): `(β.respDelivers + β.initSends) · ε_dhAgree`, which may
+exceed `1`. -/
+def FGSetting.dhAgreeHitBound (_S : FGSetting) (β : AKE.FG.Budget) (ε_dhAgree : ℝ) : ℝ :=
+  (β.respDelivers + β.initSends : ℝ) * ε_dhAgree
+
+/-- Indexed `LEAK-BIND-SS-{CT,PK}` advantage on `max 2 N_KEM` keys for the classical-hybrid
+bound (`Adv_bind`). -/
+def FGSetting.advKemBind_hybrid (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  genLeakBindAdvantage S.ops (max 2 (S.numKemKeys β)) (fgBindRed51 S.ops S.params S.dhNorm A β)
+
+/-- `LEAK+r-BIND-SS-{CT,PK}` advantage on `max 2 N_KEM` keys for the classical-hybrid bound
+(`Adv_bind+r`), under randomness factorisation `F`. -/
+def FGSetting.advKemBindLeakPlusR_hybrid (S : FGSetting) (F : KemKeygenFactor S)
+    (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  KEMBinding.leakPlusRBindAdvantage F.dist F.keygen
+    (fun sk ct => (S.ops.decaps sk ct).toOption) (max 2 (S.numKemKeys β))
+    (KEMBinding.leakPlusROfLeak (max 2 (S.numKemKeys β))
+      (fgBindRed51 S.ops S.params S.dhNorm A β))
+
+/-- Joint signature unforgeability advantage, long-term and semi-static case
+(`Adv_sig,LTSS`). -/
+def FGSetting.advSig_ltSemiStatic (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  (fgSigRed_LTSS S.ops S.params S.dhNorm A β).advantage.toReal
+
+/-- Two-sided oracle Diffie–Hellman advantage on `DH1`, long-term and semi-static case
+(`Adv_odh2,LTSS`). -/
+def FGSetting.advODH2_ltSemiStatic (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  genODH2Advantage true S.goodBytes (fgOdh2Red_LTSS S.ops S.params S.dhNorm A β)
+
+/-- One-sided oracle Diffie–Hellman advantage on `DH2` with a signing oracle, ephemeral and
+long-term case (`Adv_odh,ELT`). -/
+def FGSetting.advSlotODH_ephLT (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  genSlotODHAdvantage .dh2 true S.goodBytes (fgOdhRed_ELT S.ops S.params S.dhNorm A β)
+
+/-- Joint signature unforgeability advantage, ephemeral and semi-static case in full mode
+(`Adv_sig,ESS-f`). -/
+def FGSetting.advSig_ephSemiStaticFull (S : FGSetting) (A : S.Adversary)
+    (β : AKE.FG.Budget) : ℝ :=
+  (fgSigRed_ESS_full S.ops S.params S.dhNorm A β).advantage.toReal
+
+/-- Oracle Diffie–Hellman advantage on `DH3`, ephemeral and semi-static case in full mode
+(`Adv_odh,ESS-f`). -/
+def FGSetting.advODH_ephSemiStaticFull (S : FGSetting) (A : S.Adversary)
+    (β : AKE.FG.Budget) : ℝ :=
+  UAKE.genODHAdvantage S.goodBytes (fgOdhRed_ESS_full S.ops S.params S.dhNorm A β)
+
+/-- Joint signature unforgeability advantage, ephemeral and semi-static case in reduced mode
+(`Adv_sig,ESS-r`). -/
+def FGSetting.advSig_ephSemiStaticReduced (S : FGSetting) (A : S.Adversary)
+    (β : AKE.FG.Budget) : ℝ :=
+  (fgSigRed_ESS_red S.ops S.params S.dhNorm A β).advantage.toReal
+
+/-- Oracle Diffie–Hellman advantage on `DH3`, ephemeral and semi-static case in reduced mode
+(`Adv_odh,ESS-r`). -/
+def FGSetting.advODH_ephSemiStaticReduced (S : FGSetting) (A : S.Adversary)
+    (β : AKE.FG.Budget) : ℝ :=
+  UAKE.genODHAdvantage S.goodBytes (fgOdhRed_ESS_red S.ops S.params S.dhNorm A β)
+
+/-- KEM IND-CCA advantage on the semi-static KEM key, ephemeral and semi-static case in reduced
+mode (`Adv_cca,ESS-r`). -/
+def FGSetting.advIndCCA_semiStaticReduced (S : FGSetting) (A : S.Adversary)
+    (β : AKE.FG.Budget) : ℝ :=
+  UAKE.genCCAAdvantage S.encodeSS (fgCcaRed_ESS_red S.ops S.params S.dhNorm A β)
+
+/-- KDF PRF advantage on the semi-static KEM key, ephemeral and semi-static case in reduced mode
+(`Adv_prf,ESS-r`). -/
+def FGSetting.advPRF_semiStaticReduced (S : FGSetting) (A : S.Adversary)
+    (β : AKE.FG.Budget) : ℝ :=
+  UAKE.genPRFAdvantage S.goodBytes S.encodeSS (fgPrfRed_ESS_red S.ops S.params S.dhNorm A β)
+
+/-- One-sided oracle Diffie–Hellman advantage on `DH4`, partnered ephemeral case
+(`Adv_odh,EE-p`). -/
+def FGSetting.advSlotODH_ephPeer (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  genSlotODHAdvantage .dh4 false S.goodBytes (fgOdhRed_EE_peer S.ops S.params S.dhNorm A β)
+
+/-- KEM IND-CCA advantage on the one-time KEM key, partnered ephemeral case (`Adv_cca,EE-p`). -/
+def FGSetting.advIndCCA_ephPeer (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  UAKE.genCCAAdvantage S.encodeSS (fgCcaRed_EE_peer S.ops S.params S.dhNorm A β)
+
+/-- KDF PRF advantage on the one-time KEM key, partnered ephemeral case (`Adv_prf,EE-p`). -/
+def FGSetting.advPRF_ephPeer (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  UAKE.genPRFAdvantage S.goodBytes S.encodeSS (fgPrfRed_EE_peer S.ops S.params S.dhNorm A β)
+
+/-- Joint signature unforgeability advantage, signed one-time KEM key case (`Adv_sig,EE-s`). -/
+def FGSetting.advSig_ephSigned (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  (fgSigRed_EE_sig S.ops S.params S.dhNorm A β).advantage.toReal
+
+/-- KEM IND-CCA advantage, signed one-time KEM key case (`Adv_cca,EE-s`). -/
+def FGSetting.advIndCCA_ephSigned (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  UAKE.genCCAAdvantage S.encodeSS (fgCcaRed_EE_sig S.ops S.params S.dhNorm A β)
+
+/-- KDF PRF advantage, signed one-time KEM key case (`Adv_prf,EE-s`). -/
+def FGSetting.advPRF_ephSigned (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  UAKE.genPRFAdvantage S.goodBytes S.encodeSS (fgPrfRed_EE_sig S.ops S.params S.dhNorm A β)
+
 end BoundTerms
 
 /-- Initiator key-indistinguishability bound (`|Pr[Exp = true] - 1/2|`) with an honest KEM
@@ -199,163 +322,118 @@ theorem pqxdh_fg_secure_kem
           (S.advIndCCA_ephemeral A β + S.advPRF_ephemeral A β + S.sharedSecretHitBound β) := by
   sorry
 
-/-- **FG Model Theorem 5.1 analogue (classical hybrid key indistinguishability, classical
-adversaries only).**
-
-Under `FGThm51Reqs` (extending `FGThm52Reqs` with `AliceAgreeUnpredictable o valid ε_dh`),
-for every classical adversary `A` within budget `β` satisfying `β.tests ≤ 1`, its
-initiator-side `cleanPQXDH` key-indistinguishability advantage is bounded across the
-pairwise-disjoint six-case partition (`cleanCaseA`–`cleanCaseF`) of the Fig. 9 clean
-predicates, with hybrid `min` terms on Cases D and E, using standard-model ODH,
-`GenINDCCA`, `GenPRF`, and joint-signing-key assumptions rather than GapDH, a programmable
-random oracle, and OW-CCA. The binding term is the indexed `n`-user `LEAK-BIND-SS-{CT,PK}`
-advantage `genLeakBindAdvantage`, a local generalization of the fixed-two-key game. -/
+/-- Classical-hybrid initiator key-indistinguishability bound (`|Pr[Exp = true] - 1/2|`) in the
+abstract model across six disjoint clean cases (classical adversaries only; standard-model
+analogue of Fiedler–Günther, Theorem 5.1):
+  `Adv(A) ≤ N_DH² · ε_dhPub + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
+          `+ Σ (6 disjoint DH/KEM cases, with hybrid min terms on reduced-SS and peer-EE)`
+Here `p_dh = (β.respDelivers + q_init) · ε_dhAgree`, `p_hit = (β.respDelivers + q_init) / |Key|`,
+`δ_kem` upper-bounds average KEM error, and `Adv_bind` is indexed `max 2 N_KEM`-key
+`LEAK-BIND-SS-{CT,PK}`. Standard-model ODH, IND-CCA, PRF, and joint-signing reductions from `A`
+replace GapDH and a programmable random oracle, with no query or running-time bound in this
+theorem; see the module docstring for all limits. -/
 theorem pqxdh_fg_secure_classic
-    {t : Types} {DHNorm κ : Type}
-    [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
-    [DecidableEq t.Key] [DecidableEq DHNorm]
-    [SampleableType t.Key] [SampleableType κ] [Fintype κ]
-    (o : Ops t) {n_p n_ss : ℕ} (prm : FGModelParams t n_p) (dhNorm : t.Pub → DHNorm)
-    (valid : EC t → Prop) (shape : PQ t → Prop)
-    (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (enc : κ → t.Bytes) (ε_ecpk ε_pk ε_dh : ℝ) (δ : ℝ≥0∞)
-    (hReqs : FGThm51Reqs o enc valid shape good cipher dhNorm ε_ecpk ε_pk ε_dh δ)
-    (A : FGAdversary t n_p n_ss) (β : AKE.FG.Budget)
-    (hβ : A.Within β) (hTest : β.tests ≤ 1) :
-    let N_DH := fgNumDH n_p n_ss β
-    let N_KEM := fgNumKEM n_p n_ss β
-    let dhHit := (β.respDelivers + β.initSends : ℝ) * ε_dh
-    let ssHit := (β.respDelivers + β.initSends : ℝ) / (Fintype.card κ : ℝ)
-    AKE.FG.advantage ProbCompRuntime.probComp .initiatorOnly cleanPQXDH
-        (fgModelScheme o prm dhNorm n_ss) A ≤
-      (N_DH : ℝ) ^ 2 * ε_ecpk
-      + (N_KEM : ℝ) ^ 2 * ε_pk
-      + (β.initSends * N_KEM : ℝ) * δ.toReal
-      + genLeakBindAdvantage o (max 2 N_KEM) (fgBindRed51 o prm dhNorm A β)
-      + (n_p : ℝ) * ((fgSigRed_LTSS o prm dhNorm A β).advantage.toReal
-          + (n_p * n_ss * β.initSends : ℝ) *
-              (genODH2Advantage true good (fgOdh2Red_LTSS o prm dhNorm A β) + dhHit))
-      + (n_p * β.initSends : ℝ) *
-          (genSlotODHAdvantage .dh2 true good (fgOdhRed_ELT o prm dhNorm A β) + dhHit)
-      + (n_p : ℝ) * ((fgSigRed_ESS_full o prm dhNorm A β).advantage.toReal
-          + (n_ss * β.initSends : ℝ) *
-              (UAKE.genODHAdvantage good (fgOdhRed_ESS_full o prm dhNorm A β) + dhHit))
-      + (n_p : ℝ) * ((fgSigRed_ESS_red o prm dhNorm A β).advantage.toReal
-          + (n_ss * β.initSends : ℝ) *
-              min (UAKE.genODHAdvantage good (fgOdhRed_ESS_red o prm dhNorm A β) + dhHit)
-                  (UAKE.genCCAAdvantage enc (fgCcaRed_ESS_red o prm dhNorm A β)
-                   + UAKE.genPRFAdvantage good enc (fgPrfRed_ESS_red o prm dhNorm A β)
-                   + ssHit))
+    (S : FGSetting) {ε_dhPub ε_kemPub ε_dhAgree : ℝ} {δ_kem : ℝ≥0∞}
+    (h : FGHybridAssumptions S ε_dhPub ε_kemPub ε_dhAgree δ_kem)
+    (A : S.Adversary) (β : AKE.FG.Budget) (hβ : A.Within β) (hTest : β.tests ≤ 1) :
+    S.hybridAdvantage A ≤
+      (S.numDHKeys β : ℝ) ^ 2 * ε_dhPub + (S.numKemKeys β : ℝ) ^ 2 * ε_kemPub
+      + (β.initSends * S.numKemKeys β : ℝ) * δ_kem.toReal + S.advKemBind_hybrid A β
+      + (S.numParties : ℝ) * (S.advSig_ltSemiStatic A β
+          + (S.numParties * S.numEpochs * β.initSends : ℝ) *
+              (S.advODH2_ltSemiStatic A β + S.dhAgreeHitBound β ε_dhAgree))
+      + (S.numParties * β.initSends : ℝ) *
+          (S.advSlotODH_ephLT A β + S.dhAgreeHitBound β ε_dhAgree)
+      + (S.numParties : ℝ) * (S.advSig_ephSemiStaticFull A β
+          + (S.numEpochs * β.initSends : ℝ) *
+              (S.advODH_ephSemiStaticFull A β + S.dhAgreeHitBound β ε_dhAgree))
+      + (S.numParties : ℝ) * (S.advSig_ephSemiStaticReduced A β
+          + (S.numEpochs * β.initSends : ℝ) *
+              min (S.advODH_ephSemiStaticReduced A β + S.dhAgreeHitBound β ε_dhAgree)
+                  (S.advIndCCA_semiStaticReduced A β + S.advPRF_semiStaticReduced A β
+                   + S.sharedSecretHitBound β))
       + (β.initSends * β.respCreates : ℝ) *
-          min (genSlotODHAdvantage .dh4 false good (fgOdhRed_EE_peer o prm dhNorm A β) + dhHit)
-              (UAKE.genCCAAdvantage enc (fgCcaRed_EE_peer o prm dhNorm A β)
-               + UAKE.genPRFAdvantage good enc (fgPrfRed_EE_peer o prm dhNorm A β)
-               + ssHit)
-      + (n_p : ℝ) * ((fgSigRed_EE_sig o prm dhNorm A β).advantage.toReal
+          min (S.advSlotODH_ephPeer A β + S.dhAgreeHitBound β ε_dhAgree)
+              (S.advIndCCA_ephPeer A β + S.advPRF_ephPeer A β + S.sharedSecretHitBound β)
+      + (S.numParties : ℝ) * (S.advSig_ephSigned A β
           + (β.initSends * β.respCreates : ℝ) *
-              (UAKE.genCCAAdvantage enc (fgCcaRed_EE_sig o prm dhNorm A β)
-               + UAKE.genPRFAdvantage good enc (fgPrfRed_EE_sig o prm dhNorm A β)
-               + ssHit)) := by
+              (S.advIndCCA_ephSigned A β + S.advPRF_ephSigned A β
+               + S.sharedSecretHitBound β)) := by
   sorry
 
-/-- Upgrade of `pqxdh_fg_secure_kem` (proof body without `sorry`; inherits `sorryAx` from
-`pqxdh_fg_secure_kem`) replacing `genLeakBindAdvantage` with `KEMBinding.leakPlusRBindAdvantage`
-whenever `o.pqKeys = kgen <$> rDist`. -/
+/-- Authentic-KEM initiator key-indistinguishability bound (`|Pr[Exp = true] - 1/2|`) upgrading
+`pqxdh_fg_secure_kem` to `LEAK+r-BIND-SS-{CT,PK}` (classical adversaries only; Fiedler–Günther,
+Theorem 5.2 shape):
+  `Adv(A) ≤ N_DH² · ε_dhPub + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind+r`
+          `+ n_p · n_ep · q_init · (Adv_cca,semi + Adv_prf,semi + p_hit)`
+          `+ q_init · q_resp · (Adv_cca,eph + Adv_prf,eph + p_hit)`
+Here `F` supplies explicit key-generation randomness `S.ops.pqKeys = F.keygen <$> F.dist`, so
+`Adv_bind+r` is `max 2 N_KEM`-key `LEAK+r-BIND-SS-{CT,PK}`; `δ_kem` upper-bounds average KEM
+error. Proof body contains no `sorry` (inherits `sorryAx` from `pqxdh_fg_secure_kem`), with no
+query or running-time bound in this theorem; see the module docstring for all limits. -/
 theorem pqxdh_fg_secure_kem_leakPlusR
-    {t : Types} {DHNorm κ R : Type}
-    [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
-    [DecidableEq t.Key] [DecidableEq DHNorm]
-    [SampleableType t.Key] [SampleableType κ] [Fintype κ]
-    (o : Ops t) {n_p n_ss : ℕ} (prm : FGModelParams t n_p) (dhNorm : t.Pub → DHNorm)
-    (valid : EC t → Prop) (shape : PQ t → Prop)
-    (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (enc : κ → t.Bytes) (ε_ecpk ε_pk : ℝ) (δ : ℝ≥0∞)
-    (rDist : ProbComp R) (kgen : R → PQ t) (hfac : o.pqKeys = kgen <$> rDist)
-    (hReqs : FGThm52Reqs o enc valid shape good cipher dhNorm ε_ecpk ε_pk δ)
-    (A : FGAdversary t n_p n_ss) (β : AKE.FG.Budget)
-    (hβ : A.Within β) (hTest : β.tests ≤ 1) :
-    let N_DH := fgNumDH n_p n_ss β
-    let N_KEM := fgNumKEM n_p n_ss β
-    let ssHit := (β.respDelivers + β.initSends : ℝ) / (Fintype.card κ : ℝ)
-    AKE.FG.advantage ProbCompRuntime.probComp .initiatorOnly cleanPQXDHQ
-        (fgModelScheme o prm dhNorm n_ss) A ≤
-      (N_DH : ℝ) ^ 2 * ε_ecpk
-      + (N_KEM : ℝ) ^ 2 * ε_pk
-      + (β.initSends * N_KEM : ℝ) * δ.toReal
-      + KEMBinding.leakPlusRBindAdvantage rDist kgen (fun sk ct => (o.decaps sk ct).toOption)
-          (max 2 N_KEM) (KEMBinding.leakPlusROfLeak (max 2 N_KEM) (fgBindRed52 o prm dhNorm A β))
-      + (n_p * n_ss * β.initSends : ℝ) *
-          (UAKE.genCCAAdvantage enc (fgCcaRed52_ESS o prm dhNorm A β)
-           + UAKE.genPRFAdvantage good enc (fgPrfRed52_ESS o prm dhNorm A β)
-           + ssHit)
+    (S : FGSetting) (F : KemKeygenFactor S) {ε_dhPub ε_kemPub : ℝ} {δ_kem : ℝ≥0∞}
+    (h : FGKemAssumptions S ε_dhPub ε_kemPub δ_kem)
+    (A : S.Adversary) (β : AKE.FG.Budget) (hβ : A.Within β) (hTest : β.tests ≤ 1) :
+    S.kemAdvantage A ≤
+      (S.numDHKeys β : ℝ) ^ 2 * ε_dhPub + (S.numKemKeys β : ℝ) ^ 2 * ε_kemPub
+      + (β.initSends * S.numKemKeys β : ℝ) * δ_kem.toReal + S.advKemBindLeakPlusR F A β
+      + (S.numParties * S.numEpochs * β.initSends : ℝ) *
+          (S.advIndCCA_semiStatic A β + S.advPRF_semiStatic A β + S.sharedSecretHitBound β)
       + (β.initSends * β.respCreates : ℝ) *
-          (UAKE.genCCAAdvantage enc (fgCcaRed52_EE o prm dhNorm A β)
-           + UAKE.genPRFAdvantage good enc (fgPrfRed52_EE o prm dhNorm A β)
-           + ssHit) := by
-  have h := pqxdh_fg_secure_kem
-    { t := t, DHNorm := DHNorm, KeySpace := κ, numParties := n_p, numEpochs := n_ss, ops := o,
-      params := prm, dhNorm := dhNorm, validEC := valid, validPQ := shape, goodBytes := good,
-      validCT := cipher, encodeSS := enc } hReqs A β hβ hTest
-  dsimp only [FGSetting.advKemBind, FGSetting.numKemKeys] at h
-  rw [genLeakBindAdvantage, hfac, KEMBinding.leakBindAdvantage_eq_leakPlusR] at h
-  exact h
+          (S.advIndCCA_ephemeral A β + S.advPRF_ephemeral A β + S.sharedSecretHitBound β) := by
+  have hk := pqxdh_fg_secure_kem S h A β hβ hTest
+  let _ := S.decPK
+  let _ := S.decCT
+  let _ := S.decBytes
+  dsimp only [FGSetting.advKemBind, FGSetting.numKemKeys] at hk
+  rw [genLeakBindAdvantage, F.factors, KEMBinding.leakBindAdvantage_eq_leakPlusR] at hk
+  exact hk
 
-/-- Upgrade of `pqxdh_fg_secure_classic` (proof body without `sorry`; inherits `sorryAx` from
-`pqxdh_fg_secure_classic`) replacing `genLeakBindAdvantage` with
-`KEMBinding.leakPlusRBindAdvantage` whenever `o.pqKeys = kgen <$> rDist`. -/
+/-- Classical-hybrid initiator key-indistinguishability bound (`|Pr[Exp = true] - 1/2|`) upgrading
+`pqxdh_fg_secure_classic` to `LEAK+r-BIND-SS-{CT,PK}` (classical adversaries only; standard-model
+analogue of Fiedler–Günther, Theorem 5.1):
+  `Adv(A) ≤ N_DH² · ε_dhPub + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind+r`
+          `+ Σ (6 disjoint DH/KEM cases, with hybrid min terms on reduced-SS and peer-EE)`
+Here `F` supplies `S.ops.pqKeys = F.keygen <$> F.dist`, so `Adv_bind+r` is `max 2 N_KEM`-key
+`LEAK+r-BIND-SS-{CT,PK}`; `p_dh = (β.respDelivers + q_init) · ε_dhAgree`, `p_hit` divides by
+`|S.KeySpace|`, and `δ_kem` upper-bounds average KEM error. Proof body contains no `sorry`
+(inherits `sorryAx` from `pqxdh_fg_secure_classic`), with no query or running-time bound in this
+theorem; see the module docstring for all limits. -/
 theorem pqxdh_fg_secure_classic_leakPlusR
-    {t : Types} {DHNorm κ R : Type}
-    [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT] [DecidableEq t.Bytes]
-    [DecidableEq t.Key] [DecidableEq DHNorm]
-    [SampleableType t.Key] [SampleableType κ] [Fintype κ]
-    (o : Ops t) {n_p n_ss : ℕ} (prm : FGModelParams t n_p) (dhNorm : t.Pub → DHNorm)
-    (valid : EC t → Prop) (shape : PQ t → Prop)
-    (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (enc : κ → t.Bytes) (ε_ecpk ε_pk ε_dh : ℝ) (δ : ℝ≥0∞)
-    (rDist : ProbComp R) (kgen : R → PQ t) (hfac : o.pqKeys = kgen <$> rDist)
-    (hReqs : FGThm51Reqs o enc valid shape good cipher dhNorm ε_ecpk ε_pk ε_dh δ)
-    (A : FGAdversary t n_p n_ss) (β : AKE.FG.Budget)
-    (hβ : A.Within β) (hTest : β.tests ≤ 1) :
-    let N_DH := fgNumDH n_p n_ss β
-    let N_KEM := fgNumKEM n_p n_ss β
-    let dhHit := (β.respDelivers + β.initSends : ℝ) * ε_dh
-    let ssHit := (β.respDelivers + β.initSends : ℝ) / (Fintype.card κ : ℝ)
-    AKE.FG.advantage ProbCompRuntime.probComp .initiatorOnly cleanPQXDH
-        (fgModelScheme o prm dhNorm n_ss) A ≤
-      (N_DH : ℝ) ^ 2 * ε_ecpk
-      + (N_KEM : ℝ) ^ 2 * ε_pk
-      + (β.initSends * N_KEM : ℝ) * δ.toReal
-      + KEMBinding.leakPlusRBindAdvantage rDist kgen (fun sk ct => (o.decaps sk ct).toOption)
-          (max 2 N_KEM) (KEMBinding.leakPlusROfLeak (max 2 N_KEM) (fgBindRed51 o prm dhNorm A β))
-      + (n_p : ℝ) * ((fgSigRed_LTSS o prm dhNorm A β).advantage.toReal
-          + (n_p * n_ss * β.initSends : ℝ) *
-              (genODH2Advantage true good (fgOdh2Red_LTSS o prm dhNorm A β) + dhHit))
-      + (n_p * β.initSends : ℝ) *
-          (genSlotODHAdvantage .dh2 true good (fgOdhRed_ELT o prm dhNorm A β) + dhHit)
-      + (n_p : ℝ) * ((fgSigRed_ESS_full o prm dhNorm A β).advantage.toReal
-          + (n_ss * β.initSends : ℝ) *
-              (UAKE.genODHAdvantage good (fgOdhRed_ESS_full o prm dhNorm A β) + dhHit))
-      + (n_p : ℝ) * ((fgSigRed_ESS_red o prm dhNorm A β).advantage.toReal
-          + (n_ss * β.initSends : ℝ) *
-              min (UAKE.genODHAdvantage good (fgOdhRed_ESS_red o prm dhNorm A β) + dhHit)
-                  (UAKE.genCCAAdvantage enc (fgCcaRed_ESS_red o prm dhNorm A β)
-                   + UAKE.genPRFAdvantage good enc (fgPrfRed_ESS_red o prm dhNorm A β)
-                   + ssHit))
+    (S : FGSetting) (F : KemKeygenFactor S) {ε_dhPub ε_kemPub ε_dhAgree : ℝ} {δ_kem : ℝ≥0∞}
+    (h : FGHybridAssumptions S ε_dhPub ε_kemPub ε_dhAgree δ_kem)
+    (A : S.Adversary) (β : AKE.FG.Budget) (hβ : A.Within β) (hTest : β.tests ≤ 1) :
+    S.hybridAdvantage A ≤
+      (S.numDHKeys β : ℝ) ^ 2 * ε_dhPub + (S.numKemKeys β : ℝ) ^ 2 * ε_kemPub
+      + (β.initSends * S.numKemKeys β : ℝ) * δ_kem.toReal + S.advKemBindLeakPlusR_hybrid F A β
+      + (S.numParties : ℝ) * (S.advSig_ltSemiStatic A β
+          + (S.numParties * S.numEpochs * β.initSends : ℝ) *
+              (S.advODH2_ltSemiStatic A β + S.dhAgreeHitBound β ε_dhAgree))
+      + (S.numParties * β.initSends : ℝ) *
+          (S.advSlotODH_ephLT A β + S.dhAgreeHitBound β ε_dhAgree)
+      + (S.numParties : ℝ) * (S.advSig_ephSemiStaticFull A β
+          + (S.numEpochs * β.initSends : ℝ) *
+              (S.advODH_ephSemiStaticFull A β + S.dhAgreeHitBound β ε_dhAgree))
+      + (S.numParties : ℝ) * (S.advSig_ephSemiStaticReduced A β
+          + (S.numEpochs * β.initSends : ℝ) *
+              min (S.advODH_ephSemiStaticReduced A β + S.dhAgreeHitBound β ε_dhAgree)
+                  (S.advIndCCA_semiStaticReduced A β + S.advPRF_semiStaticReduced A β
+                   + S.sharedSecretHitBound β))
       + (β.initSends * β.respCreates : ℝ) *
-          min (genSlotODHAdvantage .dh4 false good (fgOdhRed_EE_peer o prm dhNorm A β) + dhHit)
-              (UAKE.genCCAAdvantage enc (fgCcaRed_EE_peer o prm dhNorm A β)
-               + UAKE.genPRFAdvantage good enc (fgPrfRed_EE_peer o prm dhNorm A β)
-               + ssHit)
-      + (n_p : ℝ) * ((fgSigRed_EE_sig o prm dhNorm A β).advantage.toReal
+          min (S.advSlotODH_ephPeer A β + S.dhAgreeHitBound β ε_dhAgree)
+              (S.advIndCCA_ephPeer A β + S.advPRF_ephPeer A β + S.sharedSecretHitBound β)
+      + (S.numParties : ℝ) * (S.advSig_ephSigned A β
           + (β.initSends * β.respCreates : ℝ) *
-              (UAKE.genCCAAdvantage enc (fgCcaRed_EE_sig o prm dhNorm A β)
-               + UAKE.genPRFAdvantage good enc (fgPrfRed_EE_sig o prm dhNorm A β)
-               + ssHit)) := by
-  have h := pqxdh_fg_secure_classic o prm dhNorm valid shape good cipher enc ε_ecpk ε_pk ε_dh δ
-    hReqs A β hβ hTest
-  dsimp only at h ⊢
-  rw [genLeakBindAdvantage, hfac, KEMBinding.leakBindAdvantage_eq_leakPlusR] at h
-  exact h
+              (S.advIndCCA_ephSigned A β + S.advPRF_ephSigned A β
+               + S.sharedSecretHitBound β)) := by
+  have hc := pqxdh_fg_secure_classic S h A β hβ hTest
+  let _ := S.decPK
+  let _ := S.decCT
+  let _ := S.decBytes
+  dsimp only [FGSetting.advKemBind_hybrid, FGSetting.numKemKeys] at hc
+  rw [genLeakBindAdvantage, F.factors, KEMBinding.leakBindAdvantage_eq_leakPlusR] at hc
+  exact hc
 
 end
 

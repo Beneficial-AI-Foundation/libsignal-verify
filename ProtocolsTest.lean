@@ -24,7 +24,8 @@ import ProtocolsTest.PQXDH.CodeSecurityFixtures
 import ProtocolsTest.PQXDH.CorrectnessAxioms
 import ProtocolsTest.PQXDH.FGAxioms
 import ProtocolsTest.PQXDH.FGFixtures
-import ProtocolsTest.PQXDH.FaithfulnessPhase1
+import ProtocolsTest.PQXDH.FaithfulnessBAKE
+import ProtocolsTest.PQXDH.FaithfulnessFG
 import ProtocolsTest.PQXDH.FaultFixtures
 import ProtocolsTest.PQXDH.FirstMessageFixtures
 import ProtocolsTest.PQXDH.FullAxioms

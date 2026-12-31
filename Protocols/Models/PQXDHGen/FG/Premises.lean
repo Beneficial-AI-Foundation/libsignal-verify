@@ -27,7 +27,9 @@ games used by the Fiedler–Günther model theorems (`pqxdh_fg_secure_kem` and
 * `FGThm51Reqs` (Theorem 5.1 shape, classical hybrid): extends `FGThm52Reqs` with
   `AliceAgreeUnpredictable`.
 * `FGSetting`: bundles the carrier types, instances, counts, operations, parameters, and
-  primitive predicates of one model instance; `FGKemAssumptions` restates `FGThm52Reqs` over it.
+  primitive predicates of one model instance; `FGKemAssumptions` and `FGHybridAssumptions` restate
+  `FGThm52Reqs` and `FGThm51Reqs` over it, and `KemKeygenFactor` records a factorisation of KEM
+  key generation through explicit randomness.
 * `genLeakBindAdvantage`: specialises the indexed `n`-user `KEMBinding.leakBindAdvantage` (a
   local generalization of the fixed-two-key `LEAK` game of Fiedler–Günther Fig. 5) to
   `o.pqKeys` and `o.decaps`.
@@ -155,6 +157,26 @@ and an injective good shared-secret encoding. Assumes no Diffie–Hellman or sig
 abbrev FGKemAssumptions (S : FGSetting) (ε_dhPub ε_kemPub : ℝ) (δ_kem : ℝ≥0∞) : Prop :=
   FGThm52Reqs S.ops S.encodeSS S.validEC S.validPQ S.goodBytes S.validCT S.dhNorm
     ε_dhPub ε_kemPub δ_kem
+
+/-- Assumptions of the classical-hybrid key-indistinguishability bound: extends `FGKemAssumptions`
+with an upper bound `ε_dhAgree` on the probability that Alice's fresh ephemeral DH key hits any
+fixed agreement value (`FGThm51Reqs`). -/
+abbrev FGHybridAssumptions (S : FGSetting) (ε_dhPub ε_kemPub ε_dhAgree : ℝ) (δ_kem : ℝ≥0∞) :
+    Prop :=
+  FGThm51Reqs S.ops S.encodeSS S.validEC S.validPQ S.goodBytes S.validCT S.dhNorm
+    ε_dhPub ε_kemPub ε_dhAgree δ_kem
+
+/-- Explicit key-generation randomness factorisation `S.ops.pqKeys = keygen <$> dist`, used to
+upgrade the binding term from `LEAK-BIND-SS-{CT,PK}` to `LEAK+r-BIND-SS-{CT,PK}`. -/
+structure KemKeygenFactor (S : FGSetting) where
+  /-- Type of raw key-generation coins. -/
+  Rand : Type
+  /-- Distribution of key-generation coins. -/
+  dist : ProbComp Rand
+  /-- Deterministic KEM key-generation map. -/
+  keygen : Rand → PQ S.t
+  /-- `S.ops.pqKeys` equals `keygen` pushed forward along `dist`. -/
+  factors : S.ops.pqKeys = keygen <$> dist
 
 /-- Indexed `n`-user `LEAK-BIND-SS-{CT,PK}` advantage specialised to `o.pqKeys` and `o.decaps`.
 The game (`KEMBinding.leakBindExp`) is a local generalization of the fixed-two-key `LEAK` game

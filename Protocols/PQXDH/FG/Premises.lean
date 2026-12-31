@@ -36,7 +36,8 @@ corollaries:
   unpredictability `ε_pk`, and `LibcruxKyberDeltaCorrect` with error `δ`).
 
 `FGCodeSetting` bundles `Rand`, `P`, the party and epoch counts, `prm`, and `cc`; its
-`ExtractedContracts` and `KemContracts` restate the last two records over it.
+`FaultContracts`, `ExtractedContracts`, and `KemContracts` restate `FGFaultContracts`,
+`FGExtractedContracts`, and `FGExtractedKEMContracts` over it.
 -/
 
 open OracleSpec OracleComp NNReal ENNReal
@@ -197,8 +198,13 @@ abbrev FGCodeSetting.Adversary (C : FGCodeSetting) :=
 abbrev FGCodeSetting.ExtractedContracts (C : FGCodeSetting) (β : AKE.FG.Budget) : Prop :=
   FGExtractedContracts C.params C.modelParams (max 1 β.initSends)
 
+/-- Extraction-boundary contracts for the fault-form code-side FG bounds (`FGFaultContracts` for
+`max 1 β.initSends` generator draws; omits `UuidTryParseTotal` and `AddressFitsInMemory`). -/
+abbrev FGCodeSetting.FaultContracts (C : FGCodeSetting) (β : AKE.FG.Budget) : Prop :=
+  FGFaultContracts C.params (max 1 β.initSends)
+
 /-- Code-side KEM contracts: ciphertext round trip, KEM public-key unpredictability `ε_kemPub`,
-and average-case `δ_kem`-correctness (`FGExtractedKEMContracts`). -/
+and an upper bound `δ_kem` on average-case KEM decapsulation error (`FGExtractedKEMContracts`). -/
 abbrev FGCodeSetting.KemContracts (C : FGCodeSetting) (ε_kemPub : ℝ) (δ_kem : ℝ≥0) : Prop :=
   FGExtractedKEMContracts C.params ε_kemPub δ_kem
 

@@ -17,22 +17,26 @@ at `EntryPoints.extracted`. The proof bodies in this file contain no `sorry`; th
 `sorryAx` from the deferred model-side FG theorems and the code-side bridge and no-lost-mass
 lemmas:
 
-* `pqxdh_fg_secure_kem_code` (Theorem 5.2 shape, fault form): bounds `fgCodeAdvantage` under
-  `cleanPQXDHQ` with an additive fault probability `(rustRuntime.prFail (fgCodeExp ...)).toReal`,
-  requiring only `FGFaultContracts` (which omits `SignatureContracts`, `UuidTryParseTotal`, and
-  `AddressFitsInMemory`) and `FGExtractedKEMContracts`.
+* `pqxdh_fg_secure_kem_code` (Theorem 5.2 shape, fault form): bounds `C.kemAdvantage A` (the
+  code advantage `fgCodeAdvantage` under `cleanPQXDHQ`) with the additive fault probability
+  `C.kemFaultProb A` (`Pr[⊥]`), requiring only `C.FaultContracts β` (`FGFaultContracts`, which
+  omits `SignatureContracts`, `UuidTryParseTotal`, and `AddressFitsInMemory`) and
+  `C.KemContracts` (`FGExtractedKEMContracts`).
 * `pqxdh_fg_secure_kem_extracted` (Theorem 5.2 shape, no-fault form): drops the `Pr[⊥]` term
-  using `fgCodeExp_noLostMass` under `FGExtractedContracts`, `FGExtractedKEMContracts`, and
-  `A.SendsFittingFGMessages`. It is stated over an `FGCodeSetting` `C`. The named bound terms
-  `C.numDHKeys`, `C.numKemKeys`, `C.advKemBind`, `C.advIndCCA_*`, and `C.advPRF_*` delegate to
-  the model-side terms on `C.toModelSetting`. `C.sharedSecretHitBound` divides by `2 ^ 256`
-  directly, which equals the model term on `C.toModelSetting` because `Fintype.card Key = 2 ^ 256`.
-  The Diffie–Hellman collision term multiplies by `x25519PointBound = 1 / 2 ^ 250`.
-* `pqxdh_fg_secure_classic_code` (Theorem 5.1 shape, fault form): bounds `fgCodeAdvantage`
-  under `cleanPQXDH` over all six Fig. 9 cases (A–F) with hybrid `min` terms on Cases D and E,
-  retaining `+ Pr[⊥]`.
+  using `fgCodeExp_noLostMass` under `C.ExtractedContracts β` (`FGExtractedContracts`),
+  `C.KemContracts`, and `A.SendsFittingFGMessages`.
+* `pqxdh_fg_secure_classic_code` (Theorem 5.1 shape, fault form): bounds `C.hybridAdvantage A`
+  (under `cleanPQXDH`) over all six Fig. 9 cases (A–F) with hybrid `min` terms on Cases D and E,
+  retaining `+ C.hybridFaultProb A`.
 * `pqxdh_fg_secure_classic_extracted` (Theorem 5.1 shape, no-fault form): drops the `Pr[⊥]`
   term using `fgCodeExp_noLostMass`.
+
+All four are stated over an `FGCodeSetting` `C`. The named bound terms (`C.numDHKeys`,
+`C.numKemKeys`, `C.advKemBind`, `C.advKemBind_hybrid`, and the `C.adv*` reduction advantages)
+delegate to the model-side terms on `C.toModelSetting` at `fgDropReplays A`.
+`C.sharedSecretHitBound` divides by `2 ^ 256` directly, which equals the model term on
+`C.toModelSetting` because `Fintype.card Key = 2 ^ 256`. The Diffie–Hellman collision term and
+`C.dhAgreeHitBound` multiply by `x25519PointBound = 1 / 2 ^ 250`.
 
 ## Scope and limits
 
@@ -182,58 +186,7 @@ def FGCodeSetting.toModelSetting (C : FGCodeSetting) : Protocols.Models.PQXDHGen
   validCT := codeCipher
   encodeSS := keyToSlice
 
-/-- **Code-side FG Theorem 5.2 shape with fault term (authentic KEM keys, classical
-adversaries only).**
-
-Combines `fgCodeExp_refines_threaded`, `fgThreadedStoreExp_eq_dropReplays`, `fgGenRed_*`,
-`code_fgThm52Reqs`, and `pqxdh_fg_secure_kem` at `codeOps P.toParams.withCodeKeygen`,
-retaining the additive fault term `Pr[⊥]`. -/
-theorem pqxdh_fg_secure_kem_code {Rand : Type} (P : FGParams Rand) {n_p n_ss : ℕ}
-    (prm : FGModelParams codeTypes n_p) (cc : FGConsts n_p)
-    (A : FGAdversary codeTypes n_p n_ss) (β : AKE.FG.Budget)
-    (hβ : A.Within β) (hTest : β.tests ≤ 1)
-    (hC : FGFaultContracts P (max 1 β.initSends))
-    {ε_pk : ℝ} {δ : ℝ≥0} (hK : FGExtractedKEMContracts P ε_pk δ) :
-    let o := codeOps P.toParams.withCodeKeygen
-    let A' := fgDropReplays A
-    let N_DH := fgNumDH n_p n_ss β
-    let N_KEM := fgNumKEM n_p n_ss β
-    let ssHit := (β.respDelivers + β.initSends : ℝ) / 2 ^ 256
-    fgCodeAdvantage P prm cc .initiatorOnly cleanPQXDHQ A ≤
-      (N_DH : ℝ) ^ 2 / 2 ^ 250
-      + (N_KEM : ℝ) ^ 2 * ε_pk
-      + (β.initSends * N_KEM : ℝ) * (δ : ℝ)
-      + genLeakBindAdvantage o (max 2 N_KEM) (fgBindRed52 o prm codeDHNorm A' β)
-      + (n_p * n_ss * β.initSends : ℝ) *
-          (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
-              (fgCcaRed52_ESS o prm codeDHNorm A' β)
-           + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-              (fgPrfRed52_ESS o prm codeDHNorm A' β)
-           + ssHit)
-      + (β.initSends * β.respCreates : ℝ) *
-          (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
-              (fgCcaRed52_EE o prm codeDHNorm A' β)
-           + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-              (fgPrfRed52_EE o prm codeDHNorm A' β)
-           + ssHit)
-      + (rustRuntime.prFail (fgCodeExp P prm cc .initiatorOnly cleanPQXDHQ A)).toReal := by
-  intro o A' N_DH N_KEM ssHit
-  have hred := fgCodeAdvantage_le_model P prm cc .initiatorOnly
-    (fun {η} => cleanPQXDHQ (η := η)) cleanPQXDHQ_obsOnly A β hβ hC
-  let C : FGCodeSetting :=
-    { Rand := Rand, params := P, numParties := n_p, numEpochs := n_ss, modelParams := prm,
-      consts := cc }
-  have hmod := pqxdh_fg_secure_kem C.toModelSetting (ε_dhPub := 1 / 2 ^ 250)
-    (code_fgThm52Reqs P (le_max_left 1 _) hC hK) A' β (fgDropReplays_within A β hβ) hTest
-  open Protocols.Models.PQXDHGen.FG in
-  dsimp only [FGSetting.sharedSecretHitBound, FGCodeSetting.toModelSetting, C] at hmod
-  rw [card_key, ENNReal.coe_toReal, mul_one_div] at hmod
-  have hpow : ((2 ^ 256 : ℕ) : ℝ) = (2 : ℝ) ^ 256 := by norm_num
-  rw [hpow] at hmod
-  dsimp only [o, A', N_DH, N_KEM, ssHit] at hred hmod ⊢
-  exact hred.trans (add_le_add hmod le_rfl)
-
-/-! ## Bound terms of the extracted authentic-KEM bound -/
+/-! ## Bound terms of the extracted FG bounds -/
 
 /-- Initiator-only key-indistinguishability advantage of `A` in the extracted-code experiment
 when the tested session's KEM prekey is honest (`cleanPQXDHQ`). -/
@@ -278,6 +231,153 @@ def FGCodeSetting.advPRF_ephemeral (C : FGCodeSetting) (A : C.Adversary)
     (β : AKE.FG.Budget) : ℝ :=
   C.toModelSetting.advPRF_ephemeral (fgDropReplays A) β
 
+/-- Probability that the extracted-code experiment for `cleanPQXDHQ` panics or does not
+terminate (`Pr[⊥]`). -/
+def FGCodeSetting.kemFaultProb (C : FGCodeSetting) (A : C.Adversary) : ℝ :=
+  (rustRuntime.prFail
+    (fgCodeExp C.params C.modelParams C.consts .initiatorOnly cleanPQXDHQ A)).toReal
+
+/-- Initiator-only key-indistinguishability advantage of `A` in the extracted-code experiment
+when the tested session meets the classical clean predicate `cleanPQXDH`. -/
+def FGCodeSetting.hybridAdvantage (C : FGCodeSetting) (A : C.Adversary) : ℝ :=
+  fgCodeAdvantage C.params C.modelParams C.consts .initiatorOnly cleanPQXDH A
+
+/-- Probability that the extracted-code experiment for `cleanPQXDH` panics or does not
+terminate (`Pr[⊥]`). -/
+def FGCodeSetting.hybridFaultProb (C : FGCodeSetting) (A : C.Adversary) : ℝ :=
+  (rustRuntime.prFail
+    (fgCodeExp C.params C.modelParams C.consts .initiatorOnly cleanPQXDH A)).toReal
+
+/-- Upper bound on the probability that an unrelated key derivation hits the tested X25519
+agreement value (`p_dh`): `(β.respDelivers + β.initSends) · x25519PointBound`, which may
+exceed `1`. -/
+def FGCodeSetting.dhAgreeHitBound (_C : FGCodeSetting) (β : AKE.FG.Budget) : ℝ :=
+  (β.respDelivers + β.initSends : ℝ) * x25519PointBound
+
+/-- Indexed `LEAK-BIND-SS-{CT,PK}` advantage on `max 2 N_KEM` keys for the classical-hybrid bound
+(`Adv_bind`), of the model reduction built from `fgDropReplays A`. -/
+def FGCodeSetting.advKemBind_hybrid (C : FGCodeSetting) (A : C.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  C.toModelSetting.advKemBind_hybrid (fgDropReplays A) β
+
+/-- Joint signature advantage for long-term + semi-static DH (`DH1`, `Adv_sig,LTSS`), of the model
+reduction built from `fgDropReplays A`. -/
+def FGCodeSetting.advSig_ltSemiStatic (C : FGCodeSetting) (A : C.Adversary)
+    (β : AKE.FG.Budget) : ℝ :=
+  C.toModelSetting.advSig_ltSemiStatic (fgDropReplays A) β
+
+/-- Two-sided ODH advantage for long-term + semi-static DH (`DH1`, `Adv_odh2,LTSS`), of the model
+reduction built from `fgDropReplays A`. -/
+def FGCodeSetting.advODH2_ltSemiStatic (C : FGCodeSetting) (A : C.Adversary)
+    (β : AKE.FG.Budget) : ℝ :=
+  C.toModelSetting.advODH2_ltSemiStatic (fgDropReplays A) β
+
+/-- One-sided ODH advantage for ephemeral + long-term DH (`DH2`, `Adv_odh,ELT`), of the model
+reduction built from `fgDropReplays A`. -/
+def FGCodeSetting.advSlotODH_ephLT (C : FGCodeSetting) (A : C.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  C.toModelSetting.advSlotODH_ephLT (fgDropReplays A) β
+
+/-- Joint signature advantage for full-mode ephemeral + semi-static DH (`Adv_sig,ESS-f`), of the
+model reduction built from `fgDropReplays A`. -/
+def FGCodeSetting.advSig_ephSemiStaticFull (C : FGCodeSetting) (A : C.Adversary)
+    (β : AKE.FG.Budget) : ℝ :=
+  C.toModelSetting.advSig_ephSemiStaticFull (fgDropReplays A) β
+
+/-- ODH advantage for full-mode ephemeral + semi-static DH (`DH3`, `Adv_odh,ESS-f`), of the model
+reduction built from `fgDropReplays A`. -/
+def FGCodeSetting.advODH_ephSemiStaticFull (C : FGCodeSetting) (A : C.Adversary)
+    (β : AKE.FG.Budget) : ℝ :=
+  C.toModelSetting.advODH_ephSemiStaticFull (fgDropReplays A) β
+
+/-- Joint signature advantage for reduced-mode ephemeral + semi-static keys (`Adv_sig,ESS-r`), of
+the model reduction built from `fgDropReplays A`. -/
+def FGCodeSetting.advSig_ephSemiStaticReduced (C : FGCodeSetting) (A : C.Adversary)
+    (β : AKE.FG.Budget) : ℝ :=
+  C.toModelSetting.advSig_ephSemiStaticReduced (fgDropReplays A) β
+
+/-- ODH advantage for reduced-mode ephemeral + semi-static DH (`Adv_odh,ESS-r`), of the model
+reduction built from `fgDropReplays A`. -/
+def FGCodeSetting.advODH_ephSemiStaticReduced (C : FGCodeSetting) (A : C.Adversary)
+    (β : AKE.FG.Budget) : ℝ :=
+  C.toModelSetting.advODH_ephSemiStaticReduced (fgDropReplays A) β
+
+/-- KEM IND-CCA advantage for reduced-mode semi-static KEM (`Adv_cca,ESS-r`), of the model reduction
+built from `fgDropReplays A`. -/
+def FGCodeSetting.advIndCCA_semiStaticReduced (C : FGCodeSetting) (A : C.Adversary)
+    (β : AKE.FG.Budget) : ℝ :=
+  C.toModelSetting.advIndCCA_semiStaticReduced (fgDropReplays A) β
+
+/-- KDF PRF advantage for reduced-mode semi-static KEM (`Adv_prf,ESS-r`), of the model reduction
+built from `fgDropReplays A`. -/
+def FGCodeSetting.advPRF_semiStaticReduced (C : FGCodeSetting) (A : C.Adversary)
+    (β : AKE.FG.Budget) : ℝ :=
+  C.toModelSetting.advPRF_semiStaticReduced (fgDropReplays A) β
+
+/-- One-sided ODH advantage for partnered ephemeral one-time DH (`DH4`, `Adv_odh,EE-p`), of the
+model reduction built from `fgDropReplays A`. -/
+def FGCodeSetting.advSlotODH_ephPeer (C : FGCodeSetting) (A : C.Adversary)
+    (β : AKE.FG.Budget) : ℝ :=
+  C.toModelSetting.advSlotODH_ephPeer (fgDropReplays A) β
+
+/-- KEM IND-CCA advantage for partnered one-time KEM (`Adv_cca,EE-p`), of the model reduction built
+from `fgDropReplays A`. -/
+def FGCodeSetting.advIndCCA_ephPeer (C : FGCodeSetting) (A : C.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  C.toModelSetting.advIndCCA_ephPeer (fgDropReplays A) β
+
+/-- KDF PRF advantage for partnered one-time KEM (`Adv_prf,EE-p`), of the model reduction built from
+`fgDropReplays A`. -/
+def FGCodeSetting.advPRF_ephPeer (C : FGCodeSetting) (A : C.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  C.toModelSetting.advPRF_ephPeer (fgDropReplays A) β
+
+/-- Joint signature advantage for a signed one-time KEM key (`Adv_sig,EE-s`), of the model reduction
+built from `fgDropReplays A`. -/
+def FGCodeSetting.advSig_ephSigned (C : FGCodeSetting) (A : C.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  C.toModelSetting.advSig_ephSigned (fgDropReplays A) β
+
+/-- KEM IND-CCA advantage for a signed one-time KEM key (`Adv_cca,EE-s`), of the model reduction
+built from `fgDropReplays A`. -/
+def FGCodeSetting.advIndCCA_ephSigned (C : FGCodeSetting) (A : C.Adversary)
+    (β : AKE.FG.Budget) : ℝ :=
+  C.toModelSetting.advIndCCA_ephSigned (fgDropReplays A) β
+
+/-- KDF PRF advantage for a signed one-time KEM key (`Adv_prf,EE-s`), of the model reduction built
+from `fgDropReplays A`. -/
+def FGCodeSetting.advPRF_ephSigned (C : FGCodeSetting) (A : C.Adversary) (β : AKE.FG.Budget) : ℝ :=
+  C.toModelSetting.advPRF_ephSigned (fgDropReplays A) β
+
+/-- Extracted-code initiator key-indistinguishability bound (`|Pr[Exp = true] - 1/2|`) with an
+honest KEM prekey, retaining fault mass `Pr[⊥]` (classical adversaries only; Fiedler–Günther,
+Theorem 5.2 shape):
+  `Adv(A) ≤ N_DH² / 2^250 + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
+          `+ n_p · n_ep · q_init · (Adv_cca,semi + Adv_prf,semi + p_hit)`
+          `+ q_init · q_resp · (Adv_cca,eph + Adv_prf,eph + p_hit) + Pr[⊥]`
+Here `x25519PointBound = 1 / 2^250` bounds X25519 collisions, `δ_kem` upper-bounds average KEM
+error, `p_hit = (β.respDelivers + q_init) / 2^256`, and `Pr[⊥]` is the probability that the code
+experiment panics or diverges. `hFault` and `hKem` assume the extraction and KEM contracts; each
+`Adv_*` is built from `fgDropReplays A` with no query/runtime bound here (see module docstring). -/
+theorem pqxdh_fg_secure_kem_code
+    (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
+    (hFault : C.FaultContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
+    (A : C.Adversary) (hβ : A.Within β) (hTest : β.tests ≤ 1) :
+    C.kemAdvantage A ≤
+      (C.numDHKeys β : ℝ) ^ 2 * x25519PointBound + (C.numKemKeys β : ℝ) ^ 2 * ε_kemPub
+      + (β.initSends * C.numKemKeys β : ℝ) * (δ_kem : ℝ) + C.advKemBind A β
+      + (C.numParties * C.numEpochs * β.initSends : ℝ) *
+          (C.advIndCCA_semiStatic A β + C.advPRF_semiStatic A β + C.sharedSecretHitBound β)
+      + (β.initSends * β.respCreates : ℝ) *
+          (C.advIndCCA_ephemeral A β + C.advPRF_ephemeral A β + C.sharedSecretHitBound β)
+      + C.kemFaultProb A := by
+  have hred := fgCodeAdvantage_le_model C.params C.modelParams C.consts .initiatorOnly
+    (fun {η} => cleanPQXDHQ (η := η)) cleanPQXDHQ_obsOnly A β hβ hFault
+  have hmod := pqxdh_fg_secure_kem C.toModelSetting (ε_dhPub := 1 / 2 ^ 250)
+    (code_fgThm52Reqs C.params (le_max_left 1 _) hFault hKem) (fgDropReplays A) β
+    (fgDropReplays_within A β hβ) hTest
+  open Protocols.Models.PQXDHGen.FG in
+  dsimp only [FGSetting.sharedSecretHitBound, FGCodeSetting.toModelSetting] at hmod
+  rw [card_key, ENNReal.coe_toReal] at hmod
+  have hpow : ((2 ^ 256 : ℕ) : ℝ) = (2 : ℝ) ^ 256 := by norm_num
+  rw [hpow] at hmod
+  exact hred.trans (add_le_add hmod le_rfl)
+
 /-- Extracted-code initiator key-indistinguishability bound (`|Pr[Exp = true] - 1/2|`) with an
 honest KEM prekey and no fault term (classical adversaries only; Fiedler–Günther, Thm. 5.2 shape):
   `Adv(A) ≤ N_DH² / 2^250 + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
@@ -299,144 +399,114 @@ theorem pqxdh_fg_secure_kem_extracted
           (C.advIndCCA_semiStatic A β + C.advPRF_semiStatic A β + C.sharedSecretHitBound β)
       + (β.initSends * β.respCreates : ℝ) *
           (C.advIndCCA_ephemeral A β + C.advPRF_ephemeral A β + C.sharedSecretHitBound β) := by
-  have h := pqxdh_fg_secure_kem_code C.params C.modelParams C.consts A β hβ hTest
-    hExt.toFGFaultContracts hKem
-  have hfail := fgCodeExp_noLostMass C.params C.modelParams C.consts .initiatorOnly cleanPQXDHQ
-    hExt A hA
-  dsimp only at h
-  rw [hfail, ENNReal.toReal_zero, add_zero] at h
-  rw [x25519PointBound, mul_one_div]
+  have h := pqxdh_fg_secure_kem_code C β hExt.toFGFaultContracts hKem A hβ hTest
+  have hfail : C.kemFaultProb A = 0 := by
+    rw [FGCodeSetting.kemFaultProb, fgCodeExp_noLostMass C.params C.modelParams C.consts
+      .initiatorOnly cleanPQXDHQ hExt A hA, ENNReal.toReal_zero]
+  rw [hfail, add_zero] at h
   exact h
 
-/-- **Code-side FG Theorem 5.1 shape with fault term (classical hybrid, classical adversaries
-only).**
-
-Combines `fgCodeExp_refines_threaded`, `fgThreadedStoreExp_eq_dropReplays`, `fgGenRed_*`,
-`code_fgThm51Reqs`, and `pqxdh_fg_secure_classic` at `codeOps P.toParams.withCodeKeygen`,
-retaining the additive fault term `Pr[⊥]`. -/
-theorem pqxdh_fg_secure_classic_code {Rand : Type} (P : FGParams Rand) {n_p n_ss : ℕ}
-    (prm : FGModelParams codeTypes n_p) (cc : FGConsts n_p)
-    (A : FGAdversary codeTypes n_p n_ss) (β : AKE.FG.Budget)
-    (hβ : A.Within β) (hTest : β.tests ≤ 1)
-    (hC : FGFaultContracts P (max 1 β.initSends))
-    {ε_pk : ℝ} {δ : ℝ≥0} (hK : FGExtractedKEMContracts P ε_pk δ) :
-    let o := codeOps P.toParams.withCodeKeygen
-    let A' := fgDropReplays A
-    let N_DH := fgNumDH n_p n_ss β
-    let N_KEM := fgNumKEM n_p n_ss β
-    let dhHit := (β.respDelivers + β.initSends : ℝ) / 2 ^ 250
-    let ssHit := (β.respDelivers + β.initSends : ℝ) / 2 ^ 256
-    fgCodeAdvantage P prm cc .initiatorOnly cleanPQXDH A ≤
-      (N_DH : ℝ) ^ 2 / 2 ^ 250
-      + (N_KEM : ℝ) ^ 2 * ε_pk
-      + (β.initSends * N_KEM : ℝ) * (δ : ℝ)
-      + genLeakBindAdvantage o (max 2 N_KEM) (fgBindRed51 o prm codeDHNorm A' β)
-      + (n_p : ℝ) * ((fgSigRed_LTSS o prm codeDHNorm A' β).advantage.toReal
-          + (n_p * n_ss * β.initSends : ℝ) *
-              (genODH2Advantage true codeGood (fgOdh2Red_LTSS o prm codeDHNorm A' β) + dhHit))
-      + (n_p * β.initSends : ℝ) *
-          (genSlotODHAdvantage .dh2 true codeGood (fgOdhRed_ELT o prm codeDHNorm A' β) + dhHit)
-      + (n_p : ℝ) * ((fgSigRed_ESS_full o prm codeDHNorm A' β).advantage.toReal
-          + (n_ss * β.initSends : ℝ) *
-              (Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood
-                (fgOdhRed_ESS_full o prm codeDHNorm A' β) + dhHit))
-      + (n_p : ℝ) * ((fgSigRed_ESS_red o prm codeDHNorm A' β).advantage.toReal
-          + (n_ss * β.initSends : ℝ) *
-              min (Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood
-                    (fgOdhRed_ESS_red o prm codeDHNorm A' β) + dhHit)
-                  (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
-                      (fgCcaRed_ESS_red o prm codeDHNorm A' β)
-                   + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-                      (fgPrfRed_ESS_red o prm codeDHNorm A' β)
-                   + ssHit))
+/-- Extracted-code classical-hybrid initiator key-indistinguishability bound
+(`|Pr[Exp = true] - 1/2|`), retaining fault mass `Pr[⊥]` (classical adversaries only;
+standard-model analogue of Fiedler–Günther, Theorem 5.1):
+  `Adv(A) ≤ N_DH² / 2^250 + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
+          `+ Σ (6 disjoint DH/KEM cases, with hybrid min terms on reduced-SS and peer-EE) + Pr[⊥]`
+Here `x25519PointBound = 1 / 2^250`, `p_dh = (β.respDelivers + q_init) / 2^250`,
+`p_hit = (β.respDelivers + q_init) / 2^256`, `δ_kem` upper-bounds average KEM error, and `Pr[⊥]`
+is panic/non-termination mass. `hFault` and `hKem` assume the extraction and KEM contracts; each
+`Adv_*` is built from `fgDropReplays A` with no query/runtime bound here (see module docstring). -/
+theorem pqxdh_fg_secure_classic_code
+    (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
+    (hFault : C.FaultContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
+    (A : C.Adversary) (hβ : A.Within β) (hTest : β.tests ≤ 1) :
+    C.hybridAdvantage A ≤
+      (C.numDHKeys β : ℝ) ^ 2 * x25519PointBound + (C.numKemKeys β : ℝ) ^ 2 * ε_kemPub
+      + (β.initSends * C.numKemKeys β : ℝ) * (δ_kem : ℝ) + C.advKemBind_hybrid A β
+      + (C.numParties : ℝ) * (C.advSig_ltSemiStatic A β
+          + (C.numParties * C.numEpochs * β.initSends : ℝ) *
+              (C.advODH2_ltSemiStatic A β + C.dhAgreeHitBound β))
+      + (C.numParties * β.initSends : ℝ) *
+          (C.advSlotODH_ephLT A β + C.dhAgreeHitBound β)
+      + (C.numParties : ℝ) * (C.advSig_ephSemiStaticFull A β
+          + (C.numEpochs * β.initSends : ℝ) *
+              (C.advODH_ephSemiStaticFull A β + C.dhAgreeHitBound β))
+      + (C.numParties : ℝ) * (C.advSig_ephSemiStaticReduced A β
+          + (C.numEpochs * β.initSends : ℝ) *
+              min (C.advODH_ephSemiStaticReduced A β + C.dhAgreeHitBound β)
+                  (C.advIndCCA_semiStaticReduced A β + C.advPRF_semiStaticReduced A β
+                   + C.sharedSecretHitBound β))
       + (β.initSends * β.respCreates : ℝ) *
-          min (genSlotODHAdvantage .dh4 false codeGood
-                (fgOdhRed_EE_peer o prm codeDHNorm A' β) + dhHit)
-              (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
-                  (fgCcaRed_EE_peer o prm codeDHNorm A' β)
-               + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-                  (fgPrfRed_EE_peer o prm codeDHNorm A' β)
-               + ssHit)
-      + (n_p : ℝ) * ((fgSigRed_EE_sig o prm codeDHNorm A' β).advantage.toReal
+          min (C.advSlotODH_ephPeer A β + C.dhAgreeHitBound β)
+              (C.advIndCCA_ephPeer A β + C.advPRF_ephPeer A β + C.sharedSecretHitBound β)
+      + (C.numParties : ℝ) * (C.advSig_ephSigned A β
           + (β.initSends * β.respCreates : ℝ) *
-              (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
-                  (fgCcaRed_EE_sig o prm codeDHNorm A' β)
-               + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-                  (fgPrfRed_EE_sig o prm codeDHNorm A' β)
-               + ssHit))
-      + (rustRuntime.prFail (fgCodeExp P prm cc .initiatorOnly cleanPQXDH A)).toReal := by
-  intro o A' N_DH N_KEM dhHit ssHit
-  have hred := fgCodeAdvantage_le_model P prm cc .initiatorOnly
-    (fun {η} => cleanPQXDH (η := η)) cleanPQXDH_obsOnly A β hβ hC
-  have hmod := pqxdh_fg_secure_classic o prm codeDHNorm codeValid codeShape codeGood codeCipher
-    keyToSlice (1 / 2 ^ 250) ε_pk (1 / 2 ^ 250) (δ : ℝ≥0∞)
-    (code_fgThm51Reqs P (le_max_left 1 _) hC hK) A' β (fgDropReplays_within A β hβ) hTest
-  dsimp only at hmod
+              (C.advIndCCA_ephSigned A β + C.advPRF_ephSigned A β
+               + C.sharedSecretHitBound β))
+      + C.hybridFaultProb A := by
+  have hred := fgCodeAdvantage_le_model C.params C.modelParams C.consts .initiatorOnly
+    (fun {η} => cleanPQXDH (η := η)) cleanPQXDH_obsOnly A β hβ hFault
+  have hmod := pqxdh_fg_secure_classic C.toModelSetting (ε_dhPub := 1 / 2 ^ 250)
+    (ε_dhAgree := 1 / 2 ^ 250)
+    (code_fgThm51Reqs C.params (le_max_left 1 _) hFault hKem) (fgDropReplays A) β
+    (fgDropReplays_within A β hβ) hTest
+  open Protocols.Models.PQXDHGen.FG in
+  dsimp only [FGSetting.sharedSecretHitBound, FGSetting.dhAgreeHitBound,
+    FGSetting.advKemBind_hybrid, FGSetting.advSig_ltSemiStatic, FGSetting.advODH2_ltSemiStatic,
+    FGSetting.advSlotODH_ephLT, FGSetting.advSig_ephSemiStaticFull,
+    FGSetting.advODH_ephSemiStaticFull, FGSetting.advSig_ephSemiStaticReduced,
+    FGSetting.advODH_ephSemiStaticReduced, FGSetting.advIndCCA_semiStaticReduced,
+    FGSetting.advPRF_semiStaticReduced, FGSetting.advSlotODH_ephPeer, FGSetting.advIndCCA_ephPeer,
+    FGSetting.advPRF_ephPeer, FGSetting.advSig_ephSigned, FGSetting.advIndCCA_ephSigned,
+    FGSetting.advPRF_ephSigned, FGCodeSetting.toModelSetting] at hmod
   rw [card_key, ENNReal.coe_toReal] at hmod
   have hpow : ((2 ^ 256 : ℕ) : ℝ) = (2 : ℝ) ^ 256 := by norm_num
   simp only [mul_one_div, hpow] at hmod
-  dsimp only [o, A', N_DH, N_KEM, dhHit, ssHit] at hred hmod ⊢
+  simp only [FGCodeSetting.dhAgreeHitBound, x25519PointBound, mul_one_div]
   exact hred.trans (add_le_add hmod le_rfl)
 
-/-- **Code-side FG Theorem 5.1 shape without fault term (classical hybrid, classical
-adversaries only).**
-
-Combines `pqxdh_fg_secure_classic_code` with `fgCodeExp_noLostMass` under `FGExtractedContracts`
-and `A.SendsFittingFGMessages` to drop `Pr[⊥]`. -/
-theorem pqxdh_fg_secure_classic_extracted {Rand : Type} (P : FGParams Rand) {n_p n_ss : ℕ}
-    (prm : FGModelParams codeTypes n_p) (cc : FGConsts n_p)
-    (A : FGAdversary codeTypes n_p n_ss) (hA : A.SendsFittingFGMessages)
-    (β : AKE.FG.Budget) (hβ : A.Within β) (hTest : β.tests ≤ 1)
-    (hExt : FGExtractedContracts P prm (max 1 β.initSends))
-    {ε_pk : ℝ} {δ : ℝ≥0} (hK : FGExtractedKEMContracts P ε_pk δ) :
-    let o := codeOps P.toParams.withCodeKeygen
-    let A' := fgDropReplays A
-    let N_DH := fgNumDH n_p n_ss β
-    let N_KEM := fgNumKEM n_p n_ss β
-    let dhHit := (β.respDelivers + β.initSends : ℝ) / 2 ^ 250
-    let ssHit := (β.respDelivers + β.initSends : ℝ) / 2 ^ 256
-    fgCodeAdvantage P prm cc .initiatorOnly cleanPQXDH A ≤
-      (N_DH : ℝ) ^ 2 / 2 ^ 250
-      + (N_KEM : ℝ) ^ 2 * ε_pk
-      + (β.initSends * N_KEM : ℝ) * (δ : ℝ)
-      + genLeakBindAdvantage o (max 2 N_KEM) (fgBindRed51 o prm codeDHNorm A' β)
-      + (n_p : ℝ) * ((fgSigRed_LTSS o prm codeDHNorm A' β).advantage.toReal
-          + (n_p * n_ss * β.initSends : ℝ) *
-              (genODH2Advantage true codeGood (fgOdh2Red_LTSS o prm codeDHNorm A' β) + dhHit))
-      + (n_p * β.initSends : ℝ) *
-          (genSlotODHAdvantage .dh2 true codeGood (fgOdhRed_ELT o prm codeDHNorm A' β) + dhHit)
-      + (n_p : ℝ) * ((fgSigRed_ESS_full o prm codeDHNorm A' β).advantage.toReal
-          + (n_ss * β.initSends : ℝ) *
-              (Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood
-                (fgOdhRed_ESS_full o prm codeDHNorm A' β) + dhHit))
-      + (n_p : ℝ) * ((fgSigRed_ESS_red o prm codeDHNorm A' β).advantage.toReal
-          + (n_ss * β.initSends : ℝ) *
-              min (Protocols.Models.PQXDHGen.UAKE.genODHAdvantage codeGood
-                    (fgOdhRed_ESS_red o prm codeDHNorm A' β) + dhHit)
-                  (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
-                      (fgCcaRed_ESS_red o prm codeDHNorm A' β)
-                   + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-                      (fgPrfRed_ESS_red o prm codeDHNorm A' β)
-                   + ssHit))
+/-- Extracted-code classical-hybrid initiator key-indistinguishability bound
+(`|Pr[Exp = true] - 1/2|`) with no fault term (classical adversaries only; standard-model analogue
+of Fiedler–Günther, Theorem 5.1):
+  `Adv(A) ≤ N_DH² / 2^250 + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
+          `+ Σ (6 disjoint DH/KEM cases, with hybrid min terms on reduced-SS and peer-EE)`
+Here `x25519PointBound = 1 / 2^250`, `p_dh = (β.respDelivers + q_init) / 2^250`,
+`p_hit = (β.respDelivers + q_init) / 2^256`, and `δ_kem` upper-bounds average KEM error. `hExt`,
+`hKem`, and `hA` assume the extraction, KEM, and message-size contracts (making `Pr[⊥] = 0`).
+Each `Adv_*` is built from `fgDropReplays A` with no query or running-time bound in this theorem;
+see the module docstring for all scope limits. -/
+theorem pqxdh_fg_secure_classic_extracted
+    (C : FGCodeSetting) (β : AKE.FG.Budget) {ε_kemPub : ℝ} {δ_kem : ℝ≥0}
+    (hExt : C.ExtractedContracts β) (hKem : C.KemContracts ε_kemPub δ_kem)
+    (A : C.Adversary) (hA : A.SendsFittingFGMessages) (hβ : A.Within β) (hTest : β.tests ≤ 1) :
+    C.hybridAdvantage A ≤
+      (C.numDHKeys β : ℝ) ^ 2 * x25519PointBound + (C.numKemKeys β : ℝ) ^ 2 * ε_kemPub
+      + (β.initSends * C.numKemKeys β : ℝ) * (δ_kem : ℝ) + C.advKemBind_hybrid A β
+      + (C.numParties : ℝ) * (C.advSig_ltSemiStatic A β
+          + (C.numParties * C.numEpochs * β.initSends : ℝ) *
+              (C.advODH2_ltSemiStatic A β + C.dhAgreeHitBound β))
+      + (C.numParties * β.initSends : ℝ) *
+          (C.advSlotODH_ephLT A β + C.dhAgreeHitBound β)
+      + (C.numParties : ℝ) * (C.advSig_ephSemiStaticFull A β
+          + (C.numEpochs * β.initSends : ℝ) *
+              (C.advODH_ephSemiStaticFull A β + C.dhAgreeHitBound β))
+      + (C.numParties : ℝ) * (C.advSig_ephSemiStaticReduced A β
+          + (C.numEpochs * β.initSends : ℝ) *
+              min (C.advODH_ephSemiStaticReduced A β + C.dhAgreeHitBound β)
+                  (C.advIndCCA_semiStaticReduced A β + C.advPRF_semiStaticReduced A β
+                   + C.sharedSecretHitBound β))
       + (β.initSends * β.respCreates : ℝ) *
-          min (genSlotODHAdvantage .dh4 false codeGood
-                (fgOdhRed_EE_peer o prm codeDHNorm A' β) + dhHit)
-              (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
-                  (fgCcaRed_EE_peer o prm codeDHNorm A' β)
-               + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-                  (fgPrfRed_EE_peer o prm codeDHNorm A' β)
-               + ssHit)
-      + (n_p : ℝ) * ((fgSigRed_EE_sig o prm codeDHNorm A' β).advantage.toReal
+          min (C.advSlotODH_ephPeer A β + C.dhAgreeHitBound β)
+              (C.advIndCCA_ephPeer A β + C.advPRF_ephPeer A β + C.sharedSecretHitBound β)
+      + (C.numParties : ℝ) * (C.advSig_ephSigned A β
           + (β.initSends * β.respCreates : ℝ) *
-              (Protocols.Models.PQXDHGen.UAKE.genCCAAdvantage keyToSlice
-                  (fgCcaRed_EE_sig o prm codeDHNorm A' β)
-               + Protocols.Models.PQXDHGen.UAKE.genPRFAdvantage codeGood keyToSlice
-                  (fgPrfRed_EE_sig o prm codeDHNorm A' β)
-               + ssHit)) := by
-  have h := pqxdh_fg_secure_classic_code P prm cc A β hβ hTest hExt.toFGFaultContracts hK
-  have hfail := fgCodeExp_noLostMass P prm cc .initiatorOnly cleanPQXDH hExt A hA
-  dsimp only at h ⊢
-  rwa [hfail, ENNReal.toReal_zero, add_zero] at h
+              (C.advIndCCA_ephSigned A β + C.advPRF_ephSigned A β
+               + C.sharedSecretHitBound β)) := by
+  have h := pqxdh_fg_secure_classic_code C β hExt.toFGFaultContracts hKem A hβ hTest
+  have hfail : C.hybridFaultProb A = 0 := by
+    rw [FGCodeSetting.hybridFaultProb, fgCodeExp_noLostMass C.params C.modelParams C.consts
+      .initiatorOnly cleanPQXDH hExt A hA, ENNReal.toReal_zero]
+  rw [hfail, add_zero] at h
+  exact h
 
 end
 
