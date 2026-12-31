@@ -2044,9 +2044,9 @@ randomness revelation, clock behavior, and zeroization are outside scope.
   fresh `SessionRecord` per step rather than in-place sequential async updates (`save_identity` →
   `mark_kyber_pre_key_used` → `remove_pre_key` → `store_session`) and `SessionRecord` promotion;
   explicit `(kyber_id, signed_id, base_key)` replay table; 3-message confirmation wrapper whose
-  associated data `(IK_A, IK_B, PK_B)` is context that production's KDF input and message MAC lack
-  (the KEM-route bound has no KEM binding term and does not extend to KEM key corruption); single
-  tested session (no multi-Test bound); no key
+  associated data `(IK_A, IK_B, PK_B)` is context that production's KDF input lacks, while its
+  message MAC covers `IK_A` and `IK_B` but not `PK_B` (the KEM-route bound has no KEM binding term
+  and does not extend to KEM key corruption); single tested session (no multi-Test bound); no key
   expiry, prekey compromise, server replenishment, or multi-device synchronization (production's
   `SignedPreKeyStore` and `KyberPreKeyStore` traits have no removal method, and neither
   `process_prekey_bundle` nor `process_prekey` reads prekey timestamps, so rotated prekeys stay

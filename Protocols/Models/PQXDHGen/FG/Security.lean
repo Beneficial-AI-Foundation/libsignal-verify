@@ -108,71 +108,79 @@ noncomputable section
 
 /-! ## Bound terms of the authentic-KEM bound
 
-Each definition below names one quantity in the Fiedler–Günther Theorem 5.2 bound for a setting
-`S`, an adversary `A`, and a budget `β`. -/
+The definitions below name the quantities of the local classical adaptation of the
+Fiedler–Günther Theorem 5.2 bound, for a setting `S`, an adversary `A`, and a budget `β`. The
+adaptation differs from the displayed bound of the paper in three places. The binding term is the
+indexed `LEAK-BIND-SS-{CT,PK}` advantage on `max 2 N_KEM` keys instead of `LEAK+r` (see the module
+docstring). The semi-static reduction guesses the responder party as well as the key batch and the
+initiator session, so its multiplicity is `n_p · n_ep · q_init`. Each KEM case also carries the
+allowance `sharedSecretHitBound` for unrelated derivations that hit the shared secret; the bound
+of the paper has no such term. -/
 
-/-- Number of honest Diffie–Hellman public keys in a run (`N_DH`):
-`n_p + n_p · n_ss + β.initSends + β.respCreates`. -/
+section BoundTerms
+
+attribute [local instance] FGSetting.decPub FGSetting.decPK FGSetting.decCT FGSetting.decBytes
+  FGSetting.decKey FGSetting.decDHNorm FGSetting.sampleKey FGSetting.sampleKeySpace
+  FGSetting.fintypeKeySpace
+
+/-- Upper bound, under budget `β`, on the number of honest Diffie–Hellman public keys (`N_DH`):
+`n_p + n_p · n_ep + β.initSends + β.respCreates`. -/
 def FGSetting.numDHKeys (S : FGSetting) (β : AKE.FG.Budget) : ℕ :=
   fgNumDH S.numParties S.numEpochs β
 
-/-- Number of honest KEM public keys in a run (`N_KEM`): `n_p · n_ss + β.respCreates`. -/
+/-- Upper bound, under budget `β`, on the number of honest KEM public keys (`N_KEM`):
+`n_p · n_ep + β.respCreates`. -/
 def FGSetting.numKemKeys (S : FGSetting) (β : AKE.FG.Budget) : ℕ :=
   fgNumKEM S.numParties S.numEpochs β
 
-/-- Probability that an unrelated key derivation hits a uniform KEM shared secret (`p_ss`):
-`(β.respDelivers + β.initSends) / |κ|`. -/
-def FGSetting.sharedSecretHitProb (S : FGSetting) (β : AKE.FG.Budget) : ℝ :=
-  letI := S.fintypeKeySpace
+/-- Upper bound on the probability that an unrelated key derivation hits a uniform KEM shared
+secret (`p_hit`): `(β.respDelivers + β.initSends) / |S.KeySpace|`, which may exceed `1`. -/
+def FGSetting.sharedSecretHitBound (S : FGSetting) (β : AKE.FG.Budget) : ℝ :=
   (β.respDelivers + β.initSends : ℝ) / (Fintype.card S.KeySpace : ℝ)
 
-/-- Initiator-only authentic-KEM key-indistinguishability advantage of `A` (`cleanPQXDHQ`). -/
+/-- Initiator-only key-indistinguishability advantage of `A` when the tested session's KEM
+prekey is honest (`cleanPQXDHQ`). -/
 def FGSetting.kemAdvantage (S : FGSetting) (A : S.Adversary) : ℝ :=
-  letI := S.decPub; letI := S.decPK; letI := S.decCT
-  letI := S.decKey; letI := S.decDHNorm; letI := S.sampleKey
   AKE.FG.advantage ProbCompRuntime.probComp .initiatorOnly cleanPQXDHQ
     (fgModelScheme S.ops S.params S.dhNorm S.numEpochs) A
 
-/-- Indexed `n`-user `LEAK-BIND-SS-{CT,PK}` advantage on `max 2 N_KEM` honest KEM keys
-(`Adv_bind`), a local generalization of the fixed-two-key game. -/
+/-- Indexed `LEAK-BIND-SS-{CT,PK}` advantage on `max 2 N_KEM` honest KEM keys (`Adv_bind`), a
+local generalization of the fixed-two-key game. -/
 def FGSetting.advKemBind (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
-  letI := S.decPub; letI := S.decPK; letI := S.decCT
-  letI := S.decBytes; letI := S.decKey; letI := S.decDHNorm; letI := S.sampleKey
   genLeakBindAdvantage S.ops (max 2 (S.numKemKeys β)) (fgBindRed52 S.ops S.params S.dhNorm A β)
 
-/-- KEM IND-CCA advantage for a tested session with a semi-static KEM key (`Adv_cca,ss`). -/
+/-- KEM IND-CCA advantage for a tested session with a semi-static KEM key (`Adv_cca,semi`). -/
 def FGSetting.advIndCCA_semiStatic (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
-  letI := S.decPub; letI := S.decPK; letI := S.decCT; letI := S.decBytes
-  letI := S.decKey; letI := S.decDHNorm; letI := S.sampleKey; letI := S.sampleKeySpace
   UAKE.genCCAAdvantage S.encodeSS (fgCcaRed52_ESS S.ops S.params S.dhNorm A β)
 
-/-- KDF PRF advantage for a tested session with a semi-static KEM key (`Adv_prf,ss`). -/
+/-- KDF PRF advantage for a tested session with a semi-static KEM key (`Adv_prf,semi`). -/
 def FGSetting.advPRF_semiStatic (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
-  letI := S.decPub; letI := S.decPK; letI := S.decCT; letI := S.decBytes
-  letI := S.decKey; letI := S.decDHNorm; letI := S.sampleKey; letI := S.sampleKeySpace
   UAKE.genPRFAdvantage S.goodBytes S.encodeSS (fgPrfRed52_ESS S.ops S.params S.dhNorm A β)
 
 /-- KEM IND-CCA advantage for a tested session with a one-time KEM key (`Adv_cca,eph`). -/
 def FGSetting.advIndCCA_ephemeral (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
-  letI := S.decPub; letI := S.decPK; letI := S.decCT; letI := S.decBytes
-  letI := S.decKey; letI := S.decDHNorm; letI := S.sampleKey; letI := S.sampleKeySpace
   UAKE.genCCAAdvantage S.encodeSS (fgCcaRed52_EE S.ops S.params S.dhNorm A β)
 
 /-- KDF PRF advantage for a tested session with a one-time KEM key (`Adv_prf,eph`). -/
 def FGSetting.advPRF_ephemeral (S : FGSetting) (A : S.Adversary) (β : AKE.FG.Budget) : ℝ :=
-  letI := S.decPub; letI := S.decPK; letI := S.decCT; letI := S.decBytes
-  letI := S.decKey; letI := S.decDHNorm; letI := S.sampleKey; letI := S.sampleKeySpace
   UAKE.genPRFAdvantage S.goodBytes S.encodeSS (fgPrfRed52_EE S.ops S.params S.dhNorm A β)
 
-/-- Authentic-KEM key-indistinguishability bound for the PQXDH model (classical adversaries only;
-Fiedler–Günther, Theorem 5.2 shape; no DH or signature term).
+end BoundTerms
+
+/-- Key indistinguishability of an initiator session with an honest KEM prekey in the abstract
+PQXDH model (classical adversaries only; Fiedler–Günther, Theorem 5.2 shape). Under the
+assumptions `h`, the budget `A.Within β`, and at most one `Test` query:
   `Adv(A) ≤ N_DH² · ε_dhPub + N_KEM² · ε_kemPub + q_init · N_KEM · δ_kem + Adv_bind`
-          `+ n_p · n_ss · q_init · (Adv_cca,ss + Adv_prf,ss + p_ss)`
-          `+ q_init · q_resp · (Adv_cca,eph + Adv_prf,eph + p_ss)`
-Here `q_init = β.initSends`, `q_resp = β.respCreates`, `p_ss = (β.respDelivers + q_init) / |κ|`,
-and `Adv_bind` is the local indexed `n`-user `LEAK-BIND-SS-{CT,PK}` advantage. This bound covers
-initiator-only single-shot `Test`, no `RevealRand`, and logical erasure only; the module
-docstring states all limits, including the one-time Kyber prekey deletion precondition. -/
+          `+ n_p · n_ep · q_init · (Adv_cca,semi + Adv_prf,semi + p_hit)`
+          `+ q_init · q_resp · (Adv_cca,eph + Adv_prf,eph + p_hit)`
+Here `n_p` and `n_ep` count parties and semi-static key batches, `q_init = β.initSends`,
+`q_resp = β.respCreates`, `N_DH` and `N_KEM` bound the honest DH and KEM public keys under `β`,
+`ε_dhPub` and `ε_kemPub` bound public-key collisions, `δ_kem` is the average KEM decapsulation
+error (finite by `h`), `p_hit = (β.respDelivers + q_init) / |S.KeySpace|`, and `Adv_bind` is the
+`LEAK-BIND-SS-{CT,PK}` advantage on `max 2 N_KEM` keys. Each `Adv_*` is the advantage of an explicit
+reduction built from `A`, with no query or running-time bound. No DH-hardness or signature-forgery
+term appears. The experiment has no `RevealRand` and erases only logically; see the module
+docstring for all limits, including the one-time Kyber prekey deletion precondition. -/
 theorem pqxdh_fg_secure_kem
     (S : FGSetting) {ε_dhPub ε_kemPub : ℝ} {δ_kem : ℝ≥0∞}
     (h : FGKemAssumptions S ε_dhPub ε_kemPub δ_kem)
@@ -181,9 +189,9 @@ theorem pqxdh_fg_secure_kem
       (S.numDHKeys β : ℝ) ^ 2 * ε_dhPub + (S.numKemKeys β : ℝ) ^ 2 * ε_kemPub
       + (β.initSends * S.numKemKeys β : ℝ) * δ_kem.toReal + S.advKemBind A β
       + (S.numParties * S.numEpochs * β.initSends : ℝ) *
-          (S.advIndCCA_semiStatic A β + S.advPRF_semiStatic A β + S.sharedSecretHitProb β)
+          (S.advIndCCA_semiStatic A β + S.advPRF_semiStatic A β + S.sharedSecretHitBound β)
       + (β.initSends * β.respCreates : ℝ) *
-          (S.advIndCCA_ephemeral A β + S.advPRF_ephemeral A β + S.sharedSecretHitProb β) := by
+          (S.advIndCCA_ephemeral A β + S.advPRF_ephemeral A β + S.sharedSecretHitBound β) := by
   sorry
 
 /-- **FG Model Theorem 5.1 analogue (classical hybrid key indistinguishability, classical
@@ -283,10 +291,7 @@ theorem pqxdh_fg_secure_kem_leakPlusR
     { t := t, DHNorm := DHNorm, KeySpace := κ, numParties := n_p, numEpochs := n_ss, ops := o,
       params := prm, dhNorm := dhNorm, validEC := valid, validPQ := shape, goodBytes := good,
       validCT := cipher, encodeSS := enc } hReqs A β hβ hTest
-  dsimp only [FGSetting.kemAdvantage, FGSetting.numDHKeys, FGSetting.numKemKeys,
-    FGSetting.advKemBind, FGSetting.advIndCCA_semiStatic, FGSetting.advPRF_semiStatic,
-    FGSetting.advIndCCA_ephemeral, FGSetting.advPRF_ephemeral, FGSetting.sharedSecretHitProb]
-    at h ⊢
+  dsimp only [FGSetting.advKemBind, FGSetting.numKemKeys] at h
   rw [genLeakBindAdvantage, hfac, KEMBinding.leakBindAdvantage_eq_leakPlusR] at h
   exact h
 

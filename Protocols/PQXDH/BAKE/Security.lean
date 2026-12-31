@@ -48,10 +48,11 @@ persistent store `BakeCodeStore`):
 * **Three-message synthetic confirmation wrapper and initiator direction.** Alice accepts on
   Bob's confirmation rather than on send, and the wrapper supplies `(IK_A, IK_B, PK_B)` as
   associated data to `P.aead`. Production puts no public key, prekey ID, or Kyber ciphertext
-  into the handshake KDF input or the message MAC, so this wrapper adds context that production
-  lacks. The KEM-route bound has no KEM binding term. With no corruption query this matches the
-  model, but the bound does not extend to KEM key corruption, where production relies on the
-  binding of the KEM shared secret to its public key and ciphertext.
+  into the handshake KDF input. Its message MAC covers the serialized identity keys `IK_A` and
+  `IK_B`, but not `PK_B`, a prekey ID, or the Kyber ciphertext, so this wrapper adds context that
+  production lacks. The KEM-route bound has no KEM binding term. With no corruption query this
+  matches the model, but the bound does not extend to KEM key corruption, where production relies
+  on the binding of the KEM shared secret to its public key and ciphertext.
 * **Adversary query budget only.** The advantage inequalities assume `A.Within β` on the
   adversary (the proofs of the fault forms and `bakeCodeExp_noLostMass` are deferred). Lean
   states no `IsQueryBoundP` query bounds or running-time bounds on the ten reductions.

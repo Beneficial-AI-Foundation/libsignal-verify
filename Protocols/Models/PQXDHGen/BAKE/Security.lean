@@ -18,7 +18,7 @@ Katsumata, and Wiggers (*Bundled Authenticated Key Exchange: A Concrete Treatmen
   `bakeEpochMult β = 1 + β.ch.rotates`, cross-epoch signed-prekey collision term
   `bakeSpkCollTerm β εecpk = ((1 + β.ch.rotates) * β.ch.rotates + β.po.rotates) * εecpk`
   under `EcSpkUnpredictable o εecpk`, and unified query budget `β`. It uses a `BakeSetting` `S`,
-  `BakeDHAssumptions`, and the named terms `numEpochs`, `spkCollisionTerm`, `S.advSig_dh`,
+  `BakeDHAssumptions`, and the named terms `numChallengeEpochs`, `spkCollisionTerm`, `S.advSig_dh`,
   `S.advODH_auth`, `S.advODH_indist`, `S.advIntCtxt_auth_dh`, and `S.advIntCtxt_indist_dh`.
 * `pqxdh_bake_secure_kem`: KEM-route bound with unified Kyber guessing factor
   `bakeMult β = β.ch.opens` and collision term
@@ -50,8 +50,10 @@ Katsumata, and Wiggers (*Bundled Authenticated Key Exchange: A Concrete Treatmen
   is scored before, and independently of, that check.
 * **Three-message synthetic confirmation wrapper.** Alice accepts on Bob's confirmation rather
   than asynchronously on send, and the wrapper passes `(IK_A, IK_B, PK_B)` as associated data.
-  Production binds none of these keys or the Kyber ciphertext into its KDF input or message MAC.
-  The KEM-route bound has no KEM binding term and does not extend to KEM key corruption.
+  Production's handshake KDF input contains none of these keys and not the Kyber ciphertext. Its
+  message MAC (`compute_mac` in `rust/protocol/src/protocol.rs`) covers the serialized identity
+  keys `IK_A` and `IK_B` but neither `PK_B` nor the Kyber ciphertext. The KEM-route bound has no
+  KEM binding term and does not extend to KEM key corruption.
 * **Adversary query budget only.** The bounds assume `A.Within β` on the BAKE adversary. Lean
   states no `IsQueryBoundP` query bounds or running-time bounds for the ten named reductions.
 * **Single tested session.** The experiment has one challenge initiator session and tests one
@@ -157,67 +159,75 @@ structure BakeDHAssumptions (S : BakeSetting) (ε_dhAgree ε_dhPub : ℝ) : Prop
   /-- Point-mass bound `ε_dhPub` on signed EC prekey public keys drawn by `S.ops.ecKeys`. -/
   spkUnpredictable : EcSpkUnpredictable S.ops ε_dhPub
 
-/-- Number of challenge-stage signed-prekey epochs (`E_ch = 1 + β.ch.rotates`). -/
-abbrev numEpochs (β : BakeBudget) : ℕ :=
+/-- Largest number of challenge-stage signed-prekey epochs that the budget `β` allows
+(`E_ch = 1 + β.ch.rotates`). -/
+abbrev numChallengeEpochs (β : BakeBudget) : ℕ :=
   bakeEpochMult β
 
 /-- Cross-epoch signed-prekey public-key collision term (`coll_SPK`):
-`((1 + β.ch.rotates) · β.ch.rotates + β.po.rotates) · ε_dhPub`. -/
+`((1 + β.ch.rotates) · β.ch.rotates + β.po.rotates) · ε_dhPub`, where `β.ch.rotates` and
+`β.po.rotates` limit the rotations in the challenge and post-challenge stages. -/
 abbrev spkCollisionTerm (β : BakeBudget) (ε_dhPub : ℝ) : ℝ :=
   bakeSpkCollTerm β ε_dhPub
 
-/-- BAKE experiment advantage of `A` (`Adv(A)`). -/
+section BoundTerms
+
+attribute [local instance] BakeSetting.decId BakeSetting.decPub BakeSetting.decPK
+  BakeSetting.decCT BakeSetting.decBytes BakeSetting.decMsg BakeSetting.decC BakeSetting.sampleKey
+
+/-- BAKE experiment advantage of `A` (`Adv(A)`): an early authentication win, or a correct guess
+in the key-distinguishing stage. -/
 def BakeSetting.advantage (S : BakeSetting) (A : S.Adversary) : ℝ :=
-  letI := S.decId; letI := S.decPub; letI := S.decMsg; letI := S.sampleKey
   bakeAdvantage ProbCompRuntime.probComp (bakePartnering S.ops S.aead S.params S.alloc S.msg) A
 
 /-- Joint signature unforgeability advantage of the Diffie–Hellman route (`Adv_sig`). -/
 def BakeSetting.advSig_dh (S : BakeSetting) (A : S.Adversary) : ℝ :=
-  letI := S.decId; letI := S.decPub; letI := S.decPK; letI := S.decCT
-  letI := S.decBytes; letI := S.decMsg; letI := S.decC; letI := S.sampleKey
   (bakeSigRed .dh A).advantage.toReal
 
-/-- Challenge-stage (authentication) oracle Diffie–Hellman advantage (`Adv_odh,auth`). -/
+/-- Challenge-stage (authentication) oracle Diffie–Hellman advantage (`Adv_odh,auth`); the
+reduction guesses one of the `E_ch` challenge epochs. -/
 def BakeSetting.advODH_auth (S : BakeSetting) (A : S.Adversary) (β : BakeBudget) : ℝ :=
-  letI := S.decId; letI := S.decPub; letI := S.decPK; letI := S.decCT
-  letI := S.decBytes; letI := S.decMsg; letI := S.decC; letI := S.sampleKey
-  UAKE.genODHAdvantage S.goodBytes (bakeOdhRed₅ A (numEpochs β))
+  UAKE.genODHAdvantage S.goodBytes (bakeOdhRed₅ A (numChallengeEpochs β))
 
-/-- Two-stage (key-indistinguishability) oracle Diffie–Hellman advantage (`Adv_odh,ind`). -/
+/-- Two-stage (key-indistinguishability) oracle Diffie–Hellman advantage (`Adv_odh,ind`); the
+reduction guesses one of the `E_ch` challenge epochs. -/
 def BakeSetting.advODH_indist (S : BakeSetting) (A : S.Adversary) (β : BakeBudget) : ℝ :=
-  letI := S.decId; letI := S.decPub; letI := S.decPK; letI := S.decCT
-  letI := S.decBytes; letI := S.decMsg; letI := S.decC; letI := S.sampleKey
-  UAKE.genODHAdvantage S.goodBytes (bakeOdhRed₆ A (numEpochs β))
+  UAKE.genODHAdvantage S.goodBytes (bakeOdhRed₆ A (numChallengeEpochs β))
 
 /-- Challenge-stage (authentication) AEAD ciphertext-integrity advantage of the Diffie–Hellman
-route (`Adv_ae,auth`). -/
+route (`Adv_intctxt,auth`). -/
 def BakeSetting.advIntCtxt_auth_dh (S : BakeSetting) (A : S.Adversary) : ℝ :=
-  letI := S.decId; letI := S.decPub; letI := S.decPK; letI := S.decCT
-  letI := S.decBytes; letI := S.decMsg; letI := S.decC; letI := S.sampleKey
   AEAD.INT_CTXT_D_Advantage (bakeAeRed₅ .dh A)
 
 /-- Two-stage (key-indistinguishability) AEAD ciphertext-integrity advantage of the
-Diffie–Hellman route (`Adv_ae,ind`). -/
+Diffie–Hellman route (`Adv_intctxt,ind`). -/
 def BakeSetting.advIntCtxt_indist_dh (S : BakeSetting) (A : S.Adversary) : ℝ :=
-  letI := S.decId; letI := S.decPub; letI := S.decPK; letI := S.decCT
-  letI := S.decBytes; letI := S.decMsg; letI := S.decC; letI := S.sampleKey
   AEAD.INT_CTXT_D_Advantage (bakeAeRed₆ .dh A)
 
-/-- Diffie–Hellman advantage bound for the BAKE model with mixed prekeys and signed-prekey epoch
-rotation (classical adversaries only; Hashimoto–Katsumata–Wiggers BAKE model).
+end BoundTerms
+
+/-- Advantage bound for the BAKE experiment (authentication and key indistinguishability) on the
+Diffie–Hellman route, with mixed one-time and last-resort KEM prekeys and signed-prekey epoch
+rotation (classical adversaries only; one tested session, no corruption, no `RevealRand`,
+synthetic three-message confirmation wrapper; Hashimoto–Katsumata–Wiggers BAKE model). Under the
+assumptions `h`, the budget `A.Within β`, and the allocator capacity `hRoom`:
   `Adv(A) ≤ Adv_sig + q_step · ε_dhAgree + coll_SPK`
-          `+ E_ch · Adv_odh,auth + Adv_ae,auth + E_ch · Adv_odh,ind + Adv_ae,ind`
-Here `q_step = β.ch.steps`, `E_ch = 1 + r_ch` counts challenge-stage epochs, and
-`coll_SPK = (E_ch · r_ch + r_po) · ε_dhPub` with stage rotation counts `r_ch`, `r_po`. This bound
-assumes one tested session, no corruption or `RevealRand`, a synthetic three-message wrapper, and
-query budget `β` on `A` only (no reduction query or time bounds); see the module docstring. -/
+          `+ E_ch · Adv_odh,auth + Adv_intctxt,auth + E_ch · Adv_odh,ind + Adv_intctxt,ind`
+Here `q_step = β.ch.steps`, `E_ch = 1 + r_ch` is the largest number of challenge epochs that `β`
+allows, and `coll_SPK = (E_ch · r_ch + r_po) · ε_dhPub`, with `r_ch` and `r_po` the rotation limits
+of the challenge and post-challenge stages. `ε_dhAgree` bounds the probability that Alice's fresh
+ephemeral key gives a fixed agreement value, and `ε_dhPub` bounds signed-prekey public-key
+collisions; `h` bundles both with the UAKE model requirements. `hRoom` says that the prekey-ID
+allocator has room for `β`. Each `Adv_*` is the advantage of an explicit reduction built from `A`
+(the ODH reductions also guess the epoch), with no query or running-time bound; see the module
+docstring for all limits. -/
 theorem pqxdh_bake_secure_dh
     (S : BakeSetting) {ε_dhAgree ε_dhPub : ℝ} (h : BakeDHAssumptions S ε_dhAgree ε_dhPub)
     (A : S.Adversary) (β : BakeBudget) (hβ : A.Within β) (hRoom : S.alloc.HasRoom β) :
     S.advantage A ≤
       S.advSig_dh A + (β.ch.steps : ℝ) * ε_dhAgree + spkCollisionTerm β ε_dhPub
-      + (numEpochs β : ℝ) * S.advODH_auth A β + S.advIntCtxt_auth_dh A
-      + (numEpochs β : ℝ) * S.advODH_indist A β + S.advIntCtxt_indist_dh A := by
+      + (numChallengeEpochs β : ℝ) * S.advODH_auth A β + S.advIntCtxt_auth_dh A
+      + (numChallengeEpochs β : ℝ) * S.advODH_indist A β + S.advIntCtxt_indist_dh A := by
   sorry
 
 /-- **BAKE model advantage bound: KEM route (mixed prekeys and rotation epochs, unified budget,
@@ -281,7 +291,7 @@ theorem pqxdh_bake_recovers_fixed_dh {t : Types} {Msg C : Type}
     (BakeBudget.ofUAKE β) hβ hId
   dsimp only [BakeSetting.advantage, BakeSetting.advSig_dh, BakeSetting.advODH_auth,
     BakeSetting.advODH_indist, BakeSetting.advIntCtxt_auth_dh, BakeSetting.advIntCtxt_indist_dh,
-    numEpochs, spkCollisionTerm] at hmain
+    numChallengeEpochs, spkCollisionTerm] at hmain
   simpa [bakeEpochMult, bakeSpkCollTerm, BakeBudget.ofUAKE] using hmain
 
 /-- **Fixed-kind recovery (KEM route, `.oneTime`, zero rotations):** specializes
