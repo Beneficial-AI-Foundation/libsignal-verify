@@ -34,6 +34,9 @@ corollaries:
 * `FGExtractedKEMContracts P ε_pk δ`: abbreviation for
   `ExtractedKEMContracts P.toParams ε_pk δ` (`LibcruxCiphertextRoundTrip`, public-key
   unpredictability `ε_pk`, and `LibcruxKyberDeltaCorrect` with error `δ`).
+
+`FGCodeSetting` bundles `Rand`, `P`, the party and epoch counts, `prm`, and `cc`; its
+`ExtractedContracts` and `KemContracts` restate the last two records over it.
 -/
 
 open OracleSpec OracleComp NNReal ENNReal
@@ -167,6 +170,37 @@ public-key unpredictability `ε_pk`, and average-case `δ`-correctness. -/
 abbrev FGExtractedKEMContracts {Rand : Type} (P : FGParams Rand) (ε_pk : ℝ) (δ : ℝ≥0) :
     Prop :=
   ExtractedKEMContracts P.toParams ε_pk δ
+
+/-- Code-side setting of the extracted multi-party key-indistinguishability corollaries: caller
+generator and KEM key-generation parameters, party and epoch counts, protocol parameters, and
+per-user prekey metadata. -/
+structure FGCodeSetting where
+  /-- Caller random-number-generator state type. -/
+  Rand : Type
+  /-- Caller generator instances, seed distribution, and idealised KEM key generator. -/
+  params : FGParams Rand
+  /-- Number of parties (`n_p`). -/
+  numParties : ℕ
+  /-- Number of semi-static key batches per party (`n_ss`). -/
+  numEpochs : ℕ
+  /-- Public multi-party protocol parameters over `codeTypes`. -/
+  modelParams : FGModelParams codeTypes numParties
+  /-- Per-user caller-supplied prekey timestamps and bundle metadata. -/
+  consts : FGConsts numParties
+
+/-- Adversary type of an `FGCodeSetting`. -/
+abbrev FGCodeSetting.Adversary (C : FGCodeSetting) :=
+  Protocols.Models.PQXDHGen.FG.FGAdversary codeTypes C.numParties C.numEpochs
+
+/-- Extraction-boundary contracts and per-user address bounds for budget `β`
+(`FGExtractedContracts` for `max 1 β.initSends` generator draws). -/
+abbrev FGCodeSetting.ExtractedContracts (C : FGCodeSetting) (β : AKE.FG.Budget) : Prop :=
+  FGExtractedContracts C.params C.modelParams (max 1 β.initSends)
+
+/-- Code-side KEM contracts: ciphertext round trip, KEM public-key unpredictability `ε_kemPub`,
+and average-case `δ_kem`-correctness (`FGExtractedKEMContracts`). -/
+abbrev FGCodeSetting.KemContracts (C : FGCodeSetting) (ε_kemPub : ℝ) (δ_kem : ℝ≥0) : Prop :=
+  FGExtractedKEMContracts C.params ε_kemPub δ_kem
 
 end
 

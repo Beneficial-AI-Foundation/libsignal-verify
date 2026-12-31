@@ -26,6 +26,8 @@ games used by the Fiedler–Günther model theorems (`pqxdh_fg_secure_kem` and
   explicit key space `κ` and encoding `enc : κ → t.Bytes`.
 * `FGThm51Reqs` (Theorem 5.1 shape, classical hybrid): extends `FGThm52Reqs` with
   `AliceAgreeUnpredictable`.
+* `FGSetting`: bundles the carrier types, instances, counts, operations, parameters, and
+  primitive predicates of one model instance; `FGKemAssumptions` restates `FGThm52Reqs` over it.
 * `genLeakBindAdvantage`: specialises the indexed `n`-user `KEMBinding.leakBindAdvantage` (a
   local generalization of the fixed-two-key `LEAK` game of Fiedler–Günther Fig. 5) to
   `o.pqKeys` and `o.decaps`.
@@ -100,6 +102,59 @@ structure FGThm51Reqs (o : Ops t) {DHNorm κ : Type} (enc : κ → t.Bytes)
     (dhNorm : t.Pub → DHNorm) (ε_ecpk ε_pk ε_dh : ℝ) (δ : ℝ≥0∞) : Prop
     extends FGThm52Reqs o enc valid shape good cipher dhNorm ε_ecpk ε_pk δ where
   agreeUnpredictable : UAKE.AliceAgreeUnpredictable o valid ε_dh
+
+/-- Model-side setting of the multi-party PQXDH key-indistinguishability bounds: carrier types,
+decidability and sampling instances, party and epoch counts, primitive operations, protocol
+parameters, Diffie–Hellman normalisation, primitive domain predicates, and the encoding of KEM
+shared secrets. -/
+structure FGSetting where
+  /-- Carrier types of the PQXDH model. -/
+  t : Types
+  /-- Type of normalised Diffie–Hellman public keys. -/
+  DHNorm : Type
+  /-- Finite type of raw KEM shared secrets (`κ`). -/
+  KeySpace : Type
+  [decPub : DecidableEq t.Pub]
+  [decPK : DecidableEq t.PK]
+  [decCT : DecidableEq t.CT]
+  [decBytes : DecidableEq t.Bytes]
+  [decKey : DecidableEq t.Key]
+  [decDHNorm : DecidableEq DHNorm]
+  [sampleKey : SampleableType t.Key]
+  [sampleKeySpace : SampleableType KeySpace]
+  [fintypeKeySpace : Fintype KeySpace]
+  /-- Number of parties (`n_p`). -/
+  numParties : ℕ
+  /-- Number of semi-static key batches per party (`n_ss`). -/
+  numEpochs : ℕ
+  /-- Fallible primitive operations. -/
+  ops : Ops t
+  /-- Public multi-party protocol parameters (addresses, version, wire tail, prekey ID maps). -/
+  params : FGModelParams t numParties
+  /-- Agreement-equivalence normalisation of Diffie–Hellman public keys. -/
+  dhNorm : t.Pub → DHNorm
+  /-- Validity predicate on Curve25519 key pairs. -/
+  validEC : EC t → Prop
+  /-- Shape predicate on KEM key pairs. -/
+  validPQ : PQ t → Prop
+  /-- Well-formedness predicate on byte strings passed to key derivation. -/
+  goodBytes : t.Bytes → Prop
+  /-- Shape predicate on KEM ciphertexts. -/
+  validCT : t.CT → Prop
+  /-- Encoding of raw KEM shared secrets as byte strings. -/
+  encodeSS : KeySpace → t.Bytes
+
+/-- Adversary type of an `FGSetting`. -/
+abbrev FGSetting.Adversary (S : FGSetting) :=
+  FGAdversary S.t S.numParties S.numEpochs
+
+/-- Assumptions of the authentic-KEM key-indistinguishability bound: valid keys,
+agreement-equivalence normalisation, unpredictable normalised DH public keys (`ε_dhPub`) and KEM
+public keys (`ε_kemPub`), finite average-case KEM decapsulation error `δ_kem`, and an injective
+good shared-secret encoding. No Diffie–Hellman or signature hardness is assumed. -/
+abbrev FGKemAssumptions (S : FGSetting) (ε_dhPub ε_kemPub : ℝ) (δ_kem : ℝ≥0∞) : Prop :=
+  FGThm52Reqs S.ops S.encodeSS S.validEC S.validPQ S.goodBytes S.validCT S.dhNorm
+    ε_dhPub ε_kemPub δ_kem
 
 /-- Indexed `n`-user `LEAK-BIND-SS-{CT,PK}` advantage specialised to `o.pqKeys` and `o.decaps`.
 The game (`KEMBinding.leakBindExp`) is a local generalization of the fixed-two-key `LEAK` game
