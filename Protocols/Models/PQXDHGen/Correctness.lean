@@ -8,17 +8,26 @@ import Protocols.Models.PQXDHGen.Correctness.FirstMessage
 /-!
 # A PQXDH model with fallible primitives: correctness
 
-This file states the three correctness theorems of the model. `pqxdh_keyAgreement_correct` combines
-`honest_returnsKeys` and `honest_joint` of
+This file states the three correctness theorems of the model. `pqxdh_keyAgreement_correct` (over
+`CorrectnessSetting` and `KeyAgreementAssumptions`) combines `honest_returnsKeys` and
+`honest_joint` of
 `Protocols/Models/PQXDHGen/Correctness/KeyAgreement.lean`: the honest run returns both views with
 probability `1`, and with probability at least `1 - δ` it returns both views with the same keys and
 chain index `0`.
 
 `honest_firstMessageSent` says that the sender's run of the first message returns a view and a
-ciphertext with probability `1`. `pqxdh_correct` says that Bob decrypts Alice's first message to the
+ciphertext with probability `1`. `pqxdh_correct` (over `FirstMessageSetting` and
+`FirstMessageAssumptions`) says that Bob decrypts Alice's first message to the
 plaintext, with the same keys and the chain index `0`, with probability at least `1 - δ`. The
 first-message experiments and `honestRun_ad` are in
 `Protocols/Models/PQXDHGen/Correctness/FirstMessage.lean`.
+
+For the synchronous extracted caller steps (`Protocols/PQXDH/Correctness.lean` and
+`Protocols/PQXDH/Correctness/Refinement.lean`), `Protocols.PQXDH.callerReturnsKeys_extracted` and
+`Protocols.PQXDH.callerJointKeyAgreement_extracted` transfer `honest_returnsKeys` and
+`honest_joint` separately through `Protocols.Realization.refines_event` from `callerRun_refines`,
+`callerRun_noFault`, `code_requirements`, and (for the joint bound) `code_same_delta`, rather than
+calling `pqxdh_keyAgreement_correct` or `code_derive_spec`.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -27,38 +36,65 @@ namespace Protocols.Models.PQXDHGen
 
 noncomputable section
 
-section
+/-- Model-side setting of one honest PQXDH key-agreement run: carrier types, fallible primitive
+operations, fixed honest inputs, and primitive domain predicates. -/
+structure CorrectnessSetting where
+  /-- Carrier types of the PQXDH model. -/
+  t : Types
+  /-- Fallible primitive operations. -/
+  ops : Ops t
+  /-- Fixed honest caller inputs (`ikA`, `ikB`, `spk`, optional `opk`, addresses, IDs, version). -/
+  inputs : Inputs t
+  /-- Validity predicate on Curve25519 key pairs. -/
+  validEC : EC t → Prop
+  /-- Shape predicate on KEM key pairs. -/
+  validPQ : PQ t → Prop
+  /-- Well-formedness predicate on byte strings passed to key derivation. -/
+  goodBytes : t.Bytes → Prop
+  /-- Shape predicate on KEM ciphertexts. -/
+  validCT : t.CT → Prop
 
-variable {t : Types}
+/-- Primitive and honest-input assumptions of model key-agreement correctness, with KEM
+decapsulation-error upper bound `δ_kem`. -/
+structure KeyAgreementAssumptions (S : CorrectnessSetting) (δ_kem : ℝ≥0∞) : Prop where
+  pqShape : PqKeysShape S.ops S.validPQ
+  aliceDrawValid : AliceDrawValid S.ops S.validEC S.validPQ S.goodBytes S.validCT
+  signValid : SignValid S.ops S.validEC
+  agreeSymm : AgreeSymm S.ops S.validEC S.goodBytes
+  pubCanonical : PubCanonical S.ops S.validEC
+  deriveReturns : DeriveReturns S.ops S.goodBytes
+  freshNoReuse : FreshNoReuse S.ops
+  honestInputs : Honest S.ops S.validEC S.inputs
+  decapsReturns : DecapsReturns S.ops S.validPQ S.validCT S.goodBytes
+  kemDeltaCorrect : KemDeltaCorrect S.ops δ_kem
 
-/-- **Key agreement of the PQXDH model with fallible primitives.** Assume the hypotheses of
-`honest_returnsKeys` on the primitives and the honest inputs, and suppose `KemDeltaCorrect o δ`
-holds. Under these hypotheses, the honest run `honestRun o c` returns both views with probability
-`1`. With probability at least `1 - δ`, where `δ` is the bound of `KemDeltaCorrect o δ`, it returns
-both views with the same keys and chain index `0`.
-This combines `honest_returnsKeys` and `honest_joint`.
-For the synchronous caller steps, `Protocols.PQXDH.callerReturnsKeys_extracted` and
-`Protocols.PQXDH.callerJointKeyAgreement_extracted` transfer `honest_returnsKeys` and
-`honest_joint` separately through `Protocols.Realization.refines_event`, from
-`Protocols.PQXDH.callerRun_refines`, `Protocols.PQXDH.callerRun_noFault`,
-`Protocols.PQXDH.code_requirements` and (for the joint bound) `Protocols.PQXDH.code_same_delta`.
-That transfer does not call this bundled theorem or `Protocols.PQXDH.code_derive_spec`, which
-stand beside it. -/
-theorem pqxdh_keyAgreement_correct (o : Ops t) (c : Inputs t) (valid : EC t → Prop)
-    (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (hPQ : PqKeysShape o shape) (hDraw : AliceDrawValid o valid shape good cipher)
-    (hSign : SignValid o valid) (hAgree : AgreeSymm o valid good)
-    (hCanonical : PubCanonical o valid) (hDerive : DeriveReturns o good)
-    (hFresh : FreshNoReuse o) (hc : Honest o valid c) (hDec : DecapsReturns o shape cipher good)
-    (δ : ℝ≥0∞) (hδ : KemDeltaCorrect o δ) :
-    Pr{let x ← honestRun o c}[x.isSome = true] = 1 ∧
-      1 - δ ≤ Pr{let x ← honestRun o c}[joint x] :=
-  ⟨honest_returnsKeys o c valid shape good cipher hPQ hDraw hSign hAgree hCanonical hDerive hFresh
-      hc hDec,
-    honest_joint o c valid shape good cipher hPQ hDraw hSign hAgree hCanonical hDerive hFresh hc
-      δ hδ⟩
+/-- Probability that one honest model run returns both caller views (`Pr[honestRun.isSome]`). -/
+def CorrectnessSetting.returnsKeysProb (S : CorrectnessSetting) : ℝ≥0∞ :=
+  Pr{let x ← honestRun S.ops S.inputs}[x.isSome = true]
 
-end
+/-- Probability that one honest model run returns matching keys with chain index `0`
+(`Pr[joint]`). -/
+def CorrectnessSetting.jointAgreementProb (S : CorrectnessSetting) : ℝ≥0∞ :=
+  Pr{let x ← honestRun S.ops S.inputs}[joint x]
+
+/-- Honest key-agreement correctness in the abstract PQXDH model with fallible primitives
+(Signal PQXDH handshake specification):
+  `Pr[returnsKeys] = 1`  and  `1 - δ_kem ≤ Pr[jointAgreement]`
+Here `returnsKeys` means both Alice and Bob output views in `honestRun S.ops S.inputs`,
+`jointAgreement` means both views hold equal `(root, chain, pqr)` keys and chain index `0`, and
+`δ_kem` upper-bounds the missing success mass of `kemOK` (via `KemDeltaCorrect`). `h` bundles
+the nine primitive and honest-input premises (making honest runs return with probability `1`)
+together with `KemDeltaCorrect`. Covers a single honest run with no adversary (proved without
+`sorry`); see the module docstring and `Protocols/PQXDH/Correctness.lean` for code transfers. -/
+theorem pqxdh_keyAgreement_correct
+    (S : CorrectnessSetting) {δ_kem : ℝ≥0∞} (h : KeyAgreementAssumptions S δ_kem) :
+    S.returnsKeysProb = 1 ∧ 1 - δ_kem ≤ S.jointAgreementProb :=
+  ⟨honest_returnsKeys S.ops S.inputs S.validEC S.validPQ S.goodBytes S.validCT
+      h.pqShape h.aliceDrawValid h.signValid h.agreeSymm h.pubCanonical h.deriveReturns
+      h.freshNoReuse h.honestInputs h.decapsReturns,
+    honest_joint S.ops S.inputs S.validEC S.validPQ S.goodBytes S.validCT
+      h.pqShape h.aliceDrawValid h.signValid h.agreeSymm h.pubCanonical h.deriveReturns
+      h.freshNoReuse h.honestInputs δ_kem h.kemDeltaCorrect⟩
 
 section
 
@@ -145,23 +181,66 @@ theorem honest_firstMessageSent (o : Ops t) (c : Inputs t)
   rfl
 
 
-/-- Correctness of the first message. Under the premises of `honest_joint`, with a perfectly
-correct scheme `ae` and the `δ`-correctness of the Kyber operations, Bob decrypts the first
-message to the plaintext `m`, with the same keys as Alice and the chain index `0`, with
-probability at least `1 - δ`. -/
-theorem pqxdh_correct [DecidableEq Msg] [SampleableType κ] (o : Ops t) (c : Inputs t)
-    (valid : EC t → Prop) (shape : PQ t → Prop) (good : t.Bytes → Prop) (cipher : t.CT → Prop)
-    (hPQ : PqKeysShape o shape) (hDraw : AliceDrawValid o valid shape good cipher)
-    (hSign : SignValid o valid) (hAgree : AgreeSymm o valid good)
-    (hCanonical : PubCanonical o valid) (hDerive : DeriveReturns o good)
-    (hFresh : FreshNoReuse o) (hc : Honest o valid c)
-    (ae : AEAD.Scheme ProbComp Msg κ (t.Pub × t.Pub × t.PK) C)
-    (hAead : AEAD.PerfectlyCorrect ae) (key : Keys t → κ) (m : Msg)
-    (δ : ℝ≥0∞) (hδ : KemDeltaCorrect o δ) :
-    1 - δ ≤ Pr{let x ← honestFirstMessageRun o ae key c m}[firstMessageDelivered m x] := by
-  refine le_trans (honest_joint o c valid shape good cipher hPQ hDraw hSign hAgree hCanonical
-    hDerive hFresh hc δ hδ) ?_
-  unfold honestFirstMessageRun
+end
+
+/-- Model-side setting of one honest PQXDH run followed by Alice's first AEAD-protected message. -/
+structure FirstMessageSetting extends CorrectnessSetting where
+  /-- Plaintext type of the first message. -/
+  Msg : Type
+  /-- AEAD key type extracted from the handshake keys. -/
+  Key : Type
+  /-- Ciphertext type of the first message. -/
+  Cipher : Type
+  [decMsg : DecidableEq Msg]
+  [sampleKey : SampleableType Key]
+  /-- AEAD scheme used for the first message. -/
+  aead : AEAD.Scheme ProbComp Msg Key (t.Pub × t.Pub × t.PK) Cipher
+  /-- Projection selecting the AEAD key from the handshake keys. -/
+  keyOf : Keys t → Key
+
+section FirstMessageTerms
+
+attribute [local instance] FirstMessageSetting.decMsg FirstMessageSetting.sampleKey
+
+/-- Primitive, honest-input, and AEAD assumptions of model first-message correctness, with KEM
+correctness-error upper bound `δ_kem`. Omits `DecapsReturns` (not needed on the `kemOK` success
+event bounded by `KemDeltaCorrect`). -/
+structure FirstMessageAssumptions (S : FirstMessageSetting) (δ_kem : ℝ≥0∞) : Prop where
+  pqShape : PqKeysShape S.ops S.validPQ
+  aliceDrawValid : AliceDrawValid S.ops S.validEC S.validPQ S.goodBytes S.validCT
+  signValid : SignValid S.ops S.validEC
+  agreeSymm : AgreeSymm S.ops S.validEC S.goodBytes
+  pubCanonical : PubCanonical S.ops S.validEC
+  deriveReturns : DeriveReturns S.ops S.goodBytes
+  freshNoReuse : FreshNoReuse S.ops
+  honestInputs : Honest S.ops S.validEC S.inputs
+  aeadCorrect : AEAD.PerfectlyCorrect S.aead
+  kemDeltaCorrect : KemDeltaCorrect S.ops δ_kem
+
+/-- Probability that one honest model run delivers plaintext `m` to Bob with matching handshake
+keys and chain index `0` (`Pr[firstMessageDelivered m]`). -/
+def FirstMessageSetting.firstMessageDeliveredProb (S : FirstMessageSetting) (m : S.Msg) : ℝ≥0∞ :=
+  Pr{let x ← honestFirstMessageRun S.ops S.aead S.keyOf S.inputs m}[firstMessageDelivered m x]
+
+end FirstMessageTerms
+
+/-- Honest first-message correctness in the abstract PQXDH model with fallible primitives and a
+perfectly correct AEAD (Signal PQXDH handshake specification):
+  `1 - δ_kem ≤ Pr[firstMessageDelivered m]`
+Here `firstMessageDelivered m` holds when Bob decrypts Alice's first message to `m`, both parties
+hold equal `(root, chain, pqr)` keys, and the chain index is `0` in `honestFirstMessageRun`.
+`δ_kem` upper-bounds the missing success mass of `kemOK` (via `KemDeltaCorrect`). `h` bundles the
+primitive and honest-input premises with `AEAD.PerfectlyCorrect S.aead` and `KemDeltaCorrect`.
+Covers a single honest run with no adversary (proved without `sorry`); see the module docstring. -/
+theorem pqxdh_correct
+    (S : FirstMessageSetting) {δ_kem : ℝ≥0∞} (h : FirstMessageAssumptions S δ_kem) (m : S.Msg) :
+    1 - δ_kem ≤ S.firstMessageDeliveredProb m := by
+  let _ := S.decMsg
+  let _ := S.sampleKey
+  refine le_trans (honest_joint S.ops S.inputs S.validEC S.validPQ S.goodBytes S.validCT
+    h.pqShape h.aliceDrawValid h.signValid h.agreeSymm h.pubCanonical
+    h.deriveReturns h.freshNoReuse h.honestInputs δ_kem h.kemDeltaCorrect) ?_
+  unfold FirstMessageSetting.firstMessageDeliveredProb honestFirstMessageRun
   simp only [map_bind]
   rw [map_eq_bind_pure_comp (m := ProbComp)]
   refine prEvent_bind_mono_of_support _ _ _ fun r hr => ?_
@@ -169,7 +248,7 @@ theorem pqxdh_correct [DecidableEq Msg] [SampleableType κ] (o : Ops t) (c : Inp
   · simp [joint]
   · by_cases hj : joint (some (a, b))
     · obtain ⟨hk, hi⟩ := hj
-      have hRHS : Pr{let x ← (some <$> firstMessage ae key m a b)}[
+      have hRHS : Pr{let x ← (some <$> firstMessage S.aead S.keyOf m a b)}[
           firstMessageDelivered m x] = 1 := by
         rw [OracleComp.prEvent_eq_one_iff]
         intro x hx
@@ -180,17 +259,16 @@ theorem pqxdh_correct [DecidableEq Msg] [SampleableType κ] (o : Ops t) (c : Inp
         obtain ⟨body, hbody, hy⟩ := hy
         rw [support_pure, Set.mem_singleton_iff] at hy
         subst hy
-        obtain ⟨had, -⟩ := honestRun_ad o c hr
-        have hdec := (AEAD.perfectlyCorrect_iff.mp hAead) (key a.keys) (aliceAD a) m body hbody
-        have hdec' : ae.decrypt (key b.keys) (bobAD b) body = some m := by
+        obtain ⟨had, -⟩ := honestRun_ad S.ops S.inputs hr
+        have hdec := (AEAD.perfectlyCorrect_iff.mp h.aeadCorrect) (S.keyOf a.keys) (aliceAD a) m
+          body hbody
+        have hdec' : S.aead.decrypt (S.keyOf b.keys) (bobAD b) body = some m := by
           rw [← hk, ← had]
           exact hdec
         simp only [firstMessageDelivered, hdec', Option.map_some]
         exact ⟨trivial, hk, hi⟩
       exact (prEvent_le_one _).trans hRHS.ge
     · simp [hj]
-
-end
 
 end
 

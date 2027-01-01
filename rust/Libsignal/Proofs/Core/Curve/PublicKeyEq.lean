@@ -66,4 +66,13 @@ theorem eq_ok (a b : curve.PublicKey) :
     | vis e k => rw [hres] at hct; simp at hct
     | div => rw [hres] at hct; simp at hct
 
+/-- Weakest-precondition specification for `PartialEq` on `PublicKey`: the comparison succeeds
+for every pair of public keys. -/
+@[step]
+theorem eq_spec (a b : curve.PublicKey) :
+    Insts.CoreCmpPartialEqPublicKey.eq a b ⦃ _ => True ⦄ := by
+  obtain ⟨r, hr⟩ := eq_ok a b
+  rw [hr, WP.spec_ok]
+  trivial
+
 end libsignal_core.curve.PublicKey

@@ -65,4 +65,18 @@ theorem new_ok (version : Std.U8) (our_identity their_identity : identity_key.Id
   simp [state.session.SessionState.new, identity_key.IdentityKey.impl.public_key,
     identity_key.IdentityKey.serialize, ratchet.keys.RootKey.impl.key, lift, hs, hs1, hs3, hv2]
 
+/-- Weakest-precondition specification for `SessionState.new`: succeeds with a session whose
+receiver-chain list is empty. -/
+@[step]
+theorem new_spec (version : Std.U8) (our_identity their_identity : identity_key.IdentityKey)
+    (root_key : ratchet.keys.RootKey) (alice_base_key : libsignal_core.curve.PublicKey)
+    (pq_ratchet_state : alloc.vec.Vec Std.U8) :
+    state.session.SessionState.new version our_identity their_identity root_key
+        alice_base_key pq_ratchet_state ⦃ st =>
+      st.session.receiver_chains = alloc.vec.Vec.new _ ⦄ := by
+  obtain ⟨st, hst, hrc⟩ := new_ok version our_identity their_identity root_key
+    alice_base_key pq_ratchet_state
+  rw [hst, WP.spec_ok]
+  exact hrc
+
 end libsignal_protocol.state.session.SessionState

@@ -5,6 +5,7 @@ Authors: Alessandro D'Angelo
 -/
 import Libsignal.Translated.Protocol.Funs
 import Libsignal.Proofs.Core.Curve.PublicKey
+import Libsignal.Proofs.Protocol.State.Session.SessionRecord.PromoteMatchingSession
 
 /-! # Spec theorem for `session_core::reuse_matching_session`: a fresh session record
 
@@ -79,5 +80,82 @@ theorem reuse_matching_session_new_fresh (m : protocol.PreKeySignalMessage)
     hs]
   rw [loop]
   simp [lift]
+
+/-- **Spec theorem for `session_core.reuse_matching_session`**, arbitrary session record:
+under the two Rust `alloc` outside-crate contracts (`Vec::remove`, `Vec::pop`) and path-guarded
+per-input factual trace premises (`hDec`, `hEnc`) on only the `prost` decode/encode calls actually
+executed along the taken branch (zero `prost` premises when `current_session` matches; zero encode
+premise when `current_session = none` or no archive entry matches; not contracts on `prost` or
+generated `SessionStructure` methods), searching `record` for a session matching
+`(m.message_version, m.base_key)` preserves the 40-state archive cap conditionally and falls into
+one of five exact branches specifying both the returned result and the returned `SessionRecord`:
+1. No matching session: returns `(Ok false, record)`.
+2. Promoted matching session in `record'` with stored remote identity key equal to
+   `m.identity_key`: returns `(Ok true, record')`.
+3. Promoted matching session in `record'` with missing or mismatched remote identity key: returns
+   `InvalidMessage PreKey` together with the promoted `record'`.
+4. `promote_matching_session` error `e`: returns `(Err (InvalidSessionStructure e), record)`.
+5. `remote_identity_key` error `e` on the promoted session: returns
+   `(Err (InvalidSessionStructure e), record')`.
+
+If an executed `prost` call returns `.fail e` or `.div` in Aeneas `Result`, this success
+statement does not apply, and its outcome depends on opaque generated methods about which nothing
+is proved or assumed. -/
+theorem reuse_matching_session_spec (m : protocol.PreKeySignalMessage)
+    (record : state.session.SessionRecord)
+    (decodePrev : Slice Std.U8 →
+      core.result.Result proto.storage.SessionStructure prost.error.DecodeError)
+    (hRem : state.session.SessionRecord.VecRemoveContract)
+    (hPop : state.session.SessionRecord.VecPopContract)
+    (hDec : ∀ s : Slice Std.U8,
+      libsignal_core.curve.PublicKey.serialize m.base_key = .ok s →
+      (∀ cur, record.current_session = some cur →
+        ¬ state.session.SessionRecord.SessionMatches cur
+            (UScalar.cast .U32 m.message_version) s) →
+      state.session.SessionRecord.FindPreviousDecodeTrace record
+        (UScalar.cast .U32 m.message_version) s decodePrev)
+    (hEnc : ∀ s : Slice Std.U8,
+      libsignal_core.curve.PublicKey.serialize m.base_key = .ok s →
+      (∀ cur, record.current_session = some cur →
+        ¬ state.session.SessionRecord.SessionMatches cur
+            (UScalar.cast .U32 m.message_version) s) →
+      state.session.SessionRecord.HasFirstArchiveMatch record
+        (UScalar.cast .U32 m.message_version) s decodePrev →
+      state.session.SessionRecord.PromoteOldEncodeTrace record) :
+    reuse_matching_session m record ⦃ res record' =>
+      (record.previous_sessions.length ≤ 40 → record'.previous_sessions.length ≤ 40) ∧
+      ∃ s : Slice Std.U8,
+        libsignal_core.curve.PublicKey.serialize m.base_key = .ok s ∧
+        let ver := UScalar.cast .U32 m.message_version
+        ( state.session.SessionRecord.promote_matching_session record ver s =
+            .ok (.Ok false, record) ∧
+          res = .Ok false ∧ record' = record ) ∨
+        ( ∃ ss : state.session.SessionState,
+            state.session.SessionRecord.promote_matching_session record ver s =
+              .ok (.Ok true, record') ∧
+            record'.current_session = some ss ∧
+            state.session.SessionState.remote_identity_key ss =
+              .ok (.Ok (some m.identity_key)) ∧
+            res = .Ok true ) ∨
+        ( ∃ ss : state.session.SessionState,
+            state.session.SessionRecord.promote_matching_session record ver s =
+              .ok (.Ok true, record') ∧
+            record'.current_session = some ss ∧
+            (state.session.SessionState.remote_identity_key ss = .ok (.Ok none) ∨
+              ∃ ik, state.session.SessionState.remote_identity_key ss = .ok (.Ok (some ik)) ∧
+                ik ≠ m.identity_key) ∧
+            res = .Err (.InvalidMessage .PreKey
+              "remote identity key not consistent with previously-established session") ) ∨
+        ( ∃ e : state.session.InvalidSessionError,
+            state.session.SessionRecord.promote_matching_session record ver s =
+              .ok (.Err e, record) ∧
+            res = .Err (.InvalidSessionStructure e) ∧ record' = record ) ∨
+        ( ∃ (ss : state.session.SessionState) (e : state.session.InvalidSessionError),
+            state.session.SessionRecord.promote_matching_session record ver s =
+              .ok (.Ok true, record') ∧
+            record'.current_session = some ss ∧
+            state.session.SessionState.remote_identity_key ss = .ok (.Err e) ∧
+            res = .Err (.InvalidSessionStructure e) ) ⦄ := by
+  sorry
 
 end libsignal_protocol.session_core

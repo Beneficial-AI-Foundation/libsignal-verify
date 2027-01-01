@@ -7,17 +7,21 @@ the admission counts of the State table. The command is at the end.
 
 | Item | Value |
 | --- | --- |
-| Date | 2026-12-28 |
+| Date | 2026-12-30 |
 | Lean | v4.36.0 |
 | Mathlib | fc4f59e5 (v4.36.0) |
 | VCVio | 8781becf |
 | Aeneas | 8f6243d3ebd35d22a4d06eadd46f1eea34b089c5 |
 | EllipticCurve | 17946d26 |
 | curve25519-dalek | 0040d7b0 |
-| `sorry` or `sorryAx` under `Protocols/` | 40 |
+| `sorry` or `sorryAx` under `Protocols/` | 100 |
 | `sorry` or `sorryAx` under `ProtocolsTest/` | 0 |
-| `sorry` or `sorryAx` under `rust/Libsignal/` | 0 |
-| `axiom`, `native_decide`, `set_option` under `Protocols/` and `ProtocolsTest/` | 0 |
+| `sorry` or `sorryAx` under `rust/Libsignal/` | 6 |
+| `axiom`, `native_decide`, `set_option` under `Protocols/` and `ProtocolsTest/` | 4 |
+
+*(All 4 entries in the final row are `set_option maxHeartbeats ... in` directives in
+`ProtocolsTest/PQXDH/FGFixtures.lean`; there are `0` `axiom` and `0` `native_decide` occurrences
+under `Protocols/` and `ProtocolsTest/`.)*
 
 ## Axiom closures
 
@@ -82,11 +86,11 @@ The checks are in:
   its checks are at its end;
 - `ProtocolsTest/PQXDH/SecurityAxioms.lean`: the four headline security theorems and the two ε-form
   corollaries. `Protocols.Models.PQXDHGen.pqxdh_secure_dh` and
-  `Protocols.Models.PQXDHGen.pqxdh_secure_pq` have closures consisting of the three standard axioms
-  only. `Protocols.PQXDH.pqxdh_secure_dh_extracted`, `Protocols.PQXDH.pqxdh_secure_kem_extracted`,
-  `Protocols.PQXDH.pqxdh_secure_dh_eps_extracted`, and
+  `Protocols.Models.PQXDHGen.pqxdh_secure_kem` (with `@[deprecated]` alias `pqxdh_secure_pq`) have
+  closures consisting of the three standard axioms only. `Protocols.PQXDH.pqxdh_secure_dh_extracted`,
+  `Protocols.PQXDH.pqxdh_secure_kem_extracted`, `Protocols.PQXDH.pqxdh_secure_dh_eps_extracted`, and
   `Protocols.PQXDH.pqxdh_secure_kem_eps_extracted` have closures that also contain `sorryAx` from
-  the security placeholders below. The statements themselves are not restated;
+  the deferred lemmas below. The statements themselves are not restated;
 - `ProtocolsTest/PQXDH/X25519Vectors.lean`: the RFC 7748 test vectors on the extracted curve25519
   code, `toVector_literals`, `clamp_vector₁`, `clamp_vector₂`, `clamp_integer_vectors`,
   `X25519_vectors`, `alice_rfc7748`, `calculate_agreement_zero` and `is_torsion_free_vectors`. The
@@ -106,15 +110,55 @@ The checks are in:
 - `ProtocolsTest/PQXDH/PremiseFixtures.lean`: every theorem and definition of the file that is not
   private, the fixtures of `AddressFitsInMemory` and of the extracted Kyber1024 wrappers and the
   generators `divergingRng` and `counterRng`. Its examples on `str::to_owned` and on address names
-  have no names and no checks. The file has no summary, and its checks are at its end.
+  have no names and no checks. The file has no summary, and its checks are at its end;
+- `ProtocolsTest/PQXDH/C2Axioms.lean` and `ProtocolsTest/PQXDH/C2Fixtures.lean`: `#guard_msgs`
+  checks for `Sha512PartsTotal`, `Protocols/PQXDH/XEdDSA.lean`, `Protocols/PQXDH/KemKeyGen.lean`,
+  `Protocols/PQXDH/Security/PromotionFacts.lean`, the restated `_total` and `_extracted` headlines,
+  and all named fixtures (`0 sorryAx` on every fixture theorem);
+- `ProtocolsTest/PQXDH/AEADAxioms.lean` and `ProtocolsTest/PQXDH/AEADFixtures.lean`: `#guard_msgs`
+  checks for `Protocols/PQXDH/MessageCipher/Contracts.lean`, `Protocols/PQXDH/MessageCipher.lean`,
+  and all named fixtures (`0 sorryAx` on every fixture theorem and on
+  `kyberDeltaAfterGenerate_of_libcrux`). In `ProtocolsTest/PQXDH/CorrectnessAxioms.lean`,
+  `pqxdh_correct_extracted_of_aead` preserves the generic `0`-`sorryAx` theorem at exact closure
+  `subtleRecordCallerStepsAxioms`, while the specialized `pqxdh_correct_extracted` over
+  `libsignalMessageCipher` inherits `sorryAx` from three deferred lemmas: `signTotal_of_contracts`,
+  `signVerify_of_contracts` (`Protocols/PQXDH/XEdDSA.lean`), and
+  `libsignalMessageCipher_perfectlyCorrect` (`Protocols/PQXDH/MessageCipher.lean`);
+- `ProtocolsTest/PQXDH/RNDAxioms.lean` and `ProtocolsTest/PQXDH/RNDFixtures.lean`: `#guard_msgs`
+  checks for the proved core lemmas of `Protocols/Realization/ChoiceProbComp.lean`, all 14 named
+  choice-mode RNG fixtures (`0 sorryAx` on every proved theorem and fixture), and the four deferred
+  choice-mode lemmas;
+- `ProtocolsTest/ToVCVio/CryptoFoundations/AKE/UAKE/UAKEAxioms.lean`: `#guard_msgs` checks for
+  `AKE/UAKE/Scores.lean`, `AEAD/Scores.lean`, `AKE/UAKE/HonestRelay.lean`,
+  `PQXDHGen/Security/HonestRelay.lean`, `SharedHops.lean`, the `KEMReqs`/`Notion.kem`/`pqxdh_secure_kem`
+  rename, and all 38 named fixtures in `ScoreFixtures`, `HonestRelayFixtures`, `SharedHopsFixtures`,
+  and `KemRenameFixtures` (`0 sorryAx` on every fixture and on every headline that reaches no
+  deferred lemma; corollaries with proof bodies over deferred lemmas record their inherited
+  `sorryAx`);
+- `ProtocolsTest/PQXDH/BAKEAxioms.lean` and `ProtocolsTest/PQXDH/BAKEFixtures.lean`: `#guard_msgs`
+  checks for the proved store/embedding lemmas (`0 sorryAx`), all BAKE model and code-side headlines,
+  and all named BAKE fixtures (`0 sorryAx`);
+- `ProtocolsTest/PQXDH/FGAxioms.lean` and `ProtocolsTest/PQXDH/FGFixtures.lean`: `#guard_msgs`
+  checks for `KEMBinding` Theorems 3.6–3.8 (`0 sorryAx`), `keyToSlice_injective` and
+  `code_aliceDrawSuccess` (`0 sorryAx`), all 17 named multi-session fixtures (`0 sorryAx`), and the
+  model and code-side multi-session headlines;
+- `ProtocolsTest/Libsignal/StepFixtures.lean`: `#guard_msgs` checks on 20 named fixtures (`0 sorryAx`)
+  exercising all 32 migrated total-WP `@[step]` theorems across 27 proof files and 15 spec summaries
+  under `rust/Libsignal/Specs/`;
+- `rust/Libsignal/Specs/Protocol/State/Session/SessionRecord.lean` and
+  `rust/Libsignal/Specs/Protocol/Protocol.lean`: `recall` and `#guard_msgs` checks for the session
+  promotion and `SignalMessage` MAC specifications, alongside updated `Specs/Protocol/SessionCore.lean`
+  and the 14 other spec summaries carrying migrated `@[step]` theorems.
 
-The `sorryAx` in the closures of the Full realization statements comes from the deferred proofs under
-"Security placeholders", which are the only admitted declarations of the library. The two clamping
+The `sorryAx` in the closures of the Full realization, message-cipher, choice-mode RNG, UAKE,
+multi-epoch prekey store (BAKE), and multi-session (FG) statements comes from the 106 deferred
+proofs listed under "Admitted lemmas" below (`100` under `Protocols/`, `6` under `rust/Libsignal/`).
+The two clamping
 invariants and the eight statements of `Protocols.PQXDH` on the callers' steps with prekey records
 are proved, and their closures have no `sorryAx`; see "Prekey records in Bob's stores"
 below. The statements `honestRun_ad`, `honest_firstMessageSent` and `pqxdh_correct` of the model with
 fallible primitives and `AEAD.perfectlyCorrect_iff` are proved, and none of their closures has `sorryAx`.
-The statements `callerFirstMessageSent_extracted` and `pqxdh_correct_extracted` on the
+The statements `callerFirstMessageSent_extracted` and `pqxdh_correct_extracted_of_aead` on the
 first message on the extracted callers' steps are proved too, and their closures have no `sorryAx`;
 see "The first message on the extracted callers' steps" below. No fixture that an axiom check covers
 has `sorryAx` in its closure. The eight fixtures of
@@ -139,10 +183,11 @@ holds the same three axioms.
 
 ## Admitted lemmas
 
-The 40 statements listed under "Security placeholders" below are the only admitted declarations: each
-is stated and its proof is deferred. The issue trackers of Beneficial-AI-Foundation/PQXDH-model and of
-this repository track the gaps inherited from PQXDH-model; those in the statements themselves carry the
-label `deferred-fix` here.
+The 106 statements listed under "Security placeholders" and "Additional deferred statements" below
+(`100` under `Protocols/`, `0` under `ProtocolsTest/`, `6` under `rust/Libsignal/`) are the only
+admitted declarations: each is stated and its proof is deferred. The issue trackers of
+Beneficial-AI-Foundation/PQXDH-model and of this repository track the gaps inherited from
+PQXDH-model; those in the statements themselves carry the label `deferred-fix` here.
 
 ## Security placeholders
 
@@ -189,11 +234,54 @@ not independent proofs of the inequalities.
 | `Protocols/PQXDH/Security/Threaded.lean` | `storeOpImpl_used_prefix`, `threadedStoreExp_post_used_persists`, `threadedStoreExp_eq_dropReplays` | the intermediate game with Alice's threaded generator, and its equality with the replay-wrapped game |
 | `Protocols/PQXDH/Security/GenFresh.lean` | `genRed_eq_threaded`, `genRed_eq_fresh`, `genRed_within` | the generator-freshness reduction in its two worlds, and its budget |
 | `Protocols/PQXDH/Security/Bridge.lean` | `codeRecords_decoded`, `codeHooks_refine`, `oracleImpl_refinesS₂`, `partneredExp_refines`, `codeExp_refines_threaded`, `codeHooks_gen_dom`, `oracleImpl_prefix_ok`, `challengeSession_prefix_ok`, `codeExp_gen_dom`, `aliceStep_initiate_ok`, `bobStep_accept_ok`, `aliceStep_bundle_ids_irrel`, `codePartnering_iff_kdfInput`, `aliceStep_noFault`, `bobStep_noFault` | the refinement bridge from the code-side experiment to the intermediate game, the callers' steps inside it, and partnering faithfulness |
-| `Protocols/PQXDH/Security/PromotionFacts.lean` | `reuse_matching_session_identity_mismatch`, `bobStep_rejects_identity_substituted_promotion`, `reuse_matching_session_outer_fields_irrel`, `bobStep_promoted_short_circuit` | session promotion in `reuse_matching_session` and `bobStep` on arbitrary records; no headline uses them |
+| `Protocols/PQXDH/Security/PromotionFacts.lean` | `reuse_matching_session_identity_mismatch`, `bobStep_rejects_identity_substituted_promotion`, `reuse_matching_session_outer_fields_irrel`, `bobStep_promoted_short_circuit`, `bobStep_stored_session_reuse` | session promotion in `reuse_matching_session` and `bobStep` on arbitrary records; no headline uses them |
 | `Protocols/PQXDH/Security/Full.lean` | `fullExp_noLostMass` | the code-side experiment faults with probability 0 under the total contracts |
 
-All names are in the namespace `Protocols.PQXDH`, except the two of `StateRefinement.lean`, which are
-in `Protocols.Realization`.
+All names above are in the namespace `Protocols.PQXDH`, except the two of `StateRefinement.lean`,
+which are in `Protocols.Realization`.
+
+### Additional deferred statements
+
+The 65 further deferred lemmas below cover XEdDSA signing/verification, session promotion, the
+`SignalMessage` message cipher, choice-mode `OsRng` schedules, UAKE score/honest-relay/signature
+query bounds, multi-epoch prekey rotation (BAKE), and multi-session key indistinguishability (FG).
+(Together with the 40 inherited entries and `bobStep_stored_session_reuse` above, the total is 106:
+100 under `Protocols/` and 6 under `rust/Libsignal/`.)
+
+| File | Deferred lemmas | Content |
+| --- | --- | --- |
+| `Protocols/PQXDH/XEdDSA.lean` | `curve25519_signVerify_clamped`, `signTotal_of_contracts`, `verifyTotal_of_contracts`, `signVerify_of_contracts` | XEdDSA totality and sign/verify completeness on extracted libsignal-core bodies under `Sha512PartsTotal`, `X25519SecretContract`, and upstream `curve25519-dalek` |
+| `rust/Libsignal/Proofs/Protocol/State/Session/SessionRecord/PromoteMatchingSession.lean` | `find_previous_session_spec`, `promote_old_session_spec`, `promote_matching_session_spec` | session-record search and promotion specifications under Rust `alloc` contracts (`VecRemoveContract`, `VecPopContract`) and path-guarded factual trace premises (not contracts) on executed `prost::Message.{decode,encode_to_vec}.external` calls (`promote_matching_session_current_hit_spec` is proved with `0 sorryAx` and zero `prost`/`alloc` premises) |
+| `rust/Libsignal/Proofs/Protocol/SessionCore/ReuseMatchingSession.lean` | `reuse_matching_session_spec` | matching-session reuse specification combining `promote_matching_session_spec` with key comparison |
+| `rust/Libsignal/Proofs/Protocol/Protocol/SignalMessage.lean` | `compute_mac_spec`, `verify_mac_of_compute_mac` | `SignalMessage` MAC computation and verification round-trip under `HmacSha256PartsContract` |
+| `Protocols/PQXDH/MessageCipher.lean` | `libsignalMessageCipher_perfectlyCorrect` | single-message round-trip correctness of `libsignalMessageCipher` under `HkdfSha256RfcContract`, `Aes256CbcContract`, and `HmacSha256PartsContract` |
+| `Protocols/Realization/ChoiceProbComp.lean` | `choiceProbOutput_bind` | unrestricted fuel-free bind law for `choiceProbOutput` over `ITree (RustEffect ⊕ₑ ChoiceEffect)` |
+| `Protocols/PQXDH/Security/ChoiceDraws.lean` | `osRng_choiceDrawsFresh`, `osRng_choiceDrawSchedule_prFail`, `osRng_choiceDrawSchedule_prFail_le` | choice-mode schedule uniformity, zero-fault ideal bound, and call-count fault bound for `OsRng.unwrap_err()` |
+| `Protocols/ToVCVio/CryptoFoundations/AKE/UAKE/Scores.lean` | `sessionAdvantage_le_max_signed_flip` | Dodis–Fiore (2017) Def. 8 signed-advantage flip upper bound on `SessionExp` (the corollaries `advantage_le_max_signed_flip` and `partneredAdvantage_le_max_signed_flip` have proof bodies without `sorry` but inherit its `sorryAx`) |
+| `Protocols/ToVCVio/CryptoFoundations/AKE/UAKE/HonestRelay.lean` | `challengeSession_honestRelay_eq_runHonest`, `honestRelay_isPingPong`, `honestRelay_advantage_eq_zero` | benign honest-relay equivalence to `Party.runHonest`, ping-pong transcript invariant under `TSpeaksLastHonest`, and zero advantage on `ProbComp` |
+| `Protocols/Models/PQXDHGen/Security/HonestRelay.lean` | `uakeInitiator_honestRelay_partneredAdvantage_eq_zero` | zero partnered advantage of `honestRelay (uakeInitiator ...) 4` under `ModelReqs` and `KemDeltaCorrect o 0` |
+| `Protocols/Models/PQXDH/UAKE/SecurityLemmas/SharedHops.lean` | `sigAdversary_within` | oracle-query bound for `SigReduction.sigAdversary` under `A.Within β` |
+| `Protocols/Models/PQXDHGen/BAKE/Experiment.lean` | `bakeExp_ofScheme_embedFixed` | coupling `BakeExp` on `BakeScheme.ofScheme proto` with `AKE.UAKE.PartneredExp` |
+| `Protocols/Models/PQXDHGen/BAKE/Security.lean` | `pqxdh_bake_secure_dh`, `pqxdh_bake_secure_kem`, `pqxdh_bake_recovers_fixed_kem_lastResort`, `bakeExp_replay_installs_at_most_once`, `bakeExp_store_valid` | persistent-store DH and KEM multi-epoch bounds, fixed last-resort recovery, replay-at-most-once bound, and store invariant preservation (the corollaries `pqxdh_bake_recovers_fixed_dh` and `pqxdh_bake_recovers_fixed_kem_oneTime` have proof bodies without `sorry` but inherit `sorryAx` from `pqxdh_bake_secure_dh` and `pqxdh_bake_secure_kem`) |
+| `Protocols/PQXDH/BAKE/Security.lean` | `bakeCodeExp_noLostMass`, `pqxdh_bake_secure_dh_fault`, `pqxdh_bake_secure_kem_fault`, `bakeCodeExp_replay_installs_at_most_once`, `pqxdh_bake_recovers_fixed_kem_lastResort_extracted` | code-side zero-lost-mass, fault-form DH and KEM multi-epoch bounds, code-side replay bound, and extracted fixed last-resort recovery (the corollaries `pqxdh_bake_secure_{dh,kem}_extracted` and the fixed DH/one-time extracted recoveries have proof bodies without `sorry` but inherit `sorryAx` from the fault bounds and `bakeCodeExp_noLostMass`) |
+| `Protocols/Models/PQXDHGen/FG/Security.lean` | `pqxdh_fg_secure_kem`, `pqxdh_fg_secure_classic` | multi-session key-indistinguishability bounds (KEM and classical branches; the `*_leakPlusR` upgrades have proof bodies without `sorry` but inherit `sorryAx` from `pqxdh_fg_secure_kem` and `pqxdh_fg_secure_classic`) |
+| `Protocols/Models/PQXDHGen/FG/Reductions.lean` | `fgCcaRed52_ESS_within`, `fgPrfRed52_ESS_within`, `fgCcaRed52_EE_within`, `fgPrfRed52_EE_within`, `fgSigRed_LTSS_within`, `fgOdh2Red_LTSS_within`, `fgOdhRed_ELT_within`, `fgSigRed_ESS_full_within`, `fgOdhRed_ESS_full_within`, `fgSigRed_ESS_red_within`, `fgOdhRed_ESS_red_within`, `fgCcaRed_ESS_red_within`, `fgPrfRed_ESS_red_within`, `fgOdhRed_EE_peer_within`, `fgCcaRed_EE_peer_within`, `fgPrfRed_EE_peer_within`, `fgSigRed_EE_sig_within`, `fgCcaRed_EE_sig_within`, `fgPrfRed_EE_sig_within` | oracle-query bounds for all 19 named multi-session reductions |
+| `Protocols/PQXDH/FG/Requirements.lean` | `x25519_clamped_agree_equiv_iff`, `code_dhNorm_spec`, `code_ecPubUnpredictable` | Curve25519 agreement-equivalence normalization and ephemeral public-key unpredictability (`1 / 2^250`) |
+| `Protocols/PQXDH/FG/Replay.lean` | `fgDropReplays_within` | query-budget preservation for the multi-session replay wrapper |
+| `Protocols/PQXDH/FG/Threaded.lean` | `fgThreadedStoreExp_eq_dropReplays` | equivalence of the threaded multi-session store experiment and replay-wrapped experiment |
+| `Protocols/PQXDH/FG/GenFresh.lean` | `fgGenRed_eq_threaded`, `fgGenRed_eq_fresh`, `fgGenRed_within` | multi-session generator-freshness reduction world equalities and query bound |
+| `Protocols/PQXDH/FG/Bridge.lean` | `fgCodeHooks_refine`, `fgCodeExp_refines_threaded`, `fgCodeExp_gen_dom`, `fgCodeExp_noLostMass` | state refinement from code-side multi-session execution to the threaded experiment and zero lost mass |
+
+### Recorded scope limits and parked items
+
+- **Concrete running-time cost bounds (`CostModel`):** parked at VCVio `8781becf`. `CostModel.queryCost` charges only oracle-query edges and assigns cost `0` to pure Lean terms (`codeOps`, all reductions, and pure key-recovery adversaries such as `invertA`). Consequently, `pqxdh_secure_{dh,kem}_extracted` and their `_eps_extracted` corollaries stay unchanged with their existing resource-model caveats, and all `*_within` lemmas remain oracle-query bounds rather than running-time bounds.
+- **SPQR `initial_state` (`InitialStateContract`):** parked awaiting Lake dependency integration and nominal namespace bridging against `SPQR-verify`.
+- **`kem::kyber1024::Parameters::generate`:** remains an unextracted libsignal wrapper (`rust/protocol/src/kem/kyber1024.rs:23-29`, `rust/Libsignal/Translated/Protocol/FunsExternal.lean:1573-1576`). `Protocols/PQXDH/KemKeyGen.lean` proves assumption-free packaging lemmas (`kemKeyPairGenerate_eq_of_params`, `kemKeyPairGenerate_shape_of_params`) only; `ExtractedContracts.pqKeyShape` stays unchanged.
+- **`SignalMessage::new` protobuf framing and `MessageKeys` HKDF split:** `prost-build` generates `proto::wire::SignalMessage`'s `prost::Message` methods at build time, leaving `proto.wire.SignalMessage.Insts.ProstMessageMessage.encoded_len` opaque just like `proto::storage::SessionStructure` below. `SignalMessage.new_spec` is parked; `libsignalMessageCipher` constructs `version_byte || raw_ciphertext` directly via extracted `SignalMessage.{compute_mac, verify_mac_with_addresses, body}` and `aes_256_cbc_{encrypt, decrypt}`, and `deriveMessageKeys` transcribes the 32/32/16 HKDF split over extracted `crypto.hkdf_sha256` (using contracts on the opaque `signal_crypto::aes_cbc` wrappers and translation-patch adapters, with no contract on `MessageKeys::derive_keys` or `SignalMessage::new`). Only single-message round-trip correctness (`AEAD.PerfectlyCorrect`) is stated; `SignalMessage.compute_mac` does not bind `PQPK_B` or outer `PreKeySignalMessage` headers, deterministic HKDF-derived IVs exclude multi-query `IND-CPA`, and no confidentiality or ciphertext-integrity claim is made.
+- **Choice-mode `OsRng` counterpart:** `main`'s extraction remains on `-no-choice-models` (`CoinsDrawsFresh`); `Protocols/Realization/ChoiceProbComp.lean` and `Protocols/PQXDH/Security/ChoiceDraws.lean` state the choice-mode counterpart over `rand_core.RngCore`.
+- **Classical reductions only:** `pqxdh_secure_kem`, `pqxdh_bake_secure_kem`, and `pqxdh_fg_secure_kem` (and their extracted corollaries) quantify over classical `OracleComp` adversaries. All three omit DH-hardness terms; `pqxdh_secure_kem` and `pqxdh_bake_secure_kem` retain the classical joint signature term (`sigRed .kem`, `bakeSigRed .kem`), while only `pqxdh_fg_secure_kem` omits both. No quantum-oracle bound is claimed.
+- **BAKE and FG model deviations from production:** `Protocols/CONTRACTS.md` records the explicit scope limits of BAKE (single-identity instance, finite-capacity sequential IDs, lazy per-epoch last-resort keys, no key expiry/compromise, explicit replay table rather than `SessionRecord` reuse, 3-message confirmation wrapper) and FG (initiator-only `Test`, full 96-byte `TripleKey` without synthetic confirmation wrapper, no `RevealRand`, coupled full/reduced delivery guard, average-case KEM correctness, collapsed `.rejected` status, no Double Ratchet/SPQR/wire parser/deniability).
+- **Total-WP `@[step]` migration:** 32 theorems across 27 proof files under `rust/Libsignal/Proofs/` and 15 spec summaries under `rust/Libsignal/Specs/` now carry total `Aeneas.Std.WP.spec` `@[step]` companions alongside the untouched original theorems (`0 sorry`, `0 sorryAx`).
 
 ## Prekey records in Bob's stores
 
@@ -225,9 +313,11 @@ All of them are proved: the two clamping invariants `generate_clamped` and `dese
 experiments, `recordSetupEqAxioms` for `callerSteps_setup_eq` and `callerSteps_setup_eq_all`,
 `subtleRecordSessionSetupAxioms` for `sessionSetup_returnsSessions`, `standardNonZeroAxioms` for
 `BobStores` and `honestBobStores`, `subtleRecordCallerStepsAxioms` for
-`pqxdh_keyAgreement_correct_extracted` and `pqxdh_correct_extracted`, and `recordCallerStepsAxioms`
-for the other statements. The closures of `storesRep` and of `honestRecordWitness` have eight leaves
-in common and are frozen by a `#guard_msgs` check on `#print axioms`. No closure has `sorryAx`.
+`pqxdh_keyAgreement_correct_extracted` and `pqxdh_correct_extracted_of_aead`, and
+`recordCallerStepsAxioms` for the other statements. The closures of `storesRep` and of
+`honestRecordWitness` have eight leaves in common and are frozen by a `#guard_msgs` check on
+`#print axioms`. No closure has `sorryAx` except that of the specialized `pqxdh_correct_extracted`,
+frozen by `#guard_msgs` in `ProtocolsTest/PQXDH/CorrectnessAxioms.lean`.
 Compared with the statements before the records, the closures add the two dictionary leaves below.
 `curve25519_dalek.scalar.clamp_integer` is no longer an axiom: it is bound to upstream
 `dalek-cryptography/curve25519-dalek`'s extracted Lean definition.
@@ -294,16 +384,18 @@ up to Alice's view and then encrypts the first message with `P.aead` under Alice
 Bob's stores, encrypts the first message in the same way, and decrypts it under the initiator-message
 chain key `(syntheticAeadRoles (JointKeys.ofHandshakeKeys b.keys)).alice` of Bob's own joint key
 record and his associated data. The closures of the sender's statement
-`callerFirstMessageSent_extracted` and of `callerRun_ad`, and those of the delivery statement
-`pqxdh_correct_extracted`, of its run and of its event, are checked in
-`ProtocolsTest/PQXDH/CorrectnessAxioms.lean`. Each check is against a named set of
-`ProtocolsTest/AxiomSets.lean`. The four
+`callerFirstMessageSent_extracted` and of `callerRun_ad`, and those of the generic delivery
+statement `pqxdh_correct_extracted_of_aead`, its specialized counterpart `pqxdh_correct_extracted`,
+its run and its event, are checked in `ProtocolsTest/PQXDH/CorrectnessAxioms.lean`. Each check is
+against a named set of `ProtocolsTest/AxiomSets.lean`, except the specialized
+`pqxdh_correct_extracted`, which is frozen by `#guard_msgs in #print axioms`. The four
 fixtures are in `ProtocolsTest/PQXDH/FirstMessageFixtures.lean`.
 
 | Statement | File | Content | Closure |
 | --- | --- | --- | --- |
 | `Protocols.PQXDH.callerFirstMessageSent_extracted` | `Protocols/PQXDH/Correctness/Refinement.lean` | on the extracted entry points, under the premises of Alice's path, the sender's run returns Alice's view and a ciphertext with probability `1` | `subtleCallerStepsAxioms` |
-| `Protocols.PQXDH.pqxdh_correct_extracted` | `Protocols/PQXDH/Correctness.lean` | on the extracted entry points with prekey records in Bob's stores, with a perfectly correct `P.aead`, Bob decrypts the first message to the plaintext, the two joint key records agree and the chain index is `0`, with probability at least `1 - δ` | `subtleRecordCallerStepsAxioms` |
+| `Protocols.PQXDH.pqxdh_correct_extracted_of_aead` | `Protocols/PQXDH/Correctness.lean` | on the extracted entry points with prekey records in Bob's stores, with a perfectly correct `P.aead`, Bob decrypts the first message to the plaintext, the two joint key records agree and the chain index is `0`, with probability at least `1 - δ` | `subtleRecordCallerStepsAxioms` |
+| `Protocols.PQXDH.pqxdh_correct_extracted` | `Protocols/PQXDH/Correctness.lean` | specialization of `pqxdh_correct_extracted_of_aead` to `libsignalMessageCipher md maxLen`, under `Sha512PartsTotal`, `HkdfSha256RfcContract`, `Aes256CbcContract`, `HmacSha256PartsContract`, and `CipherDomain` | `#guard_msgs` in `CorrectnessAxioms.lean` (`sorryAx` from `signTotal_of_contracts`, `signVerify_of_contracts`, `libsignalMessageCipher_perfectlyCorrect`) |
 | `Protocols.PQXDH.callerRun_ad` | `Protocols/PQXDH/Correctness/Refinement.lean` | on every pair of views that the honest run with prekey records returns, Alice's associated data and Bob's are the same triple, and its first two coordinates are the identity public keys of `c.ikA` and `c.ikB` | `recordCallerStepsAxioms` |
 | `Protocols.PQXDH.callerFirstMessage_abort` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | with a decryption that always returns `none`, delivery has probability `0` | `recordCallerRunAxioms` |
 | `Protocols.PQXDH.callerFirstMessage_neverAgrees` | `ProtocolsTest/PQXDH/FirstMessageFixtures.lean` | with entry points whose initiator never returns an agreement, delivery has probability `0` | `recordCallerRunAxioms` |
@@ -357,7 +449,7 @@ something outside the extracted code. Most of the contracts, and all the fault-o
 | `SignTotal`, `SignVerify`, `VerifyTotal` | contract | XEdDSA signing and verification on the single identity key | upstream `dalek-cryptography/curve25519-dalek` plus XEdDSA extraction and proofs |
 | `KyberEncapsBadLength`, `KyberEncapsBackend`, `KyberDecaps` | contract | libsignal's Kyber1024 wrappers `encapsulate` and `decapsulate`, which have extracted bodies: length branches, backend panic freedom and termination (libcrux's unbounded sampling loop). Proved from the six contracts on `libcrux-ml-kem` (`kyberEncapsBadLength_of_libcrux`, `kyberEncapsBackend_of_libcrux`, `kyberDecaps_of_libcrux`, `Protocols/PQXDH/Correctness/KyberWrappers.lean`); the statements listed in the row of `AgreementDerived` as taking `CoreContracts` still take all three as its fields; the security statements of `Protocols/PQXDH/Security/Full.lean` take the contracts on `libcrux-ml-kem` directly | the contracts on `libcrux-ml-kem` |
 | `LibcruxPublicKeyTryFrom`, `LibcruxPrivateKeyTryFrom`, `LibcruxCiphertextTryFrom`, `LibcruxCiphertextAsRef`, `LibcruxKyberEncapsTotal`, `LibcruxKyberDecapsTotal` | contract | `libcrux-ml-kem` 0.0.10: the three `try_from` conversions return a value exactly on inputs of the right length and the error `TryFromSliceError` otherwise, `as_ref` of a ciphertext returns 1568 bytes, and `kyber1024::encapsulate` and `decapsulate` return. Hypotheses of `pqxdh_keyAgreement_correct_extracted`, `pqxdh_correct_extracted` and `sessionSetup_returnsSessions` | a model or an extraction of the conversions; for the two functions, a model of libcrux's Kyber-1024 with a proof of termination |
-| `LibcruxCiphertextRoundTrip` | contract | `try_from` and `as_ref` of `MlKemCiphertext::<1568>` are inverses of each other. Used by `decapsulate_of_exported`, `kyberDeltaAfterGenerate_of_contracts`, and the KEM-route code-side security bounds (`ExtractedKEMContracts.ctRoundTrip`); no correctness statement takes it | a model or an extraction of the two conversions |
+| `LibcruxCiphertextRoundTrip` | contract | `try_from` and `as_ref` of `MlKemCiphertext::<1568>` are inverses of each other. Used by `decapsulate_of_exported`, `kyberDeltaAfterGenerate_of_contracts`, `kyberDeltaAfterGenerate_of_libcrux`, the specialized first-message correctness statement `pqxdh_correct_extracted`, and the KEM-route code-side security bounds (`ExtractedKEMContracts.ctRoundTrip`); `pqxdh_keyAgreement_correct_extracted` and `sessionSetup_returnsSessions` do not take it | a model or an extraction of the two conversions |
 | `UuidTryParseTotal` | contract | `Uuid::try_parse` of `uuid` 1.23.4 returns a UUID or an error on every string. Hypothesis of the three statements above. Together with `AddressFitsInMemory`, `isSameAccount_returns` proves that the account check returns | an extraction of `uuid`'s parser, or a model of it with a proof that it returns |
 | `RngTotal` | contract | totality of the caller's generator on a domain containing the drawn states | the caller's choice of generator |
 | `HkdfSha256RfcContract` | contract | `crypto.hkdf_sha256` computes RFC 5869 from the MAC interface `H`, for every optional salt and every output of at most 255 · 32 bytes, on input lengths that keep every SHA-256 input of the call below 2^61 bytes (`HkdfSha256Domain`) | a verified HMAC-SHA256 and HKDF, or an extraction of `hkdf`, `hmac` and `sha2`, with a proof that it meets the contract |
@@ -385,9 +477,15 @@ something outside the extracted code. Most of the contracts, and all the fault-o
 
 ## Own code without a Lean body
 
-The honest run calls two functions of libsignal's own Rust that have no Lean body, both helpers that
-translation patches add around one call to an outside crate: `crypto::hkdf_sha256` (the `hkdf`
-crate) and `curve25519::sha512_parts` of libsignal-core (SHA-512 of byte slices, the `sha2` crate).
+The honest run and the specialized first-message correctness statement `pqxdh_correct_extracted`
+reach five functions of libsignal's own Rust that have no Lean body: three helpers that translation
+patches add around calls to outside crates — `crypto::hkdf_sha256` (one call to the `hkdf` crate),
+`curve25519::sha512_parts` of libsignal-core (an `update` loop and `finalize` over `sha2`), and
+`crypto::hmac_sha256_parts` of libsignal-protocol (an `update` loop and `finalize` over `hmac` and
+`sha2`) — plus Signal's two `signal_crypto::aes_cbc` wrappers (`aes_256_cbc_encrypt` and
+`aes_256_cbc_decrypt` in `rust/crypto/src/aes_cbc.rs`, which choose CBC mode, PKCS#7 padding, and
+length checks over `aes` and `cbc` and stay opaque because extraction does not translate
+`cbc::Decryptor`).
 The XEdDSA signer and verifier, `PrivateKey::calculate_signature` and
 `PublicKey::verify_signature_for_multipart_message` with `curve25519::PrivateKey::{calculate_signature,
 verify_signature}`, are extracted with their bodies: the patch `core-curve_curve25519-sha512_parts`
@@ -416,19 +514,27 @@ the extracted code with no contract: the `prost::Message` methods of
 `proto::storage::SessionStructure` (`clear`, `encode_raw`, `encoded_len` and `merge_field`),
 generated at build time by `prost-build` from `rust/protocol/src/proto/storage.proto`, and the
 default trait method `GenericSignedPreKey::deserialize` of libsignal-protocol. No hypothesis speaks
-of them, so the statements assume nothing about what they return. The four `SessionStructure`
-methods appear because extracted definitions that the statements mention pass the `prost::Message`
-instance that holds them as fields. `GenericSignedPreKey::deserialize` appears only through the
-dictionaries of the prekey records, and no step or run calls it (see below). The two
+of any of those five functions, so no statement assumes anything about what they return. The four
+`SessionStructure` methods appear because extracted definitions that the statements mention pass the
+`prost::Message` instance that holds them as fields. `GenericSignedPreKey::deserialize` appears only
+through the dictionaries of the prekey records, and no step or run calls it (see below). The two
 `KeyKind::key_length` methods of `kem::Public` and `kem::Secret` have extracted definitions and are
 not in the closures. Only `kem.Key.deserialize` calls `key_length`. The
 core entry points `pqxdh_initiate` and `pqxdh_accept` take Kyber keys as values. The record caller
 decodes both tagged keys of Bob's Kyber prekey record with `key_pair`, which calls
 `kem.Key.deserialize` and the extracted `key_length`, so the statements on Bob's step with prekey
-records cover that decoding. The four `SessionStructure` methods enter through Bob's session search. The
-honest run passes `SessionRecord::new_fresh`, and `reuse_matching_session_new_fresh` proves that
+records cover that decoding. The four `SessionStructure` methods enter through Bob's session search.
+The honest run passes `SessionRecord::new_fresh`, and `reuse_matching_session_new_fresh` proves that
 the search returns `Ok false` on that fresh record without reaching the decoding or archiving
-branches. Details are in `Protocols/CONTRACTS.md` and `extraction-notes.md` ("Own code without a
+branches. Separately, the standalone stored-session specifications (`find_previous_session_spec`,
+`promote_old_session_spec`, `promote_matching_session_spec`, `reuse_matching_session_spec`, and
+`bobStep_stored_session_reuse`, none of which enter any security headline) do not assume universal
+`prost` contracts; they condition only on path-guarded per-input factual trace premises
+(`ArchivePrefixUnmatched`, `FindPreviousDecodeTrace`, `HasFirstArchiveMatch`,
+`PromoteOldEncodeTrace`) on the `prost.message.Message.{decode,encode_to_vec}.external` calls
+actually executed on non-matching archive branches, while `promote_matching_session_current_hit_spec`
+proves the current-session hit branch with `0 sorryAx` and zero `prost` or `alloc` premises. Details
+are in `Protocols/CONTRACTS.md` (sections 9 and 22) and `extraction-notes.md` ("Own code without a
 body").
 
 The closures of the statements on Bob's step with prekey records hold two leaves that no step calls.
@@ -441,7 +547,9 @@ its protobuf bytes. Neither `bobStep` nor `callerRunWith` calls either method: B
 records from his stores and decodes them with `key_pair`. The checks on the two dictionaries in
 `rust/Libsignal/Specs/Protocol/State.lean` freeze the same two leaves. The leaf
 `prost.message.Message.encode_to_vec.external` of the protobuf encoding is already in the closure of
-Bob's step. The statements assume nothing about these leaves.
+Bob's step. Neither the honest-run statements nor any security headline assumes anything about these
+leaves; only the standalone stored-session archive-promotion specifications above take path-guarded
+factual trace premises on executed `prost.message.Message.{decode,encode_to_vec}.external` calls.
 
 ## Hand models of Rust's standard library and `subtle`
 
@@ -519,7 +627,7 @@ an admission.
 | Item | Kind | Describes | Status |
 | --- | --- | --- | --- |
 | Single identity key, `Parameters.sig` | modelling choice | Bob's identity key pair signs his pre-keys and takes part in Diffie-Hellman, as in production; the signature scheme `Parameters.sig` draws its keys with `dhKeygen`, so completeness and unforgeability of `P.sig` refer to Diffie-Hellman identity keys | matches production's key use |
-| Joint EUF-CMA of the identity key (hop 3) | premise | the premise `hsig` of hop 3 (`sigForgeProb_le_sig`) bounds every adversary in `SignatureAlg.jointUnforgeableExp` for `P.sig`: signing queries and agreement queries `Y ↦ DH x Y` on the one key pair, with no freshness condition on agreement queries, and a win by a valid signature on a message that was never signed. The signature forgery event compares signed keys and not signature bytes, because XEdDSA signatures are malleable. The bound has no resource limit (#41) | assumed; the Full realization states the same premise as `jointSigForgeExp` |
+| Joint EUF-CMA of the identity key (hop 3) | premise | hop 3 (`sigForgeProb_le_sig`) bounds the signature forgery probability directly by the explicit reduction `(SigReduction.sigAdversary P msg hasOPK A).advantage.toReal` in `SignatureAlg.jointUnforgeableExp` for `P.sig` (signing queries and agreement queries `Y ↦ DH x Y` on the one key pair, with no freshness condition on agreement queries, and a win by a valid signature on a message that was never signed). The signature forgery event compares signed keys and not signature bytes, because XEdDSA signatures are malleable. The companion `sigForgeProb_le_sig_within` (via deferred `sigAdversary_within`) bounds oracle query counts (`SigQueries`) only, with no running-time bound (#41) | reduction-form theorem proved; query bound `sigAdversary_within` deferred; the Full realization states the same premise as `jointSigForgeExp` |
 | Original-key partnering, `originalKeyPartnering` | modelling choice | hop 1 starts from the experiment `PartneredExp` over this partnering, and the forgery events of hops 1 and 2 use its test of an authentication partner: Alice's challenge session and a session of Bob are partners when both accepted with the same associated data and the same key material `km`, the input of `P.kdf`, which each session context stores; an authentication partner must have accepted no later than Alice; the key identifiers, the signatures and the bytes of an unsigned one-time pre-key are not authenticated | the same relation as the Full realization's `fullPartnering`, which takes `km` from the entry-point call |
 | Full EC key generation and abstract-generator relation | open bridge obligation | the abstract model draws identity, signed and one-time keys with `dhKeygen`, a uniform exponent; the Full realization draws with `P.ecKeygen`, whose distribution, public/private relation (`ECKeyPairValid`), clamping and generator assumption are separate. No correctness statement uses the distribution of a curve25519 key: they use only `ECKeyPairValid` and the contract `GenerateTotal`. They use `ECKeyPairValid` on the support of `P.ecKeygen` or, in the correctness statements that take the curve25519 identity and prekey pairs as fixed data of the inputs `c`, among them `pqxdh_keyAgreement_correct_extracted`, as a hypothesis on each of these pairs. They use `GenerateTotal` in the `wrapperAgreement_*` statements, where Core's `generate` draws Alice's ephemeral key, and in those statements on fixed inputs `c`, where it draws Alice's base key pair in the callers' steps; the four extracted correctness statements take `X25519SecretContract` in its place, from which `generateTotal_of_contracts` (using `clampIntegerContract`) proves it. So for the correctness statements (#72) the difference is a modelling choice. The restated security statements of the Full realization (#84) run the model theorems at `codeOps P.withCodeKeygen` and take `CoinsDrawsFresh` (which implies `CoinsDrawsUniform`), a premise on the bytes that Core's `generate` and Kyber encapsulation read across Alice's attempts, so that the experiment and the premises draw keys with the same distribution. These premises are then assumptions on X25519 with its own key generation. The relation between these premises and the uniform exponent of the abstract model is a separate proof, which the bridge of #84 must give | open: the bridge of #84; no statement transfers results on the uniform exponent to production |
 

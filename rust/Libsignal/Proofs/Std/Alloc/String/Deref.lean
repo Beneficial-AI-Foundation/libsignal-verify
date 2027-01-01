@@ -117,4 +117,15 @@ theorem deref_len (s : String) (h : s.utf8ByteSize ≤ Usize.max) :
 
 example : deref "PNI:" = ok (toStr "PNI:") := deref_toStr _ _
 
+/-- Weakest-precondition specification for `<String as Deref>::deref`: when `s` has at most
+`Usize.max` UTF-8 bytes, the call succeeds and returns a slice of those bytes. -/
+@[step]
+theorem deref_step_spec (s : String) (h : s.utf8ByteSize ≤ Usize.max) :
+    deref s ⦃ x =>
+      x.length = s.utf8ByteSize ∧
+      x.val.map (fun b => UInt8.ofNat b.val) = s.toByteArray.toList ⦄ := by
+  obtain ⟨x, hx, hlen, hbytes⟩ := deref_spec s h
+  rw [hx, WP.spec_ok]
+  exact ⟨hlen, hbytes⟩
+
 end alloc.string.String.Insts.CoreOpsDerefDerefStr

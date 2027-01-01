@@ -56,3 +56,17 @@ info: 'Aeneas.Std.alloc.boxed.from_slice_u8' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Aeneas.Std.alloc.boxed.from_slice_u8
+
+open Aeneas Aeneas.Std Result in
+recall BoxSlice.Insts.CoreCloneClone.clone_u8_spec (s : Slice U8) :
+    BoxSlice.Insts.CoreCloneClone.clone core.clone.CloneU8 core.clone.CloneGlobal s ⦃ r =>
+      r = s ⦄
+
+/--
+info: 'BoxSlice.Insts.CoreCloneClone.clone_u8_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms BoxSlice.Insts.CoreCloneClone.clone_u8_spec

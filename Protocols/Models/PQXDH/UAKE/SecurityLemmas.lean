@@ -27,8 +27,10 @@ and bound the first two:
   collision or prediction, or a forgery on an honest bundle, whose keys are
   the signed keys as published, with separated KEM keys.
 * Hop 3 (`sigForgeProb_le_sig`, `SharedHops.lean`): the joint unforgeability
-  reduction for dishonest bundles. The signature forgery event compares signed
-  keys, not signature bytes.
+  reduction for dishonest bundles (`SigReduction.sigAdversary`), bounding the
+  signature forgery probability directly by that reduction's advantage (with
+  query-bounded companion `sigForgeProb_le_sig_within` via `sigAdversary_within`).
+  The signature forgery event compares signed keys, not signature bytes.
 * Hop 4 (`pqpkGuessedProb_le`, `SharedHops.lean`): KEM public-key
   collisions and predictions reduce to guessing the public key output by
   `P.pqkem.keygen`.
@@ -40,10 +42,10 @@ explicit reduction, built and compared with the real challenge phase in
 `SecurityLemmas/SigReduction.lean`.
 
 Hop 1 bounds the partnered advantage by `forgeProb` plus `indistAdvantage`. Under their premises,
-hops 2 to 4 bound `forgeProb` by `εsig + q ^ 2 * εpk` plus the residual forgery probability
-`forgeHonestGoodProb`. No lemma of this model bounds `forgeHonestGoodProb` or the
-indistinguishability advantage `indistAdvantage`, so the four hops bound the partnered advantage
-only up to these two terms. The security bounds of PQXDH are those of the model with fallible
-primitives, `Protocols.Models.PQXDHGen.pqxdh_secure_dh` and
-`Protocols.Models.PQXDHGen.pqxdh_secure_pq`.
+hops 2 to 4 bound `forgeProb` by the signature reduction's advantage plus `q ^ 2 * εpk` and the
+residual forgery probability `forgeHonestGoodProb`. No lemma of this model bounds
+`forgeHonestGoodProb` or the indistinguishability advantage `indistAdvantage`, so the four hops
+bound the partnered advantage only up to these two terms. The security bounds of PQXDH are those of
+the model with fallible primitives, `Protocols.Models.PQXDHGen.pqxdh_secure_dh` and
+`Protocols.Models.PQXDHGen.pqxdh_secure_kem`.
 -/

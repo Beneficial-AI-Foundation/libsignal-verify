@@ -4,11 +4,13 @@ import Libsignal.Specs.Protocol.Crypto
 import Libsignal.Specs.Protocol.IdentityKey
 import Libsignal.Specs.Protocol.Kem
 import Libsignal.Specs.Protocol.Pqxdh
+import Libsignal.Specs.Protocol.Protocol
 import Libsignal.Specs.Protocol.Ratchet
 import Libsignal.Specs.Protocol.Ratchet.Keys
 import Libsignal.Specs.Protocol.SessionCore
 import Libsignal.Specs.Protocol.State
 import Libsignal.Specs.Protocol.State.Session
+import Libsignal.Specs.Protocol.State.Session.SessionRecord
 import Libsignal.Specs.Std.Alloc.Boxed
 import Libsignal.Specs.Std.Alloc.Str
 import Libsignal.Specs.Std.Alloc.String

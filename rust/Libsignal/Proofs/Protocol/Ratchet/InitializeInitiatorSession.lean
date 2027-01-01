@@ -97,4 +97,25 @@ theorem initialize_initiator_session_ok {R : Type _} (rng : rand_1.rng.Rng R)
     state.session.SessionState.with_receiver_chain, hss1,
     state.session.SessionState.with_sender_chain, hst, hst2]
 
+/-- Weakest-precondition specification for `ratchet.initialize_initiator_session`: succeeds with
+an `Ok` session state and the updated RNG state `r₁`. -/
+@[step]
+theorem initialize_initiator_session_spec {R : Type _} (rng : rand_1.rng.Rng R)
+    (crng : rand_core_1.CryptoRng R) (H : crypto.HmacSha256)
+    (hH : crypto.HkdfSha256RfcContract H)
+    (hinit : ∀ p : spqr.Params, p.version = .V1 → p.auth_key.length + 32 ≤ Usize.max →
+      ∃ v : alloc.vec.Vec Std.U8, spqr.initial_state p = .ok (.Ok v))
+    (parameters : pqxdh.InitiatorParameters) (rk : keys.RootKey) (ck : keys.ChainKey)
+    (pqr : Array Std.U8 32#usize) (ct : Slice Std.U8) (r r₁ : R)
+    (kp : libsignal_core.curve.KeyPair) (s : Slice Std.U8)
+    (hgen : libsignal_core.curve.KeyPair.generate rng crng r = .ok (kp, r₁))
+    (hag : libsignal_core.curve.PrivateKey.calculate_agreement kp.private_key
+      parameters.their_ratchet_key = .ok (.Ok s)) (hs : s.length = 32) :
+    initialize_initiator_session rng crng parameters rk ck pqr ct r ⦃ res r' =>
+      (∃ st, res = .Ok st) ∧ r' = r₁ ⦄ := by
+  obtain ⟨st, h⟩ := initialize_initiator_session_ok rng crng H hH hinit parameters rk ck
+    pqr ct r r₁ kp s hgen hag hs
+  rw [h, WP.spec_ok]
+  exact ⟨⟨st, rfl⟩, rfl⟩
+
 end libsignal_protocol.ratchet

@@ -41,4 +41,19 @@ theorem as_bytes_eq (s : Str) : as_bytes s = ok s :=
 theorem len_spec (s : Str) : ∃ n, len s = ok n ∧ n.val = s.length :=
   ⟨_, rfl, Slice.len_val s⟩
 
+/-- Weakest-precondition specification for `str::as_bytes`: succeeds and returns `s`. -/
+@[step]
+theorem as_bytes_step_spec (s : Str) :
+    as_bytes s ⦃ r => r = s ⦄ := by
+  have h := as_bytes_eq s
+  exact h.symm ▸ (WP.spec_ok (x := (s : Slice U8)) (p := fun r => r = s)).mpr rfl
+
+/-- Weakest-precondition specification for `str::len`: succeeds with the byte length of `s`. -/
+@[step]
+theorem len_step_spec (s : Str) :
+    len s ⦃ n => n.val = s.length ⦄ := by
+  obtain ⟨n, hn, hval⟩ := len_spec s
+  rw [hn, WP.spec_ok]
+  exact hval
+
 end core.str.Str

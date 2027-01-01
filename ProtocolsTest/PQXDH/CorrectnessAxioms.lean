@@ -17,10 +17,11 @@ import ProtocolsTest.AxiomSets
 /-!
 # Axiom checks: correctness of PQXDH on the extracted callers' steps
 
-This file freezes the axiom closures of the five headline correctness statements of
+This file freezes the axiom closures of the headline correctness statements of
 `Protocols/PQXDH/Correctness.lean`: `callerReturnsKeys_extracted`,
 `callerJointKeyAgreement_extracted`, `pqxdh_keyAgreement_correct_extracted`,
-`pqxdh_correct_extracted` and `sessionSetup_returnsSessions`. It also freezes the closures of the
+`pqxdh_correct_extracted_of_aead`, `pqxdh_correct_extracted`, and
+`sessionSetup_returnsSessions`. It also freezes the closures of the
 statements and definitions under them that `Protocols/LEDGER.md` and `Protocols/CONTRACTS.md`
 describe by their closures: the two clamping invariants of `Protocols/PQXDH/KeyGen.lean`, the
 records of Bob's stores and the runs on them, the callers' steps and the start equations of the
@@ -31,9 +32,11 @@ proofs of the curve25519 contracts from the two contracts on x25519-dalek and up
 `agreementTotal_of_contracts`, `torsionFreeTotal` and `derivedCanonical_of_contracts`). Each check
 is a `guard_axioms` check against a named set of
 `ProtocolsTest/AxiomSets.lean` or a `#guard_msgs` check on `#print axioms`, and the build fails
-when a closure changes. No closure in this file has `sorryAx`. The file does not restate the
-statements: `Protocols/PQXDH/Correctness.lean`, the files of `Protocols/PQXDH/Correctness/` and
-`Protocols/PQXDH/KeyGen.lean` hold them.
+when a closure changes. Only the specialized `pqxdh_correct_extracted` carries temporary `sorryAx`
+(from deferred own-code XEdDSA and message-cipher proofs); every other closure in this file,
+including the preserved generic `pqxdh_correct_extracted_of_aead`, has zero `sorryAx`. The file
+does not restate the statements: `Protocols/PQXDH/Correctness.lean`, the files of
+`Protocols/PQXDH/Correctness/` and `Protocols/PQXDH/KeyGen.lean` hold them.
 -/
 
 open Protocols.AxiomSets
@@ -46,7 +49,64 @@ guard_axioms Protocols.PQXDH.callerJointKeyAgreement_extracted = recordCallerSte
 
 guard_axioms Protocols.PQXDH.pqxdh_keyAgreement_correct_extracted = subtleRecordCallerStepsAxioms
 
-guard_axioms Protocols.PQXDH.pqxdh_correct_extracted = subtleRecordCallerStepsAxioms
+guard_axioms Protocols.PQXDH.pqxdh_correct_extracted_of_aead = subtleRecordCallerStepsAxioms
+
+/--
+info: 'Protocols.PQXDH.pqxdh_correct_extracted' depends on axioms: [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ RustAx.subtle,
+ aes_cbc.aes_256_cbc_decrypt,
+ aes_cbc.aes_256_cbc_encrypt,
+ crypto.hkdf_sha256,
+ crypto.hmac_sha256_parts,
+ curve.curve25519.sha512_parts,
+ libcrux_ml_kem.types.MlKemCiphertext,
+ libcrux_ml_kem.types.MlKemPrivateKey,
+ libcrux_ml_kem.types.MlKemPublicKey,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ uuid.error.Error,
+ x25519_dalek.x25519.PublicKey,
+ x25519_dalek.x25519.SharedSecret,
+ x25519_dalek.x25519.StaticSecret,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ Shared0T.Insts.CoreConvertAsRef.as_ref,
+ U8.Insts.CoreConvertFromDeviceId.from,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ libcrux_ml_kem.mlkem1024.kyber.decapsulate,
+ libcrux_ml_kem.mlkem1024.kyber.encapsulate,
+ uuid.parser.Uuid.try_parse,
+ x25519_dalek.x25519.PublicKey.as_bytes,
+ x25519_dalek.x25519.SharedSecret.as_bytes,
+ x25519_dalek.x25519.StaticSecret.diffie_hellman,
+ x25519_dalek.x25519.StaticSecret.to_bytes,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ state.signed_prekey.GenericSignedPreKey.deserialize.external,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertAsRefSliceU8.as_ref,
+ libcrux_ml_kem.types.MlKemCiphertext.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPrivateKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ libcrux_ml_kem.types.MlKemPublicKey.Insts.CoreConvertTryFromShared0SliceU8TryFromSliceError.try_from,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromArrayU832.from,
+ x25519_dalek.x25519.PublicKey.Insts.CoreConvertFromSharedAStaticSecret.from,
+ x25519_dalek.x25519.StaticSecret.Insts.CoreConvertFromArrayU832.from]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Protocols.PQXDH.pqxdh_correct_extracted
 
 guard_axioms Protocols.PQXDH.sessionSetup_returnsSessions = subtleRecordSessionSetupAxioms
 

@@ -400,3 +400,178 @@ info: 'libsignal_protocol.session_core.start_responder_session_eq' depends on ax
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_protocol.session_core.start_responder_session_eq
+
+/-! ## `reuse_matching_session` (arbitrary session record) -/
+
+open Aeneas Aeneas.Std Result libsignal_protocol libsignal_protocol.session_core in
+recall libsignal_protocol.session_core.reuse_matching_session_spec
+    (m : protocol.PreKeySignalMessage)
+    (record : state.session.SessionRecord)
+    (decodePrev : Slice Std.U8 →
+      core.result.Result proto.storage.SessionStructure prost.error.DecodeError)
+    (hRem : state.session.SessionRecord.VecRemoveContract)
+    (hPop : state.session.SessionRecord.VecPopContract)
+    (hDec : ∀ s : Slice Std.U8,
+      libsignal_core.curve.PublicKey.serialize m.base_key = .ok s →
+      (∀ cur, record.current_session = some cur →
+        ¬ state.session.SessionRecord.SessionMatches cur
+            (UScalar.cast .U32 m.message_version) s) →
+      state.session.SessionRecord.FindPreviousDecodeTrace record
+        (UScalar.cast .U32 m.message_version) s decodePrev)
+    (hEnc : ∀ s : Slice Std.U8,
+      libsignal_core.curve.PublicKey.serialize m.base_key = .ok s →
+      (∀ cur, record.current_session = some cur →
+        ¬ state.session.SessionRecord.SessionMatches cur
+            (UScalar.cast .U32 m.message_version) s) →
+      state.session.SessionRecord.HasFirstArchiveMatch record
+        (UScalar.cast .U32 m.message_version) s decodePrev →
+      state.session.SessionRecord.PromoteOldEncodeTrace record) :
+    reuse_matching_session m record ⦃ res record' =>
+      (record.previous_sessions.length ≤ 40 → record'.previous_sessions.length ≤ 40) ∧
+      ∃ s : Slice Std.U8,
+        libsignal_core.curve.PublicKey.serialize m.base_key = .ok s ∧
+        let ver := UScalar.cast .U32 m.message_version
+        ( state.session.SessionRecord.promote_matching_session record ver s =
+            .ok (.Ok false, record) ∧
+          res = .Ok false ∧ record' = record ) ∨
+        ( ∃ ss : state.session.SessionState,
+            state.session.SessionRecord.promote_matching_session record ver s =
+              .ok (.Ok true, record') ∧
+            record'.current_session = some ss ∧
+            state.session.SessionState.remote_identity_key ss =
+              .ok (.Ok (some m.identity_key)) ∧
+            res = .Ok true ) ∨
+        ( ∃ ss : state.session.SessionState,
+            state.session.SessionRecord.promote_matching_session record ver s =
+              .ok (.Ok true, record') ∧
+            record'.current_session = some ss ∧
+            (state.session.SessionState.remote_identity_key ss = .ok (.Ok none) ∨
+              ∃ ik, state.session.SessionState.remote_identity_key ss = .ok (.Ok (some ik)) ∧
+                ik ≠ m.identity_key) ∧
+            res = .Err (.InvalidMessage .PreKey
+              "remote identity key not consistent with previously-established session") ) ∨
+        ( ∃ e : state.session.InvalidSessionError,
+            state.session.SessionRecord.promote_matching_session record ver s =
+              .ok (.Err e, record) ∧
+            res = .Err (.InvalidSessionStructure e) ∧ record' = record ) ∨
+        ( ∃ (ss : state.session.SessionState) (e : state.session.InvalidSessionError),
+            state.session.SessionRecord.promote_matching_session record ver s =
+              .ok (.Ok true, record') ∧
+            record'.current_session = some ss ∧
+            state.session.SessionState.remote_identity_key ss = .ok (.Err e) ∧
+            res = .Err (.InvalidSessionStructure e) ) ⦄
+
+/--
+info: 'libsignal_protocol.session_core.reuse_matching_session_spec' depends on axioms:
+ [propext,
+ sorryAx,
+ Classical.choice,
+ Quot.sound,
+ prost.encoding.DecodeContext,
+ prost.error.DecodeError,
+ prost.error.EncodeError,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.advance,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.chunk,
+ Shared0SliceU8.Insts.BytesBufBuf_implBuf.remaining,
+ alloc.vec.Vec.pop,
+ alloc.vec.Vec.remove,
+ bytes.buf.uninit_slice.UninitSlice,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero,
+ prost.message.Message.decode.external,
+ prost.message.Message.encode.external,
+ prost.message.Message.encode_to_vec.external,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.clear,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encode_raw,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.encoded_len,
+ proto.storage.SessionStructure.Insts.ProstMessageMessage.merge_field]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.session_core.reuse_matching_session_spec
+
+/-! ## Total weakest-precondition specifications -/
+
+open Aeneas Aeneas.Std Result libsignal_protocol libsignal_protocol.session_core in
+recall libsignal_protocol.session_core.reject_pre_kyber_version_spec
+    (m : protocol.PreKeySignalMessage) (s : String)
+    (hs : Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "X3DH no longer supported") = .ok s) :
+    reject_pre_kyber_version m ⦃ r =>
+      (m.message_version = protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION →
+        r = .Err (error.SignalProtocolError.InvalidMessage
+          protocol.CiphertextMessageType.PreKey s)) ∧
+      (m.message_version ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION → r = .Ok ()) ⦄
+
+/--
+info: 'libsignal_protocol.session_core.reject_pre_kyber_version_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.session_core.reject_pre_kyber_version_spec
+
+open Aeneas Aeneas.Std Result libsignal_protocol libsignal_protocol.session_core in
+recall libsignal_protocol.session_core.required_kyber_pre_key_id_spec
+    (m : protocol.PreKeySignalMessage) (s : String)
+    (hs : Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq pre-key ID") = .ok s) :
+    required_kyber_pre_key_id m ⦃ r =>
+      (∀ p, m.kyber_payload = some p → r = .Ok p.pre_key_id) ∧
+      (m.kyber_payload = none →
+        r = .Err (error.SignalProtocolError.InvalidMessage
+          protocol.CiphertextMessageType.PreKey s)) ⦄
+
+/--
+info: 'libsignal_protocol.session_core.required_kyber_pre_key_id_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.session_core.required_kyber_pre_key_id_spec
+
+open Aeneas Aeneas.Std Result libsignal_protocol libsignal_protocol.session_core in
+recall libsignal_protocol.session_core.required_kyber_ciphertext_spec
+    (m : protocol.PreKeySignalMessage)
+    (p : protocol.KyberPayload) (h : m.kyber_payload = some p) (s : String)
+    (hs : Str.Insts.AllocBorrowToOwnedString.to_owned (toStr "missing pq ciphertext") = .ok s) :
+    required_kyber_ciphertext m ⦃ r => r = .Ok p.ciphertext ⦄
+
+/--
+info: 'libsignal_protocol.session_core.required_kyber_ciphertext_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.session_core.required_kyber_ciphertext_spec
+
+open Aeneas Aeneas.Std Result libsignal_protocol libsignal_protocol.session_core in
+recall libsignal_protocol.session_core.verify_bundle_signatures_spec
+    (ik : identity_key.IdentityKey)
+    (B : state.bundle.PreKeyBundle) (s₁ s₂ : Slice U8)
+    (h₁ : libsignal_core.curve.PublicKey.serialize B.ec_signed_pre_key.public_key = .ok s₁)
+    (hv₁ : libsignal_core.curve.PublicKey.verify_signature ik.public_key s₁
+      (alloc.vec.Vec.deref B.ec_signed_pre_key.signature) = .ok true)
+    (h₂ : kem.Key.serialize kem.Public.Insts.Libsignal_protocolKemKeyKind
+      B.kyber_pre_key.public_key = .ok s₂)
+    (hv₂ : libsignal_core.curve.PublicKey.verify_signature ik.public_key s₂
+      (alloc.vec.Vec.deref B.kyber_pre_key.signature) = .ok true) :
+    verify_bundle_signatures ik B ⦃ r => r = .Ok () ⦄
+
+/--
+info: 'libsignal_protocol.session_core.verify_bundle_signatures_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ curve.curve25519.sha512_parts,
+ core.num.niche_types.NonZeroU8Inner,
+ core.num.nonzero.NonZero]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_protocol.session_core.verify_bundle_signatures_spec

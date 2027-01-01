@@ -85,10 +85,15 @@ and `GenerateTotal`, the total form for Core's key generator `KeyPair::generate`
 `fullExp_noLostMass` (`Protocols/PQXDH/Security/Full.lean`), take neither `CoreContracts` nor
 `PartialContracts`. Each takes narrow outside-crate contracts as separate hypotheses
 (`X25519SecretContract`, `X25519AgreementContract`, the `libcrux-ml-kem` contracts, total HKDF
-`HkdfSha256Contract`, `RngTotal` for both generator views, and on the no-fault forms
-`SignatureContracts` and `UuidTryParseTotal`). The four bounds also take `CoinsDrawsFresh`;
-`fullExp_noLostMass` does not. Only the headline theorems `pqxdh_secure_dh_extracted` and
-`pqxdh_secure_kem_extracted` (`Protocols/PQXDH/Security.lean`) bundle these premises, in
+`HkdfSha256Contract`, `RngTotal` for both generator views, and `UuidTryParseTotal` on the
+no-fault forms). On signing, the two fault forms take `SignTotal`, `fullExp_noLostMass` takes
+`SignatureContracts`, and the two `_total` corollaries take `Sha512PartsTotal` in place of
+`SignatureContracts`, from which `signatureContracts_of_contracts` derives it. The four bounds
+also take `CoinsDrawsFresh`;
+`fullExp_noLostMass` does not. Among the UAKE statements, only the two headline theorems and
+their two ε-form corollaries (`Protocols/PQXDH/Security.lean`) bundle these premises; the
+code-side BAKE statements (`Protocols/PQXDH/BAKE/Security.lean`) and the FG KEM record
+(`FGExtractedKEMContracts` in `Protocols/PQXDH/FG/Premises.lean`) also use the same records,
 `ExtractedContracts` and `ExtractedKEMContracts` (`Protocols/PQXDH/Security/Premises.lean`); the
 adversary conditions stay explicit hypotheses there.
 
@@ -106,6 +111,11 @@ From these and upstream `dalek-cryptography/curve25519-dalek`, their proofs deri
 `DerivedCanonical` (`derivedCanonical_of_contracts`, `Protocols/PQXDH/Torsion.lean`) and
 `GenerateTotal`. These three theorems also replace
 `KyberEncapsBackend` and `KyberDecaps` with the six contracts on `libcrux-ml-kem` below.
+In addition, the specialized `pqxdh_correct_extracted` takes `LibcruxCiphertextRoundTrip`,
+`CoinsDrawsUniform`, and `LibcruxKyberDeltaCorrect` and derives `KyberDeltaCorrectAfterGenerate`
+from them via `kyberDeltaAfterGenerate_of_libcrux` (`Protocols/PQXDH/MessageCipher.lean`), whereas
+`pqxdh_keyAgreement_correct_extracted` and `sessionSetup_returnsSessions` do not take
+`LibcruxCiphertextRoundTrip`.
 `Protocols/PQXDH/Correctness/KyberWrappers.lean` proves the two wrapper statements from those six
 contracts. `callerFirstMessageSent_extracted` (`Protocols/PQXDH/Correctness/Refinement.lean`)
 takes `X25519SecretContract` and `X25519AgreementContract` in place of `AgreementDerived` and
@@ -663,5 +673,31 @@ def UuidTryParseTotal : Prop :=
   ∀ s : Str, ∃ r, uuid.parser.Uuid.try_parse s = .ok r
 
 end Uuid
+
+section Sha512
+
+/-- Totality of the opaque in-crate multipart SHA-512 translation-patch adapter
+(`rust/core/src/curve/curve25519.rs`, translation patch `core-curve_curve25519-sha512_parts`),
+which initializes `Sha512`, loops `update` across the three slice arrays `(p1, p2, p3)`, and calls
+`finalize` over the `sha2` crate. The adapter stays opaque in
+`rust/Libsignal/Translated/Core/FunsExternal.lean` because of Charon generic-associated-type
+limits on `sha2`, so the adapter's loop and ordering over `sha2` are trusted through this
+contract. On every triple `(p1, p2, p3)`, it terminates without panicking and returns a 64-byte
+digest.
+
+XEdDSA signing (`calculate_signature`) calls `sha512_parts` twice and verification
+(`verify_signature`) calls it once with the exact same challenge inputs when the public key
+recovers the signing Edwards point. Because `sha512_parts` is a Lean function, determinism is
+automatic and totality alone suffices for `SignTotal`, `VerifyTotal`, and `SignVerify`.
+
+Scope note: because the contract quantifies over arbitrary Lean slices, it is stronger than the
+Rust adapter only at aggregate inputs of `2^125` bytes or more (where checked `u128` bit-length
+multiplication in `sha2` would overflow; this workspace's release profile disables overflow
+checks for `sha2` at `Cargo.toml:257-258`). -/
+def Sha512PartsTotal : Prop :=
+  ∀ (p1 p2 p3 : Slice (Slice U8)),
+    ∃ out : Array U8 64#usize, _root_.curve.curve25519.sha512_parts p1 p2 p3 = .ok out
+
+end Sha512
 
 end Protocols.PQXDH

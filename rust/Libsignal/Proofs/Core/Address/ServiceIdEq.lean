@@ -40,4 +40,13 @@ theorem ServiceId.eq_ok (a b : ServiceId) :
     simp [read_discriminant, SpecificServiceId.Insts.CoreCmpPartialEqSpecificServiceId.eq,
       uuid.Uuid.Insts.CoreCmpPartialEqUuid.eq]
 
+/-- Weakest-precondition specification for `PartialEq` on `ServiceId`: the comparison succeeds
+for every pair of service ids. -/
+@[step]
+theorem ServiceId.eq_spec (a b : ServiceId) :
+    ServiceId.Insts.CoreCmpPartialEqServiceId.eq a b ⦃ _ => True ⦄ := by
+  obtain ⟨r, hr⟩ := ServiceId.eq_ok a b
+  rw [hr, WP.spec_ok]
+  trivial
+
 end libsignal_core.address

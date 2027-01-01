@@ -179,3 +179,63 @@ info: 'libsignal_core.address.ServiceId.eq_ok' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms libsignal_core.address.ServiceId.eq_ok
+
+open Aeneas Aeneas.Std Result in
+recall libsignal_core.address.strip_pni_prefix_spec (x : Str)
+    (hv : (⟨⟨x.val.map (fun b => UInt8.ofNat b.val)⟩⟩ : ByteArray).IsValidUTF8) :
+    libsignal_core.address.strip_pni_prefix x ⦃ _ => True ⦄
+
+/--
+info: 'libsignal_core.address.strip_pni_prefix_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_core.address.strip_pni_prefix_spec
+
+open Aeneas Aeneas.Std Result libsignal_core.address in
+recall libsignal_core.address.try_parse_hyphenated_spec
+    (hUuid : ∀ s : Str, ∃ r, uuid.parser.Uuid.try_parse s = ok r) (x : Str) :
+    ServiceId.parse_from_service_id_string.try_parse_hyphenated x ⦃ _ => True ⦄
+
+/--
+info: 'libsignal_core.address.try_parse_hyphenated_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ uuid.error.Error,
+ uuid.parser.Uuid.try_parse]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_core.address.try_parse_hyphenated_spec
+
+open Aeneas Aeneas.Std Result libsignal_core.address in
+recall libsignal_core.address.parse_from_service_id_string_spec
+    (hUuid : ∀ s : Str, ∃ r, uuid.parser.Uuid.try_parse s = ok r) (x : Str)
+    (hv : (⟨⟨x.val.map (fun b => UInt8.ofNat b.val)⟩⟩ : ByteArray).IsValidUTF8) :
+    ServiceId.parse_from_service_id_string x ⦃ _ => True ⦄
+
+/--
+info: 'libsignal_core.address.parse_from_service_id_string_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound,
+ uuid.error.Error,
+ uuid.parser.Uuid.try_parse]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_core.address.parse_from_service_id_string_spec
+
+open Aeneas Aeneas.Std Result libsignal_core.address in
+recall libsignal_core.address.ServiceId.eq_spec (a b : ServiceId) :
+    ServiceId.Insts.CoreCmpPartialEqServiceId.eq a b ⦃ _ => True ⦄
+
+/--
+info: 'libsignal_core.address.ServiceId.eq_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms libsignal_core.address.ServiceId.eq_spec

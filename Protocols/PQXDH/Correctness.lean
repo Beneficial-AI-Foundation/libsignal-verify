@@ -8,7 +8,10 @@ import Protocols.PQXDH.Correctness.AccountCheck
 import Protocols.PQXDH.Correctness.KyberWrappers
 import Protocols.PQXDH.Correctness.Refinement
 import Protocols.PQXDH.Correctness.SessionSetup
+import Protocols.PQXDH.MessageCipher
+import Protocols.PQXDH.Security.Contracts
 import Protocols.PQXDH.Torsion
+import Protocols.PQXDH.XEdDSA
 
 /-!
 # Correctness of PQXDH on the extracted callers' steps
@@ -18,11 +21,23 @@ This file states the correctness theorems of the callers' steps on the extracted
 `callerJointKeyAgreement_extracted` says that the two joint key records agree with probability at
 least `1 - δ`, where `δ` bounds the correctness error of the extracted Kyber operations
 (`KyberDeltaCorrectAfterGenerate`). `pqxdh_keyAgreement_correct_extracted` combines the two.
-`pqxdh_correct_extracted` says that, with a perfectly correct `P.aead`, Bob decrypts Alice's first
-message to the plaintext, the two joint key records agree and the chain index is `0`, with
-probability at least `1 - δ`. `sessionSetup_returnsSessions` says that, under the contracts of the
-extracted code, honest inputs with clamped signed and one-time prekeys, and `InitialStateContract`,
-both start steps of the Double Ratchet set-up return a session with probability `1`.
+`pqxdh_correct_extracted_of_aead` says that, with any perfectly correct `P.aead`, Bob decrypts
+Alice's first message to the plaintext, the two joint key records agree and the chain index is `0`,
+with probability at least `1 - δ`. `pqxdh_correct_extracted` specializes this statement to the
+scoped message cipher `MessageCipher.libsignalMessageCipher` under contracts at the extraction
+boundary — upstream `x25519-dalek`, `libcrux-ml-kem`, and `uuid`, libsignal's opaque
+`signal_crypto::aes_cbc` wrappers (Aeneas does not translate `cbc::Decryptor`), and the opaque
+translation-patch adapters `curve25519::sha512_parts`, `crypto::hmac_sha256_parts`, and
+`crypto::hkdf_sha256` (left opaque due to Charon generic-associated-type limits) — replacing
+signing, signature checking, Kyber error after key generation, and message-cipher correctness via
+own-code theorems (with proofs of `signTotal_of_contracts`, `signVerify_of_contracts`, and
+`libsignalMessageCipher_perfectlyCorrect` deferred); `libsignalMessageCipher` invokes
+`compute_mac` on `IK_A`, `IK_B` (serialized inside `compute_mac`) and `version || raw_ciphertext`
+for round-trip correctness only while `SignalMessage.new` protobuf encoding remains parked.
+`sessionSetup_returnsSessions` says that,
+under the contracts of the extracted code, honest inputs with clamped signed and one-time prekeys,
+and `InitialStateContract`, both start steps of the Double Ratchet set-up return a session with
+probability `1`.
 
 The helper theorems take the contracts `AgreementDerived`, `DerivedCanonical`,
 `KyberEncapsBackend` and `KyberDecaps`, together with the premise that the account check returns on
@@ -48,6 +63,23 @@ refinement in `Protocols/PQXDH/Correctness/Refinement.lean`. That file also stat
 model's uses the private lemma `refines_pure` of that file, through `open private`. The set-up
 equations, `sessionSetupExp` and `InitialStateContract` are in
 `Protocols/PQXDH/Correctness/SessionSetup.lean`.
+
+`pqxdh_keyAgreement_correct_extracted` and `pqxdh_correct_extracted_of_aead` are stated over
+`CorrectnessCodeSetting` and `KeyAgreementContracts`; `pqxdh_correct_extracted` is stated over
+`LibsignalCorrectnessSetting` and `Contracts`. Scope limits of `pqxdh_correct_extracted`:
+* `MessageCipher.libsignalMessageCipher` does not run `SignalMessage.new`; `compute_mac` hashes
+  the serialized identity keys `IK_A` and `IK_B` in order followed by the message bytes
+  `version || raw_ciphertext` (omitting Bob's Kyber prekey `PK_B`, ratchet key, counters,
+  `pq_ratchet`, and addresses) while protobuf `SignalMessage` framing stays parked behind opaque
+  build-generated `encoded_len`.
+* Message key splitting (`32 / 32 / 16`) is transcribed in Lean over `crypto.hkdf_sha256` with no
+  salt on the cipher key (whereas production passes `HMAC-SHA256(chain_key, 0x01)` after
+  `RootKey::create_chain` and uses the SPQR message key as salt).
+* `pqxdh_correct_extracted` establishes round-trip correctness only: never use
+  `libsignalMessageCipher` to instantiate `P.aead` in `INT-CTXT`, `IND-CPA`, UAKE, or
+  key-indistinguishability bounds.
+* Receive-side `spqr::recv` on unauthenticated `pq_ratchet` bytes before MAC checking is outside
+  scope.
 -/
 
 open OracleSpec OracleComp ENNReal
@@ -228,56 +260,115 @@ theorem callerJointKeyAgreement_extracted (P : Params Rand Msg C IdC IdK) (c : C
   exact hM.trans hT
 
 open libsignal_protocol.state in
-/-- **Key agreement of PQXDH on the extracted callers' steps, with records in Bob's stores.** For
-all timestamps `tsS` and `tsK` of Bob's signed and Kyber prekey records, both callers return keys
-with probability `1` in one honest run on the extracted entry points, and with probability at least
-`1 - δ` their joint key records agree and the chain index is `0`. The code premises are the two
-contracts on x25519-dalek (`X25519SecretContract`, `X25519AgreementContract`), the signature
-contracts, the HKDF contract for some MAC interface `H`, the six contracts on `libcrux-ml-kem`
-and `UuidTryParseTotal`. The remaining premises are the generator and honest-input premises of
-`callerJointKeyAgreement_extracted`, `AddressFitsInMemory` for both addresses, and the bound `δ` on
-the Kyber correctness error after key generation. The proof derives `AgreementDerived`,
-`DerivedCanonical` and `GenerateTotal` from the two x25519-dalek contracts and upstream
-`dalek-cryptography/curve25519-dalek`, then `KyberEncapsBackend`,
-`KyberDecaps` and the return of the account check on both calls of the run, then combines
-`callerReturnsKeys_extracted` and `callerJointKeyAgreement_extracted`. -/
-theorem pqxdh_keyAgreement_correct_extracted (P : Params Rand Msg C IdC IdK) (c : CallerInputs)
-    (tsS tsK : timestamp.Timestamp)
-    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
-    (hST : SignTotal) (hSV : SignVerify)
-    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
-    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
-    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
-    (hEnc : LibcruxKyberEncapsTotal) (hDec : LibcruxKyberDecapsTotal)
-    (hUuid : UuidTryParseTotal)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    -- honest data
-    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
-    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
-    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
-    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    -- address names that fit in memory
-    (hAddrA : AddressFitsInMemory c.addrA) (hAddrB : AddressFitsInMemory c.addrB)
-    (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
-    rustRuntime.evalDist (callerReturnsKeysExp P EntryPoints.extracted c tsS tsK) {true} = 1 ∧
-      1 - δ ≤
-        rustRuntime.evalDist (callerJointKeyExp P EntryPoints.extracted c tsS tsK) {true} := by
-  have hAgree := agreementDerived_of_contracts hX hXA
-  have hCanon := derivedCanonical_of_contracts hX
-  have hG : GenerateTotal := generateTotal_of_contracts hX
-  have hEncB : KyberEncapsBackend := kyberEncapsBackend_of_libcrux hPkFrom hEnc hCtRef
-  have hDecB : KyberDecaps := kyberDecaps_of_libcrux hSkFrom hCtFrom hDec
-  have hAcctA := isSameAccount_returns hUuid (identityKeyOf c.ikA) c.addrA (identityKeyOf c.ikB)
-    c.addrB hAddrA hAddrB
-  have hAcctB := isSameAccount_returns hUuid (identityKeyOf c.ikB) c.addrB (identityKeyOf c.ikA)
-    c.addrA hAddrB hAddrA
-  exact ⟨callerReturnsKeys_extracted P c tsS tsK hAgree hCanon hEncB hDecB hST hSV hG H hH hPQ Dom
-      hRng hSigRng hCoins hikA hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB,
-    callerJointKeyAgreement_extracted P c tsS tsK hAgree hCanon hEncB hDecB hST hSV hG H hH hPQ Dom
-      hRng hSigRng hCoins hikA hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB δ hδ⟩
+/-- Code-side setting of one honest extracted PQXDH caller run: caller parameters, fixed honest
+inputs, and timestamps for Bob's signed and Kyber prekey records. -/
+structure CorrectnessCodeSetting where
+  /-- Caller random-number-generator state type. -/
+  Rand : Type
+  /-- First-message plaintext type. -/
+  Msg : Type
+  /-- First-message ciphertext type. -/
+  C : Type
+  /-- Curve prekey ID type of `Params`. -/
+  IdC : Type
+  /-- Kyber prekey ID type of `Params`. -/
+  IdK : Type
+  /-- Caller generator, KEM key generator, and AEAD parameters. -/
+  params : Params Rand Msg C IdC IdK
+  /-- Fixed honest caller inputs (`ikA`, `ikB`, `spkB`, optional `opkB`, addresses, IDs). -/
+  inputs : CallerInputs
+  /-- Timestamp stored in Bob's signed EC prekey record. -/
+  tsS : timestamp.Timestamp
+  /-- Timestamp stored in Bob's signed Kyber prekey record. -/
+  tsK : timestamp.Timestamp
+
+open libsignal_protocol.state in
+/-- Honest-input validity, clamping, version, and address-size premises for `c : CallerInputs`. -/
+structure HonestCallerInputs (c : CallerInputs) : Prop where
+  ikAValid : ECKeyPairValid c.ikA
+  ikBValid : ECKeyPairValid c.ikB
+  spkBValid : ECKeyPairValid c.spkB
+  opkBValid : ∀ kp ∈ c.opkB, ECKeyPairValid kp
+  spkBClamped : ECKeyPairClamped c.spkB
+  opkBClamped : ∀ kp ∈ c.opkB, ECKeyPairClamped kp
+  versionValid : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION
+  addrAFits : AddressFitsInMemory c.addrA
+  addrBFits : AddressFitsInMemory c.addrB
+
+/-- Code-side extraction, signature, generator, honest-input, and Kyber-correctness contracts for
+`pqxdh_keyAgreement_correct_extracted` and `pqxdh_correct_extracted_of_aead`, with KEM
+decapsulation-error upper bound `δ_kem`. -/
+structure CorrectnessCodeSetting.KeyAgreementContracts (C : CorrectnessCodeSetting)
+    (δ_kem : ℝ≥0∞) : Prop where
+  x25519Secret : X25519SecretContract
+  x25519Agreement : X25519AgreementContract
+  signTotal : SignTotal
+  signVerify : SignVerify
+  hkdf : ∃ H : crypto.HmacSha256, crypto.HkdfSha256Contract H
+  pkFrom : LibcruxPublicKeyTryFrom
+  skFrom : LibcruxPrivateKeyTryFrom
+  ctFrom : LibcruxCiphertextTryFrom
+  ctRef : LibcruxCiphertextAsRef
+  encapsTotal : LibcruxKyberEncapsTotal
+  decapsTotal : LibcruxKyberDecapsTotal
+  uuid : UuidTryParseTotal
+  pqKeyShape : ∀ kp ∈ support C.params.pqKeygen, PQKeyPairShape kp
+  rng : ∃ Dom : C.Rand → Prop,
+    RngTotal C.params.cryptoRngInst.RngCoreInst Dom ∧
+    RngTotal C.params.rngInst.rand_core_1RngCoreInst Dom ∧
+    ∀ r ∈ support C.params.coins, Dom r
+  honest : HonestCallerInputs C.inputs
+  kyberDeltaCorrect : KyberDeltaCorrectAfterGenerate C.params δ_kem
+
+/-- Probability that one honest extracted caller run returns both views (`Pr[returnsKeys]`). -/
+noncomputable def CorrectnessCodeSetting.returnsKeysProb (C : CorrectnessCodeSetting) : ℝ≥0∞ :=
+  rustRuntime.evalDist (callerReturnsKeysExp C.params EntryPoints.extracted C.inputs C.tsS C.tsK)
+    {true}
+
+/-- Probability that one honest extracted caller run returns matching joint key records with chain
+index `0` (`Pr[jointAgreement]`). -/
+noncomputable def CorrectnessCodeSetting.jointAgreementProb (C : CorrectnessCodeSetting) : ℝ≥0∞ :=
+  rustRuntime.evalDist (callerJointKeyExp C.params EntryPoints.extracted C.inputs C.tsS C.tsK)
+    {true}
+
+/-- Probability that one honest extracted caller run delivers plaintext `m` to Bob with matching
+joint key records and chain index `0` (`Pr[firstMessageDelivered m]`). -/
+noncomputable def CorrectnessCodeSetting.firstMessageDeliveredProb (C : CorrectnessCodeSetting)
+    [DecidableEq C.Msg] (m : C.Msg) : ℝ≥0∞ :=
+  rustRuntime.evalDist
+    (callerFirstMessageExp C.params EntryPoints.extracted C.inputs C.tsS C.tsK m) {true}
+
+/-- Honest key-agreement correctness on the Lean extraction of libsignal's Rust PQXDH initiator
+and responder functions (`callerReturnsKeysExp`, `callerJointKeyExp`; Signal PQXDH spec):
+  `Pr[returnsKeys] = 1`  and  `1 - δ_kem ≤ Pr[jointAgreement]`
+Here `returnsKeys` means both extracted calls return keys (with prekey records in Bob's stores),
+`jointAgreement` means both sides' `(root, chain, pqr)` keys agree with chain index `0`, and
+`δ_kem` upper-bounds the extracted Kyber correctness error (via `KyberDeltaCorrectAfterGenerate`
+inside `h`). `h` bundles outside-crate contracts (`x25519-dalek`, `libcrux-ml-kem`, `uuid`),
+opaque HKDF and libsignal signing assumptions, and RNG/honest-input/address-size conditions. Single
+honest run with no adversary (proved without `sorry`); see the module docstring for full details. -/
+theorem pqxdh_keyAgreement_correct_extracted
+    (C : CorrectnessCodeSetting) {δ_kem : ℝ≥0∞} (h : C.KeyAgreementContracts δ_kem) :
+    C.returnsKeysProb = 1 ∧ 1 - δ_kem ≤ C.jointAgreementProb := by
+  obtain ⟨H, hH⟩ := h.hkdf
+  obtain ⟨Dom, hRng, hSigRng, hCoins⟩ := h.rng
+  have hAgree := agreementDerived_of_contracts h.x25519Secret h.x25519Agreement
+  have hCanon := derivedCanonical_of_contracts h.x25519Secret
+  have hG : GenerateTotal := generateTotal_of_contracts h.x25519Secret
+  have hEncB : KyberEncapsBackend := kyberEncapsBackend_of_libcrux h.pkFrom h.encapsTotal h.ctRef
+  have hDecB : KyberDecaps := kyberDecaps_of_libcrux h.skFrom h.ctFrom h.decapsTotal
+  have hAcctA := isSameAccount_returns h.uuid (identityKeyOf C.inputs.ikA) C.inputs.addrA
+    (identityKeyOf C.inputs.ikB) C.inputs.addrB h.honest.addrAFits h.honest.addrBFits
+  have hAcctB := isSameAccount_returns h.uuid (identityKeyOf C.inputs.ikB) C.inputs.addrB
+    (identityKeyOf C.inputs.ikA) C.inputs.addrA h.honest.addrBFits h.honest.addrAFits
+  exact ⟨callerReturnsKeys_extracted C.params C.inputs C.tsS C.tsK hAgree hCanon hEncB hDecB
+      h.signTotal h.signVerify hG H hH h.pqKeyShape Dom hRng hSigRng hCoins h.honest.ikAValid
+      h.honest.ikBValid h.honest.spkBValid h.honest.opkBValid h.honest.spkBClamped
+      h.honest.opkBClamped h.honest.versionValid hAcctA hAcctB,
+    callerJointKeyAgreement_extracted C.params C.inputs C.tsS C.tsK hAgree hCanon hEncB hDecB
+      h.signTotal h.signVerify hG H hH h.pqKeyShape Dom hRng hSigRng hCoins h.honest.ikAValid
+      h.honest.ikBValid h.honest.spkBValid h.honest.opkBValid h.honest.spkBClamped
+      h.honest.opkBClamped h.honest.versionValid hAcctA hAcctB δ_kem h.kyberDeltaCorrect⟩
 
 section
 
@@ -381,68 +472,176 @@ private theorem callerFirstMessageRun_delivered_iff [DecidableEq Msg] (m : Msg)
   · simp only [Option.map_some, Protocols.Models.PQXDHGen.firstMessageDelivered,
       decide_eq_true_eq, aliceRep, bobRep, keyRep_eq_iff, keyRep_index_eq_zero_iff]
 
-open libsignal_protocol.state in
-/-- **Correctness of the first message of PQXDH on the extracted callers' steps, with records in
-Bob's stores.** The premises are those of `pqxdh_keyAgreement_correct_extracted`, together with a
-perfectly correct `P.aead`. Then, for all timestamps `tsS` and `tsK` of Bob's signed and Kyber
-prekey records and every plaintext `m`, in one honest run on the extracted entry points followed by
-the first message, Bob decrypts `m`, the two joint key records agree and the chain index is `0`,
-with probability at least `1 - δ`. The proof couples the delivery run with the model's
-`honestFirstMessageRun` through `callerFirstMessageRun_refines`, shows that the delivery run does
-not fault by `callerRun_noFault`, and transfers `Protocols.Models.PQXDHGen.pqxdh_correct` at the
-requirements of `code_requirements`. The proof derives `AgreementDerived`, `DerivedCanonical`,
-`GenerateTotal`, `KyberEncapsBackend`, `KyberDecaps` and the return of the account check in the
-same way as `pqxdh_keyAgreement_correct_extracted`. -/
-theorem pqxdh_correct_extracted [DecidableEq Msg] (P : Params Rand Msg C IdC IdK)
-    (c : CallerInputs) (tsS tsK : timestamp.Timestamp) (m : Msg)
-    (hX : X25519SecretContract) (hXA : X25519AgreementContract)
-    (hST : SignTotal) (hSV : SignVerify)
-    (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
-    (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
-    (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
-    (hEnc : LibcruxKyberEncapsTotal) (hDec : LibcruxKyberDecapsTotal)
-    (hUuid : UuidTryParseTotal)
-    (hPQ : ∀ kp ∈ support P.pqKeygen, PQKeyPairShape kp)
-    (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
-    (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
-    (hCoins : ∀ r ∈ support P.coins, Dom r)
-    -- honest data
-    (hikA : ECKeyPairValid c.ikA) (hikB : ECKeyPairValid c.ikB)
-    (hspkB : ECKeyPairValid c.spkB) (hopkB : ∀ kp ∈ c.opkB, ECKeyPairValid kp)
-    (hspkC : ECKeyPairClamped c.spkB) (hopkC : ∀ kp ∈ c.opkB, ECKeyPairClamped kp)
-    (hv : c.messageVersion ≠ protocol.CIPHERTEXT_MESSAGE_PRE_KYBER_VERSION)
-    -- address names that fit in memory
-    (hAddrA : AddressFitsInMemory c.addrA) (hAddrB : AddressFitsInMemory c.addrB)
-    (hAead : AEAD.PerfectlyCorrect P.aead)
-    (δ : ℝ≥0∞) (hδ : KyberDeltaCorrectAfterGenerate P δ) :
-    1 - δ ≤ rustRuntime.evalDist
-      (callerFirstMessageExp P EntryPoints.extracted c tsS tsK m) {true} := by
-  have hAgree := agreementDerived_of_contracts hX hXA
-  have hCanon := derivedCanonical_of_contracts hX
-  have hG : GenerateTotal := generateTotal_of_contracts hX
-  have hEncB : KyberEncapsBackend := kyberEncapsBackend_of_libcrux hPkFrom hEnc hCtRef
-  have hDecB : KyberDecaps := kyberDecaps_of_libcrux hSkFrom hCtFrom hDec
-  have hAcctA := isSameAccount_returns hUuid (identityKeyOf c.ikA) c.addrA (identityKeyOf c.ikB)
-    c.addrB hAddrA hAddrB
-  have hAcctB := isSameAccount_returns hUuid (identityKeyOf c.ikB) c.addrB (identityKeyOf c.ikA)
-    c.addrA hAddrB hAddrA
+/-- Honest first-message correctness on the Lean extraction of libsignal's Rust PQXDH functions
+parameterised by any perfectly correct AEAD `C.params.aead` (`callerFirstMessageExp`):
+  `1 - δ_kem ≤ Pr[firstMessageDelivered m]`
+Here `firstMessageDelivered m` holds when Bob decrypts Alice's first message to `m` and both
+sides' `(root, chain, pqr)` keys agree with chain index `0`. `δ_kem` upper-bounds the extracted
+Kyber correctness error (via `KyberDeltaCorrectAfterGenerate` inside `h`). `h` bundles the
+key-agreement contracts and `hAead` assumes `AEAD.PerfectlyCorrect C.params.aead`. Covers a
+single honest run with no adversary (proved without `sorry`); see the module docstring. -/
+theorem pqxdh_correct_extracted_of_aead
+    (C : CorrectnessCodeSetting) [DecidableEq C.Msg] {δ_kem : ℝ≥0∞}
+    (h : C.KeyAgreementContracts δ_kem) (hAead : AEAD.PerfectlyCorrect C.params.aead)
+    (m : C.Msg) :
+    1 - δ_kem ≤ C.firstMessageDeliveredProb m := by
+  obtain ⟨H, hH⟩ := h.hkdf
+  obtain ⟨Dom, hRng, hSigRng, hCoins⟩ := h.rng
+  have hAgree := agreementDerived_of_contracts h.x25519Secret h.x25519Agreement
+  have hCanon := derivedCanonical_of_contracts h.x25519Secret
+  have hG : GenerateTotal := generateTotal_of_contracts h.x25519Secret
+  have hEncB : KyberEncapsBackend := kyberEncapsBackend_of_libcrux h.pkFrom h.encapsTotal h.ctRef
+  have hDecB : KyberDecaps := kyberDecaps_of_libcrux h.skFrom h.ctFrom h.decapsTotal
+  have hAcctA := isSameAccount_returns h.uuid (identityKeyOf C.inputs.ikA) C.inputs.addrA
+    (identityKeyOf C.inputs.ikB) C.inputs.addrB h.honest.addrAFits h.honest.addrBFits
+  have hAcctB := isSameAccount_returns h.uuid (identityKeyOf C.inputs.ikB) C.inputs.addrB
+    (identityKeyOf C.inputs.ikA) C.inputs.addrA h.honest.addrBFits h.honest.addrAFits
   obtain ⟨hPQs, hDraw, hSign, hSymm, hCan, -, hDer, hFresh⟩ :=
-    code_requirements P hAgree hCanon hEncB hDecB hST hSV hG H hH hPQ Dom hRng hSigRng hCoins
-  have hM := Protocols.Models.PQXDHGen.pqxdh_correct (codeOps P) (inputsRep c) _ _ _ _
-    hPQs hDraw hSign hSymm hCan hDer hFresh
-    (inputsRep_honest P c hikA hikB hspkB hopkB hv hAcctA hAcctB) P.aead hAead
-    Protocols.Models.PQXDHGen.Keys.chain m δ (code_same_delta P δ hδ)
-  have hF := callerFirstMessageRun_noFault P c tsS tsK m hAgree hCanon hEncB hDecB hST hSV hG H hH
-    hPQ Dom hRng hSigRng hCoins hikA hikB hspkB hopkB hspkC hopkC hv hAcctA hAcctB
-  let : MeasurableSpace (Option (AliceView Rand × Option (BobView × Msg))) := ⊤
-  have hT := (refines_event _ _ _ (callerFirstMessageRun_refines P c tsS tsK m hPQ hspkC hopkC) _
+    code_requirements C.params hAgree hCanon hEncB hDecB h.signTotal h.signVerify hG H hH
+      h.pqKeyShape Dom hRng hSigRng hCoins
+  have hM := Protocols.Models.PQXDHGen.pqxdh_correct
+    { t := codeTypes, ops := codeOps C.params, inputs := inputsRep C.inputs,
+      validEC := _, validPQ := _, goodBytes := _, validCT := _,
+      Msg := C.Msg, Key := Key, Cipher := C.C, aead := C.params.aead,
+      keyOf := Protocols.Models.PQXDHGen.Keys.chain }
+    ⟨hPQs, hDraw, hSign, hSymm, hCan, hDer, hFresh,
+      inputsRep_honest C.params C.inputs h.honest.ikAValid h.honest.ikBValid h.honest.spkBValid
+        h.honest.opkBValid h.honest.versionValid hAcctA hAcctB,
+      hAead, code_same_delta C.params δ_kem h.kyberDeltaCorrect⟩ m
+  have hF := callerFirstMessageRun_noFault C.params C.inputs C.tsS C.tsK m hAgree hCanon hEncB
+    hDecB h.signTotal h.signVerify hG H hH h.pqKeyShape Dom hRng hSigRng hCoins h.honest.ikAValid
+    h.honest.ikBValid h.honest.spkBValid h.honest.opkBValid h.honest.spkBClamped
+    h.honest.opkBClamped h.honest.versionValid hAcctA hAcctB
+  let : MeasurableSpace (Option (AliceView C.Rand × Option (BobView × C.Msg))) := ⊤
+  have hT := (refines_event _ _ _ (callerFirstMessageRun_refines C.params C.inputs C.tsS C.tsK m
+    h.pqKeyShape h.honest.spkBClamped h.honest.opkBClamped) _
     (Protocols.Models.PQXDHGen.firstMessageDelivered m)
     (by rintro v w rfl; exact callerFirstMessageRun_delivered_iff m v)).2
   rw [hF, add_zero] at hT
-  rw [rustRuntime_evalDist_true]
+  rw [CorrectnessCodeSetting.firstMessageDeliveredProb, rustRuntime_evalDist_true]
   unfold callerFirstMessageExp
   rw [bind_pure_comp, prEvent_map]
   exact hM.trans hT
+
+open libsignal_protocol.state in
+/-- Code-side setting of extracted first-message correctness specialised to
+`MessageCipher.libsignalMessageCipher` for metadata `cipherMeta` and maximum length `maxLen`. -/
+structure LibsignalCorrectnessSetting where
+  /-- Caller random-number-generator state type. -/
+  Rand : Type
+  /-- Curve prekey ID type of `Params`. -/
+  IdC : Type
+  /-- Kyber prekey ID type of `Params`. -/
+  IdK : Type
+  /-- Cipher metadata passed to `MessageCipher.libsignalMessageCipher`. -/
+  cipherMeta : MessageCipher.CipherMeta
+  /-- Upper bound on plaintext byte length. -/
+  maxLen : ℕ
+  /-- Base caller parameters (its `aead` field is replaced by `libsignalMessageCipher`). -/
+  params : Params Rand (MessageCipher.CipherMsg maxLen) (Option protocol.SignalMessage) IdC IdK
+  /-- Fixed honest caller inputs. -/
+  inputs : CallerInputs
+  /-- Timestamp stored in Bob's signed EC prekey record. -/
+  tsS : timestamp.Timestamp
+  /-- Timestamp stored in Bob's signed Kyber prekey record. -/
+  tsK : timestamp.Timestamp
+
+/-- Project `LibsignalCorrectnessSetting` to `CorrectnessCodeSetting` with `aead` set to
+`MessageCipher.libsignalMessageCipher C.cipherMeta C.maxLen`. -/
+noncomputable def LibsignalCorrectnessSetting.toCodeSetting (C : LibsignalCorrectnessSetting) :
+    CorrectnessCodeSetting where
+  Rand := C.Rand
+  Msg := MessageCipher.CipherMsg C.maxLen
+  C := Option protocol.SignalMessage
+  IdC := C.IdC
+  IdK := C.IdK
+  params := { C.params with aead := MessageCipher.libsignalMessageCipher C.cipherMeta C.maxLen }
+  inputs := C.inputs
+  tsS := C.tsS
+  tsK := C.tsK
+
+/-- Extraction-boundary contracts, cipher-domain premises, honest inputs, and Kyber-correctness
+contract (`LibcruxKyberDeltaCorrect` with upper bound `δ_kem`) for `pqxdh_correct_extracted`. -/
+structure LibsignalCorrectnessSetting.Contracts (C : LibsignalCorrectnessSetting)
+    (δ_kem : NNReal) : Prop where
+  x25519Secret : X25519SecretContract
+  x25519Agreement : X25519AgreementContract
+  sha512 : Sha512PartsTotal
+  crypto : ∃ H : crypto.HmacSha256,
+    crypto.HkdfSha256RfcContract H ∧ MessageCipher.HmacSha256PartsContract H
+  aesCbc : MessageCipher.Aes256CbcContract
+  cipherDomain : MessageCipher.CipherDomain C.cipherMeta C.maxLen
+  pkFrom : LibcruxPublicKeyTryFrom
+  skFrom : LibcruxPrivateKeyTryFrom
+  ctFrom : LibcruxCiphertextTryFrom
+  ctRef : LibcruxCiphertextAsRef
+  ctRoundTrip : LibcruxCiphertextRoundTrip
+  encapsTotal : LibcruxKyberEncapsTotal
+  decapsTotal : LibcruxKyberDecapsTotal
+  uuid : UuidTryParseTotal
+  pqKeyShape : ∀ kp ∈ support C.params.pqKeygen, PQKeyPairShape kp
+  rng : ∃ Dom : C.Rand → Prop,
+    RngTotal C.params.cryptoRngInst.RngCoreInst Dom ∧
+    RngTotal C.params.rngInst.rand_core_1RngCoreInst Dom ∧
+    ∀ r ∈ support C.params.coins, Dom r
+  drawsUniform : CoinsDrawsUniform C.params
+  honest : HonestCallerInputs C.inputs
+  deltaCorrect : LibcruxKyberDeltaCorrect C.params δ_kem
+
+/-- Probability that one honest extracted run with `libsignalMessageCipher` delivers plaintext `m`
+with matching joint key records and chain index `0` (`Pr[firstMessageDelivered m]`). -/
+noncomputable def LibsignalCorrectnessSetting.firstMessageDeliveredProb
+    (C : LibsignalCorrectnessSetting) (m : MessageCipher.CipherMsg C.maxLen) : ℝ≥0∞ :=
+  @CorrectnessCodeSetting.firstMessageDeliveredProb C.toCodeSetting
+    (inferInstanceAs (DecidableEq (MessageCipher.CipherMsg C.maxLen))) m
+
+/-- Specialises `pqxdh_correct_extracted_of_aead` to `MessageCipher.libsignalMessageCipher` for
+plaintexts `m` of length `≤ C.maxLen` (round-trip correctness only; Signal PQXDH spec):
+  `1 - δ_kem ≤ Pr[firstMessageDelivered m]`
+Here `firstMessageDelivered m` holds when Bob's `libsignalMessageCipher` decryption recovers `m`
+and both sides' `(root, chain, pqr)` keys agree with chain index `0`; `δ_kem : NNReal` upper-bounds
+the extracted Kyber decapsulation error (via `LibcruxKyberDeltaCorrect` in `h`). `h` assumes
+extraction-boundary contracts (external crates, opaque adapters, RNG uniformity, honest inputs,
+cipher domain); three own-code helper lemmas in its proof retain deferred `sorry`s. The cipher uses
+AES-256-CBC plus HMAC-SHA256 over `IK_A`, `IK_B`, `version`, and ciphertext without `SignalMessage`
+framing or HKDF salt (correctness only, never for security bounds); see the module docstring. -/
+theorem pqxdh_correct_extracted
+    (C : LibsignalCorrectnessSetting) {δ_kem : NNReal} (h : C.Contracts δ_kem)
+    (m : MessageCipher.CipherMsg C.maxLen) :
+    1 - (δ_kem : ℝ≥0∞) ≤ C.firstMessageDeliveredProb m := by
+  obtain ⟨H, hH, hHmac⟩ := h.crypto
+  obtain ⟨Dom, hRng, hSigRng, hCoins⟩ := h.rng
+  have hST : SignTotal := signTotal_of_contracts h.x25519Secret h.sha512
+  have hSV : SignVerify := signVerify_of_contracts h.x25519Secret
+  have hH96 : crypto.HkdfSha256Contract H := crypto.hkdfSha256Contract_of_rfc hH
+  have hAead : AEAD.PerfectlyCorrect (MessageCipher.libsignalMessageCipher C.cipherMeta C.maxLen) :=
+    MessageCipher.libsignalMessageCipher_perfectlyCorrect C.cipherMeta C.maxLen h.cipherDomain H hH
+      h.aesCbc hHmac
+  have hδGen : KyberDeltaCorrectAfterGenerate
+      { C.params with aead := MessageCipher.libsignalMessageCipher C.cipherMeta C.maxLen }
+      (δ_kem : ℝ≥0∞) :=
+    MessageCipher.kyberDeltaAfterGenerate_with_aead C.params _ (δ_kem : ℝ≥0∞)
+      (MessageCipher.kyberDeltaAfterGenerate_of_libcrux C.params
+        h.x25519Secret h.encapsTotal h.ctRef h.ctRoundTrip Dom hRng hCoins h.drawsUniform δ_kem
+        h.deltaCorrect)
+  exact @pqxdh_correct_extracted_of_aead C.toCodeSetting
+    (inferInstanceAs (DecidableEq (MessageCipher.CipherMsg C.maxLen))) (δ_kem : ℝ≥0∞)
+    { x25519Secret := h.x25519Secret
+      x25519Agreement := h.x25519Agreement
+      signTotal := hST
+      signVerify := hSV
+      hkdf := ⟨H, hH96⟩
+      pkFrom := h.pkFrom
+      skFrom := h.skFrom
+      ctFrom := h.ctFrom
+      ctRef := h.ctRef
+      encapsTotal := h.encapsTotal
+      decapsTotal := h.decapsTotal
+      uuid := h.uuid
+      pqKeyShape := h.pqKeyShape
+      rng := ⟨Dom, hRng, hSigRng, hCoins⟩
+      honest := h.honest
+      kyberDeltaCorrect := hδGen } hAead m
 
 end Protocols.PQXDH
 

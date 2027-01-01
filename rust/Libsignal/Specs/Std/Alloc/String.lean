@@ -110,3 +110,19 @@ info: 'alloc.string.String.Insts.CoreOpsDerefDerefStr.deref_len' depends on axio
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms alloc.string.String.Insts.CoreOpsDerefDerefStr.deref_len
+
+open Aeneas Aeneas.Std Result alloc.string.String.Insts.CoreOpsDerefDerefStr in
+recall alloc.string.String.Insts.CoreOpsDerefDerefStr.deref_step_spec
+    (s : String) (h : s.utf8ByteSize ≤ Usize.max) :
+    deref s ⦃ x =>
+      x.length = s.utf8ByteSize ∧
+      x.val.map (fun b => UInt8.ofNat b.val) = s.toByteArray.toList ⦄
+
+/--
+info: 'alloc.string.String.Insts.CoreOpsDerefDerefStr.deref_step_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms alloc.string.String.Insts.CoreOpsDerefDerefStr.deref_step_spec

@@ -76,4 +76,25 @@ theorem parse_from_service_id_string_ok
       core.option.Option.from_residual_eq, SpecificServiceId.Insts.CoreConvertFromUuid.from,
       SpecificServiceId.from_uuid]
 
+/-- Weakest-precondition specification for `try_parse_hyphenated`: succeeds on every string
+when `Uuid::try_parse` returns on every string. -/
+@[step]
+theorem try_parse_hyphenated_spec
+    (hUuid : ∀ s : Str, ∃ r, uuid.parser.Uuid.try_parse s = ok r) (x : Str) :
+    ServiceId.parse_from_service_id_string.try_parse_hyphenated x ⦃ _ => True ⦄ := by
+  obtain ⟨o, ho⟩ := try_parse_hyphenated_ok hUuid x
+  rw [ho, WP.spec_ok]
+  trivial
+
+/-- Weakest-precondition specification for `ServiceId::parse_from_service_id_string`: succeeds
+on every valid UTF-8 slice when `Uuid::try_parse` returns on every string. -/
+@[step]
+theorem parse_from_service_id_string_spec
+    (hUuid : ∀ s : Str, ∃ r, uuid.parser.Uuid.try_parse s = ok r) (x : Str)
+    (hv : (⟨⟨x.val.map (fun b => UInt8.ofNat b.val)⟩⟩ : ByteArray).IsValidUTF8) :
+    ServiceId.parse_from_service_id_string x ⦃ _ => True ⦄ := by
+  obtain ⟨o, ho⟩ := parse_from_service_id_string_ok hUuid x hv
+  rw [ho, WP.spec_ok]
+  trivial
+
 end libsignal_core.address

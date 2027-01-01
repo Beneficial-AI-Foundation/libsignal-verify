@@ -154,3 +154,44 @@ info: 'core.str.Str.split_at_past_end' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms core.str.Str.split_at_past_end
+
+open Aeneas Aeneas.Std Result in
+recall core.str.Str.as_bytes_step_spec (s : Str) :
+    core.str.Str.as_bytes s ⦃ r => r = s ⦄
+
+/--
+info: 'core.str.Str.as_bytes_step_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms core.str.Str.as_bytes_step_spec
+
+open Aeneas Aeneas.Std Result in
+recall core.str.Str.len_step_spec (s : Str) :
+    core.str.Str.len s ⦃ n => n.val = s.length ⦄
+
+/--
+info: 'core.str.Str.len_step_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms core.str.Str.len_step_spec
+
+open Aeneas Aeneas.Std Result in
+recall core.str.Str.split_at_step_spec (s : Str) (mid : Std.Usize)
+    (h : core.str.Str.isCharBoundary s mid = true) :
+    core.str.Str.split_at s mid ⦃ a b =>
+      a.val = s.val.take mid.val ∧ b.val = s.val.drop mid.val ⦄
+
+/--
+info: 'core.str.Str.split_at_step_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms core.str.Str.split_at_step_spec

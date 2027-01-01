@@ -65,3 +65,32 @@ info: 'core.option.Option.from_residual_eq' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms core.option.Option.from_residual_eq
+
+open Aeneas Aeneas.Std in
+recall core.option.Option.branch_spec {T : Type} (o : Option T) :
+    core.option.Option.Insts.CoreOpsTry_traitTry.branch o ⦃ r =>
+      (∀ v, o = some v → r = .Continue v) ∧
+      (o = none → r = .Break none) ⦄
+
+/--
+info: 'core.option.Option.branch_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms core.option.Option.branch_spec
+
+open Aeneas Aeneas.Std in
+recall core.option.Option.from_residual_spec (T : Type) (r : Option Never) :
+    core.option.Option.Insts.CoreOpsTry_traitFromResidualOptionNever.from_residual T r ⦃ o =>
+      o = none ⦄
+
+/--
+info: 'core.option.Option.from_residual_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms core.option.Option.from_residual_spec

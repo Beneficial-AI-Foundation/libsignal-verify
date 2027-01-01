@@ -70,4 +70,19 @@ theorem verify_bundle_signatures_ok (ik : identity_key.IdentityKey)
     state.bundle.PreKeyBundle.kyber_pre_key_signature, hv₂,
     core.result.Result.Insts.CoreOpsTry.branch]
 
+/-- Weakest-precondition specification for `session_core.verify_bundle_signatures`: when both
+bundle public keys serialize and both signatures hold under `ik`, returns `Ok ()`. -/
+@[step]
+theorem verify_bundle_signatures_spec (ik : identity_key.IdentityKey)
+    (B : state.bundle.PreKeyBundle) (s₁ s₂ : Slice U8)
+    (h₁ : libsignal_core.curve.PublicKey.serialize B.ec_signed_pre_key.public_key = .ok s₁)
+    (hv₁ : libsignal_core.curve.PublicKey.verify_signature ik.public_key s₁
+      (alloc.vec.Vec.deref B.ec_signed_pre_key.signature) = .ok true)
+    (h₂ : kem.Key.serialize kem.Public.Insts.Libsignal_protocolKemKeyKind
+      B.kyber_pre_key.public_key = .ok s₂)
+    (hv₂ : libsignal_core.curve.PublicKey.verify_signature ik.public_key s₂
+      (alloc.vec.Vec.deref B.kyber_pre_key.signature) = .ok true) :
+    verify_bundle_signatures ik B ⦃ r => r = .Ok () ⦄ := by
+  rw [verify_bundle_signatures_ok ik B s₁ s₂ h₁ hv₁ h₂ hv₂, WP.spec_ok]
+
 end libsignal_protocol.session_core

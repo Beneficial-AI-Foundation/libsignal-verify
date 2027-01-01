@@ -65,3 +65,16 @@ info: 'Slice.Insts.SubtleConstantTimeEq.ct_eq_u8_slice' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Slice.Insts.SubtleConstantTimeEq.ct_eq_u8_slice
+
+open Aeneas Aeneas.Std Result in
+recall I32.Insts.SubtleConstantTimeEq.ct_eq_step_spec (a b : Std.I32) :
+    I32.Insts.SubtleConstantTimeEq.ct_eq a b ⦃ c => (c = 1#u8 ↔ a = b) ∧ (c = 0#u8 ↔ a ≠ b) ⦄
+
+/--
+info: 'I32.Insts.SubtleConstantTimeEq.ct_eq_step_spec' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms I32.Insts.SubtleConstantTimeEq.ct_eq_step_spec

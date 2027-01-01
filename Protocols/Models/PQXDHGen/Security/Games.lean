@@ -437,6 +437,11 @@ def decapsErrProb [DecidableEq t.Pub] [DecidableEq t.PK] [DecidableEq t.CT]
     (decapsErr o x.1.tk x.1.envPo x.2 &&
       !(sigBad kind x.1.tk x.1.envCh || coll kind x.1.envCh x.1.envPo)) = true]).toReal
 
+/-- Preferred spelling for `Notion.pq`: the KEM-route bound (classical adversaries only). -/
+@[match_pattern] abbrev Notion.kem : Notion := .pq
+
+attribute [deprecated Notion.kem (since := "2026-12-29")] Notion.pq
+
 end
 
 end Protocols.Models.PQXDHGen.UAKE

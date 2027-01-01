@@ -1206,7 +1206,7 @@ theorem extractedContracts_buf {Msg C : Type} (n q : ℕ) (hn : 160 * q ≤ n)
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
     (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
-    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hSha : Sha512PartsTotal) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hUuid : UuidTryParseTotal) :
     ExtractedContracts (bufParams n ae pqDist) prm q where
   x25519Secret := hX
@@ -1217,7 +1217,7 @@ theorem extractedContracts_buf {Msg C : Type} (n q : ℕ) (hn : 160 * q ≤ n)
   ctRef := hCtRef
   encapsTotal := hEncL
   decapsTotal := hDecL
-  sig := hS
+  sha512 := hSha
   hkdf := ⟨H, hH⟩
   uuid := hUuid
   rng := ⟨fun _ => True, rngTotal_buf, rngTotal_buf, fun _ _ => trivial⟩
@@ -1246,7 +1246,7 @@ theorem jointSat_dh (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind 
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
     (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
-    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hSha : Sha512PartsTotal) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hUuid : UuidTryParseTotal) :
     let prm := toyPrm d
     let cc := toyCC d
@@ -1261,10 +1261,10 @@ theorem jointSat_dh (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind 
         honestBudget) := by
   intro prm cc w₀
   refine ⟨⟨extractedContracts_buf 160 _ (by decide) _ _ (toy_pqKeyShape 160) prm
-      (toyPrm_addrFits d) hX hXA hPkFrom hSkFrom hCtFrom hCtRef hEncL hDecL hS H hH hUuid,
+      (toyPrm_addrFits d) hX hXA hPkFrom hSkFrom hCtFrom hCtRef hEncL hDecL hSha H hH hUuid,
       idleA_fitting, idleA_within⟩,
     ⟨extractedContracts_buf 320 _ (by decide) _ _ (toy_pqKeyShape 320) prm
-      (toyPrm_addrFits d) hX hXA hPkFrom hSkFrom hCtFrom hCtRef hEncL hDecL hS H hH hUuid,
+      (toyPrm_addrFits d) hX hXA hPkFrom hSkFrom hCtFrom hCtRef hEncL hDecL hSha H hH hUuid,
       guardedHonestA_fitting trivial, guardedHonestA_within _⟩⟩
 
 /-- Joint satisfiability of the premises of `pqxdh_secure_kem_extracted`: the premises of
@@ -1276,7 +1276,7 @@ theorem jointSat_kem (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
     (hCtRT : LibcruxCiphertextRoundTrip)
     (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
-    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hSha : Sha512PartsTotal) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hUuid : UuidTryParseTotal) :
     let prm := toyPrm d
     let cc := toyCC d
@@ -1295,7 +1295,7 @@ theorem jointSat_kem (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind
       honestBudget.ch.steps + honestBudget.po.steps + 1 < 2 ^ 768) := by
   intro prm cc w₀
   obtain ⟨⟨h1, h2, h3⟩, ⟨h4, h5, h6⟩⟩ := jointSat_dh d hasOPK kind hX hXA hPkFrom hSkFrom hCtFrom
-    hCtRef hEncL hDecL hS H hH hUuid
+    hCtRef hEncL hDecL hSha H hH hUuid
   exact ⟨⟨h1, toy_extractedKEMContracts 160 hCtRT, h2, h3, lt_two_pow_768 (by decide)⟩,
     ⟨h4, toy_extractedKEMContracts 320 hCtRT, h5, h6, lt_two_pow_768 (by decide)⟩⟩
 
@@ -1317,16 +1317,19 @@ theorem jointSat_noLostMass (d : libsignal_core.address.DeviceId) (hasOPK : Bool
   ⟨rngTotal_buf, rngTotal_buf, fun _ _ => trivial, toy_pqKeyShape 160, toyPrm_addrFits d,
     idleA_fitting, guardedHonestA_fitting trivial⟩
 
-/-! ## Group 3b: The bundled headlines state exactly the unbundled bounds
+/-! ## Group 3b: The bundled headlines reconstruct the earlier unbundled `_total` forms
 
-The headlines of `Protocols/PQXDH/Security.lean` take their premises in `ExtractedContracts` and
-`ExtractedKEMContracts`. Their proofs derive them from the unbundled `_total` forms of
-`Protocols/PQXDH/Security/Full.lean`; the two examples below give the other direction, so each
-headline is logically equivalent to its `_total` form. -/
+The headlines of `Protocols/PQXDH/Security.lean` (and the restated `_total` forms of
+`Protocols/PQXDH/Security/Full.lean`) take their premises in `ExtractedContracts` and
+`ExtractedKEMContracts`. The two examples below reconstruct the earlier unbundled `_total`
+signatures (recorded verbatim in `ProtocolsTest/PQXDH/FaithfulnessUAKE.lean`) from the bundled
+headlines, checking the forward implication (full bidirectional equivalence is in
+`ProtocolsTest/PQXDH/FaithfulnessUAKE.lean`). -/
 
-/-- The bundled Diffie-Hellman headline implies the unbundled `uakeInitiator_secure_dh_total`.
-This is an interface check: it applies `pqxdh_secure_dh_extracted`, so it inherits the deferred
-proofs behind that headline and its axiom closure contains `sorryAx`. -/
+/-- The bundled Diffie-Hellman headline implies the earlier unbundled
+`uakeInitiator_secure_dh_total` signature. This is an interface check: it applies
+`pqxdh_secure_dh_extracted`, so it inherits the deferred proofs behind that headline and its axiom
+closure contains `sorryAx`. -/
 example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
     (kind : PrekeyKind) (cc : CodeConsts)
@@ -1334,7 +1337,7 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
     (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
-    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hSha : Sha512PartsTotal) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hUuid : UuidTryParseTotal)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
     (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
@@ -1352,14 +1355,17 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     fullAdvantage P prm msg hasOPK kind cc A ≤
       (sigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
       + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')
-      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') :=
-  pqxdh_secure_dh_extracted P prm msg hasOPK kind cc A hA β hβ
-    ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hS, ⟨H, hH⟩, hUuid,
-      ⟨Dom, hRng, hSigRng, hCoins⟩, hFresh, hPQ, hAddr⟩
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') := by
+  have h := pqxdh_secure_dh_extracted
+    { Rand := Rand, Msg := Msg, C := C, IdC := IdC, IdK := IdK, params := P, modelParams := prm,
+      msg := msg, hasOPK := hasOPK, kind := kind, consts := cc }
+    β ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hSha, ⟨H, hH⟩, hUuid,
+      ⟨Dom, hRng, hSigRng, hCoins⟩, hFresh, hPQ, hAddr⟩ A hA hβ
+  exact h
 
-/-- The bundled KEM-based headline implies the unbundled `uakeInitiator_secure_kem_total`.
-This is an interface check: it applies `pqxdh_secure_kem_extracted`, so it inherits the deferred
-proofs behind that headline and its axiom closure contains `sorryAx`. -/
+/-- The bundled KEM-based headline implies the earlier unbundled `uakeInitiator_secure_kem_total`
+signature. This is an interface check: it applies `pqxdh_secure_kem_extracted`, so it inherits the
+deferred proofs behind that headline and its axiom closure contains `sorryAx`. -/
 example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (P : Params Rand Msg C IdC IdK) (prm : UParams codeTypes) (msg : Msg) (hasOPK : Bool)
     (kind : PrekeyKind) (cc : CodeConsts)
@@ -1368,7 +1374,7 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
     (hCtRT : LibcruxCiphertextRoundTrip)
     (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
-    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hSha : Sha512PartsTotal) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hUuid : UuidTryParseTotal)
     (Dom : Rand → Prop) (hRng : RngTotal P.cryptoRngInst.RngCoreInst Dom)
     (hSigRng : RngTotal P.rngInst.rand_core_1RngCoreInst Dom)
@@ -1396,10 +1402,12 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
           + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
           + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
       + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') :=
-  pqxdh_secure_kem_extracted P prm msg hasOPK kind cc A hA β hβ hβF
-    ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hS, ⟨H, hH⟩, hUuid,
+  pqxdh_secure_kem_extracted
+    { Rand := Rand, Msg := Msg, C := C, IdC := IdC, IdK := IdK, params := P, modelParams := prm,
+      msg := msg, hasOPK := hasOPK, kind := kind, consts := cc }
+    β ⟨hX, hXA, hPkFrom, hSkFrom, hCtFrom, hCtRef, hEncL, hDecL, hSha, ⟨H, hH⟩, hUuid,
       ⟨Dom, hRng, hSigRng, hCoins⟩, hFresh, hPQ, hAddr⟩
-    εpk δ ⟨hCtRT, hpk, hδ⟩
+    ⟨hCtRT, hpk, hδ⟩ A hA hβ hβF
 
 /-! ## Group 3c: The code-side headlines and their earlier statements
 
@@ -1478,14 +1486,19 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
       + AEAD.INT_CTXT_D_Advantage (aead := P.aead)
           (aeRed₆ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
             (kind := kind) .dh A') := by
-  have h := pqxdh_secure_dh_extracted P prm msg hasOPK kind cc A hA β hβ hC
+  have h := pqxdh_secure_dh_extracted
+    { Rand := Rand, Msg := Msg, C := C, IdC := IdC, IdK := IdK, params := P, modelParams := prm,
+      msg := msg, hasOPK := hasOPK, kind := kind, consts := cc } β hC A hA hβ
   intro o A'
+  change fullAdvantage P prm msg hasOPK kind cc A ≤
+      (sigRed .dh A').advantage.toReal + (β.ch.steps : ℝ) / 2 ^ 250
+      + genODHAdvantage codeGood (odhRed₅ A') + genODHAdvantage codeGood (odhRed₆ A')
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') at h
   have e₅ : AEAD.INT_CTXT_D_Advantage (aead := P.aead) (aeRed₅ .dh A') =
       AEAD.INT_CTXT_D_Advantage (aeRed₅ .dh A') := rfl
   have e₆ : AEAD.INT_CTXT_D_Advantage (aead := P.aead) (aeRed₆ .dh A') =
       AEAD.INT_CTXT_D_Advantage (aeRed₆ .dh A') := rfl
   rw [e₅, e₆, mul_one_div]
-  dsimp only [o, A'] at h ⊢
   exact h.trans_eq (by ring)
 
 /-- The earlier KEM-based right-hand side implies the current one. -/
@@ -1588,8 +1601,20 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
       + AEAD.INT_CTXT_D_Advantage (aead := P.aead)
           (aeRed₆ (o := o) (ae := P.aead) (prm := prm) (msg := msg) (hasOPK := hasOPK)
             (kind := kind) .pq A') := by
-  have h := pqxdh_secure_kem_extracted P prm msg hasOPK kind cc A hA β hβ hβF hC εpk δ hKem
+  have h := pqxdh_secure_kem_extracted
+    { Rand := Rand, Msg := Msg, C := C, IdC := IdC, IdK := IdK, params := P, modelParams := prm,
+      msg := msg, hasOPK := hasOPK, kind := kind, consts := cc } β hC hKem A hA hβ hβF
   intro o A'
+  change fullAdvantage P prm msg hasOPK kind cc A ≤
+      (sigRed .pq A').advantage.toReal + collTerm kind β εpk
+      + (mult kind β : ℝ) *
+          ((δ : ℝ)
+          + genCCAAdvantage keyToSlice (ccaRed₅ A' β) + genCCAAdvantage keyToSlice (ccaRed₆ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfRed₅ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfRed₆ A' β)
+          + genPRFAdvantage codeGood keyToSlice (prfHitRed codeFreshIn A' β)
+          + (β.ch.steps + β.po.steps : ℝ) / 2 ^ 768)
+      + AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') + AEAD.INT_CTXT_D_Advantage (aeRed₆ .pq A') at h
   have e₅ : AEAD.INT_CTXT_D_Advantage (aead := P.aead) (aeRed₅ .pq A') =
       AEAD.INT_CTXT_D_Advantage (aeRed₅ .pq A') := rfl
   have e₆ : AEAD.INT_CTXT_D_Advantage (aead := P.aead) (aeRed₆ .pq A') =
@@ -1598,7 +1623,6 @@ example {Rand Msg C IdC IdK : Type} [DecidableEq Msg] [DecidableEq C]
     rw [card_key, Nat.cast_pow, Nat.cast_ofNat, ← pow_mul]
   rw [e₅, e₆, ENNReal.coe_toReal]
   rw [← hcard] at h
-  dsimp only [o, A'] at h ⊢
   exact h.trans_eq (by ring)
 
 /-! ## Group 3d: The model theorems in their earlier spelling
@@ -1634,8 +1658,10 @@ example {t : Types} {Msg C : Type}
       + AEAD.INT_CTXT_D_Advantage (aead := ae)
           (aeRed₆ (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK) (kind := kind)
             .dh A) :=
-  Protocols.Models.PQXDHGen.pqxdh_secure_dh o ae prm msg hasOPK kind valid shape good cipher εdh h
-    A β hβ
+  Protocols.Models.PQXDHGen.pqxdh_secure_dh
+    { t := t, Msg := Msg, C := C, ops := o, aead := ae, params := prm, msg := msg,
+      hasOPK := hasOPK, kind := kind, validEC := valid, validPQ := shape, goodBytes := good,
+      validCT := cipher } h A β hβ
 
 /-- The earlier statement of `Protocols.Models.PQXDHGen.pqxdh_secure_pq`. -/
 example {t : Types} {Msg C : Type}
@@ -1675,8 +1701,11 @@ example {t : Types} {Msg C : Type}
       + AEAD.INT_CTXT_D_Advantage (aead := ae)
           (aeRed₆ (o := o) (ae := ae) (prm := prm) (msg := msg) (hasOPK := hasOPK) (kind := kind)
             .pq A) :=
-  Protocols.Models.PQXDHGen.pqxdh_secure_pq o ae prm msg hasOPK kind valid shape good cipher κ enc
-    εpk δ A β hβ freshIn h
+  Protocols.Models.PQXDHGen.pqxdh_secure_pq
+    { t := t, Msg := Msg, C := C, ops := o, aead := ae, params := prm, msg := msg,
+      hasOPK := hasOPK, kind := kind, validEC := valid, validPQ := shape, goodBytes := good,
+      validCT := cipher }
+    { KeySpace := κ, encodeSS := enc, freshIn := freshIn } β h A hβ
 
 /-! ## Group 3e: The ε-form corollaries at `ε = 1`
 
@@ -1724,7 +1753,7 @@ theorem jointSat_dh_eps (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (k
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
     (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
-    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hSha : Sha512PartsTotal) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hUuid : UuidTryParseTotal) :
     let prm := toyPrm d
     let cc := toyCC d
@@ -1748,7 +1777,7 @@ theorem jointSat_dh_eps (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (k
       (∀ B : AEAD.INT_CTXT_D_Adversary toyP320.aead, AEAD.INT_CTXT_D_Advantage B ≤ 1)) := by
   intro prm cc w₀ o o'
   obtain ⟨⟨h1, h2, h3⟩, ⟨h4, h5, h6⟩⟩ := jointSat_dh d hasOPK kind hX hXA hPkFrom hSkFrom hCtFrom
-    hCtRef hEncL hDecL hS H hH hUuid
+    hCtRef hEncL hDecL hSha H hH hUuid
   obtain ⟨s, e, -, -, a⟩ := eps_one_premises toyP
   obtain ⟨s', e', -, -, a'⟩ := eps_one_premises toyP320
   exact ⟨⟨h1, h2, h3, s, e, a⟩, ⟨h4, h5, h6, s', e', a'⟩⟩
@@ -1762,7 +1791,7 @@ theorem jointSat_kem_eps (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
     (hCtRT : LibcruxCiphertextRoundTrip)
     (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
-    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hSha : Sha512PartsTotal) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hUuid : UuidTryParseTotal) :
     let prm := toyPrm d
     let cc := toyCC d
@@ -1792,7 +1821,7 @@ theorem jointSat_kem_eps (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (
       (∀ B : AEAD.INT_CTXT_D_Adversary toyP320.aead, AEAD.INT_CTXT_D_Advantage B ≤ 1)) := by
   intro prm cc w₀ o o'
   obtain ⟨⟨h1, h2, h3, h4, h5⟩, ⟨h6, h7, h8, h9, h10⟩⟩ := jointSat_kem d hasOPK kind hX hXA hPkFrom
-    hSkFrom hCtFrom hCtRef hCtRT hEncL hDecL hS H hH hUuid
+    hSkFrom hCtFrom hCtRef hCtRT hEncL hDecL hSha H hH hUuid
   obtain ⟨s, -, c, p, a⟩ := eps_one_premises toyP
   obtain ⟨s', -, c', p', a'⟩ := eps_one_premises toyP320
   exact ⟨⟨h1, h2, h3, h4, h5, s, c, p, a⟩, ⟨h6, h7, h8, h9, h10, s', c', p', a'⟩⟩
@@ -1804,7 +1833,7 @@ example (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind
     (hPkFrom : LibcruxPublicKeyTryFrom) (hSkFrom : LibcruxPrivateKeyTryFrom)
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
     (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
-    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hSha : Sha512PartsTotal) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hUuid : UuidTryParseTotal) :
     let prm := toyPrm d
     let cc := toyCC d
@@ -1814,9 +1843,12 @@ example (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind
       1 + (honestBudget.ch.steps : ℝ) / 2 ^ 250 + 2 * 1 + 2 * 1 := by
   intro prm cc w₀
   obtain ⟨-, ⟨hC, hA, hβ, hs, ho, ha⟩⟩ := jointSat_dh_eps d hasOPK kind hX hXA hPkFrom hSkFrom
-    hCtFrom hCtRef hEncL hDecL hS H hH hUuid
-  exact pqxdh_secure_dh_eps_extracted toyP320 prm () hasOPK kind cc _ hA honestBudget hβ hC 1 1 1
-    hs ho ha
+    hCtFrom hCtRef hEncL hDecL hSha H hH hUuid
+  have h := pqxdh_secure_dh_eps_extracted
+    { Rand := _, Msg := Unit, C := Unit, IdC := _, IdK := _, params := toyP320,
+      modelParams := prm, msg := (), hasOPK := hasOPK, kind := kind, consts := cc }
+    honestBudget hC ⟨hs, ho, ha⟩ _ hA hβ
+  exact h
 
 /-- `pqxdh_secure_kem_eps_extracted` applies to `guardedHonestA` at `toyP320` with `ε = 1`,
 `εpk = 1` and `δ = 1`. The bound exceeds `1 / 2`, and the example inherits `sorryAx` from the
@@ -1827,7 +1859,7 @@ example (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
     (hCtRT : LibcruxCiphertextRoundTrip)
     (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
-    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hSha : Sha512PartsTotal) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hUuid : UuidTryParseTotal) :
     let prm := toyPrm d
     let cc := toyCC d
@@ -1841,9 +1873,11 @@ example (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (kind : PrekeyKind
       + 2 * 1 := by
   intro prm cc w₀
   obtain ⟨-, ⟨hC, hKem, hA, hβ, hβF, hs, hc, hp, ha⟩⟩ := jointSat_kem_eps d hasOPK kind hX hXA
-    hPkFrom hSkFrom hCtFrom hCtRef hCtRT hEncL hDecL hS H hH hUuid
-  exact pqxdh_secure_kem_eps_extracted toyP320 prm () hasOPK kind cc _ hA honestBudget hβ hβF hC
-    1 1 hKem 1 1 1 1 hs hc hp ha
+    hPkFrom hSkFrom hCtFrom hCtRef hCtRT hEncL hDecL hSha H hH hUuid
+  exact pqxdh_secure_kem_eps_extracted
+    { Rand := _, Msg := Unit, C := Unit, IdC := _, IdK := _, params := toyP320,
+      modelParams := prm, msg := (), hasOPK := hasOPK, kind := kind, consts := cc }
+    honestBudget hC hKem ⟨hs, hc, hp, ha⟩ _ hA hβ hβF
 
 /-! ## Group 4: No fault for the idle adversary (`codeExp_idle_noFault`) -/
 
@@ -3865,7 +3899,7 @@ theorem invertA_premises (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (
     (hCtFrom : LibcruxCiphertextTryFrom) (hCtRef : LibcruxCiphertextAsRef)
     (hCtRT : LibcruxCiphertextRoundTrip)
     (hEncL : LibcruxKyberEncapsTotal) (hDecL : LibcruxKyberDecapsTotal)
-    (hS : SignatureContracts) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
+    (hSha : Sha512PartsTotal) (H : crypto.HmacSha256) (hH : crypto.HkdfSha256Contract H)
     (hUuid : UuidTryParseTotal) :
     let prm := toyPrm d
     let cc := toyCC d
@@ -3878,7 +3912,7 @@ theorem invertA_premises (d : libsignal_core.address.DeviceId) (hasOPK : Bool) (
     honestBudget.ch.steps + honestBudget.po.steps + 1 < 2 ^ 768 := by
   intro prm cc w₀ A
   obtain ⟨-, ⟨h1, h2, -, -, hβF⟩⟩ := jointSat_kem d hasOPK kind hX hXA hPkFrom hSkFrom hCtFrom
-    hCtRef hCtRT hEncL hDecL hS H hH hUuid
+    hCtRef hCtRT hEncL hDecL hSha H hH hUuid
   exact ⟨h1, h2, invertA_fitting toyP320 trivial, invertA_within toyP320 _, hβF⟩
 
 /-! ## Group 8 (part 1): Selective AEAD `tagAE`, `compP`, `replayP`, and direct replay observations -/
